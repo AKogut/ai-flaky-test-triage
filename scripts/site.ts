@@ -414,13 +414,17 @@ export function build(inputs: Inputs, repo: Repo, commit: string): Site {
   const files = new Map<string, string>()
   for (const page of all) {
     const content = render(page.markdown, page, repo)
+    // The pipeline's report opens with a second-level heading, so its page is named here.
+    const heading = content.html.includes('<h1 ')
+      ? ''
+      : `<h1 id="${slug(page.title)}">${escapeHtml(page.title)}</h1>\n`
     const notice =
       page.notice === undefined
         ? ''
         : `<div class="notice" role="note">\n${render(page.notice, page, repo).html}</div>\n`
     const extra = page.file === 'index.html' ? `\n${directory(all)}` : ''
     for (const asset of content.assets) assets.add(asset)
-    files.set(page.file, document(page, notice + content.html + extra, all, commit))
+    files.set(page.file, document(page, heading + notice + content.html + extra, all, commit))
   }
   checkLinks(files, ['site.css', ...assets])
   return { pages: files, assets: [...assets].sort() }

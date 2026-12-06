@@ -49,7 +49,8 @@ npm run typecheck
 configuration, and writes `report.md`. Today it does that with the **baseline heuristic**, and both
 its banner and the report say so: replay needs recorded model responses, and none are recorded
 until the project has an API key to record them with (#38). CI runs it from a clean checkout on
-every build, so a change that breaks it fails the build.
+every build, so a change that breaks it fails the build. The `report.md` it writes is the document
+CI posts on a pull request, from the same report writer, with a notice saying the demo produced it.
 
 That is the claim the Definition of Done rests on, which is why it was written down before it was
 built rather than after.

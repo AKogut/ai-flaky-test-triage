@@ -1,14 +1,28 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { resolveMode, listCassettes, type Mode } from '@sentra/agents'
+import {
+  BASELINE_MODEL,
+  DEGRADATIONS,
+  METRICS_FILE,
+  NO_SPEND,
+  listCassettes,
+  measuredAccuracy,
+  renderReport,
+  resolveMode,
+  type Mode,
+  type ReportInput,
+  type Spend,
+  type TriagedTest,
+} from '@sentra/agents'
 import {
   parseAnalysis,
   selectForTriage,
   type AnalysedTest,
-  type Classification,
+  type Analysis,
   type ClassificationInput,
 } from '@sentra/contracts'
 import { chooseClassifier, type ClassifierDeps } from '@sentra/eval'
+import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 
 /**
  * `npm run demo` — the pipeline, end to end, on a clean clone.
@@ -24,9 +38,10 @@ import { chooseClassifier, type ClassifierDeps } from '@sentra/eval'
  * kind of quiet dishonesty this project spends its time removing elsewhere, so
  * the banner says which classifier ran and why.
  *
- * The renderer here is deliberately small and is not the report writer. That is
- * #68, and it belongs with the orchestrator in #66; this file exists to prove the
- * path is joined up, not to be the product.
+ * The report is the pipeline's own. `renderReport` in `agents/report.ts` writes
+ * it from the same kind of input `agents:analyze` builds, so what the demo
+ * leaves in `report.md` is the document CI posts on a pull request, with a
+ * notice at the top saying where it came from.
  */
 
 export const DEMO_DIR = 'demo'
@@ -40,6 +55,13 @@ interface DemoDeps extends ClassifierDeps {
   cassettes?: () => number
 }
 
+export interface Chosen {
+  classifier: 'baseline' | 'agent'
+  why: string
+  /** The footer's model line. The classifier does not tell the demo its model's name. */
+  model: string
+}
+
 /**
  * Which classifier the demo can actually run.
  *
@@ -49,25 +71,70 @@ interface DemoDeps extends ClassifierDeps {
  * and in the report. A degraded run that announces itself is worth more than a
  * broken one, and far more than a polished one that quietly ran something else.
  */
-export function pick(
-  mode: Mode,
-  cassettes: number,
-): { classifier: 'baseline' | 'agent'; why: string } {
+export function pick(mode: Mode, cassettes: number): Chosen {
   if (mode !== 'replay') {
     return {
       classifier: 'agent',
       why: `credentials are present, so this run is live (${mode}) and costs money`,
+      model: 'the triage agent, live',
     }
   }
   return cassettes > 0
     ? {
         classifier: 'agent',
         why: `replaying ${String(cassettes)} recorded response(s) — no network, no key, no cost`,
+        model: 'the triage agent, replayed from recorded responses',
       }
     : {
         classifier: 'baseline',
         why: 'no cassettes are recorded yet, so the model-free baseline ran instead (#38 records them)',
+        model: BASELINE_MODEL,
       }
+}
+
+/**
+ * What the report writer is given.
+ *
+ * The same `ReportInput` `agents:analyze` builds, with one notice of its own in
+ * front: which classifier the demo ran and why, on one line, because the example
+ * page is labelled from it. `metrics` is the contents of `eval/metrics.json`, or
+ * null when there is none, and the footer quotes it only for the classifier that
+ * ran.
+ */
+export function reportInput(
+  analysis: Analysis,
+  chosen: Chosen,
+  rows: readonly TriagedTest[],
+  metrics: string | null,
+  spend: Spend,
+): ReportInput {
+  const triage = loadPrompt(CURRENT_PROMPT.triage).version
+  const accuracy = measuredAccuracy(
+    metrics,
+    chosen.classifier === 'baseline'
+      ? { classifier: 'baseline' }
+      : { classifier: 'agent', promptVersion: triage },
+  )
+
+  const provenance =
+    `Produced by npm run demo with the **${chosen.classifier}** classifier — ${chosen.why}. ` +
+    'This output is advisory; how its accuracy is measured is in [eval/report.md](eval/report.md).'
+  const notices = [provenance]
+  if (chosen.classifier === 'baseline') notices.push(DEGRADATIONS.baselineOnly)
+  if (analysis.historySource === 'unreadable') notices.push(DEGRADATIONS.unreadableHistory)
+  else if (!analysis.historyAvailable) notices.push(DEGRADATIONS.noHistory)
+
+  return {
+    triaged: rows,
+    commitSha: analysis.commitSha,
+    branch: analysis.branch,
+    runId: analysis.runId,
+    model: chosen.model,
+    promptVersions: { triage },
+    spend,
+    notices,
+    ...(accuracy === undefined ? {} : { accuracy }),
+  }
 }
 
 export async function main(deps: DemoDeps = {}): Promise<number> {
@@ -89,7 +156,7 @@ export async function main(deps: DemoDeps = {}): Promise<number> {
   log(banner(analysis.runId, chosen.why))
 
   const failing = selectForTriage(analysis)
-  const rows: Row[] = []
+  const rows: TriagedTest[] = []
   for (const subject of failing) {
     const input: ClassificationInput = {
       subject,
@@ -97,10 +164,11 @@ export async function main(deps: DemoDeps = {}): Promise<number> {
       historyAvailable: analysis.historyAvailable,
       ...source(read, subject),
     }
-    rows.push({ subject, classification: await classifier.classify(input, 0) })
+    rows.push({ test: subject, classification: await classifier.classify(input, 0) })
   }
 
-  write(OUTPUT, render(analysis.branch, analysis.commitSha, chosen, rows, failing.length))
+  const spend = chosen.classifier === 'baseline' ? NO_SPEND : classifier.ledger.spend
+  write(OUTPUT, renderReport(reportInput(analysis, chosen, rows, scores(read), spend)))
 
   log(`  Classified ${String(rows.length)} of ${String(analysis.tests.length)} tests.`)
   log(`  Wrote ${OUTPUT}.\n`)
@@ -119,6 +187,15 @@ function source(read: (path: string) => string, subject: AnalysedTest): { testSo
   }
 }
 
+/** Null when the file is not there. The footer then says the classifier has not been scored. */
+function scores(read: (path: string) => string): string | null {
+  try {
+    return read(METRICS_FILE)
+  } catch {
+    return null
+  }
+}
+
 const banner = (runId: string, why: string): string =>
   [
     '',
@@ -133,88 +210,6 @@ const banner = (runId: string, why: string): string =>
     '  and this report states it rather than asking you to assume it.',
     '',
   ].join('\n')
-
-// ---------------------------------------------------------------------------
-// The report
-// ---------------------------------------------------------------------------
-
-interface Row {
-  subject: AnalysedTest
-  classification: Classification
-}
-
-const QUADRANT: Record<string, string> = {
-  'app_code/deterministic': 'Regression — ship-blocking',
-  'app_code/intermittent': 'Product race — looks flaky, is a bug',
-  'test_code/deterministic': 'Stale test — fix or delete it',
-  'test_code/intermittent': 'Unsynchronised test — missing wait or shared state',
-  'environment/deterministic': 'Broken setup — fix CI',
-  'environment/intermittent': 'Infra noise — rerun, then track it',
-}
-
-function render(
-  branch: string,
-  commit: string,
-  chosen: { classifier: string; why: string },
-  rows: readonly Row[],
-  selected: number,
-): string {
-  const sorted = [...rows].sort((a, b) => order(a) - order(b) || name(a).localeCompare(name(b)))
-
-  return [
-    '# Flaky-test triage',
-    '',
-    `Branch \`${branch}\` at \`${commit.slice(0, 12)}\`. ${String(selected)} failing or newly-unstable test(s).`,
-    '',
-    `> Produced by \`npm run demo\` with the **${chosen.classifier}** classifier — ${chosen.why}.`,
-    `> This output is advisory. The classifier's measured accuracy is published in`,
-    `> [eval/report.md](eval/report.md); read it before trusting a row below.`,
-    '',
-    '| test | verdict | confidence | why |',
-    '| ---- | ------- | ---------: | --- |',
-    ...sorted.map((row) => {
-      const { owner, determinism, confidence, reasoning } = row.classification
-      return `| ${escape(row.subject.result.title)} | ${QUADRANT[`${owner}/${determinism}`] ?? ''} <br> \`${owner}\` + \`${determinism}\` | ${confidence.toFixed(2)} | ${escape(reasoning)} |`
-    }),
-    '',
-    ...sorted.flatMap((row) => [
-      `### ${escape(row.subject.result.title)}`,
-      '',
-      `${escape(row.subject.result.file)} — ${row.subject.result.status}, ` +
-        `${String(row.subject.result.attempts)} attempt(s), history \`${row.subject.signal.statusHistory}\``,
-      '',
-      'Evidence the classifier says it relied on:',
-      '',
-      ...row.classification.evidence.map((quote) => `- ${escape(quote)}`),
-      '',
-    ]),
-  ].join('\n')
-}
-
-const order = (row: Row): number =>
-  row.classification.owner === 'app_code' ? 0 : row.classification.owner === 'test_code' ? 1 : 2
-
-const name = (row: Row): string => row.subject.result.testId
-
-/**
- * Everything the repository wrote is escaped before it reaches markdown.
- *
- * Agent output *and* the run's own strings. Test titles and file paths are as
- * attacker-controlled as a classification is — a fork pull request names its own
- * tests — and escaping only the model's half is the version of this that looks
- * careful and is not. The first draft here did exactly that.
- *
- * Backticks are neutralised rather than escaped, and untrusted strings are not
- * wrapped in code spans. A backslash does not escape a backtick inside a code
- * span, so `\`` in a title would end the span and let everything after it render
- * as markup; there is no way to make a code span safe for arbitrary text, so it
- * is not used for arbitrary text.
- *
- * The worst achievable outcome is a mangled report, which is precisely why it
- * would go unnoticed.
- */
-const escape = (text: string): string =>
-  text.replaceAll('|', '\\|').replaceAll('<', '&lt;').replaceAll('`', '&#96;').replaceAll('\n', ' ')
 
 if (process.argv[1]?.endsWith('demo.ts') === true) {
   process.exitCode = await main()

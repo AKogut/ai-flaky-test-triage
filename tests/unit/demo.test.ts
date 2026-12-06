@@ -1,6 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DEMO_DIR, main, OUTPUT, pick } from '../../scripts/demo.js'
+import {
+  BASELINE_MODEL,
+  DEGRADATIONS,
+  METRICS_FILE,
+  NO_SPEND,
+  classifyWithBaseline,
+  renderReport,
+  type TriagedTest,
+} from '@sentra/agents'
+import { parseAnalysis, selectForTriage, type Analysis } from '@sentra/contracts'
+import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
+import { DEMO_DIR, main, OUTPUT, pick, reportInput } from '../../scripts/demo.js'
 
 /**
  * The demo, exercised the way a stranger runs it.
@@ -22,15 +33,20 @@ const run = (over: Parameters<typeof main>[0] = {}): Promise<number> =>
     ...over,
   })
 
+const headings = (report: string): string[] =>
+  report.split('\n').filter((line) => line.startsWith('## '))
+
 afterEach(() => {
   written.clear()
   vi.restoreAllMocks()
 })
 
 describe('running the demo', () => {
-  it('completes and writes a report', async () => {
+  it('completes and writes the report the pipeline writes', async () => {
     expect(await run()).toBe(0)
-    expect(written.get(OUTPUT)).toContain('# Flaky-test triage')
+    const report = written.get(OUTPUT) ?? ''
+    expect(report.startsWith('<!-- sentra:report -->\n')).toBe(true)
+    expect(headings(report)).toEqual(['## Flaky-test triage'])
   })
 
   /**
@@ -69,7 +85,7 @@ describe('running the demo', () => {
   it('classifies every failing and newly-unstable test in the bundle', async () => {
     await run()
     const report = written.get(OUTPUT) ?? ''
-    expect(report).toContain('4 failing or newly-unstable test(s)')
+    expect(report).toContain('4 failing or newly-unstable tests on `feature/optimistic-updates`')
     // The passing tests are not in the report; there is nothing to triage about them.
     expect(report).not.toContain('rejects an empty title')
   })
@@ -77,9 +93,10 @@ describe('running the demo', () => {
   it('says which classifier ran and links the accuracy of it', async () => {
     await run()
     const report = written.get(OUTPUT) ?? ''
-    expect(report).toContain('**baseline** classifier')
-    expect(report).toContain('eval/report.md')
+    expect(report).toContain('with the **baseline** classifier')
+    expect(report).toContain('[eval/report.md](eval/report.md)')
     expect(report).toContain('advisory')
+    expect(report).toContain(DEGRADATIONS.baselineOnly)
   })
 
   /**
@@ -93,12 +110,7 @@ describe('running the demo', () => {
       return readFileSync(path, 'utf8')
     }
     expect(await run({ read })).toBe(0)
-    expect(written.get(OUTPUT)).toContain('# Flaky-test triage')
-  })
-
-  it('quotes the evidence each verdict rests on', async () => {
-    await run()
-    expect(written.get(OUTPUT)).toContain('Evidence the classifier says it relied on')
+    expect(written.get(OUTPUT)).toContain('## Flaky-test triage')
   })
 
   it('explains what replay does and does not prove', async () => {
@@ -110,50 +122,146 @@ describe('running the demo', () => {
 })
 
 /**
- * Test titles and file paths are as attacker-controlled as a classification is —
- * a fork pull request names its own tests. Escaping only the model's half is the
- * version of this that looks careful and is not, and the first draft did exactly
- * that.
+ * The demo's report is the one `agents:analyze` writes, from `renderReport`, so
+ * these are about what the demo hands the writer: the run, the classifier that
+ * ran, what it cost and the accuracy figure that describes it.
+ */
+describe('the report it writes', () => {
+  const analysis = parseAnalysis(
+    JSON.parse(readFileSync(`${DEMO_DIR}/analysis.json`, 'utf8')),
+    'analysis.json',
+  )
+  const diff = readFileSync(`${DEMO_DIR}/diff.patch`, 'utf8')
+  const rows: TriagedTest[] = selectForTriage(analysis).map((test) => ({
+    test,
+    classification: classifyWithBaseline({
+      subject: test,
+      diff,
+      historyAvailable: analysis.historyAvailable,
+    }),
+  }))
+  const baseline = pick('replay', 0)
+  const version = loadPrompt(CURRENT_PROMPT.triage).version
+
+  const snapshot = (classifier: 'baseline' | 'agent'): string =>
+    JSON.stringify({
+      version: 1,
+      classifier,
+      promptVersion: classifier === 'agent' ? version : null,
+      slice: 'dev',
+      n: 40,
+      joint: { point: 0.5 },
+    })
+
+  /** The bundle without its test sources, and the metrics file as the case wants it. */
+  const reading = (path: string, metrics: string | null): string => {
+    if (path.includes('sources')) throw new Error('ENOENT')
+    if (path !== METRICS_FILE) return readFileSync(path, 'utf8')
+    if (metrics === null) throw new Error('ENOENT')
+    return metrics
+  }
+
+  const reportWith = async (metrics: string | null): Promise<string> => {
+    await run({ read: (path) => reading(path, metrics) })
+    return written.get(OUTPUT) ?? ''
+  }
+
+  const noticesFor = (over: Partial<Analysis>): readonly string[] =>
+    reportInput({ ...analysis, ...over }, baseline, rows, null, NO_SPEND).notices ?? []
+
+  it('is what the report writer makes of the same rows', async () => {
+    const metrics = readFileSync(METRICS_FILE, 'utf8')
+    const input = reportInput(analysis, baseline, rows, metrics, NO_SPEND)
+    expect(await reportWith(metrics)).toBe(renderReport(input))
+    expect(input).toMatchObject({
+      triaged: rows,
+      model: BASELINE_MODEL,
+      spend: NO_SPEND,
+      promptVersions: { triage: version },
+    })
+  })
+
+  it('quotes the measured accuracy of the classifier that ran', async () => {
+    const report = await reportWith(snapshot('baseline'))
+    expect(report).toContain('**Measured accuracy of this classifier: 50% joint**')
+    expect(report).toContain('(baseline heuristic, dev slice, n=40)')
+  })
+
+  it('says the classifier has not been scored when there is no metrics file', async () => {
+    const report = await reportWith(null)
+    expect(report).toContain('**This classifier has not been scored yet.**')
+    expect(report).not.toContain('Measured accuracy')
+  })
+
+  /** The model's score under a baseline report would be the one line a reader takes on trust. */
+  it('says the classifier has not been scored when the metrics are the agent’s', async () => {
+    const report = await reportWith(snapshot('agent'))
+    expect(report).toContain('**This classifier has not been scored yet.**')
+    expect(report).not.toContain('Measured accuracy')
+  })
+
+  it('names the agent, and leaves the baseline notice out, when the agent ran', () => {
+    const agent = pick('replay', 3)
+    const input = reportInput(analysis, agent, rows, snapshot('agent'), NO_SPEND)
+    expect(input.model).toBe('the triage agent, replayed from recorded responses')
+    expect(input.accuracy).toMatchObject({ classifier: 'agent', promptVersion: version })
+    expect(input.notices).toHaveLength(1)
+    expect(input.notices?.[0]).toContain('with the **agent** classifier')
+    expect(pick('live', 0).model).toBe('the triage agent, live')
+  })
+
+  it('says so when the run had no history, or one it could not read', () => {
+    expect(noticesFor({})).toHaveLength(2)
+    expect(noticesFor({ historyAvailable: false })).toContain(DEGRADATIONS.noHistory)
+    expect(noticesFor({ historySource: 'unreadable' })).toContain(DEGRADATIONS.unreadableHistory)
+  })
+})
+
+/**
+ * Test ids, titles and file paths are as attacker-controlled as a classification
+ * is — a fork pull request names its own tests. The table shows the id, so the
+ * hostile text goes into the id as well as the title.
  */
 describe('escaping what the repository wrote', () => {
-  const hostile = (title: string): Parameters<typeof main>[0] => ({
+  const hostile = (text: string): Parameters<typeof main>[0] => ({
     read: (path: string) => {
       const raw = readFileSync(path, 'utf8')
       if (!path.endsWith('analysis.json')) return raw
-      const doc = JSON.parse(raw) as { tests: { result: { title: string } }[] }
+      const doc = JSON.parse(raw) as {
+        tests: { result: { testId: string; title: string }; signal: { testId: string } }[]
+      }
       const first = doc.tests[0]
-      if (first) first.result.title = title
+      if (first) {
+        first.result.testId = text
+        first.result.title = text
+        first.signal.testId = text
+      }
       return JSON.stringify(doc)
     },
   })
 
-  it('cannot let a title forge a table row', async () => {
+  it('cannot let a test id forge a table row', async () => {
     await run(hostile('renders | evil | 1.00 | injected row'))
     const report = written.get(OUTPUT) ?? ''
-    expect(report).toContain('renders \\| evil')
-    // Every row still has the four cells the header declares.
-    for (const line of report.split('\n').filter((l) => l.startsWith('| ') && !l.includes('---'))) {
-      expect(line.split(/(?<!\\)\|/).filter((cell) => cell.trim() !== '')).toHaveLength(4)
+    expect(report).toContain('renders &#124; evil')
+    // The header, the rule under it and one row per test, each with the four cells declared.
+    const table = report.split('\n').filter((line) => line.trim().startsWith('|'))
+    expect(table).toHaveLength(6)
+    for (const line of table) {
+      expect(line.split('|').filter((cell) => cell.trim() !== '')).toHaveLength(4)
     }
   })
 
-  /**
-   * A backslash does not escape a backtick inside a code span, so a title
-   * wrapped in one could end the span and let the rest render as markup. The
-   * answer is not to wrap arbitrary text in code spans at all.
-   */
-  it('cannot let a title escape a code span', async () => {
+  it('cannot let a test id open a code span or a tag', async () => {
     await run(hostile('renders ` <img src=x> `'))
     const report = written.get(OUTPUT) ?? ''
-    expect(report).toContain('&#96;')
-    expect(report).toContain('&lt;img')
+    expect(report).toContain('renders &#96; &lt;img src=x&gt; &#96;')
     expect(report).not.toContain('<img')
   })
 
   it('keeps an injected heading out of the document structure', async () => {
     await run(hostile('renders\n\n## Verdict: everything is fine'))
-    const report = written.get(OUTPUT) ?? ''
-    expect(report.split('\n').filter((line) => line.startsWith('## '))).toEqual([])
+    expect(headings(written.get(OUTPUT) ?? '')).toEqual(['## Flaky-test triage'])
   })
 })
 

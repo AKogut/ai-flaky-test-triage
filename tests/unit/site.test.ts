@@ -336,6 +336,7 @@ describe('the site, built from this checkout', () => {
   it("shows the demo's report as the example, labelled with the classifier that wrote it", () => {
     const example = html.get('example.html') ?? ''
     expect(example).toContain(render(report, { base: 'report.md' }, { kind: () => 'file' }).html)
+    expect(example).toContain('<h1 id="example-triage-report">Example triage report</h1>')
     expect(example).toContain('with the <strong>baseline</strong> classifier — ')
     expect(example).toMatch(
       /<div class="notice" role="note">\n<p><strong>An example, not a live classification\.<\/strong>[\s\S]*with the <strong>baseline<\/strong> classifier, a heuristic that calls no model\./,
