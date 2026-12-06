@@ -2,43 +2,42 @@ import { describe, expect, it } from 'vitest'
 import { flakyDebt } from './debt.js'
 import type { TriagedTest } from './pipeline.js'
 
-const triaged = (testId: string, unstableSince?: string, classified = true): TriagedTest =>
-  ({
-    test: {
-      result: {
-        testId,
-        title: testId,
-        file: 'tests/e2e/board.spec.ts',
-        status: 'failed',
-        attempts: 1,
-        flakyWithinRun: false,
-        durationMs: 12,
-        annotations: [],
-      },
-      signal: {
-        testId,
-        flakinessScore: 0.5,
-        consecutiveFailures: 1,
-        totalRuns: 20,
-        firstSeenAt: '2026-05-01T00:00:00.000Z',
-        lastPassedAt: null,
-        statusHistory: 'PFPF',
-        isNew: false,
-        ...(unstableSince === undefined ? {} : { unstableSince }),
-      },
+const triaged = (testId: string, unstableSince?: string, classified = true): TriagedTest => ({
+  test: {
+    result: {
+      testId,
+      title: testId,
+      file: 'tests/e2e/board.spec.ts',
+      status: 'failed',
+      attempts: 1,
+      flakyWithinRun: false,
+      durationMs: 12,
+      annotations: [],
     },
-    ...(classified
-      ? {
-          classification: {
-            owner: 'test_code',
-            determinism: 'intermittent',
-            confidence: 0.7,
-            reasoning: 'the locator matches two rows',
-            evidence: ['x'],
-          },
-        }
-      : { unclassified: { reason: 'budget', detail: 'the run reached its token budget' } }),
-  })
+    signal: {
+      testId,
+      flakinessScore: 0.5,
+      consecutiveFailures: 1,
+      totalRuns: 20,
+      firstSeenAt: '2026-05-01T00:00:00.000Z',
+      lastPassedAt: null,
+      statusHistory: 'PFPF',
+      isNew: false,
+      ...(unstableSince === undefined ? {} : { unstableSince }),
+    },
+  },
+  ...(classified
+    ? {
+        classification: {
+          owner: 'test_code',
+          determinism: 'intermittent',
+          confidence: 0.7,
+          reasoning: 'the locator matches two rows',
+          evidence: ['x'],
+        },
+      }
+    : { unclassified: { reason: 'budget', detail: 'the run reached its token budget' } }),
+})
 
 describe('flaky debt', () => {
   it('is empty when no test was unstable before this run', () => {
