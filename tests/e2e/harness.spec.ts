@@ -69,7 +69,9 @@ test.describe('opting out of the reset', () => {
     await page.goto('/')
     await add(page, 'deliberately left behind')
 
-    expect(stored(db).map((task) => task.title)).toContain('deliberately left behind')
+    await expect
+      .poll(() => stored(db).map((task) => task.title))
+      .toContain('deliberately left behind')
   })
 
   test('finds it still there, because this block asked not to be reset', async ({ page, db }) => {
