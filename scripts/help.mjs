@@ -18,7 +18,14 @@ const pad = (s, n) => s + ' '.repeat(Math.max(0, n - s.length))
 const nameWidth = Math.max(...manifest.scripts.map((s) => s.name.length)) + 2
 
 const ready = manifest.scripts.filter((s) => s.status === 'implemented')
-const pending = manifest.scripts.filter((s) => s.status !== 'implemented')
+const pending = manifest.scripts.filter((s) => s.status === 'pending')
+const unknown = manifest.scripts.filter((s) => !['implemented', 'pending'].includes(s.status))
+
+for (const s of unknown) {
+  console.error(
+    `sentra: "${s.name}" has unknown status "${s.status}" in scripts/script-manifest.json`,
+  )
+}
 
 console.log('\nSentra — pipeline commands\n')
 

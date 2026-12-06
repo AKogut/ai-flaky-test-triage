@@ -94,6 +94,12 @@ describe('script contract', () => {
     }
   })
 
+  it('every entry is either implemented or pending', () => {
+    for (const entry of manifest.scripts) {
+      expect(entry.status, entry.name).toMatch(/^(implemented|pending)$/)
+    }
+  })
+
   it('every pending script routes through the placeholder', () => {
     for (const entry of manifest.scripts.filter((s) => s.status === 'pending')) {
       expect(packageJson.scripts[entry.name]).toBe(`node scripts/pending.mjs ${entry.name}`)
