@@ -75,10 +75,11 @@ updates:
         update-types: ['version-update:semver-major']
 
       # @types/node is versioned by Node major, so its major has to track
-      # engines.node rather than the newest release. @types/node@26 declares
-      # node:ffi and node:quic, which Node 24 does not have — importing them
-      # would type-check and then throw. Held until the runtime floor moves, and
-      # moved by hand when it does, as it was for Node 24;
+      # engines.node rather than the newest release. While the floor was Node 24,
+      # @types/node@26 declared node:ffi and node:quic, which Node 24 does not
+      # have — importing them would have type-checked and then thrown. Held until
+      # the runtime floor moves, and moved by hand when it does, as it was for
+      # Node 24 and Node 26;
       # tests/unit/node-floor.test.ts fails if the two ever disagree.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']

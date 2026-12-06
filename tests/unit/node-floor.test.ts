@@ -13,7 +13,8 @@ import { describe, expect, it } from 'vitest'
  * failure is quiet in the worst way: the docs keep promising a version that no
  * longer installs, and the person who believes them gets an ERESOLVE wall instead
  * of a sentence telling them to upgrade. The move to Node 24 set it at 24.15, the
- * oldest 24.x that jsdom 30 accepts.
+ * oldest 24.x that jsdom 30 accepts. The move to Node 26 set it at 26.0: every
+ * dependency accepts the whole line.
  *
  * `engines.node` is the source of truth here because it is the copy that has
  * consequences.
@@ -112,8 +113,8 @@ describe('@types/node tracks the runtime, not the newest release', () => {
    * runs is not a harmless upgrade — it is the compiler agreeing to calls that
    * do not exist.
    *
-   * Concretely: `@types/node@26` declares `node:ffi` and `node:quic`, neither of
-   * which Node 24 has. Under those types an import from `node:quic` type-checks
+   * Concretely, from when the floor was Node 24: `@types/node@26` declares
+   * `node:ffi` and `node:quic`, neither of which Node 24 has. Under those types an import from `node:quic` type-checks
    * cleanly and throws `ERR_UNKNOWN_BUILTIN_MODULE` at runtime — the compiler
    * turned from a check into a rubber stamp, silently.
    */

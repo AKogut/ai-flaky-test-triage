@@ -1,4 +1,4 @@
-// GitHub Codespaces, or any editor that reads the Dev Containers spec: Node 24 and
+// GitHub Codespaces, or any editor that reads the Dev Containers spec: Node 26 and
 // the dependencies, and nothing that needs a key. `npm run demo` is the first command.
 //
 // Docker Desktop for Mac mounts the workspace as a file share from the host, and the
