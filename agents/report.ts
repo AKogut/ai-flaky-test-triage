@@ -138,6 +138,9 @@ export interface MeasuredAccuracy {
   promptVersion: string | null
 }
 
+/** The footer's model line when the baseline heuristic classified and no model was called. */
+export const BASELINE_MODEL = 'none — the baseline heuristic, no model call'
+
 export interface ReportInput {
   triaged: readonly TriagedTest[]
   commitSha: string

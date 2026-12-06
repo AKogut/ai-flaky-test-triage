@@ -17,7 +17,7 @@ import { NO_SPEND, spendLine, UsageLedger } from './ledger.js'
 import { TokenBudget } from './model-client.js'
 import { DEFAULT_CONCURRENCY, hasWork, workList } from './orchestrate.js'
 import { runPipeline, type PipelineDeps } from './pipeline.js'
-import { DEGRADATIONS, renderReport } from './report.js'
+import { BASELINE_MODEL, DEGRADATIONS, renderReport } from './report.js'
 import {
   collectorFrom,
   RunSpans,
@@ -317,7 +317,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
           commitSha: analysis.commitSha,
           branch: analysis.branch,
           runId: analysis.runId,
-          model: 'none — the baseline heuristic, no model call',
+          model: BASELINE_MODEL,
           promptVersions: { triage: triagePrompt.version },
           spend: NO_SPEND,
           notices,
