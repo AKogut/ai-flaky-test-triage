@@ -38,7 +38,7 @@ const triaged = (testId: string, unstableSince?: string, classified = true): Tri
           },
         }
       : { unclassified: { reason: 'budget', detail: 'the run reached its token budget' } }),
-  }) as TriagedTest
+  })
 
 describe('flaky debt', () => {
   it('is empty when no test was unstable before this run', () => {
