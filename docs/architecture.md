@@ -100,8 +100,16 @@ type FlakySignal = {
   lastPassedAt: string | null
   statusHistory: string // e.g. "PPPFPFPPF" — most recent last, capped
   isNew: boolean // first run in which this test exists
+  unstableSince?: string // start of the oldest unstable run of the current stretch, before this run
 }
 ```
+
+`unstableSince` is read from the history as it stood before this run. A run is unstable when the
+test failed, timed out or was flaky within it. Walking back from the newest earlier run, skips are
+stepped over and the stretch ends after `halfLife` passes in a row, the number after which the score
+forgets. The key is absent when the stretch holds no unstable run, so a new test or a cache miss
+never carries it. The report lists the tests that carry it as flaky debt; the classifier is never
+shown the field.
 
 #### The score
 

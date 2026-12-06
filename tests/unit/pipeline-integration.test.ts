@@ -152,6 +152,26 @@ describe('a run with one failure', () => {
   })
 })
 
+describe('a run where one failure is older than the run', () => {
+  it('counts it as debt, and lists it apart from the new failure', async () => {
+    const result = await run('long-lived')
+    const [, debt = ''] = (result.report ?? '').split('<summary>Flaky debt')
+
+    expect(result.code).toBe(0)
+    expect(result.calls).toBe(2)
+    expect(result.report).toContain('**1 of 2** failed before this run too')
+    expect(result.report).toContain('<summary>Flaky debt (1)</summary>')
+    expect(debt).toContain('board › case 1 | 2026-06-03 | 40 | PPPFPF |')
+    expect(debt).not.toContain('board › case 2')
+  })
+
+  it('says nothing about debt for a failure with no date', async () => {
+    const report = (await run('one-failure')).report ?? ''
+    expect(report).not.toContain('Flaky debt')
+    expect(report).not.toContain('failed before this run')
+  })
+})
+
 describe('the footer, against the metrics committed on this branch', () => {
   /**
    * Read through the eval gate's own schema, so a snapshot the gate accepts and

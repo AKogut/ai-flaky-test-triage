@@ -1,4 +1,5 @@
 import { quadrantOf } from '@sentra/contracts'
+import { flakyDebt, type FlakyDebt } from './debt.js'
 import { formatSpend, type Spend } from './ledger.js'
 import type { TriagedTest } from './pipeline.js'
 
@@ -213,6 +214,7 @@ function assemble(
 ): { text: string; truncated: boolean } {
   const classified = input.triaged.filter((r) => r.classification !== undefined)
   const gaps = input.triaged.filter((r) => r.unclassified !== undefined)
+  const debt = flakyDebt(input.triaged)
 
   const header = [
     '<!-- sentra:report -->',
@@ -221,6 +223,7 @@ function assemble(
     `${String(input.triaged.length)} failing or newly-unstable tests on \`${input.branch}\` at \`${input.commitSha.slice(0, 7)}\`.`,
     '',
     ...quadrantLines(input.triaged),
+    ...debtLines(debt),
     ...gapLines(gaps),
     ...notices.map((n) => `> ⚠️ ${escapeAgentText(n)}`),
     '',
@@ -243,7 +246,7 @@ function assemble(
     .filter((r) => r.classification?.owner !== 'app_code')
     .map((r) => section(r, false))
 
-  const body = [...header, ...table, ...detailed, ...collapsed].join('\n')
+  const body = [...header, ...table, ...detailed, ...collapsed, ...debtSection(debt)].join('\n')
   const footer = renderFooter(input)
   const text = fit(body, footer, limit)
 
@@ -255,6 +258,42 @@ function quadrantLines(triaged: readonly TriagedTest[]): string[] {
   const present = QUADRANTS.filter((q) => (counts[q] ?? 0) > 0)
   if (present.length === 0) return []
   return [present.map((q) => `**${q}** ${String(counts[q] ?? 0)}`).join(' · '), '']
+}
+
+function debtLines(debt: FlakyDebt): string[] {
+  if (debt.count === 0) return []
+  return [
+    `**${String(debt.count)} of ${String(debt.total)}** failed before this run too, in the history restored for it.`,
+    '',
+  ]
+}
+
+export const DEBT_CAVEAT =
+  'Each of these failed, timed out or was flaky in an earlier run of the history restored for ' +
+  'this run. On a pull request that history comes from the default branch’s cache, and it keeps ' +
+  'at most 50 runs per test by default, so a date is the earliest it holds. Nothing here says a ' +
+  'failure has nothing to do with this change.'
+
+function debtSection(debt: FlakyDebt): string[] {
+  if (debt.count === 0) return []
+  return [
+    [
+      '<details>',
+      `<summary>Flaky debt (${String(debt.count)})</summary>`,
+      '',
+      DEBT_CAVEAT,
+      '',
+      '| Test | Unstable since | Runs on record | Recent history |',
+      '| --- | --- | --- | --- |',
+      ...debt.rows.map(
+        (r) =>
+          `| ${cell(r.testId, ROW_NAME)} | ${cell(r.unstableSince.slice(0, 10), 10)} | ${String(r.totalRuns)} | ${cell(r.statusHistory, 60)} |`,
+      ),
+      '',
+      '</details>',
+      '',
+    ].join('\n'),
+  ]
 }
 
 function gapLines(gaps: readonly TriagedTest[]): string[] {
@@ -435,8 +474,9 @@ function measured(accuracy: MeasuredAccuracy): string {
  *
  * The footer carries the accuracy figure, which is the line that stops a reader
  * treating the rest as ground truth — so it is the one part that must survive
- * truncation. Sections are dropped from the end, where the collapsed
- * non-`app_code` findings are, rather than characters from the middle.
+ * truncation. Sections are dropped from the end, where the flaky debt and then
+ * the collapsed non-`app_code` findings are, rather than characters from the
+ * middle.
  *
  * A collapsed section starts at `<details>`, not at a heading. Cut anywhere
  * inside one and the notice and the footer render inside a `<details>` that

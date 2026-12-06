@@ -397,6 +397,86 @@ describe('analysing a run', () => {
   })
 })
 
+describe('how long a test has been unstable', () => {
+  const signalAfter = (
+    history: History,
+    over: { status?: TestResult['status']; halfLife?: number } = {},
+  ) =>
+    analyse(
+      run({
+        runId: 'run-99',
+        startedAt: day(99),
+        results: [result({ status: over.status ?? 'failed' })],
+      }),
+      history,
+      { analysedAt: ANALYSED_AT, halfLife: over.halfLife ?? DEFAULT_HALF_LIFE },
+    ).tests[0]?.signal
+
+  it('says nothing for a test with no history', () => {
+    expect(signalAfter(emptyHistory())).not.toHaveProperty('unstableSince')
+    expect(signalAfter(historyOf('FFF', 'another test'))).not.toHaveProperty('unstableSince')
+  })
+
+  it('says nothing for a test that only passed before this run', () => {
+    expect(signalAfter(historyOf('PPP'))).not.toHaveProperty('unstableSince')
+  })
+
+  it('names the oldest unstable run of the stretch', () => {
+    expect(signalAfter(historyOf('PFPPF'))?.unstableSince).toBe(day(2))
+    expect(signalAfter(historyOf('PPT'))?.unstableSince).toBe(day(3))
+  })
+
+  it('ends the stretch after ten passes in a row', () => {
+    const nine = `F${'P'.repeat(9)}F`
+    const ten = `F${'P'.repeat(10)}F`
+    expect(signalAfter(historyOf(nine))?.unstableSince).toBe(day(1))
+    expect(signalAfter(historyOf(ten))?.unstableSince).toBe(day(12))
+    expect(signalAfter(historyOf(`F${'P'.repeat(10)}`))).not.toHaveProperty('unstableSince')
+  })
+
+  it('ends the stretch after as many passes as the half-life it was given', () => {
+    expect(signalAfter(historyOf('FPF'), { halfLife: 2 })?.unstableSince).toBe(day(1))
+    expect(signalAfter(historyOf('FPPF'), { halfLife: 2 })?.unstableSince).toBe(day(4))
+  })
+
+  it('steps over skipped runs', () => {
+    const letters = `F${'P'.repeat(5)}S${'P'.repeat(4)}F`
+    expect(signalAfter(historyOf(letters))?.unstableSince).toBe(day(1))
+    expect(signalAfter(historyOf('SS'))).not.toHaveProperty('unstableSince')
+  })
+
+  it('counts a run that was flaky within itself', () => {
+    const history = mergeRun(
+      emptyHistory(),
+      run({ runId: 'run-1', startedAt: day(1), results: [result({ flakyWithinRun: true })] }),
+    )
+    expect(signalAfter(history)?.unstableSince).toBe(day(1))
+  })
+
+  it('ignores an earlier attempt of the run being analysed', () => {
+    const rerun = mergeRun(
+      historyOf('PPP'),
+      run({ runId: 'run-99', startedAt: day(98), results: [result({ status: 'failed' })] }),
+    )
+    expect(signalAfter(rerun)).not.toHaveProperty('unstableSince')
+  })
+
+  it('says the same whatever this run did', () => {
+    expect(signalAfter(historyOf('PF'), { status: 'passed' })?.unstableSince).toBe(day(2))
+    expect(signalAfter(historyOf('PF'), { status: 'failed' })?.unstableSince).toBe(day(2))
+    expect(signalAfter(historyOf('PP'), { status: 'failed' })).not.toHaveProperty('unstableSince')
+  })
+
+  it('still produces a document the contract accepts', () => {
+    const analysis = analyse(
+      run({ runId: 'run-99', startedAt: day(99), results: [result({ status: 'failed' })] }),
+      historyOf('PF'),
+      { analysedAt: ANALYSED_AT },
+    )
+    expect(() => parseAnalysis(analysis, 'analysis.json')).not.toThrow()
+  })
+})
+
 describe('whether the test is new, and whether there was any history', () => {
   /**
    * Read from the history as it stood *before* this run. Deriving it from the

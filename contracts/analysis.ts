@@ -66,6 +66,8 @@ export const FlakySignalSchema = z
      * which situation this is.
      */
     isNew: z.boolean(),
+
+    unstableSince: z.iso.datetime().optional(),
   })
   .strict()
 export type FlakySignal = z.infer<typeof FlakySignalSchema>

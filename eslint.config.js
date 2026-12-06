@@ -198,6 +198,7 @@ export default tseslint.config(
       'agents/root-cause.ts',
       'agents/fix-suggestion.ts',
       'agents/baseline.ts',
+      'agents/debt.ts',
     ],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
