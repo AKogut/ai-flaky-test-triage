@@ -18,6 +18,8 @@ import {
   parseArgs,
   reporterOf,
   summarise,
+  USAGE,
+  UsageError,
 } from '../../scripts/analyze.js'
 
 /**
@@ -119,9 +121,51 @@ describe('the arguments', () => {
     })
   })
 
+  it('reads --flag=value as it reads --flag value, and a half-life that is not whole', () => {
+    expect(parseArgs(['--cap=20', '--half-life', '2.5', '--report=a.json'])).toMatchObject({
+      reports: ['a.json'],
+      cap: 20,
+      halfLife: 2.5,
+    })
+  })
+
   /** `--out --write-history` would otherwise write to a file of that name and skip the update. */
-  it('ignores a flag with nothing after it rather than swallowing the next one', () => {
-    expect(parseArgs(['--out'])).toMatchObject({ out: 'analysis.json', writeHistory: false })
+  it('refuses a flag with nothing after it rather than swallowing the next one', () => {
+    expect(() => parseArgs(['--out'])).toThrow(new UsageError('--out needs a path'))
+    expect(() => parseArgs(['--out', '--write-history'])).toThrow(
+      new UsageError('--out needs a path'),
+    )
+  })
+
+  /**
+   * A cap or a half-life the library refuses used to reach it and come back as
+   * a stack trace, and a flag it did not know was skipped (#304).
+   */
+  it.each([
+    ['--cap 0', '--cap must be a whole number of 1 or more, got "0"'],
+    ['--cap 1.5', '--cap must be a whole number of 1 or more, got "1.5"'],
+    ['--cap abc', '--cap must be a whole number of 1 or more, got "abc"'],
+    ['--cap', '--cap needs a number'],
+    ['--half-life 0', '--half-life must be a number above 0, got "0"'],
+    ['--half-life -1', '--half-life must be a number above 0, got "-1"'],
+    ['--half-life abc', '--half-life must be a number above 0, got "abc"'],
+    ['--half-life=Infinity', '--half-life must be a number above 0, got "Infinity"'],
+    ['--histroy h.json', 'unknown flag "--histroy"'],
+    ['results.json', 'unexpected argument "results.json"'],
+    ['--history=', '--history needs a path'],
+    ['--write-history=yes', '--write-history takes no value'],
+  ])('refuses "%s"', (line, message) => {
+    const refused = () => parseArgs(line.split(' '))
+    expect(refused).toThrow(UsageError)
+    expect(refused).toThrow(message)
+  })
+
+  it('names every flag it accepts in the usage text', () => {
+    for (const flag of ['--report', '--history', '--out', '--cap', '--half-life']) {
+      expect(USAGE).toContain(`${flag} <`)
+      expect(() => parseArgs([flag])).toThrow(`${flag} needs a`)
+    }
+    expect(USAGE).toContain('--write-history ')
   })
 
   it('does not treat --write-history as a flag that takes a value', () => {
@@ -427,6 +471,17 @@ describe('when it cannot do its job', () => {
       spy.mockRestore()
     }
   }
+
+  /** Exit 2, and before any report is read: nothing is analysed and no history is written. */
+  it('stops on a flag it does not understand, before it reads or writes anything', () => {
+    const { value, errors } = quiet(() => run(['--cap', '0', '--write-history']))
+    expect(value.code).toBe(2)
+    expect(value.written).toEqual({})
+    expect(value.histories).toEqual([])
+    expect(value.output).toBe('')
+    expect(errors).toContain('--cap must be a whole number of 1 or more, got "0"')
+    expect(errors).toContain(USAGE)
+  })
 
   /** A default that is absent is a suite that did not run in this job. */
   it('skips a default report that is not there', () => {

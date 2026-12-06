@@ -15,7 +15,7 @@ import { readDiff } from './diff.js'
 import { openRepository, type GitReader } from './git.js'
 import { NO_SPEND, spendLine, UsageLedger } from './ledger.js'
 import { TokenBudget } from './model-client.js'
-import { hasWork, workList } from './orchestrate.js'
+import { DEFAULT_CONCURRENCY, hasWork, workList } from './orchestrate.js'
 import { runPipeline, type PipelineDeps } from './pipeline.js'
 import { DEGRADATIONS, renderReport } from './report.js'
 import {
@@ -40,7 +40,9 @@ import { AnthropicTransport, type Transport } from './transport.js'
  * managed. A run where every model call rate-limited still produced a correct
  * report — one that says every test went unclassified and why — and exiting
  * non-zero there would fail a build over the weather. A non-zero exit here means
- * this program is broken, and nothing else.
+ * this program is broken, and nothing else. The one exception is exit 2, for a
+ * flag it does not understand: that is refused before anything is read, written
+ * or sent.
  *
  * **A run with nothing to triage writes nothing at all.** Not an empty report: a
  * comment saying nothing went wrong, posted on every green pull request, is
@@ -86,24 +88,70 @@ export interface RunOptions {
   concurrency?: number
 }
 
+export class UsageError extends Error {}
+
+/** Printed with every usage error. The defaults are the parser's own, so the two cannot differ. */
+export const USAGE = `
+  npm run agents:analyze -- [options]
+
+    --analysis <path>       the analysis to triage           (default: ${ANALYSIS})
+    --out <path>            where the report is written      (default: ${REPORT})
+    --spans <path>          where the spans are written      (default: ${SPANS_FILE})
+    --budget <tokens>       input tokens the run may spend   (default: ${String(DEFAULT_BUDGET)})
+    --concurrency <calls>   model calls in flight at once    (default: ${String(DEFAULT_CONCURRENCY)})
+
+  Every flag is also accepted as --flag=value.
+`
+
+const PATH_FLAGS = ['analysis', 'out', 'spans']
+const NUMBER_FLAGS = ['budget', 'concurrency']
+
+function wholeNumber(flag: string, value: string): number {
+  if (!/^[0-9]+$/.test(value) || Number(value) < 1) {
+    throw new UsageError(`--${flag} must be a whole number of 1 or more, got "${value}"`)
+  }
+  return Number(value)
+}
+
+/**
+ * Parse `--flag value` and `--flag=value` arguments.
+ *
+ * A flag it does not know and a number it cannot read are errors rather than
+ * being skipped. `--budget 200k` used to give a limit of `NaN`, which no
+ * dispatch ever exceeds, and `--concurrency four` started no worker at all, so
+ * every test came back not dispatched (#304).
+ */
 export function parseArgs(argv: string[]): RunOptions {
   let analysis = ANALYSIS
   let out = REPORT
   let spans = SPANS_FILE
   let budget = DEFAULT_BUDGET
   let concurrency: number | undefined
+  let taken = -1
 
-  for (let i = 0; i < argv.length; i += 1) {
-    const flag = argv[i]
-    const value = argv[i + 1]
-    if (value === undefined) continue
-    if (flag === '--analysis') analysis = value
-    else if (flag === '--out') out = value
-    else if (flag === '--spans') spans = value
-    else if (flag === '--budget') budget = Number(value)
-    else if (flag === '--concurrency') concurrency = Number(value)
-    else continue
-    i += 1
+  for (const [i, arg] of argv.entries()) {
+    if (i === taken) continue
+    if (!arg.startsWith('--')) throw new UsageError(`unexpected argument "${arg}"`)
+    const equals = arg.indexOf('=')
+    const flag = equals === -1 ? arg.slice(2) : arg.slice(2, equals)
+    const inline = equals === -1 ? undefined : arg.slice(equals + 1)
+
+    const numeric = NUMBER_FLAGS.includes(flag)
+    if (!numeric && !PATH_FLAGS.includes(flag)) throw new UsageError(`unknown flag "--${flag}"`)
+
+    // A flag with no value is refused rather than taking the next flag for one.
+    const next = argv[i + 1]
+    const value = inline ?? (next?.startsWith('--') === true ? undefined : next)
+    if (value === undefined || value === '') {
+      throw new UsageError(`--${flag} needs a ${numeric ? 'number' : 'path'}`)
+    }
+    if (inline === undefined) taken = i + 1
+
+    if (flag === 'analysis') analysis = value
+    else if (flag === 'out') out = value
+    else if (flag === 'spans') spans = value
+    else if (flag === 'budget') budget = wholeNumber(flag, value)
+    else concurrency = wholeNumber(flag, value)
   }
 
   return { analysis, out, spans, budget, ...(concurrency === undefined ? {} : { concurrency }) }
@@ -147,7 +195,13 @@ export function credentialState(
 }
 
 export async function main(argv: string[], deps: RunDeps = {}): Promise<number> {
-  const options = parseArgs(argv)
+  let options: RunOptions
+  try {
+    options = parseArgs(argv)
+  } catch (error) {
+    console.error(`\n  ${(error as Error).message}\n${USAGE}`)
+    return 2
+  }
   const env = deps.env ?? process.env
   const read = deps.read ?? ((p: string) => readFileSync(p, 'utf8'))
   const exists = deps.exists ?? ((p: string) => existsSync(p))
