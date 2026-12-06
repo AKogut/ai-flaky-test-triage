@@ -86,8 +86,10 @@ redirects attention with unearned authority. That is why `alternativeHypothesis`
 measured accuracy of whichever classifier produced it, inline.
 
 **Making flakiness comfortable.** A tool that makes flaky tests pleasant to live with can entrench
-them. The intent is for the report to surface long-lived flaky tests as accumulating debt rather
-than as routine noise. That is planned, not built: today the report classifies the failures in
-front of it and says nothing about how long a test has been flaky.
+them. So the report surfaces long-lived flaky tests as accumulating debt rather than as routine
+noise: it counts the failures that were already failing before the run and lists them as flaky
+debt, with the date each became unstable. That date is only as old as the history restored for the
+run, at most 50 runs per test by default, so months of flakiness can read as weeks. Nothing fails a
+build over debt, and the report does not say a failure is unrelated to the change.
 
 The output is advisory. It is a prioritisation aid for a human reviewer, and it is never a verdict.
