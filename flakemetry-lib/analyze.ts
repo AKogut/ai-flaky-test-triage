@@ -185,14 +185,34 @@ function trailingFailures(outcomes: Outcome[]): number {
   return count
 }
 
+export function unstableSince(
+  earlier: readonly HistoryEntry[],
+  halfLife: number = DEFAULT_HALF_LIFE,
+): string | undefined {
+  let since: string | undefined
+  let passes = 0
+  for (const entry of [...earlier].reverse()) {
+    if (passes >= halfLife) break
+    if (entry.status === 'skipped') continue
+    if (isFailure(entry.status) || entry.flakyWithinRun) {
+      since = entry.at
+      passes = 0
+    } else {
+      passes += 1
+    }
+  }
+  return since
+}
+
 function signalFor(
   testId: string,
   record: TestHistory,
-  isNew: boolean,
+  earlier: readonly HistoryEntry[] | undefined,
   halfLife: number,
 ): FlakySignal {
   const outcomes = outcomesFromEntries(record.entries)
   const lastPassed = [...record.entries].reverse().find((entry) => entry.status === 'passed')
+  const since = unstableSince(earlier ?? [], halfLife)
 
   return {
     testId,
@@ -204,7 +224,8 @@ function signalFor(
     firstSeenAt: record.firstSeenAt,
     lastPassedAt: lastPassed?.at ?? null,
     statusHistory: record.entries.map((entry) => STATUS_LETTER[entry.status]).join(''),
-    isNew,
+    isNew: earlier === undefined,
+    ...(since === undefined ? {} : { unstableSince: since }),
   }
 }
 
@@ -236,10 +257,11 @@ export interface AnalyseOptions {
  * an older commit is merged late.
  *
  * The merge happens here too, so the signal describes history *including* this
- * run. The caller writes `mergeRun(history, run)` itself rather than getting it
- * back: one function that scores and one that persists, so a report can be
- * regenerated without touching the file, which is exactly what a pull-request
- * job does.
+ * run. `unstableSince` is the exception: it is read from the earlier runs alone,
+ * so it says the same whatever this run did. The caller writes
+ * `mergeRun(history, run)` itself rather than getting it back: one function that
+ * scores and one that persists, so a report can be regenerated without touching
+ * the file, which is exactly what a pull-request job does.
  */
 export function analyse(run: TestRun, history: History, options: AnalyseOptions): Analysis {
   const halfLife = options.halfLife ?? DEFAULT_HALF_LIFE
@@ -252,7 +274,7 @@ export function analyse(run: TestRun, history: History, options: AnalyseOptions)
       // `mergeRun` has just recorded every result in the run, so the fallback
       // describes a test as this run alone rather than papering over a gap.
       merged.tests[result.testId] ?? { firstSeenAt: run.startedAt, totalRuns: 1, entries: [] },
-      history.tests[result.testId] === undefined,
+      history.tests[result.testId]?.entries.filter((entry) => entry.runId !== run.runId),
       halfLife,
     ),
   }))

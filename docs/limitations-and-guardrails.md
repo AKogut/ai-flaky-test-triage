@@ -131,6 +131,9 @@ into a prompt.
   on a root cause stated below 0.7 confidence and why `risks` is a required field on fix
   suggestions.
 - **It is not a substitute for fixing flaky tests.** A system that makes flakiness comfortable to
-  live with can entrench it. Nothing guards against that yet: the report has no notion of how long
-  a test has been flaky, so months of it read like a fresh flake. Surfacing long-lived flaky tests
-  as accumulating debt rather than routine noise is planned, not built.
+  live with can entrench it. The report counts the failures that were already failing before the
+  run, and lists them as flaky debt with the date each became unstable. That date is only as old as
+  the history restored for the run: on a pull request it is the default branch's cache, at most 50
+  runs per test by default, so months of flakiness can read as weeks. The report states it and
+  stops there. It does not say a failure is unrelated to the change, nothing fails a build over
+  debt, and a test that passed this run is not listed however flaky it was before.

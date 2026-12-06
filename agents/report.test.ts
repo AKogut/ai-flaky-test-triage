@@ -5,6 +5,7 @@ import { NO_SPEND, spendOf, type Dispatch } from './ledger.js'
 import type { TriagedTest } from './pipeline.js'
 import {
   COMMENT_LIMIT,
+  DEBT_CAVEAT,
   DEGRADATIONS,
   TRUNCATION_NOTICE,
   escapeAgentText,
@@ -605,6 +606,111 @@ describe('the notices block', () => {
       expect(escapeAgentText(String(notice))).toBe(notice)
     },
   )
+})
+
+describe('flaky debt', () => {
+  const indebted = (title: string, unstableSince: string, over: RowOverride = {}): TriagedTest => {
+    const base = named(title, over)
+    return { ...base, test: { ...base.test, signal: { ...base.test.signal, unstableSince } } }
+  }
+  const debtOf = (report: string): string => report.split('<summary>Flaky debt')[1] ?? ''
+
+  it('is not mentioned when no test failed before this run', () => {
+    const report = renderReport(input({ triaged: [named('fresh')] }))
+    expect(report).not.toContain('Flaky debt')
+    expect(report).not.toContain('failed before this run')
+  })
+
+  it('says how many of the tests failed before this run, under the counts', () => {
+    const report = renderReport(
+      input({ triaged: [indebted('old', '2026-06-03T10:00:00.000Z'), named('fresh')] }),
+    )
+    const lines = report.split('\n')
+    const counts = lines.findIndex((line) => line.startsWith('**app_code+intermittent** 2'))
+    expect(lines[counts + 2]).toBe(
+      '**1 of 2** failed before this run too, in the history restored for it.',
+    )
+  })
+
+  it('lists only those tests, with the date, the runs on record and the history', () => {
+    const report = renderReport(
+      input({ triaged: [indebted('old', '2026-06-03T10:00:00.000Z'), named('fresh')] }),
+    )
+    expect(report).toContain('<summary>Flaky debt (1)</summary>')
+    expect(debtOf(report)).toContain('| tests/e2e/board.spec.ts›old | 2026-06-03 | 20 | PF |')
+    expect(debtOf(report)).not.toContain('fresh')
+  })
+
+  it('lists the oldest first', () => {
+    const report = renderReport(
+      input({
+        triaged: [
+          indebted('newer', '2026-07-01T00:00:00.000Z'),
+          indebted('older', '2026-06-03T10:00:00.000Z'),
+        ],
+      }),
+    )
+    expect(debtOf(report).indexOf('older')).toBeLessThan(debtOf(report).indexOf('newer'))
+  })
+
+  it('says where the dates come from, and claims nothing about the change', () => {
+    const report = renderReport(input({ triaged: [indebted('old', '2026-06-03T10:00:00.000Z')] }))
+    expect(debtOf(report)).toContain(DEBT_CAVEAT)
+    expect(DEBT_CAVEAT).toContain('default branch’s cache')
+    expect(DEBT_CAVEAT).toContain('at most 50 runs per test')
+  })
+
+  it('is collapsed, and comes after every finding', () => {
+    const report = renderReport(
+      input({ triaged: [indebted('old', '2026-06-03T10:00:00.000Z', { rootCause: cause })] }),
+    )
+    const lines = report.split('\n')
+    const summary = lines.indexOf('<summary>Flaky debt (1)</summary>')
+    expect(lines[summary - 1]).toBe('<details>')
+    expect(summary).toBeGreaterThan(lines.indexOf('### old'))
+    expect(debtOf(report).split('</details>')).toHaveLength(2)
+    expect(debtOf(report).indexOf('</details>')).toBeLessThan(debtOf(report).indexOf('\n---\n'))
+  })
+
+  it('includes a test the classifier never reached', () => {
+    const report = renderReport(
+      input({
+        triaged: [
+          indebted('old', '2026-06-03T10:00:00.000Z', {
+            classification: undefined,
+            unclassified: { reason: 'budget', detail: 'the run reached its token budget' },
+          }),
+        ],
+      }),
+    )
+    expect(report).toContain('**1 of 1** failed before this run too')
+    expect(debtOf(report)).toContain('tests/e2e/board.spec.ts›old')
+  })
+
+  it('escapes a test id that would forge the report’s structure', () => {
+    const report = renderReport(
+      input({ triaged: [indebted('x | y </details> z', '2026-06-03T10:00:00.000Z')] }),
+    )
+    expect(debtOf(report)).toContain('x &#124; y &lt;/details&gt; z')
+    expect(debtOf(report).split('</details>')).toHaveLength(2)
+  })
+
+  it('is the first thing a truncated report loses, before any finding', () => {
+    const many = Array.from({ length: 80 }, (_, i) =>
+      indebted(`case ${String(i)}`, '2026-06-03T10:00:00Z', i === 0 ? { rootCause: cause } : {}),
+    )
+    const whole = renderReport(input({ triaged: many, accuracy: agentAccuracy }))
+    const cut = renderReport(
+      input({ triaged: many, accuracy: agentAccuracy, limit: whole.length - 1 }),
+    )
+
+    expect(whole).toContain('<summary>Flaky debt (80)</summary>')
+    expect(cut).not.toContain('<summary>Flaky debt')
+    expect(cut).toContain(TRUNCATION_NOTICE)
+    expect(cut).toContain('### case 0')
+    expect(cut).toContain('tests/e2e/board.spec.ts›case 79 |')
+    expect(cut).toContain('Measured accuracy of this classifier: 62% joint')
+  })
 })
 
 describe('fitting under GitHub’s comment limit', () => {

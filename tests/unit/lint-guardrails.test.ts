@@ -57,6 +57,7 @@ const PURE_MODULES = [
   'agents/root-cause.ts',
   'agents/fix-suggestion.ts',
   'agents/baseline.ts',
+  'agents/debt.ts',
 ] as const
 
 describe('agents cannot touch the filesystem', () => {

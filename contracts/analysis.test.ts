@@ -57,6 +57,21 @@ describe('FlakySignalSchema', () => {
     expect(FlakySignalSchema.parse(JSON.parse(JSON.stringify(once)))).toEqual(once)
   })
 
+  it('round-trips the date a test became unstable', () => {
+    const since = { ...signal, unstableSince: '2026-07-20T00:00:00.000Z' }
+    const once = FlakySignalSchema.parse(since)
+    expect(once.unstableSince).toBe('2026-07-20T00:00:00.000Z')
+    expect(FlakySignalSchema.parse(JSON.parse(JSON.stringify(once)))).toEqual(once)
+  })
+
+  it('refuses a date that is not a datetime', () => {
+    expect(() => FlakySignalSchema.parse({ ...signal, unstableSince: 'last week' })).toThrow()
+  })
+
+  it('accepts a signal written before the date existed', () => {
+    expect(FlakySignalSchema.parse(signal)).not.toHaveProperty('unstableSince')
+  })
+
   it('keeps the score inside 0..1', () => {
     expect(() => FlakySignalSchema.parse({ ...signal, flakinessScore: 1.2 })).toThrow()
     expect(() => FlakySignalSchema.parse({ ...signal, flakinessScore: -0.1 })).toThrow()
