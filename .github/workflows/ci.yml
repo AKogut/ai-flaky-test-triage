@@ -22,8 +22,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The newest 26.x, the line `.nvmrc` names. The floor is `engines.node`: 24.15,
-  # the oldest 24.x that jsdom 30 accepts (`^22.22.2 || ^24.15.0 || >=26.0.0`).
+  # The newest 26.x, the line `.nvmrc` names. The floor is `engines.node`: 26.0,
+  # which every dependency accepts (jsdom takes `^22.22.2 || ^24.15.0 || >=26.0.0`).
   NODE_VERSION: '26'
 
 jobs:

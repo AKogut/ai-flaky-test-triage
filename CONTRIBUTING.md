@@ -22,7 +22,7 @@ npm install
 npm run help            # every command, what it does, and whether it exists yet
 ```
 
-Or open a [Codespace](https://codespaces.new/AKogut/ai-flaky-test-triage): `.devcontainer/` gives it Node 24 and runs `npm ci` before the first terminal opens, and the e2e suite there needs `npx playwright install --with-deps chromium`: without `--with-deps`, Chromium stops at a missing `libnspr4.so`.
+Or open a [Codespace](https://codespaces.new/AKogut/ai-flaky-test-triage): `.devcontainer/` gives it Node 26 and runs `npm ci` before the first terminal opens, and the e2e suite there needs `npx playwright install --with-deps chromium`: without `--with-deps`, Chromium stops at a missing `libnspr4.so`.
 
 What runs today:
 
@@ -42,7 +42,7 @@ npm run test:e2e        # Playwright, one TaskFlow per worker — needs `npx pla
 npm test                # unit and e2e together
 ```
 
-Requires Node ≥ 24.15 — the oldest 24.x that jsdom 31 accepts, not an arbitrary one. An
+Requires Node ≥ 26.0 — the Active LTS line, all of which every dependency accepts. An
 `ANTHROPIC_API_KEY` is only needed for live model calls; nothing that works today needs one.
 
 ```bash

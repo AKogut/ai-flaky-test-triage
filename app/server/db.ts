@@ -15,7 +15,7 @@ import Database from 'better-sqlite3'
  * dependency. Node 22, the floor when this was written, prints an
  * ExperimentalWarning for the built-in on every process start. A warning on every
  * test run is noise, and noise on stderr is how people learn to stop reading
- * stderr. Node 24.15, the floor now, no longer prints it, so that reason is gone;
+ * stderr. Node 24.15, a later floor, no longer printed it, so that reason is gone;
  * moving to the built-in is a change of its own, not part of a runtime bump.
  */
 

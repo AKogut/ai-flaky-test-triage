@@ -18,7 +18,7 @@
 
 ## Requirements
 
-Node ≥ 24.15, and for the e2e half of `npm test`, Playwright's Chromium — one command, below.
+Node ≥ 26.0, and for the e2e half of `npm test`, Playwright's Chromium — one command, below.
 Nothing else. No Docker, no database, and no API key for anything that works today. A
 [Codespace](https://codespaces.new/AKogut/ai-flaky-test-triage) arrives with Node and the
 dependencies already in place.
