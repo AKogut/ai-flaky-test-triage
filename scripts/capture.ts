@@ -61,7 +61,15 @@ import { scoreStatusHistory } from '@sentra/flakemetry'
  *
  * # Everything that failed in a report, one payload each.
  * npm run capture -- --report results.json --all
+ *
+ * # Into a scratch directory, with the test sources read from another checkout.
+ * npm run capture -- --report results.json --all --dir scratch --repository-root ../suite
  * ```
+ *
+ * `--dir <path>` is where payloads are written (default `eval/golden-dataset`)
+ * and `--repository-root <path>` is where test sources are read from (default
+ * the working directory). Every flag that takes a value also takes
+ * `--flag=value`.
  */
 
 const DATASET_DIR = 'eval/golden-dataset'
@@ -87,22 +95,42 @@ const FLAGS = {
   '--dir': 'dir',
 } as const
 
+const isValueFlag = (name: string): name is keyof typeof FLAGS => Object.hasOwn(FLAGS, name)
+
+export class UsageError extends Error {}
+
+/**
+ * Parse `--flag value` and `--flag=value` arguments.
+ *
+ * A flag it does not know and a flag with no value are errors rather than being
+ * skipped: a mistyped `--dir` used to write into the real dataset and say
+ * nothing, and `--report --all` read a report called `--all` (#316).
+ */
 export function parseArgs(argv: string[]): CaptureOptions {
   const options: CaptureOptions = {}
+  let taken = -1
 
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i] ?? ''
-    if (arg === '--all') {
+  for (const [i, arg] of argv.entries()) {
+    if (i === taken) continue
+    if (!arg.startsWith('--')) throw new UsageError(`unexpected argument "${arg}"`)
+    const equals = arg.indexOf('=')
+    const name = equals === -1 ? arg : arg.slice(0, equals)
+    const inline = equals === -1 ? undefined : arg.slice(equals + 1)
+
+    if (name === '--all') {
+      if (inline !== undefined) throw new UsageError('--all takes no value')
       options.all = true
       continue
     }
+    if (!isValueFlag(name)) throw new UsageError(`unknown flag "${name}"`)
 
-    const key = FLAGS[arg as keyof typeof FLAGS]
-    const value = argv[i + 1]
-    if (key !== undefined && value !== undefined) {
-      options[key] = value
-      i++
+    const next = argv[i + 1]
+    const value = inline ?? (next?.startsWith('--') === true ? undefined : next)
+    if (value === undefined || value === '') {
+      throw new UsageError(`${name} needs a ${name === '--test' ? 'title' : 'path'}`)
     }
+    if (inline === undefined) taken = i + 1
+    options[FLAGS[name]] = value
   }
   return options
 }
@@ -266,7 +294,13 @@ export function main(argv: string[], deps: CaptureDeps = {}): number {
   const log = deps.log ?? console.log
   const now = deps.now ?? (() => new Date().toISOString())
 
-  const options = parseArgs(argv)
+  let options: CaptureOptions
+  try {
+    options = parseArgs(argv)
+  } catch (error) {
+    console.error(`\n  ${(error as Error).message}\n${usage()}`)
+    return 2
+  }
   const dir = options.dir ?? DATASET_DIR
   // Where test sources are read from — this checkout, not the one that ran the
   // suite. The path to strip out of the error text comes from the report.
@@ -363,12 +397,18 @@ const nextSteps = (count: number): string =>
     '',
   ].join('\n')
 
-const usage = (): string =>
+export const usage = (): string =>
   [
     '',
     '  npm run capture -- --report results.json --test "part of the title"',
     '  npm run capture -- --history <dir of reports> --test "part of the title"',
     '  npm run capture -- --report results.json --all',
+    '',
+    `    --dir <path>               where payloads are written (default: ${DATASET_DIR})`,
+    '    --repository-root <path>   where test sources are read from (default: the working',
+    '                               directory)',
+    '',
+    '  Every flag but --all is also accepted as --flag=value.',
     '',
     '  Writes golden-dataset payloads from real Playwright reports. Labels stay',
     '  a hand exercise — see eval/golden-dataset/README.md.',

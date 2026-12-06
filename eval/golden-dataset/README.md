@@ -37,7 +37,13 @@ npm run capture -- --history <dir> --all
 
 # One test, from a single report.
 npm run capture -- --report results.json --test "part of the title"
+
+# Into a scratch directory instead of this one, to look before anything joins the dataset.
+npm run capture -- --report results.json --all --dir scratch
 ```
+
+A flag the command does not know, or one with no value after it, stops it before it reads or writes
+anything.
 
 It writes **payloads only**, and the four steps it prints afterwards are the work: replace the
 scenario, trim the source, apply the ordered rules by hand, and regenerate. A tool that guessed a

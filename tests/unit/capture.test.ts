@@ -8,6 +8,8 @@ import {
   suggestName,
   withoutComments,
   main,
+  usage,
+  UsageError,
 } from '../../scripts/capture.js'
 import type { TestResult, TestRun } from '@sentra/contracts'
 
@@ -50,8 +52,47 @@ describe('the arguments', () => {
     )
   })
 
-  it('ignores a flag with nothing after it rather than swallowing the next one', () => {
-    expect(parseArgs(['--report'])).toEqual({})
+  it('refuses a flag with nothing after it rather than swallowing the next one', () => {
+    expect(() => parseArgs(['--report'])).toThrow(new UsageError('--report needs a path'))
+  })
+
+  /** A mistyped `--dir` used to write into the real dataset and say nothing (#316). */
+  it.each([
+    ['--dri out', 'unknown flag "--dri"'],
+    ['results.json', 'unexpected argument "results.json"'],
+    ['--report --all', '--report needs a path'],
+    ['--all=yes', '--all takes no value'],
+    ['--dir=', '--dir needs a path'],
+    ['--report r.json --test', '--test needs a title'],
+  ])('refuses "%s"', (line, message) => {
+    const refused = () => parseArgs(line.split(' '))
+    expect(refused).toThrow(UsageError)
+    expect(refused).toThrow(message)
+  })
+
+  it('reads --flag=value as it reads --flag value', () => {
+    const inline = parseArgs(['--report=r.json', '--dir=out', '--test=a title', '--all'])
+    const spaced = parseArgs(['--report', 'r.json', '--dir', 'out', '--test', 'a title', '--all'])
+    expect(inline).toEqual(spaced)
+    expect(inline).toEqual({ report: 'r.json', dir: 'out', test: 'a title', all: true })
+  })
+
+  it('reads where the test sources are, in both forms', () => {
+    expect(parseArgs(['--repository-root', '../suite'])).toEqual({ repositoryRoot: '../suite' })
+    expect(parseArgs(['--repository-root=../suite'])).toEqual({ repositoryRoot: '../suite' })
+  })
+
+  it('takes a title that starts with two dashes inline, and the last value of a flag', () => {
+    expect(parseArgs(['--test=--all'])).toEqual({ test: '--all' })
+    expect(parseArgs(['--dir', 'one', '--dir=two'])).toEqual({ dir: 'two' })
+  })
+
+  it('names every flag it accepts in the usage text', () => {
+    for (const flag of ['--report', '--history', '--test', '--dir', '--repository-root']) {
+      expect(usage()).toContain(`${flag} `)
+      expect(() => parseArgs([flag])).toThrow(`${flag} needs a`)
+    }
+    expect(usage()).toContain('--all')
   })
 })
 
@@ -220,6 +261,34 @@ describe('the command', () => {
     return { code, written, output: lines.join('\n') }
   }
 
+  const refused = (argv: string[]): { code: number; calls: string[]; errors: string } => {
+    const calls: string[] = []
+    const errors: string[] = []
+    const spy = vi.spyOn(console, 'error').mockImplementation((m: unknown) => {
+      errors.push(String(m))
+    })
+    try {
+      const code = main(argv, {
+        read: () => {
+          calls.push('read')
+          return JSON.stringify(report)
+        },
+        list: () => {
+          calls.push('list')
+          return ['run-1.json']
+        },
+        write: () => {
+          calls.push('write')
+        },
+        exists: () => false,
+        log: () => undefined,
+      })
+      return { code, calls, errors: errors.join('\n') }
+    } finally {
+      spy.mockRestore()
+    }
+  }
+
   it('writes one payload per failure', () => {
     const { code, written } = capture(['--report', 'r.json', '--all', '--dir', 'out'])
     expect(code).toBe(0)
@@ -337,6 +406,22 @@ describe('the command', () => {
     }
     expect(errors.join('')).toContain('failed and matched')
     expect(errors.join('')).toContain('1 report(s)')
+  })
+
+  /** Exit 2, and before a report is read, a directory listed or a file written. */
+  it('stops on a flag it does not understand, before it reads or writes anything', () => {
+    const { code, calls, errors } = refused(['--report', 'r.json', '--all', '--dri', 'out'])
+    expect(code).toBe(2)
+    expect(calls).toEqual([])
+    expect(errors).toContain('unknown flag "--dri"')
+    expect(errors).toContain(usage())
+  })
+
+  /** A mistyped `--test` beside `--all` used to capture every failure. */
+  it('stops on a mistyped --test instead of capturing every failure', () => {
+    const { code, calls } = refused(['--report', 'r.json', '--tset', 'x', '--all'])
+    expect(code).toBe(2)
+    expect(calls).toEqual([])
   })
 
   it('refuses to run without being told what to read', () => {
