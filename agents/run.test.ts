@@ -2,7 +2,7 @@ import { CURRENT_PROMPT } from '@sentra/prompts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShallowCheckoutError, type GitReader } from './git.js'
 import { DEGRADATIONS } from './report.js'
-import { credentialState, main, parseArgs, type RunDeps } from './run.js'
+import { credentialState, main, parseArgs, USAGE, UsageError, type RunDeps } from './run.js'
 import type { IdGenerator } from './spans.js'
 import {
   TransportError,
@@ -176,6 +176,46 @@ describe('the arguments', () => {
       budget: 500,
       concurrency: 2,
     })
+  })
+
+  it('reads --flag=value as it reads --flag value', () => {
+    expect(parseArgs(['--budget=500', '--out=r.md'])).toMatchObject({ budget: 500, out: 'r.md' })
+  })
+
+  it('keeps the last value of a flag given twice', () => {
+    expect(parseArgs(['--out', 'a.md', '--out=b.md'])).toMatchObject({ out: 'b.md' })
+  })
+
+  /**
+   * Each of these used to be skipped or read as `NaN`: a budget nothing
+   * exceeds, or a pool with no worker in it (#304).
+   */
+  it.each([
+    ['--budget abc', '--budget must be a whole number of 1 or more, got "abc"'],
+    ['--budget 0', '--budget must be a whole number of 1 or more, got "0"'],
+    ['--budget -5', '--budget must be a whole number of 1 or more, got "-5"'],
+    ['--budget 200k', '--budget must be a whole number of 1 or more, got "200k"'],
+    ['--budget=1e3', '--budget must be a whole number of 1 or more, got "1e3"'],
+    ['--concurrency 0', '--concurrency must be a whole number of 1 or more, got "0"'],
+    ['--concurrency 1.5', '--concurrency must be a whole number of 1 or more, got "1.5"'],
+    ['--concurrency four', '--concurrency must be a whole number of 1 or more, got "four"'],
+    ['--bugdet 500', 'unknown flag "--bugdet"'],
+    ['report.md', 'unexpected argument "report.md"'],
+    ['--out', '--out needs a path'],
+    ['--out=', '--out needs a path'],
+    ['--out --spans s.json', '--out needs a path'],
+    ['--budget', '--budget needs a number'],
+  ])('refuses "%s"', (line, message) => {
+    const refused = () => parseArgs(line.split(' '))
+    expect(refused).toThrow(UsageError)
+    expect(refused).toThrow(message)
+  })
+
+  it('names every flag it accepts in the usage text', () => {
+    for (const flag of ['--analysis', '--out', '--spans', '--budget', '--concurrency']) {
+      expect(USAGE).toContain(`${flag} <`)
+      expect(() => parseArgs([flag])).toThrow(`${flag} needs a`)
+    }
   })
 })
 
@@ -424,6 +464,15 @@ describe('when it cannot do its job', () => {
     )
     expect(value.code).toBe(1)
     expect(errors).toContain('not a valid analysis')
+  })
+
+  /** Exit 2, and before the analysis is looked for: there is none here to find. */
+  it('stops on a flag it does not understand, before it reads or writes anything', async () => {
+    const { value, errors } = await quiet(() => run(['--budget', 'abc'], { files: {} }))
+    expect(value.code).toBe(2)
+    expect(value.written).toEqual({})
+    expect(errors).toContain('--budget must be a whole number of 1 or more, got "abc"')
+    expect(errors).toContain(USAGE)
   })
 })
 

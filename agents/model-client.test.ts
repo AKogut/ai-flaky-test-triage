@@ -247,6 +247,15 @@ describe('the token budget', () => {
     expect(transport.sent).toHaveLength(0)
   })
 
+  /** A limit of `NaN` is one no dispatch ever exceeds, so it is refused where it is set. */
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, 0, -1])('refuses a limit of %s', (limit) => {
+    expect(() => new TokenBudget(limit)).toThrow(RangeError)
+  })
+
+  it('accepts the smallest limit that admits anything', () => {
+    expect(new TokenBudget(1).remaining).toBe(1)
+  })
+
   it('counts against the model rather than estimating from characters', async () => {
     const transport = scripted([ok()])
     await call({ transport, budget: new TokenBudget(1000) })

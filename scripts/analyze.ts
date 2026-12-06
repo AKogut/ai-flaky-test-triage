@@ -16,6 +16,8 @@ import {
   type TestRun,
 } from '@sentra/contracts'
 import {
+  DEFAULT_HALF_LIFE,
+  DEFAULT_RUN_CAP,
   HISTORY_FILE,
   analyse,
   historyDepth,
@@ -77,6 +79,49 @@ export interface AnalyzeDeps {
   log?: (message: string) => void
 }
 
+export class UsageError extends Error {}
+
+/** Printed with every usage error. The defaults are the parser's own, so the two cannot differ. */
+export const USAGE = `
+  npm run flakemetry:analyze -- [options]
+
+    --report <path>      a report to analyse, repeatable   (default: ${PLAYWRIGHT_REPORT}, ${VITEST_REPORT})
+    --history <path>     the history to score against      (default: ${HISTORY_FILE})
+    --out <path>         where the analysis is written     (default: ${ANALYSIS})
+    --cap <runs>         runs of history kept per test     (default: ${String(DEFAULT_RUN_CAP)})
+    --half-life <runs>   runs for an old result to count half as much (default: ${String(DEFAULT_HALF_LIFE)})
+    --write-history      also write this run into the history
+
+  Every flag but --write-history is also accepted as --flag=value.
+`
+
+const PATH_FLAGS = ['report', 'history', 'out']
+const NUMBER_FLAGS = ['cap', 'half-life']
+
+/** What `mergeRun` accepts as a cap, checked here so the refusal is a message and not a stack. */
+function wholeNumber(flag: string, value: string): number {
+  if (!/^[0-9]+$/.test(value) || Number(value) < 1) {
+    throw new UsageError(`--${flag} must be a whole number of 1 or more, got "${value}"`)
+  }
+  return Number(value)
+}
+
+/** What `alternationScore` accepts as a half-life. */
+function positiveNumber(flag: string, value: string): number {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new UsageError(`--${flag} must be a number above 0, got "${value}"`)
+  }
+  return parsed
+}
+
+/**
+ * Parse `--flag value` and `--flag=value` arguments.
+ *
+ * A flag it does not know and a number it cannot read are errors rather than
+ * being skipped: a mistyped `--histroy` used to score against the default
+ * history and say nothing (#304).
+ */
 export function parseArgs(argv: string[]): AnalyzeOptions {
   const reports: string[] = []
   let history = HISTORY_FILE
@@ -84,27 +129,39 @@ export function parseArgs(argv: string[]): AnalyzeOptions {
   let writeHistory = false
   let cap: number | undefined
   let halfLife: number | undefined
+  let taken = -1
 
-  for (let i = 0; i < argv.length; i += 1) {
-    const flag = argv[i]
-    const value = argv[i + 1]
+  for (const [i, arg] of argv.entries()) {
+    if (i === taken) continue
+    if (!arg.startsWith('--')) throw new UsageError(`unexpected argument "${arg}"`)
+    const equals = arg.indexOf('=')
+    const flag = equals === -1 ? arg.slice(2) : arg.slice(2, equals)
+    const inline = equals === -1 ? undefined : arg.slice(equals + 1)
 
-    if (flag === '--write-history') {
+    if (flag === 'write-history') {
+      if (inline !== undefined) throw new UsageError('--write-history takes no value')
       writeHistory = true
       continue
     }
-    // A flag with nothing after it is ignored rather than swallowing the next
-    // one, which is how `--out --write-history` silently writes to a file called
-    // `--write-history` and skips the history update nobody notices missing.
-    if (value === undefined) continue
 
-    if (flag === '--report') reports.push(value)
-    else if (flag === '--history') history = value
-    else if (flag === '--out') out = value
-    else if (flag === '--cap') cap = Number(value)
-    else if (flag === '--half-life') halfLife = Number(value)
-    else continue
-    i += 1
+    const numeric = NUMBER_FLAGS.includes(flag)
+    if (!numeric && !PATH_FLAGS.includes(flag)) throw new UsageError(`unknown flag "--${flag}"`)
+
+    // A flag with nothing after it is refused rather than swallowing the next
+    // one, which is how `--out --write-history` would write to a file called
+    // `--write-history` and skip the history update nobody notices missing.
+    const next = argv[i + 1]
+    const value = inline ?? (next?.startsWith('--') === true ? undefined : next)
+    if (value === undefined || value === '') {
+      throw new UsageError(`--${flag} needs a ${numeric ? 'number' : 'path'}`)
+    }
+    if (inline === undefined) taken = i + 1
+
+    if (flag === 'report') reports.push(value)
+    else if (flag === 'history') history = value
+    else if (flag === 'out') out = value
+    else if (flag === 'cap') cap = wholeNumber(flag, value)
+    else halfLife = positiveNumber(flag, value)
   }
 
   return {
@@ -226,7 +283,13 @@ export function summarise(analysis: Analysis): string {
 }
 
 export function main(argv: string[], deps: AnalyzeDeps = {}): number {
-  const options = parseArgs(argv)
+  let options: AnalyzeOptions
+  try {
+    options = parseArgs(argv)
+  } catch (error) {
+    console.error(`\n  ${(error as Error).message}\n${USAGE}`)
+    return 2
+  }
   const env = deps.env ?? process.env
   const root = deps.root ?? process.cwd()
   const read = deps.read ?? ((path: string) => readFileSync(path, 'utf8'))

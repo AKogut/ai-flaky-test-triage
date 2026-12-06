@@ -141,7 +141,14 @@ export class TokenBudget {
     readonly limit: number,
     /** The run's ledger. Every call that draws on this budget records its dispatches here. */
     readonly ledger: UsageLedger = new UsageLedger(),
-  ) {}
+  ) {
+    if (!Number.isFinite(limit) || limit <= 0) {
+      throw new RangeError(
+        `token budget must be a finite number above 0, received ${String(limit)}. A limit of ` +
+          'NaN is one no dispatch ever exceeds, which is no budget at all.',
+      )
+    }
+  }
 
   /** Input tokens billed, plus what dispatches still in flight were admitted for. */
   get spent(): number {

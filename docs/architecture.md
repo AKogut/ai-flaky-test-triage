@@ -213,7 +213,7 @@ the file wrongly.
 #### The command
 
 ```
-npm run flakemetry:analyze [-- --report <path>… --history <path> --out <path> --write-history]
+npm run flakemetry:analyze [-- --report <path>… --history <path> --out <path> --cap <runs> --half-life <runs> --write-history]
 ```
 
 Defaults to reading both `results.json` and `results-unit.json` when they exist — a default that is
@@ -221,6 +221,11 @@ absent is a suite that did not run in this job, while a path somebody typed and 
 mistake worth stopping for. The two are analysed separately against the same history and their
 results concatenated rather than merged into a single `TestRun` first, because a merged run would
 need one value for `source` and there is no honest one.
+
+`--cap` is how many runs of history are kept for each test, and `--half-life` is how many runs it
+takes an old result to count half as much. This command and `agents:analyze` accept `--flag value`
+and `--flag=value`, and an unknown or malformed flag stops the command with exit 2 before it reads
+anything.
 
 **History is written only with `--write-history`.** ADR-0004 confines writes to `main`, and
 read-only is the direction for a flag to be forgotten in: a default that persisted would have every
@@ -305,6 +310,13 @@ model call, described in [agent-design.md](agent-design.md#spans). `--spans <pat
 `analysis.json`. A run with nothing to triage writes neither file. Sending the same spans to a local
 Jaeger as well is optional and off by default; see
 [Optional: view spans in Jaeger](agent-design.md#optional-view-spans-in-jaeger).
+
+```
+npm run agents:analyze [-- --analysis <path> --out <path> --spans <path> --budget <tokens> --concurrency <calls>]
+```
+
+`--budget` is the input tokens the run may spend, and `--concurrency` is how many model calls are in
+flight at once. Both are whole numbers of 1 or more.
 
 ### 5. `report.md` → PR comment
 
