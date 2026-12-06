@@ -21,6 +21,11 @@ on:
       - eval/ablation.md
       - 'demo/**'
       - scripts/demo.ts
+      # The example page is the pipeline's own report since #317: the writer,
+      # and the measured accuracy its footer quotes.
+      - agents/report.ts
+      - agents/accuracy.ts
+      - eval/metrics.json
       - scripts/site.ts
       - scripts/site.css
       - docs/assets/demo.gif
