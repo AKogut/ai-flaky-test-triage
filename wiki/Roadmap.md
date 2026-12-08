@@ -54,7 +54,7 @@ considerably rarer than a working classifier.
 - Multi-repository support or any hosted service — [ADR-0001](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0001-single-repo-no-persistent-services.md)
 - Auto-fix, auto-merge, or any agent write access — [Limitations and Guardrails](Limitations-and-Guardrails)
 - Fine-tuning — the eval harness exists partly to establish whether prompting suffices
-- A live dashboard; a static published eval report is a post-1.0 candidate
+- A live dashboard; a static eval report is already published on the [project site](https://akogut.github.io/ai-flaky-test-triage/)
 - Test frameworks beyond Vitest and Playwright
 
 ## Open experiments

@@ -28,7 +28,8 @@
 - **What it does.** One step at the end of a CI run. It reads what the run already produced — the
   test report, the run history, the pull request's diff — and posts **one PR comment** that
   classifies every failure on two axes: who owns the fix (`app_code` / `test_code` /
-  `environment`) and how it behaves on rerun (`deterministic` / `intermittent`).
+  `environment`) and how it behaves on rerun (`deterministic` / `intermittent`). A failure that
+  was already failing before the run is also listed as flaky debt, with the date it became unstable.
 - **Why it is hard.** The dangerous failures look like flakes. A race in the product and a race in
   the test fail the same way and need opposite responses. This repository ships both on purpose,
   and the classifier has to tell them apart from a trace.
@@ -284,7 +285,7 @@ Nothing needs it, and CI never starts it.
 .
 ├── .github/
 │   ├── workflows/ci.yml         # the entire pipeline, one workflow
-│   ├── workflows/*.yml          # beside it: clean clone, wiki publish, CodeQL, Scorecard
+│   ├── workflows/*.yml          # beside it: clean clone, wiki publish, Pages, CodeQL, Scorecard
 │   ├── ISSUE_TEMPLATE/          # task / bug / experiment / dataset fixture / ADR forms
 │   └── CODEOWNERS
 ├── .devcontainer/               # the Codespace: Node 26, npm ci before the first terminal

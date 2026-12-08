@@ -154,8 +154,8 @@ whose structure is asserted by an integration test running fully in replay mode.
 **All nine issues are closed and the criterion is not met, so the milestone is not done.** The
 command exists and does its job: on this repository's own CI it reads `analysis.json`, writes
 `report.md`, and posts it as a pull-request comment — the first one the pipeline has ever produced.
-An integration test drives it end to end over five scenarios in 216 ms with no network, no key and
-no cost.
+An integration test drives it end to end over six scenarios with no network, no key and no cost;
+the first five ran in 216 ms.
 
 What is missing is the two words "replay mode". Replay serves recorded cassettes; recording them
 needs live model calls; and nothing here has an `ANTHROPIC_API_KEY`. The integration test uses a
@@ -243,5 +243,6 @@ comment with a model's classification, which needs #38. The optional local Jaege
 - Multi-repository support, or any form of hosted service ([ADR-0001](docs/adr/0001-single-repo-no-persistent-services.md))
 - Auto-fix, auto-merge, or any agent write access ([guardrails](docs/limitations-and-guardrails.md))
 - Fine-tuning
-- A live dashboard (a static `gh-pages` eval report is a post-1.0 candidate)
+- A live dashboard (a static eval report is already published on the
+  [project site](https://akogut.github.io/ai-flaky-test-triage/), #297)
 - Support for test frameworks beyond Vitest and Playwright

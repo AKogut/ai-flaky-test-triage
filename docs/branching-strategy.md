@@ -56,7 +56,7 @@ branches traceable to closed work.
 | Branch     | Rule                                                                             |
 | ---------- | -------------------------------------------------------------------------------- |
 | `main`     | Protected. No direct pushes, no force-push, no deletion. PR + green CI required. |
-| `gh-pages` | Reserved for a future published eval dashboard.                                  |
+| `gh-pages` | Not used. `pages.yml` deploys the project site from a build artifact.            |
 
 There is no machine-written branch. Run history lives in the Actions cache, and ADR-0004 rejected
 an orphan history branch because it would need a write-scoped token in CI.
