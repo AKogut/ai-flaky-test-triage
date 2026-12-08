@@ -404,13 +404,15 @@ Failures of individual agent calls are isolated: one test's API error produces a
 
 **Report structure** (`report.md`):
 
-1. Header: run summary, counts per quadrant, whether the run was degraded (no API key, budget
-   hit, missing history).
+1. Header: run summary, counts per quadrant, how many failures were already failing before the
+   run, whether the run was degraded (no API key, budget hit, missing history).
 2. A table of every failure, one row each: test, quadrant, confidence, one-line reason.
 3. Expanded sections for `app_code` findings — the reasoning, and the hypothesis, alternative,
    fix suggestion and risks once root cause is switched on.
 4. Collapsed `<details>` sections for the rest.
-5. Footer: model, prompt version, token count, cost, the measured accuracy of whichever
+5. A collapsed flaky-debt section, when there is any: each failure that predates the run, with the
+   date it became unstable. Truncation drops it before any finding.
+6. Footer: model, prompt version, token count, cost, the measured accuracy of whichever
    classifier produced the report — the baseline's, today — and a link to the methodology. **The
    report states the classifier's own measured accuracy inline**, so nobody reads it as ground
    truth.
