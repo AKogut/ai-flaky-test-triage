@@ -16,7 +16,31 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v0.4.0._
+_No user-facing changes since v0.5.0._
+
+## v0.5.0 — 2026-12-06
+
+### Features
+
+- list flakemetry:analyze and agents:analyze as available in help ([#312](https://github.com/AKogut/ai-flaky-test-triage/pull/312))
+- make capture refuse flags it does not understand ([#318](https://github.com/AKogut/ai-flaky-test-triage/pull/318))
+- refuse unknown and malformed flags in the two analyze commands ([#313](https://github.com/AKogut/ai-flaky-test-triage/pull/313))
+- show the failures that are older than the run as flaky debt ([#309](https://github.com/AKogut/ai-flaky-test-triage/pull/309))
+- write the demo's report with the pipeline's report writer ([#319](https://github.com/AKogut/ai-flaky-test-triage/pull/319))
+- **eval:** batch, estimate and a spending cap for the agent run ([#298](https://github.com/AKogut/ai-flaky-test-triage/pull/298))
+
+### Fixes
+
+- **eval:** the help states the defaults the parser applies ([#295](https://github.com/AKogut/ai-flaky-test-triage/pull/295))
+
+### Documentation
+
+- say in the wiki that the report lists flaky debt ([#315](https://github.com/AKogut/ai-flaky-test-triage/pull/315))
+- **docs:** bring the docs and wiki back in line with the code ([#296](https://github.com/AKogut/ai-flaky-test-triage/pull/296))
+
+### Tests
+
+- wait for the stored task before reading the database ([#311](https://github.com/AKogut/ai-flaky-test-triage/pull/311))
 
 ## v0.4.0 — 2026-11-27
 
