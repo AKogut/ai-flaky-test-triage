@@ -62,8 +62,9 @@ than either axis alone.
 ## Why do the tests deliberately fail sometimes?
 
 The flaky specs are input, not oversight. They exist so the pipeline has realistic failures to
-classify, and each one's header comment explains the mechanism and why the label is what it is —
-a reader can check the ground truth rather than take it on trust.
+classify, and `tests/e2e/README.md` explains each one's mechanism and why the label is what it is —
+a reader can check the ground truth rather than take it on trust. The specs themselves do not say,
+because a failing test's source is part of what the agent is given.
 
 There are nine, and one more that failed by accident and has been fixed. Of the ten below, three
 are the application's fault, two are the runner's, and three fail on every run rather than some of

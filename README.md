@@ -114,7 +114,8 @@ model, had the same evidence:
 **How it was made.** CI did not post this one. The repository has no API key, so its CI triages with
 the baseline. This is `agents:analyze` run by hand on the same CI run's analysis and diff, and the
 picture is its `report.md` as written ([text](docs/assets/agent-report.md)). One input was changed: the
-comments were removed from the three specs, because each one opens by naming its own quadrant
+comments were removed from the three specs, because at the time each one opened by naming its own
+quadrant. Those explanations have since moved to [a page of their own](tests/e2e/README.md)
 ([#340](https://github.com/AKogut/ai-flaky-test-triage/issues/340)).
 
 **What it does not show.** Three failures are an example, not a measurement, and all three defects are

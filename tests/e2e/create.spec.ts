@@ -8,13 +8,11 @@ import { expect, stored, test } from './fixtures.js'
  * ## What "control group" means here, and why it is worth the care
  *
  * The classifier this repository evaluates is measured against a dataset built
- * from these runs. If the ordinary specs are a bit flaky, the dataset says
- * everything is a bit flaky, every number in `eval/report.md` gets harder to
- * read, and the one deliberately flaky spec stops being distinguishable from the
- * noise around it. So the standard here is not "passes on my machine" — it is
- * that a reader comparing this file with the deliberately flaky reorder spec
- * (#52, not yet written) should be able to say *why* one of them is at fault and
- * the other is not.
+ * from these runs. If the ordinary specs fail now and then, the dataset says
+ * everything fails now and then, every number in `eval/report.md` gets harder to
+ * read, and the failures the pipeline is meant to learn from are lost in the
+ * noise. So the standard here is not "passes on my machine". It is that these
+ * specs pass on every run, on every machine.
  *
  * Concretely, in this file and its four siblings:
  *
@@ -122,9 +120,9 @@ test('offers the empty state when there is nothing left to show', async ({ page,
  * A rejected write, forced rather than waited for.
  *
  * The failure is injected at the network boundary with `page.route`, which makes
- * it deterministic: the request never reaches the server, so there is nothing to
- * race. Injecting it in the *application* would produce something intermittent,
- * and the one intermittent thing in this suite is meant to be #52.
+ * it certain: the request never reaches the server, so no timing is involved.
+ * Injecting it in the *application* would make this test fail only some of the
+ * time, and the control group has no room for that.
  */
 test('says so when the server refuses the write, and keeps the list', async ({ page, db }) => {
   await page.route('**/api/tasks', async (route) =>

@@ -8,9 +8,8 @@ import { expect, stored, test } from './fixtures.js'
  * The confirmation is two buttons in the page rather than `window.confirm`, and
  * that is a deliberate choice made in `App.tsx` for the sake of this file: a
  * native dialog blocks the event loop and has to be intercepted by name in
- * Playwright, which is a genuine and well-known source of intermittent failures.
- * This application's intermittency is meant to come from exactly one place, so
- * the dialog is in the DOM where a spec can see it.
+ * Playwright, which is a well-known reason for a test to fail only some of the
+ * time. So the dialog is in the DOM, where a spec can see it.
  */
 
 const TASK = 'Draft the release notes'

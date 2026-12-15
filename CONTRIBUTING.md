@@ -120,8 +120,13 @@ Four rules, enforced by `tests/unit/e2e-standards.test.ts` rather than left to m
   reserved for the spec that exists to demonstrate a cross-test leak.
 
 The deliberately flaky specs are held to the same four rules. Their flakiness has to come from the
-application, or from a selector choice the header comment explains and defends — never from a sleep
-somebody left in, which would make the ground-truth label a guess about the author's intent.
+application, or from a selector choice that [`tests/e2e/README.md`](tests/e2e/README.md) explains and
+defends — never from a sleep somebody left in, which would make the ground-truth label a guess about
+the author's intent.
+
+**A spec does not explain its own failure.** The failing test's source is part of what the agent is
+given, comments included. Say in the spec what it covers, and put why it fails, and its label, in
+`tests/e2e/README.md`. `tests/unit/spec-vocabulary.test.ts` fails on a label word in a spec.
 
 Fault injection belongs at the network boundary (`page.route`), not in the application. A forced
 500 is deterministic; the request never reaches the server, so there is nothing to race.
