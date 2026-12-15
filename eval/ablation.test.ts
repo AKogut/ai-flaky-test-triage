@@ -32,7 +32,7 @@ import { OTHER_VARIANTS, VARIANTS } from './variants.js'
 
 /**
  * The ablation harness, with the baseline control run for real and the agent
- * driven three ways: with no cassettes, through a stub transport, and through
+ * driven three ways: from the committed cassettes, through a stub transport, and through
  * one that misses on some variants only.
  *
  * Nothing here reaches a network. The agent's environment is pinned to replay
@@ -183,7 +183,7 @@ describe('the baseline control', { timeout: 60_000 }, () => {
     expect(baseline.mode).toBeNull()
   })
 
-  it('scores the full context exactly as eval/report.md scores its headline', () => {
+  it('scores the full context exactly as eval/baseline-report.md scores its headline', () => {
     // The reference row is the published number, not a second measurement of
     // something that ought to agree with it.
     const reference = runs[0]?.evaluation
@@ -254,7 +254,7 @@ describe('the rendered baseline report', { timeout: 60_000 }, () => {
   })
 
   it('labels the study as the control, and names what the agent is waiting on', () => {
-    expect(report).toContain("## Baseline control — the agent's ablation waits on #38")
+    expect(report).toContain("## Baseline control — the agent's ablation waits on #78")
     expect(report).not.toContain('## Agent')
   })
 
@@ -294,14 +294,17 @@ describe('the rendered baseline report', { timeout: 60_000 }, () => {
 
 // ---------------------------------------------------------------------------
 
-describe('the agent with no cassettes', { timeout: 60_000 }, () => {
-  it('reports every variant as not run, and still runs the control', async () => {
+describe('the agent on the committed cassettes', { timeout: 60_000 }, () => {
+  it('scores the full context, reports every other variant as not run, and runs the control', async () => {
     const ablation = await ablate(parseArgs(['--n=1']), { env: REPLAY })
     const [agent, control] = ablation.studies
 
     expect(ablation.mode).toBe('replay')
     expect(agent?.classifier).toBe('agent')
-    expect(agent?.runs.every((r) => r.evaluation === null && r.notRun === NO_CASSETTES)).toBe(true)
+    expect(agent?.runs[0]?.evaluation).not.toBeNull()
+    expect(
+      agent?.runs.slice(1).every((r) => r.evaluation === null && r.notRun === NO_CASSETTES),
+    ).toBe(true)
     expect(control?.runs.every((r) => r.evaluation !== null)).toBe(true)
   })
 })
@@ -345,7 +348,7 @@ describe('the agent through a transport', { timeout: 60_000 }, () => {
 
     expect(report).toContain('## Agent')
     expect(report).toContain('## Baseline control')
-    expect(report).not.toContain('waits on #38')
+    expect(report).not.toContain('waits on #78')
     expect(report.indexOf('## Agent')).toBeLessThan(report.indexOf('## Baseline control'))
     expect(report).toContain('| Baseline heuristic')
     expect(report).toContain('**Is the LLM needed at all?**')
@@ -363,7 +366,7 @@ describe('the agent through a transport', { timeout: 60_000 }, () => {
     expect(agent?.runs.slice(1).every((r) => r.notRun === NO_CASSETTES)).toBe(true)
 
     const report = renderAblation(ablation)
-    expect(report).toContain('not run — no cassettes, see [#38]')
+    expect(report).toContain('not run — no cassettes, see [#78]')
     expect(report).toMatch(/Not run: No history, .* and Error message only/)
   })
 
@@ -435,14 +438,16 @@ describe('the CLI', { timeout: 60_000 }, () => {
     expect(await main(['--classifier=baseline', '--check'])).toBe(0)
   })
 
-  it('exits 1 and writes nothing when no agent variant has cassettes', async () => {
+  it('exits 1 and writes nothing when only the full context has cassettes', async () => {
+    // One row has nothing to be compared with, and writing it would replace the
+    // committed study with an empty one.
     const captured = quiet()
     const out = join(scratch(), 'ablation.md')
     expect(await main([`--out=${out}`, '--n=1'], { env: REPLAY })).toBe(1)
     expect(existsSync(out)).toBe(false)
 
     const message = captured.error.join('\n')
-    expect(message).toContain('not run — no cassettes, see #38')
+    expect(message).toContain('not run — no cassettes, see #78')
     expect(message).toContain('npm run eval:ablation -- --classifier=baseline')
     expect(message).toContain(`${out} was left as it is`)
   })

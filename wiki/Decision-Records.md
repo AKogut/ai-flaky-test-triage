@@ -53,8 +53,7 @@ deterministic integration tests, and readable committed fixtures.
 
 **Accepted cost:** cassettes go stale when prompts change, so CI checks for it.
 
-None are recorded yet: recording needs an API key the project does not have (#38). Until then the
-demo keeps its credential-free promise by running the baseline heuristic, and says so.
+The triage agent's answers to the golden dataset and the demo run are recorded and committed.
 
 ### [ADR-0006](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0006-single-shot-agents-no-loop.md) — Single-shot agents, no loop
 

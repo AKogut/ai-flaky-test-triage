@@ -20,6 +20,8 @@ on:
       - eval/report.md
       - eval/ablation.md
       - 'demo/**'
+      # The example page replays the agent's recorded answers.
+      - 'agents/replay/cassettes/**'
       - scripts/demo.ts
       # The example page is the pipeline's own report since #317: the writer,
       # and the measured accuracy its footer quotes.

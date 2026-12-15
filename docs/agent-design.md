@@ -21,8 +21,9 @@ the transport. Between them:
 - **Replay/record.** A decorator around the transport, so replay has no opinion about the SDK and
   the SDK adapter has none about replay. `SENTRA_REPLAY=1` serves from
   `agents/replay/cassettes/`; `SENTRA_RECORD=1` writes there; with no credentials replay is the
-  default. Nothing is recorded yet (#38), so today the demo falls back to the baseline and says so,
-  and the integration tests drive the agents through scripted transports instead. **A replay miss
+  default. The golden dataset and the demo run are recorded, so the demo and the evaluation gate
+  replay the agent with no key. `agents:analyze` without a key runs the baseline instead, because a
+  real failure is a question nobody recorded. **A replay miss
   throws** — in replay the inner transport is unreachable, not
   merely unused, and a test proves it by wrapping one that fails on any call. A silent fallthrough
   would turn a free deterministic run into a surprise bill and an intermittent test, and would take
@@ -285,7 +286,8 @@ User (`agents/sanitise.ts`):
   is checked: each quoted fragment must appear in the text the model was shown, with whitespace
   normalised and elisions honoured, so the count means "invented" rather than "reformatted".
   Reported, not rejected — throwing away an otherwise usable classification would hide the rate, and
-  the rate is the thing worth knowing. #38 will publish it beside the accuracy figures.
+  the rate is the thing worth knowing. Over the development slice it is 0 of 941
+  (`eval/evidence.test.ts`).
 - **Prompts are versioned and published versions are immutable.** `prompts/triage.v1.md`;
   `eval/report.md` and `eval/metrics.json` record which version produced which numbers, so a
   regression is attributable. Editing a version in place keeps the record and destroys the link —
@@ -333,9 +335,9 @@ network, so the loop, the schema check, the ledger and the recordings are the sy
 threshold is read off the calibration curve, not picked by hand — see
 [eval-methodology.md](eval-methodology.md#4-confidence-calibration).
 
-**Implemented, and off.** No threshold can be derived yet — `eval/report.md` says why — so
-`agents:analyze` passes `null`, and `null` means the agent does not run at all rather than running
-on a guessed default.
+**Implemented, and off.** `eval/report.md` now derives a threshold, 0.50, but nothing feeds it to the
+pipeline yet (#336). `agents:analyze` passes `null`, and `null` means the agent does not run at all
+rather than running on a guessed default.
 
 **Input:** the triage verdict, the same evidence bundle, and the source of the files the stack
 trace implicates.

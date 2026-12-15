@@ -54,13 +54,15 @@ that the bug is a secret.
 Measured, published in `eval/report.md`, and expected:
 
 - **`app_code + intermittent` is the most consequential quadrant, and a weak one.** A missed
-  product race gets rerun until green and ships. It is not the baseline's weakest: in
-  `eval/report.md`, `test_code + deterministic` and `environment + intermittent` score lower.
+  product race gets rerun until green and ships. The agent gets 8 of 9 development fixtures right
+  there and the baseline 2, so a fork PR, which only has the baseline, is where this bites.
+- **Stale tests are the agent's weakest case.** When the product changed on purpose and the test was
+  left behind, it blames the product: 1 of 6 right. The rubric has no rule for it yet (#335).
 - **Confidence is not automatically trustworthy.** See the calibration section of
   [eval-methodology.md](eval-methodology.md#4-confidence-calibration). Until ECE is measured and
   acceptable, treat the number as a sortable hint, not a probability.
 - **Misleading history is a known trap.** A test flaky for 200 runs that today fails for a new,
-  deterministic reason will be under-called as `intermittent`.
+  deterministic reason is under-called as `intermittent`: the agent got 0 of 3.
 - **Large diffs dilute the signal.** A 40-file refactor makes "the diff touches the file under
   test" nearly always true and the strongest heuristic feature goes flat.
 - **Non-English or heavily templated assertion messages** degrade extraction quality; the dataset
@@ -103,9 +105,10 @@ into a prompt.
   write history replaces the unusable file, so the next one starts clean.
 - **Comment upsert relies on a marker.** If a user deletes the bot comment, the next run posts a
   fresh one. Harmless, occasionally confusing.
-- **Non-determinism in the eval gate.** Once it scores a model, the classifier's own eval is mildly
-  flaky, which is why the gate uses a confidence lower bound and N-sample averaging. Today it scores
-  the baseline, a pure function, so it is not. Acknowledged irony.
+- **Non-determinism in the eval gate.** Asked again, the model would not answer every fixture the same way,
+  so the classifier's own eval is mildly flaky. That is why the gate uses a confidence lower bound
+  and five samples per fixture. In CI it replays recorded answers, so it is stable there and says
+  nothing about what the model would answer today. Acknowledged irony.
 - **Rate limits.** A run with many failures serialises behind API rate limits. Concurrency is
   capped at 4, and the budget stops dispatch on a long tail, listing what it never reached.
 - **A model fallback is only partly accounted for.** On the PR-comment path a refused call can be
@@ -124,8 +127,8 @@ into a prompt.
 ## Ethical and practical caveats
 
 - **The output is advisory.** It is a prioritisation aid for a human reviewer, not a verdict.
-  Every comment carries the measured accuracy of the classifier that produced it — the
-  baseline's, today — so nobody mistakes it for one.
+  Every comment carries the measured accuracy of the classifier that produced it, so
+  nobody mistakes it for one.
 - **Automation bias is a real risk.** A confident wrong classification is worse than no
   classification, because it redirects attention. This is why `alternativeHypothesis` is mandatory
   on a root cause stated below 0.7 confidence and why `risks` is a required field on fix

@@ -4,9 +4,9 @@
 
 <!-- status:start -->
 
-> **Project status: M3 — Triage agent & replay mode.**
-> 6 of 11 milestones complete.
-> Current exit criterion: the triage agent beats the baseline on joint accuracy by a margin that survives its confidence interval — or the finding that it does not is documented in the README. Either way, `npm run demo` runs the classifier end to end with no API key.
+> **Project status: M7 — Root-cause & fix-suggestion agents.**
+> 7 of 11 milestones complete.
+> Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
 > Commands marked 🚧 below are not implemented yet. Running one names the milestone it
@@ -27,8 +27,8 @@ stays on.
 ## Where to start
 
 **If you have five minutes** — read [Getting Started](Getting-Started), run `npm run demo`, and look
-at the generated `report.md`. No API key is required. Today the demo classifies its bundled run
-with the baseline heuristic and says so; the model's turn waits on an API key (#38).
+at the generated `report.md`. No API key is required. The demo replays the agent's
+recorded answers and says so.
 
 **If you want to know whether it works** — go straight to
 [Evaluation Methodology](Evaluation-Methodology) and then to
@@ -82,9 +82,9 @@ Why not a single flat label: [Classification Taxonomy](Classification-Taxonomy).
 Three things, all of which are measured rather than claimed:
 
 1. **A non-LLM baseline.** A heuristic of about ninety lines classifies the same dataset. Every
-   reported number is the agent _relative to that_. If the heuristic wins, the README says the
-   heuristic wins. No model has been scored yet — that waits on an API key (#38) — and the
-   commitment was made before the result, not after.
+   reported number is the agent _relative to that_. The commitment to publish the result if the
+   heuristic won was made before the run, not after. The agent won, and the README says where it
+   still loses.
 2. **An adversarial dataset.** The fixtures deliberately over-weight cases designed to defeat the
    obvious shortcuts — real races that look like flakes, environment noise inside a suspicious
    diff, tests that have been flaky for months and today fail for a new reason.

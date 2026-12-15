@@ -10,10 +10,12 @@ answers it with numbers instead of assertions.
 A non-LLM heuristic of about ninety lines classifies the same dataset, and every agent number is
 reported next to it. If the heuristic wins, the README says the heuristic wins. That comparison,
 plus an ablation study that measures what each piece of context contributes
-(`npm run eval:ablation`, #78; the agent's rows wait on #38), is the part that is not a wrapper.
+(`npm run eval:ablation`; the agent's rows wait on #78), is the part that is not a wrapper.
 
-No model has been scored yet. Scoring one needs an API key the project does not have, so today the
-comparison has one column; the agent's arrives with #38, and the commitment above does not move.
+The heuristic did not win. On the development slice and on the held-out one the agent is ahead by a
+margin whose confidence interval excludes zero. It is clearly weak in places too, and
+[the README](https://github.com/AKogut/ai-flaky-test-triage#evaluation-honestly) lists them beside
+the result.
 
 ## How is this different from Flakemetry or similar tools?
 
@@ -32,14 +34,12 @@ Once ground truth stops being reproducible, every metric built on it is decorati
 
 ## Can I run it without an API key?
 
-Yes — nothing that runs today needs one. `npm run demo` classifies a bundled CI run offline and
-free, and `npm run eval` scores the golden dataset. Both run the baseline heuristic for now, and
-both say so: replay needs recorded model responses, and recording them needs a key the project
-does not have yet (#38). The test suite drives the agents through a scripted transport, so it needs
-no key either.
+Yes. `npm run demo` classifies a bundled CI run offline and free, with the agent answering from
+recorded responses, and `npm run eval -- --classifier=agent` scores it on the golden dataset the same
+way. The test suite drives the agents through a scripted transport, so it needs no key either.
 
-You need a key to run the model at all — live, or once, to record the cassettes that would let
-everyone else replay it.
+You need a key to ask the model something nobody has recorded: a failure of your own, or a changed
+prompt. Without one, `npm run agents:analyze` uses the baseline heuristic and says so.
 
 ## Why is the accuracy number not higher?
 

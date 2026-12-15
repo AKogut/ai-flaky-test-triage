@@ -44,11 +44,14 @@ guarantee that is not yet enforced says so.
 
 ## Where it will be wrong
 
-Measured and published in `eval/report.md`, not hypothetical — so far for the baseline only, since
-no model has been scored yet (#38):
+Measured and published in `eval/report.md`, not hypothetical:
 
-- **The hard quadrant is the most consequential, and a weak one.** A missed product race gets rerun
-  until green and ships. It is not the baseline's weakest quadrant; the report shows which are.
+- **Stale tests are the agent's weakest case.** When the product changed on purpose and the test was
+  left behind, it usually blames the product. The rubric has no rule for that yet
+  ([#335](https://github.com/AKogut/ai-flaky-test-triage/issues/335)).
+- **The hard quadrant is the most consequential.** A missed product race gets rerun until green and
+  ships. The agent is strong there and the baseline is weak, so a fork pull request, which only has
+  the baseline, is where it bites.
 - **Confidence may not be trustworthy** until calibration says otherwise. Treat it as a sortable
   hint.
 - **Misleading history is a known trap** — a test flaky for 200 runs that today fails for a new,

@@ -42,7 +42,7 @@ import { assembleEvidence, type Evidence, type FieldCaps, type UntrustedInput } 
  * One list rather than "the evidence fields" and "the signal fields", because
  * the ablation question is asked about all of them equally: does the test source
  * earn its tokens, does the status history, does the derived diff signal. The
- * answer comes from #38 with numbers attached, and this list is what it varies.
+ * answer comes from #78 with numbers attached, and this list is what it varies.
  */
 export const CONTEXT_FIELDS = [
   'testTitle',

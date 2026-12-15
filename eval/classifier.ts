@@ -111,7 +111,7 @@ export function chooseClassifier(
     new CassetteTransport(mode === 'replay' ? unreachable() : new AnthropicTransport(), { mode })
 
   const ledger = deps.ledger ?? new UsageLedger()
-  const budget = new TokenBudget(tokenBudget(env), ledger)
+  const budget = new TokenBudget(tokenBudget(env, mode), ledger)
   const context = contextFor(withheld)
 
   return {
@@ -137,12 +137,19 @@ export function chooseClassifier(
  * A default rather than an optional limit. An evaluation over the whole dataset
  * with a mistyped prompt is exactly the run that should stop, and "no budget
  * configured" is the state in which nothing does.
+ *
+ * Replay has no default. It sends nothing, so there is nothing to bound, and the
+ * tokens its cassettes record were paid for when they were recorded: five samples
+ * of the dev slice are three times the default, and the run that checks the
+ * committed report would stop part-way. A ceiling set by hand still holds.
  */
 export const DEFAULT_TOKEN_BUDGET = 200_000
 
-export function tokenBudget(env: NodeJS.ProcessEnv): number {
+export function tokenBudget(env: NodeJS.ProcessEnv, mode: Mode = 'live'): number {
   const raw = env.SENTRA_TOKEN_BUDGET
-  if (raw === undefined || raw === '') return DEFAULT_TOKEN_BUDGET
+  if (raw === undefined || raw === '') {
+    return mode === 'replay' ? Number.MAX_SAFE_INTEGER : DEFAULT_TOKEN_BUDGET
+  }
 
   const parsed = Number(raw)
   if (!Number.isInteger(parsed) || parsed <= 0) {

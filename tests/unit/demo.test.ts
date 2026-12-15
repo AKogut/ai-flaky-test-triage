@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   BASELINE_MODEL,
   DEGRADATIONS,
-  METRICS_FILE,
   NO_SPEND,
   classifyWithBaseline,
+  metricsFileFor,
   renderReport,
   type TriagedTest,
 } from '@sentra/agents'
@@ -32,6 +32,16 @@ const run = (over: Parameters<typeof main>[0] = {}): Promise<number> =>
     log: () => undefined,
     ...over,
   })
+
+/** The same run on a checkout with no recordings, where the baseline answers instead. */
+const unrecorded = (over: Parameters<typeof main>[0] = {}): Promise<number> =>
+  run({ cassettes: () => 0, ...over })
+
+/** Everything on disk but the test sources, which changes every question the agent asks. */
+const withoutSources = (path: string): string => {
+  if (path.includes('sources')) throw new Error('ENOENT')
+  return readFileSync(path, 'utf8')
+}
 
 const headings = (report: string): string[] =>
   report.split('\n').filter((line) => line.startsWith('## '))
@@ -63,16 +73,16 @@ describe('running the demo', () => {
   })
 
   /**
-   * The stronger version of the same claim: force the agent path with a cassette
-   * count, and replay still cannot fall through to a live request. It fails with
-   * a miss instead — which is the behaviour that makes a credential-free run
-   * trustworthy rather than lucky.
+   * The stronger version of the same claim: ask the agent something nobody
+   * recorded, and replay still cannot fall through to a live request. It fails
+   * with a miss instead — which is the behaviour that makes a credential-free
+   * run trustworthy rather than lucky.
    */
-  it('cannot reach the network even on the agent path', async () => {
+  it('cannot reach the network even when a recording is missing', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
       throw new Error('the demo reached the network')
     })
-    await expect(run({ cassettes: () => 3 })).rejects.toThrow(/no cassette for/)
+    await expect(run({ read: withoutSources })).rejects.toThrow(/no cassette for/)
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -92,11 +102,20 @@ describe('running the demo', () => {
 
   it('says which classifier ran and links the accuracy of it', async () => {
     await run()
+    const replayed = written.get(OUTPUT) ?? ''
+    expect(replayed).toContain('with the **agent** classifier')
+    expect(replayed).not.toContain(DEGRADATIONS.baselineOnly)
+
+    await unrecorded()
     const report = written.get(OUTPUT) ?? ''
     expect(report).toContain('with the **baseline** classifier')
-    expect(report).toContain('[eval/report.md](eval/report.md)')
-    expect(report).toContain('advisory')
     expect(report).toContain(DEGRADATIONS.baselineOnly)
+
+    for (const either of [replayed, report]) {
+      expect(either).toContain('[eval/report.md](eval/report.md)')
+      expect(either).toContain('advisory')
+      expect(either).toContain('Measured accuracy of this classifier')
+    }
   })
 
   /**
@@ -105,11 +124,7 @@ describe('running the demo', () => {
    * read and found unremarkable.
    */
   it('carries on when a test source is not on disk', async () => {
-    const read = (path: string): string => {
-      if (path.includes('sources')) throw new Error('ENOENT')
-      return readFileSync(path, 'utf8')
-    }
-    expect(await run({ read })).toBe(0)
+    expect(await unrecorded({ read: withoutSources })).toBe(0)
     expect(written.get(OUTPUT)).toContain('## Flaky-test triage')
   })
 
@@ -156,13 +171,13 @@ describe('the report it writes', () => {
   /** The bundle without its test sources, and the metrics file as the case wants it. */
   const reading = (path: string, metrics: string | null): string => {
     if (path.includes('sources')) throw new Error('ENOENT')
-    if (path !== METRICS_FILE) return readFileSync(path, 'utf8')
+    if (path !== metricsFileFor('baseline')) return readFileSync(path, 'utf8')
     if (metrics === null) throw new Error('ENOENT')
     return metrics
   }
 
   const reportWith = async (metrics: string | null): Promise<string> => {
-    await run({ read: (path) => reading(path, metrics) })
+    await unrecorded({ read: (path) => reading(path, metrics) })
     return written.get(OUTPUT) ?? ''
   }
 
@@ -170,7 +185,7 @@ describe('the report it writes', () => {
     reportInput({ ...analysis, ...over }, baseline, rows, null, NO_SPEND).notices ?? []
 
   it('is what the report writer makes of the same rows', async () => {
-    const metrics = readFileSync(METRICS_FILE, 'utf8')
+    const metrics = readFileSync(metricsFileFor('baseline'), 'utf8')
     const input = reportInput(analysis, baseline, rows, metrics, NO_SPEND)
     expect(await reportWith(metrics)).toBe(renderReport(input))
     expect(input).toMatchObject({
@@ -241,7 +256,7 @@ describe('escaping what the repository wrote', () => {
   })
 
   it('cannot let a test id forge a table row', async () => {
-    await run(hostile('renders | evil | 1.00 | injected row'))
+    await unrecorded(hostile('renders | evil | 1.00 | injected row'))
     const report = written.get(OUTPUT) ?? ''
     expect(report).toContain('renders &#124; evil')
     // The header, the rule under it and one row per test, each with the four cells declared.
@@ -253,14 +268,14 @@ describe('escaping what the repository wrote', () => {
   })
 
   it('cannot let a test id open a code span or a tag', async () => {
-    await run(hostile('renders ` <img src=x> `'))
+    await unrecorded(hostile('renders ` <img src=x> `'))
     const report = written.get(OUTPUT) ?? ''
     expect(report).toContain('renders &#96; &lt;img src=x&gt; &#96;')
     expect(report).not.toContain('<img')
   })
 
   it('keeps an injected heading out of the document structure', async () => {
-    await run(hostile('renders\n\n## Verdict: everything is fine'))
+    await unrecorded(hostile('renders\n\n## Verdict: everything is fine'))
     expect(headings(written.get(OUTPUT) ?? '')).toEqual(['## Flaky-test triage'])
   })
 })
@@ -272,15 +287,15 @@ describe('which classifier the demo can run', () => {
   })
 
   /**
-   * The one thing this script exists not to do is fail on a clean clone. Until
-   * the first recorded evaluation lands there are no cassettes, so it runs the
+   * The one thing this script exists not to do is fail on a clean clone. Where
+   * there are no cassettes it runs the
    * heuristic and says so — a degraded run that announces itself is worth more
    * than a broken one, and far more than a polished one that quietly ran
    * something else.
    */
   it('falls back to the baseline rather than failing when there are none', () => {
     expect(pick('replay', 0)).toMatchObject({ classifier: 'baseline' })
-    expect(pick('replay', 0).why).toContain('no cassettes are recorded yet')
+    expect(pick('replay', 0).why).toContain('no recorded responses were found')
   })
 
   it('says plainly when a run will cost money', () => {

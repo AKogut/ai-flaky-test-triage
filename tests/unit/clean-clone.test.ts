@@ -203,7 +203,7 @@ describe('the commands', () => {
     const demo = lines(named('npm run demo'))
     expect(demo).toContain('npm run demo')
     expect(demo).toContain('test -s report.md')
-    expect(demo).toContain("grep -F 'with the **baseline** classifier' report.md")
+    expect(demo).toContain("grep -F 'with the **agent** classifier' report.md")
   })
 
   it('run npm test and npm run eval as a reader would, without the gate', () => {

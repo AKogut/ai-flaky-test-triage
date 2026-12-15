@@ -120,7 +120,7 @@ export const DEGRADATIONS = {
 } as const
 
 /**
- * A figure from `eval/metrics.json`, quoted only for the classifier it describes.
+ * A figure `npm run eval` recorded, quoted only for the classifier it describes.
  *
  * Carries what was scored as well as the score. "62% joint" from the model's
  * prompt and "35% joint" from the baseline are different claims, and a footer

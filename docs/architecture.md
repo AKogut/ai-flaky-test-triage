@@ -300,9 +300,9 @@ scratchpad, no tool use beyond the structured-output schema. The orchestrator ha
 concurrency limit, token budget, retries, and partial failure.
 
 Today only the first runs. Root cause and fix suggestion are implemented, and `agents:analyze`
-passes them a threshold of `null` — off — until one can be read off the calibration curve. Without
-credentials the triage call is replaced by the baseline heuristic, which is every run so far, and
-the report says which classifier produced it.
+passes them a threshold of `null` — off — until it reads the one `eval/report.md` derives (#336).
+Without credentials the triage call is replaced by the baseline heuristic, which is every CI run so
+far, and the report says which classifier produced it.
 
 Beside the report, `agents:analyze` writes `otel-spans.json`: one span for the run and one per
 model call, described in [agent-design.md](agent-design.md#spans). `--spans <path>` moves it, as
@@ -336,7 +336,7 @@ fork.
 | Test-run history       | `actions/cache` keyed on branch, restore-key falls back to `main` | Survives across runs; cache is keyed, unlike artifacts |
 | Golden dataset         | Committed to the repo                                             | It is source, not state                                |
 | Recorded LLM cassettes | Committed under `agents/replay/cassettes/` — none recorded yet    | Makes the demo reproducible                            |
-| Eval baseline scores   | Committed to `eval/report.md`                                     | Regressions become visible in the diff                 |
+| Eval baseline scores   | Committed to `eval/baseline-report.md`                            | Regressions become visible in the diff                 |
 | OTel spans             | `otel-spans.json`, in the `triage-report` job artifact            | Diagnostic only, disposable                            |
 
 **Concurrency hazard:** two PR runs finishing at once both read the same history and both write.
@@ -348,14 +348,14 @@ document it. Option (a) is what ships — see ADR-0004.
 
 The pipeline never fails the build because of its own problems. It degrades:
 
-| Failure                | Behaviour                                                                                                                   |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| No API key             | Baseline heuristic only, and the report states it — every run so far; on a fork PR the report is an artifact, not a comment |
-| API error / rate limit | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                     |
-| Token budget exceeded  | Stop fanning out, report what was classified, note the truncation                                                           |
-| No history file        | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                  |
-| Malformed test report  | Zod error, pipeline step fails loudly — this one _should_ be noisy                                                          |
-| Zero failures          | Skip the agent stage entirely, post nothing                                                                                 |
+| Failure                | Behaviour                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| No API key             | Baseline heuristic only, and the report states it — every CI run so far; on a fork PR the report is an artifact, not a comment |
+| API error / rate limit | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                        |
+| Token budget exceeded  | Stop fanning out, report what was classified, note the truncation                                                              |
+| No history file        | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                     |
+| Malformed test report  | Zod error, pipeline step fails loudly — this one _should_ be noisy                                                             |
+| Zero failures          | Skip the agent stage entirely, post nothing                                                                                    |
 
 ### What the pipeline costs, in wall-clock
 

@@ -79,8 +79,8 @@ export interface TriageResult {
    * Reported rather than rejected. A fabricated quotation is the most damaging
    * thing this agent can produce — it reads exactly like the ones that are real
    * — but the honest response to one is to measure how often it happens, not to
-   * throw away an otherwise usable classification and hide the rate. #38 reports
-   * it beside the accuracy figures.
+   * throw away an otherwise usable classification and hide the rate.
+   * `eval/evidence.test.ts` measures it over the recorded answers.
    */
   unverifiedEvidence: string[]
 }
