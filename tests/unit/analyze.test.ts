@@ -36,7 +36,7 @@ const playwrightReport = readFileSync(
   join(root, 'tests/fixtures/reporters/playwright-1.65.1.json'),
   'utf8',
 )
-const vitestReport = readFileSync(join(root, 'tests/fixtures/reporters/vitest-5.1.1.json'), 'utf8')
+const vitestReport = readFileSync(join(root, 'tests/fixtures/reporters/vitest-5.1.2.json'), 'utf8')
 
 interface Run {
   code: number
