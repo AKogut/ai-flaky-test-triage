@@ -158,4 +158,49 @@ describe('tool definitions', () => {
     const properties = TRIAGE_TOOL.input_schema.properties ?? {}
     expect(properties.owner?.enum).toEqual(['app_code', 'test_code', 'environment'])
   })
+
+  /**
+   * Structured outputs refuse these keywords with a 400, so a schema carrying
+   * one is an agent that cannot make a single call. No stubbed transport can
+   * notice: the first request to the real API did (#38).
+   */
+  it.each([
+    ['triage', TRIAGE_TOOL],
+    ['root cause', ROOT_CAUSE_TOOL],
+    ['fix suggestion', FIX_SUGGESTION_TOOL],
+  ])('%s schema carries no keyword the API refuses', (_label, tool) => {
+    const refused = new Set([
+      '$schema',
+      'minimum',
+      'maximum',
+      'exclusiveMinimum',
+      'exclusiveMaximum',
+      'multipleOf',
+      'minLength',
+      'maxLength',
+      'maxItems',
+      'uniqueItems',
+    ])
+    const found: string[] = []
+    const walk = (node: unknown, path: string): void => {
+      if (typeof node !== 'object' || node === null) return
+      for (const [key, value] of Object.entries(node)) {
+        if (refused.has(key)) found.push(`${path}.${key}`)
+        if (key === 'minItems' && Number(value) > 1) found.push(`${path}.${key}`)
+        walk(value, `${path}.${key}`)
+      }
+    }
+    walk(tool.input_schema, tool.name)
+    expect(found).toEqual([])
+  })
+
+  it('tells the model each limit it moved out of the schema', () => {
+    const properties = TRIAGE_TOOL.input_schema.properties ?? {}
+    expect(properties.confidence?.description).toBe('Limits: at least 0, at most 1.')
+    expect(properties.reasoning?.description).toBe(
+      'Limits: at least 1 character, at most 400 characters.',
+    )
+    expect(properties.evidence?.description).toBe('Limits: at least 1 item, at most 6 items.')
+    expect(properties.evidence?.minItems).toBe(1)
+  })
 })
