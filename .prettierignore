@@ -21,3 +21,6 @@ agents/replay/cassettes/
 # Golden-dataset fixtures are byte-compared against reporter output; formatting
 # them would make them stop resembling the thing they are fixtures of.
 eval/golden-dataset/
+
+# A report as the agent wrote it, kept byte for byte.
+docs/assets/agent-report.md

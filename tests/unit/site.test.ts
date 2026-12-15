@@ -107,8 +107,8 @@ describe('a link', () => {
 
   it('to a heading stays on the page, unless the page is an excerpt', () => {
     expect(resolveLink('#headline', full, here)).toBe('#headline')
-    expect(resolveLink('#what-it-posts-today', excerpt, here)).toBe(
-      `${REPOSITORY}/blob/main/README.md#what-it-posts-today`,
+    expect(resolveLink('#what-a-report-looks-like', excerpt, here)).toBe(
+      `${REPOSITORY}/blob/main/README.md#what-a-report-looks-like`,
     )
   })
 

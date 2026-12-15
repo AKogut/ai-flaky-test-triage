@@ -70,6 +70,10 @@ Measured, published in `eval/report.md`, and expected:
   deterministic reason invites `intermittent`. The history file stores no commit for a run, so the
   agent is told that and reasons from the cause instead. It now gets `determinism` right on all 3 such
   development fixtures, and `owner` on 1.
+- **This repository's own specs give the answer away.** The deliberately flaky specs explain
+  themselves in a header comment that names the quadrant, and the test's source is part of the
+  evidence. An agent run on this repository's CI would be reading the label (#340). The golden dataset
+  is not affected: no fixture's prompt holds a label word.
 - **Large diffs dilute the signal.** A 40-file refactor makes "the diff touches the file under
   test" nearly always true and the strongest heuristic feature goes flat.
 - **Non-English or heavily templated assertion messages** degrade extraction quality; the dataset

@@ -187,8 +187,10 @@ export function credentialState(
   }
 
   // `ant auth login` leaves no environment variable, so an absent key is not
-  // proof of absent credentials — but in CI it is the only evidence there is.
-  return hasKey
+  // proof of absent credentials. `SENTRA_LIVE=1` is how somebody signed in that
+  // way says so (ADR-0005). Without it an absent key is the only evidence there
+  // is, and in CI it is the right one: no workflow sets the variable.
+  return hasKey || env.SENTRA_LIVE === '1'
     ? { canRun: true }
     : {
         canRun: false,

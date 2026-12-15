@@ -171,6 +171,9 @@ its average is good.
 CI never sets it: a retry erases the intermittency the pipeline reads. It exists for a local
 investigation, typed on purpose.
 
+**`SENTRA_LIVE`** — set to `1` to ask for live, paid model calls when nothing in the environment shows
+that credentials exist, as after `ant auth login`. A key in the environment does the same on its own.
+
 **Squash merge** — the only merge strategy on `main`. One issue, one branch, one commit.
 
 **`statusHistory`** — a compact string like `PPPFPFPPF` recording a test's recent outcomes, most

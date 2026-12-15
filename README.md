@@ -47,7 +47,7 @@
 
 <sub>The text is the real output of `npm run demo`; only the pacing is the GIF's.</sub>
 
-- **Read next:** [what it posts today](#what-it-posts-today) ·
+- **Read next:** [what a report looks like](#what-a-report-looks-like) ·
   [`eval/report.md`](eval/report.md) · [architecture](docs/architecture.md) ·
   [decision records](docs/adr/README.md) ·
   [this tour as a website](https://akogut.github.io/ai-flaky-test-triage/), with the eval reports and a demo report, rebuilt by CI when they change
@@ -93,23 +93,32 @@ off until the classifier's confidence is calibrated well enough to say which fai
 
 ---
 
-## What it posts today
+## What a report looks like
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pr-comment-dark.png">
-  <img src="docs/assets/pr-comment-light.png" width="720" alt="The triage comment this repository's CI posted on pull request #255: three failing end-to-end tests classified by the baseline heuristic, two as app_code plus intermittent and one as app_code plus deterministic, under a footer giving that classifier's measured accuracy of 35% joint.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agent-report-dark.png">
+  <img src="docs/assets/agent-report-light.png" width="720" alt="The triage agent's report on three failing end-to-end tests from pull request #255: a table calling two of them test_code plus intermittent and one app_code plus intermittent, with a confidence and a reason for each, then the reasoning for the app_code one in full. The footer names the model, the prompt version, 33386 tokens, $0.1737 and a measured accuracy of 81% joint.">
 </picture>
 
-A real comment, posted by this repository's own CI on
-[#255](https://github.com/AKogut/ai-flaky-test-triage/pull/255#issuecomment-7101432030) and not
-retouched. The verdicts come from the **baseline heuristic**, because no API key is configured for
-this repository's CI, and the comment says so twice.
+This is the triage agent on three failures from this repository's CI, the ones behind
+[#255](https://github.com/AKogut/ai-flaky-test-triage/pull/255). It tells the race in the product from
+the two bugs in the tests, which is the job it is measured on. The baseline heuristic, which needs no
+model, had the same evidence:
 
-It is also a fair picture of why the baseline is the bar rather than the product. It gets one of
-the three right: the reorder race really is `app_code` + `intermittent`. The other two are test
-bugs. The pull request touched `agents/`, so the baseline blamed them on the change, and it called
-`find-by-name` deterministic as well. Telling the race in the product from the race in the test is
-the job the model is measured on.
+| Failure                                                      | What it is               | Baseline                 | Agent |
+| ------------------------------------------------------------ | ------------------------ | ------------------------ | ----- |
+| Two quick moves of a task, and the second one is undone      | `app_code+intermittent`  | right                    | right |
+| A row must appear within 120 ms, on a server with random lag | `test_code+intermittent` | `app_code+intermittent`  | right |
+| A text locator that matches two rows once the new one is in  | `test_code+intermittent` | `app_code+deterministic` | right |
+
+**How it was made.** CI did not post this one. The repository has no API key, so its CI triages with
+the baseline. This is `agents:analyze` run by hand on the same CI run's analysis and diff, and the
+picture is its `report.md` as written ([text](docs/assets/agent-report.md)). One input was changed: the
+comments were removed from the three specs, because each one opens by naming its own quadrant
+([#340](https://github.com/AKogut/ai-flaky-test-triage/issues/340)).
+
+**What it does not show.** Three failures are an example, not a measurement, and all three defects are
+also in the golden dataset. The measurement is this:
 
 | Classifier                      | Joint accuracy, dev slice (n = 31) | Hard quadrant, `app_code` + `intermittent` (n = 9) |
 | ------------------------------- | ---------------------------------: | -------------------------------------------------: |
@@ -119,6 +128,20 @@ the job the model is measured on.
 95% Wilson intervals, from [`eval/report.md`](eval/report.md). The two intervals for joint accuracy
 do not overlap. Both classifiers answered the same fixtures, and the paired difference is +45.2pp
 [+19.0 to +64.0].
+
+<details>
+<summary>The comment CI really posted on #255, from the baseline</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pr-comment-dark.png">
+  <img src="docs/assets/pr-comment-light.png" width="720" alt="The triage comment this repository's CI posted on pull request #255: three failing end-to-end tests classified by the baseline heuristic, two as app_code plus intermittent and one as app_code plus deterministic, under a footer giving that classifier's measured accuracy of 35% joint.">
+</picture>
+
+[The comment itself](https://github.com/AKogut/ai-flaky-test-triage/pull/255#issuecomment-7101432030),
+not retouched. It says twice that no model ran. The pull request touched `agents/`, so the baseline
+blamed all three failures on the change, and it is right about one.
+
+</details>
 
 ---
 
@@ -204,7 +227,8 @@ npm run analyze              # the two stages above as one command
 ```
 
 `agents:analyze` calls the triage agent when `ANTHROPIC_API_KEY` is set, and runs the baseline
-heuristic when it is not, naming which in the report. CI runs the two stages as separate jobs, so
+heuristic when it is not, naming which in the report. Signed in with `ant auth login` instead of a
+key? Put `SENTRA_LIVE=1` in front. A live run is paid: the three failures above cost $0.17. CI runs the two stages as separate jobs, so
 each can be read, retried and cached on its own; `npm run analyze` is the same two steps for a
 terminal.
 

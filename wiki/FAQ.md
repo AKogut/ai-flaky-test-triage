@@ -39,7 +39,15 @@ recorded responses, and `npm run eval -- --classifier=agent` scores it on the go
 way. The test suite drives the agents through a scripted transport, so it needs no key either.
 
 You need a key to ask the model something nobody has recorded: a failure of your own, or a changed
-prompt. Without one, `npm run agents:analyze` uses the baseline heuristic and says so.
+prompt. Without one, `npm run agents:analyze` uses the baseline heuristic and says so. If you signed in
+with `ant auth login` there is no key to set: run it with `SENTRA_LIVE=1`.
+
+## What does the model's report look like?
+
+[Here is one](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/assets/agent-report.md), on
+three real failures from this repository's CI. The
+[README](https://github.com/AKogut/ai-flaky-test-triage#what-a-report-looks-like) compares it with what
+the baseline said about the same three, and says how it was made.
 
 ## Why is the accuracy number not higher?
 
