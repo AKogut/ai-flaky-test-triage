@@ -179,10 +179,10 @@ path, and the truncation notice.
 **Exit criterion:** a pull request that touches a flaky spec produces exactly one bot comment, and
 pushing again updates that comment rather than adding another.
 
-**It is wired, and the criterion is not yet demonstrated.** What is open is #75, the demonstration, and #345,
-a report that does not say when evidence was cut. One workflow runs tests, `Flakiness analysis` and `Agent triage` as jobs, and the comment upsert is
-live: a later push edits the comment carrying the `<!-- sentra:report -->` marker instead of adding
-one. `npm run analyze`, the one-command wrapper this milestone planned, was not needed for that;
+**It is wired, and the criterion is not yet demonstrated.** What is open is #75, the
+demonstration, and #347, a wrong signal on a very long diff. One workflow runs tests, `Flakiness analysis` and `Agent triage` as jobs, and the
+comment upsert is live: a later push edits the comment carrying the `<!-- sentra:report -->` marker
+instead of adding one. `npm run analyze`, the one-command wrapper this milestone planned, was not needed for that;
 it now exists for local runs and chains the same two stages CI runs as separate jobs.
 
 The fork path degrades by construction rather than by observation. GitHub gives a fork's

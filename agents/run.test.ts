@@ -1024,6 +1024,40 @@ describe('the diff', () => {
     expect(result.output).not.toContain('no diff')
   })
 
+  describe('when the evidence does not fit', () => {
+    const long = (lines: number): string => `${DIFF}${'+a line of patch\n'.repeat(lines)}`
+    const reportOn = async (diff: string, env: NodeJS.ProcessEnv): Promise<string> =>
+      (await run([], { env, git: fakeGit(diff).open, transport: stub() })).written['report.md'] ??
+      ''
+
+    /** Past the prompt's cap, inside the contract's: a note on the finding, no notice. */
+    it('says in the finding how much of the diff the model did not read', async () => {
+      const report = await reportOn(long(1_000), PR)
+      expect(report).toMatch(/\*\*Evidence changed before the model read it\*\* — diff: \d+ of \d+/)
+      expect(report).not.toContain('characters long and was cut')
+    })
+
+    /**
+     * Past the contract's cap the finding's note counts from what was left, so
+     * the notice has to give the real length. The baseline reads the same cut diff.
+     */
+    it.each([
+      ['the model', PR],
+      ['the baseline', { GITHUB_BASE_REF: 'main' }],
+    ])('says how long the whole diff was when %s classified', async (_name, env) => {
+      const diff = long(10_000)
+      expect(await reportOn(diff, env)).toContain(
+        `The diff is ${String(diff.length)} characters long and was cut to 20000`,
+      )
+    })
+
+    it('says nothing about evidence that fits', async () => {
+      const report = await reportOn(DIFF, PR)
+      expect(report).not.toContain('Evidence changed')
+      expect(report).not.toContain('characters long and was cut')
+    })
+  })
+
   describe('when git cannot answer', () => {
     /**
      * Every one of these degrades to "no diff": the run still classifies, still

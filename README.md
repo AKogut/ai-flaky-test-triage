@@ -124,7 +124,8 @@ the baseline. This is `agents:analyze` run by hand, once, on the analysis that
 the pull request's diff. Nothing was edited before the run or after it, and the picture is its `report.md`
 ([text](docs/assets/agent-report.md)). It took 22 seconds and cost $0.41. The right answers were written
 down before the run, in [a page about the deliberate failures](tests/e2e/README.md), and nothing from it was
-in the prompts.
+in the prompts. One thing is missing from the picture: the model read about two thirds of this diff, because
+the rest did not fit its limit. A report written today says that under each finding.
 
 **What it does not show.** Seven failures are an example, not a measurement, and seven out of seven is a
 good run, not the rate to expect. All seven defects are also in the golden dataset, captured from earlier

@@ -92,6 +92,12 @@ describe('reading it', () => {
     const huge = `diff --git a/x.ts b/x.ts\n${'+line\n'.repeat(10_000)}`
     const read = await readDiff(() => reader(() => Promise.resolve(huge)), {})
     expect(read.diff?.length).toBeLessThanOrEqual(DIFF_LIMIT)
+    expect(read.cutFrom).toBe(huge.length)
+  })
+
+  it('does not claim a cut when the diff fitted', async () => {
+    const read = await readDiff(() => reader(() => Promise.resolve('diff --git a/x b/x\n')), {})
+    expect(read).toEqual({ range: 'HEAD~1..HEAD', diff: 'diff --git a/x b/x\n' })
   })
 })
 
