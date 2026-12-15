@@ -345,6 +345,7 @@ const TERMS: Record<string, RegExp | null> = {
   'Self-consistency': /\bself-consistency\b/i,
   Sentra: /\bSentra\b/,
   '`SENTRA_E2E_RETRIES`': /\bSENTRA_E2E_RETRIES\b/,
+  '`SENTRA_LIVE`': /\bSENTRA_LIVE\b/,
   'Squash merge': /\bsquash merge\b/i,
   '`statusHistory`': null,
   'Streak (`consecutiveFailures`)': /\bstreak\b/i,
