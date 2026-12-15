@@ -2,6 +2,7 @@ import { CURRENT_PROMPT } from '@sentra/prompts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShallowCheckoutError, type GitReader } from './git.js'
 import { DEGRADATIONS } from './report.js'
+import { metricsFileFor } from './accuracy.js'
 import { credentialState, main, parseArgs, USAGE, UsageError, type RunDeps } from './run.js'
 import type { IdGenerator } from './spans.js'
 import {
@@ -236,14 +237,15 @@ describe('whether a classifier is available', () => {
   })
 
   /**
-   * With nothing configured the repository defaults to replay, so the honest
-   * notice is about cassettes rather than about a key. Asserted because the
-   * tempting expectation is the other one.
+   * A CI job without a key resolves to replay too, and the committed cassettes
+   * answer the golden dataset, not the failures of this commit. Replaying them
+   * would miss on every test and report nothing classified, where the baseline
+   * classifies them all.
    */
-  it('falls back to replay, and says so, when nothing is configured at all', () => {
-    const state = credentialState({}, 0)
+  it.each([0, 220])('is no without a key, however many cassettes there are (%i)', (cassettes) => {
+    const state = credentialState({}, cassettes)
     expect(state.canRun).toBe(false)
-    expect(state.notice).toContain('no cassettes are recorded')
+    expect(state.notice).toContain('no ANTHROPIC_API_KEY')
   })
 
   it('names the missing key when a live run was asked for', () => {
@@ -370,8 +372,13 @@ describe('the accuracy the footer quotes', () => {
     metricsFile: string | undefined,
     over: { env?: NodeJS.ProcessEnv; transport?: Transport } = {},
   ): Promise<{ code: number; report: string }> => {
+    // At both paths, so what keeps a figure off the wrong report is the match on
+    // what the file says, and not only which file was opened.
     const files: Record<string, string> = { 'analysis.json': analysis() }
-    if (metricsFile !== undefined) files['eval/metrics.json'] = metricsFile
+    if (metricsFile !== undefined) {
+      files[metricsFileFor('agent')] = metricsFile
+      files[metricsFileFor('baseline')] = metricsFile
+    }
     const result = await run([], { files, ...over })
     return { code: result.code, report: result.written['report.md'] ?? '' }
   }
@@ -388,6 +395,19 @@ describe('the accuracy the footer quotes', () => {
     const { report: text } = await report(agentMetrics(), { transport: stub() })
     expect(text).toContain('Measured accuracy of this classifier: 62% joint')
     expect(text).toContain(`prompt ${CURRENT_PROMPT.triage}, dev slice`)
+  })
+
+  /** Both are committed, so each has to be read from its own file. */
+  it('reads the figure recorded for the classifier that ran', async () => {
+    const files = {
+      'analysis.json': analysis(),
+      [metricsFileFor('agent')]: agentMetrics(),
+      [metricsFileFor('baseline')]: metrics(),
+    }
+    const control = await run([], { files, env: { SENTRA_LIVE: '1' } })
+    expect(control.written['report.md']).toContain('Measured accuracy of this classifier: 35%')
+    const model = await run([], { files, transport: stub() })
+    expect(model.written['report.md']).toContain('Measured accuracy of this classifier: 62%')
   })
 
   /** A key in CI with only baseline numbers committed: the model ran, and nobody scored it. */
@@ -424,10 +444,10 @@ describe('the accuracy the footer quotes', () => {
     const code = await main([], {
       env: { SENTRA_LIVE: '1' },
       read: (p) => {
-        if (p === 'eval/metrics.json') throw new Error('EACCES: permission denied')
+        if (p === metricsFileFor('baseline')) throw new Error('EACCES: permission denied')
         return p === 'analysis.json' ? analysis() : ''
       },
-      exists: (p) => p === 'analysis.json' || p === 'eval/metrics.json',
+      exists: (p) => p === 'analysis.json' || p === metricsFileFor('baseline'),
       write: (p, contents) => {
         written[p] = contents
       },

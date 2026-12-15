@@ -51,7 +51,7 @@ import { redactSecrets } from './redact.js'
  * the interesting cost here is not the bill but the fact that a prompt which
  * grows without limit is one nobody can reason about.
  *
- * Overridable per call, which is what makes the ablation in #38 possible: "does
+ * Overridable per call, which is what makes the ablation in #78 possible: "does
  * more diff context help?" is a question to answer with numbers, not a constant
  * to guess at now.
  */

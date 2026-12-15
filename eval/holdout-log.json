@@ -13,6 +13,15 @@
       "slice": "holdout",
       "n": 11,
       "jointAccuracy": 0.36363636363636365
+    },
+    {
+      "date": "2026-12-15",
+      "datasetRevision": "b7da11106a1ae6a9",
+      "slice": "holdout",
+      "n": 12,
+      "jointAccuracy": 0.8333333333333334,
+      "classifier": "agent",
+      "promptVersion": "triage.v1"
     }
   ]
 }

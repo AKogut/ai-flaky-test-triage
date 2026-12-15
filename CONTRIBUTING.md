@@ -155,25 +155,28 @@ The highest-leverage and easiest-to-fool area of the project.
 ## Running the evaluation
 
 ```bash
-npm run eval                     # development slice, baseline → eval/report.md
-npm run eval -- --gate           # verify the committed report and apply the thresholds
-npm run eval -- --slice=holdout  # the held-out slice — see the budget below
-npm run eval:ablation            # the context ablation, agent — needs cassettes (#38)
+export SENTRA_REPLAY=1                     # answer from the recorded responses; spends nothing
+npm run eval -- --classifier=agent         # development slice, agent and baseline → eval/report.md
+npm run eval -- --classifier=agent --gate  # verify the committed report and apply the thresholds
+npm run eval                               # the baseline on its own → eval/baseline-report.md
+npm run eval -- --classifier=agent --slice=holdout  # the held-out slice — see the budget below
+npm run eval:ablation                      # the context ablation, agent — needs cassettes (#78)
 npm run eval:ablation -- --classifier=baseline  # the same variants, baseline → eval/ablation.md
 ```
 
-`--classifier=agent` scores the triage agent itself, through the same seam as the baseline. What
-it lacks is input: it needs an `ANTHROPIC_API_KEY` or recorded cassettes, and there are neither
-yet, so on a clean clone it stops at the first cassette miss rather than reaching the network. #38
-records them. The lines above carry no marker for it because the code is built — a 🚧 on a line
-beginning `npm run eval` would read as the whole command being unbuilt.
+`--classifier=agent` scores the triage agent through the same seam as the baseline. With no key it
+answers from the recorded responses in `agents/replay/cassettes/`, which is free and is what CI does.
+With `ANTHROPIC_API_KEY` set the default is a live run, which costs money: set `SENTRA_REPLAY=1` to
+replay anyway. A change to the prompt, the rubric or the assembled context asks questions nobody has
+recorded, so replay stops at the first miss and `npm run cassettes:check` fails until they are
+[recorded again](agents/replay/cassettes/README.md).
 
 The default is the **development slice**, not the whole dataset. That is the discipline: anything
 run habitually must not touch the held-out fixtures, or they stop being held out.
 
-`eval/report.md` and `eval/metrics.json` are committed, so a regression shows up as a diff. `--gate`
-is what keeps that true — it regenerates in memory and fails if the committed pair disagrees, then
-applies the thresholds in `eval/gate.ts`. Run it before pushing; CI runs the same command.
+Each report is committed with its metrics, so a regression shows up as a diff. `--gate` is what keeps
+that true — it regenerates in memory and fails if the committed pair disagrees, then applies the
+thresholds in `eval/gate.ts`. CI runs it for both classifiers; run the same two before pushing.
 
 **The held-out slice has a budget.** Every `--slice=holdout` or `--slice=all` run is appended to
 `eval/holdout-log.json`, which is committed. Past three evaluations in 30 days the harness warns.

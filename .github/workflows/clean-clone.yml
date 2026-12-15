@@ -123,10 +123,8 @@ jobs:
             git --no-pager diff
           fi
 
-      # The baseline, because with no key and no recorded cassettes it is the
-      # only classifier the demo can run, and the report has to say so. Once
-      # #38 records cassettes the demo replays the agent instead, and this line
-      # is the one to change.
+      # The agent, replayed from the committed cassettes: no key is set here, so
+      # this is the claim a stranger's clone has to hold.
       - name: npm run demo
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
@@ -134,7 +132,7 @@ jobs:
           npm run demo
           printf 'demo\t%s\n' "$(($(date +%s) - start))" >> "$TIMINGS"
           test -s report.md
-          grep -F 'with the **baseline** classifier' report.md
+          grep -F 'with the **agent** classifier' report.md
 
       # Documented in CONTRIBUTING.md, not in the README's quickstart; timed on
       # its own row so the cost of the browser is visible.
@@ -195,7 +193,7 @@ jobs:
           start=$(date +%s)
           npm run eval
           printf 'eval\t%s\n' "$(($(date +%s) - start))" >> "$TIMINGS"
-          test -s eval/report.md
+          test -s eval/baseline-report.md
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -205,8 +203,8 @@ jobs:
             report.md
             results.json
             results-unit.json
-            eval/report.md
-            eval/metrics.json
+            eval/baseline-report.md
+            eval/baseline-metrics.json
           retention-days: 14
 
       # Into the log as well as the summary, so `gh run view --log` carries the

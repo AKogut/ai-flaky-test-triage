@@ -90,8 +90,9 @@ export const MODEL_CONFIG: ModelConfig = {
    * level below what the classifier was designed against.
    *
    * Lower effort is the obvious cost lever, but picking a level before
-   * measuring is tuning without evidence. The sweep belongs to #38, where it
-   * can be run against the dataset and the chosen value defended with numbers.
+   * measuring is tuning without evidence. `high` is what the published numbers
+   * were scored at (#38). Any other level is another run of the dataset, and
+   * belongs with the capability experiment (#81).
    */
   effort: 'high',
 

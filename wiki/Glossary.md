@@ -21,8 +21,8 @@ breaking change.
 **`app_code`** — value on the `owner` axis. The product is wrong and the test correctly caught it.
 
 **Baseline** — the deliberately simple, model-free heuristic classifier that every agent number is
-reported against. It is the control, it is the only classifier available on fork pull requests,
-and until the project has an API key it is the only classifier that has run at all.
+reported against. It is the control, and it is the only classifier available where there is no API
+key: on fork pull requests, and in this project's own CI until it has one.
 
 **Bucket** — a difficulty category in the golden dataset (hard quadrant, misleading history,
 straightforward, …). Metrics are reported per bucket so a high headline cannot come purely from easy
@@ -35,17 +35,17 @@ report says how many failures went unclassified, rather than truncating silently
 `synthetic` and `mutated`.
 
 **Cassette** — a recorded model request/response pair, committed to the repository so the agent
-can be replayed with no key and no network. None are recorded yet: recording needs an API key
-(#38), so the demo runs the baseline meanwhile and the integration tests use a scripted transport.
+can be replayed with no key and no network. The golden dataset and the demo run are recorded; a
+request nobody recorded is an error in replay, never a live call.
 
 **Chaos (`SENTRA_CHAOS`)** — seeded latency injection in the demo app's API, used to reproduce a
 specific race interleaving on demand. Off by default. Seeded rather than random so failures are
 reproducible.
 
 **Confidence threshold** — the triage confidence above which an `app_code` classification goes on
-to the root-cause agent. It is to be read off a model's reliability curve, not chosen, and no model
-has been scored yet, so `agents:analyze` runs with it unset and the root-cause and fix-suggestion
-agents stay off.
+to the root-cause agent. It is read off a model's reliability curve, not chosen. `eval/report.md` derives
+one, but `agents:analyze` still runs with it unset, so the root-cause and fix-suggestion agents stay
+off until [#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336).
 
 **Context bundle** — everything the triage agent sees for one failure: error, stack, snippet,
 flakiness history, diff, whether the diff touches the file under test, the test's own source, and
