@@ -212,7 +212,8 @@ export const INPUTS = {
     label: 'diff',
     fields: ['diffSummary', 'diffHunks', 'derivedDiffSignal'],
     blankedAs: 'no diff',
-    blank: ({ diff: _diff, ...input }) => input,
+    // The list of paths is the same information, so it goes with the diff.
+    blank: ({ diff: _diff, changedPaths: _changedPaths, ...input }) => input,
     present: (input) => (input.diff ?? '') !== '',
   },
 } as const satisfies Record<string, Input>

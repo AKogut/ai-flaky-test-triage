@@ -87,17 +87,20 @@ function stub(fail?: Error, seen: ModelRequest[] = []): Transport {
 
 /**
  * A git facade with no repository behind it. `diff` answers with whatever it is
- * given — text, or a failure — and records the range it was asked for.
+ * given — text, or a failure — and records the range it was asked for. `paths`
+ * is what it says when asked for the changed files alone.
  */
 const fakeGit = (
   answer: string | Error = '',
+  paths: string[] = [],
 ): { open: () => GitReader; ranges: string[]; opened: () => number } => {
   const ranges: string[] = []
   let opened = 0
   const reader: GitReader = {
     diff: (options) => {
       ranges.push(options?.range ?? '')
-      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer)
+      if (answer instanceof Error) return Promise.reject(answer)
+      return Promise.resolve(options?.namesOnly === true ? paths.join('\0') : answer)
     },
     log: () => Promise.resolve([]),
     show: () => Promise.resolve(''),
@@ -1039,16 +1042,53 @@ describe('the diff', () => {
 
     /**
      * Past the contract's cap the finding's note counts from what was left, so
-     * the notice has to give the real length. The baseline reads the same cut diff.
+     * the notice has to give the real length.
      */
-    it.each([
-      ['the model', PR],
-      ['the baseline', { GITHUB_BASE_REF: 'main' }],
-    ])('says how long the whole diff was when %s classified', async (_name, env) => {
+    it('says how long the whole diff was when the model classified', async () => {
       const diff = long(10_000)
-      expect(await reportOn(diff, env)).toContain(
+      expect(await reportOn(diff, PR)).toContain(
         `The diff is ${String(diff.length)} characters long and was cut to 20000`,
       )
+    })
+
+    /** It is the length git gave us, and git's own ceiling is what stopped it. */
+    it('does not give a length it does not know', async () => {
+      expect(await reportOn(long(70_000), PR)).toContain('The diff is more than 1000000 characters')
+    })
+
+    /** The baseline reads the changed paths and nothing else of the diff, and has them all. */
+    it('does not warn about a cut that cost the verdicts nothing', async () => {
+      expect(await reportOn(long(10_000), { GITHUB_BASE_REF: 'main' })).not.toContain(
+        'characters long and was cut',
+      )
+    })
+
+    /**
+     * #347. The file the test covers is past the cut, so the diff that is left
+     * shows prose alone. Both classifiers used to be told the product was untouched.
+     */
+    describe('and the file under test is past the cut', () => {
+      const prose = `diff --git a/README.md b/README.md\n${'+a line of prose\n'.repeat(2_000)}`
+      const git = fakeGit(`${prose}${DIFF}`, ['README.md', 'app/client/useTasks.ts'])
+      const one = JSON.parse(analysis()) as { tests: { result: Record<string, unknown> }[] }
+      one.tests[0]!.result.error = {
+        message: 'expected 3 to equal 4',
+        stack: '    at order (app/client/useTasks.ts:1:30)',
+      }
+      const files = { 'analysis.json': JSON.stringify(one) }
+
+      it('tells the model the change touches it', async () => {
+        const seen: ModelRequest[] = []
+        await run([], { files, env: PR, git: git.open, transport: stub(undefined, seen) })
+        expect(seen[0]?.prompt).not.toContain('[...rows].reverse()')
+        expect(seen[0]?.prompt).toContain('- diff touches the code under test: yes')
+        expect(seen[0]?.prompt).toContain('- files changed: 2 (2 outside tests)')
+      })
+
+      it('lets the baseline’s product rule fire', async () => {
+        const result = await run([], { files, env: { GITHUB_BASE_REF: 'main' }, git: git.open })
+        expect(result.written['report.md']).toContain('the commit changes product source')
+      })
     })
 
     it('says nothing about evidence that fits', async () => {
