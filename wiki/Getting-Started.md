@@ -6,9 +6,9 @@
 
 <!-- status:start -->
 
-> **Project status: M3 — Triage agent & replay mode.**
-> 6 of 11 milestones complete.
-> Current exit criterion: the triage agent beats the baseline on joint accuracy by a margin that survives its confidence interval — or the finding that it does not is documented in the README. Either way, `npm run demo` runs the classifier end to end with no API key.
+> **Project status: M7 — Root-cause & fix-suggestion agents.**
+> 7 of 11 milestones complete.
+> Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
 > Commands marked 🚧 below are not implemented yet. Running one names the milestone it
@@ -46,21 +46,17 @@ npm run typecheck
 ```
 
 `npm run demo` classifies the bundled CI run in `demo/` with no network call, no credentials and no
-configuration, and writes `report.md`. Today it does that with the **baseline heuristic**, and both
-its banner and the report say so: replay needs recorded model responses, and none are recorded
-until the project has an API key to record them with (#38). CI runs it from a clean checkout on
-every build, so a change that breaks it fails the build. The `report.md` it writes is the document
+configuration, and writes `report.md`. The triage agent answers from recorded model responses, and
+both its banner and the report say so. CI runs it from a clean checkout on every build, so a change that breaks it fails the build. The `report.md` it writes is the document
 CI posts on a pull request, from the same report writer, with a notice saying the demo produced it.
 
 That is the claim the Definition of Done rests on, which is why it was written down before it was
 built rather than after.
 
-#### What replay mode will and will not prove
+#### What replay mode does and does not prove
 
-Once cassettes are recorded, the same command replays the triage agent's responses instead of
-running the baseline. That will prove the pipeline works end to end: context assembly, the fences
-around untrusted text, schema validation, report assembly. It will **not** prove what the model
-would say today, because the responses were recorded earlier. The demo says so in its own output
+It proves the pipeline works end to end: context assembly, the fences around untrusted text, schema
+validation, report assembly. It does **not** prove what the model would say today, because the responses were recorded earlier. The demo says so in its own output
 rather than implying a live classification just happened.
 
 Rationale: [ADR-0005](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0005-replay-cassettes-for-credential-free-demo.md).
@@ -68,15 +64,14 @@ Rationale: [ADR-0005](https://github.com/AKogut/ai-flaky-test-triage/blob/main/d
 ## Check the classifier's accuracy yourself
 
 ```bash
-npm run eval        # scores the baseline, writes eval/report.md
-cat eval/report.md
+SENTRA_REPLAY=1 npm run eval -- --classifier=agent   # the agent and the baseline → eval/report.md
+npm run eval                                         # the baseline alone → eval/baseline-report.md
 ```
 
-Today this scores the **non-LLM baseline heuristic** against the hand-labelled golden dataset,
-with confidence intervals on every proportion. The agent column in the report is deliberately
-present and empty: the result this project reports is the delta between the two. The agent itself
-exists — `eval/classifier.ts` runs it with `--classifier=agent` — but scoring it needs an API key,
-or cassettes recorded with one, and the project has neither yet (#38).
+The first command scores the triage agent beside the **non-LLM baseline heuristic** on the
+hand-labelled golden dataset, with confidence intervals on every proportion. The result this project
+reports is the delta between the two. The agent's answers are replayed from the recording, so the run
+is free; `SENTRA_REPLAY=1` keeps it free when you have a key in your environment.
 
 The report is committed to the repository, so you can also just
 [read the current one](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/report.md)

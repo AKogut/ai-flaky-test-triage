@@ -14,9 +14,10 @@
 
 No loops. No scratchpads. No self-critique passes. No tools beyond the structured-output schema.
 
-All three are implemented. Only triage runs today: the threshold the other two wait for is read
-off a calibration curve, and no model has been scored to draw one, so `agents:analyze` leaves it
-unset and they stay off.
+All three are implemented. Only triage runs today. The threshold the other two wait for is read off
+a calibration curve; the first scored run drew one, and wiring it in is
+[#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336). Until then `agents:analyze` leaves
+it unset and they stay off.
 
 ## Why there is no agent loop
 
@@ -46,10 +47,10 @@ structural rather than aspirational:
   the validation error appended. The model cannot return prose where an enum is expected.
 - **Sanitisation.** Test titles, error messages, source, and diff hunks are attacker-influenced on a
   fork PR. They are length-capped, delimited, escaped, and introduced as data.
-- **Replay.** Cassettes are what will let the demo replay the agent with no key. None are recorded
-  yet — recording needs a key the project does not have (#38) — so the demo runs the baseline and
-  says so, and the integration tests drive the agents through a scripted transport instead. A
-  cassette miss is a loud error, never a silent fall-through to a live call.
+- **Replay.** The model's answers to the golden dataset and the demo run are recorded, so the demo
+  and the evaluation gate replay the agent with no key. The integration tests drive the agents
+  through a scripted transport instead. A cassette miss is a loud error, never a silent
+  fall-through to a live call.
 - **Telemetry.** `agents:analyze` writes OpenTelemetry spans to `otel-spans.json` with a file
   exporter: one root span per run and one per model call, including calls that were refused, ran
   out of budget or never matched the schema. They carry identifiers, counts, tokens and cost —
