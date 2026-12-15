@@ -862,3 +862,20 @@ describe('AnthropicTransport with Message Batches', () => {
     expect(error.kind).toBe('server')
   })
 })
+
+/**
+ * The rule every other test here leans on without saying so: a transport nobody
+ * stubbed finds no credentials, whatever the machine running it is signed in
+ * to. `vitest.config.ts` empties each source the SDK reads. A token count is
+ * what is asked for, so that if this ever fails, finding out costs nothing.
+ */
+describe('in the unit suite', () => {
+  it('the real client finds no credentials, so no test can reach the model', async () => {
+    const error = (await new AnthropicTransport()
+      .countInputTokens(request)
+      .catch((e: unknown) => e)) as TransportError
+    expect(error).toBeInstanceOf(TransportError)
+    expect(error.kind).toBe('client')
+    expect(error.message).toContain('Could not resolve authentication method')
+  })
+})
