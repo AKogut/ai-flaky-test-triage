@@ -939,7 +939,11 @@ describe('the diff', () => {
   /** A push to main, or a run on a laptop: the commit against its parent. */
   it('reads the commit against its parent when there is no base', async () => {
     const git = fakeGit(DIFF)
-    await run([], { env: { ANTHROPIC_API_KEY: 'test', GITHUB_BASE_REF: '' }, git: git.open })
+    await run([], {
+      env: { ANTHROPIC_API_KEY: 'test', GITHUB_BASE_REF: '' },
+      git: git.open,
+      transport: stub(),
+    })
     expect(git.ranges).toEqual(['HEAD~1..HEAD'])
   })
 
