@@ -87,6 +87,9 @@ export async function main(deps: RecordDeps = {}): Promise<number> {
     ].join('\n'),
   )
 
+  // SENTRA_LIVE has done its job: it said the profile may be used. Left set, it
+  // would contradict SENTRA_RECORD, and `resolveMode` refuses two modes at once.
+  delete env.SENTRA_LIVE
   env.SENTRA_RECORD = '1'
 
   const evaluate =
