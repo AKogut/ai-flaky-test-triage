@@ -1,5 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { cassetteKey, type Cassette, type ModelRequest, type Transport } from '@sentra/agents'
+import {
+  cassetteKey,
+  resolveMode,
+  type Cassette,
+  type ModelRequest,
+  type Transport,
+} from '@sentra/agents'
 import { describe, expect, it, vi } from 'vitest'
 import { expectations, main as check } from '../../scripts/cassettes.js'
 import { main as record } from '../../scripts/record.js'
@@ -257,6 +263,30 @@ describe('the recorder', () => {
       log: () => undefined,
     })
     expect(env.SENTRA_RECORD).toBe('1')
+  })
+
+  /**
+   * `SENTRA_LIVE=1` is what the refusal above tells the holder of an
+   * `ant auth login` profile to set. It used to survive into the passes beside
+   * `SENTRA_RECORD`, where the first of them stopped on a mode conflict.
+   */
+  it('records for a sign-in profile, asked for with SENTRA_LIVE=1', async () => {
+    const env: NodeJS.ProcessEnv = { SENTRA_LIVE: '1' }
+    const modes: string[] = []
+    const code = await record({
+      env,
+      runEval: () => {
+        modes.push(resolveMode(env))
+        return Promise.resolve(0)
+      },
+      runDemo: () => {
+        modes.push(resolveMode(env))
+        return Promise.resolve(0)
+      },
+      log: () => undefined,
+    })
+    expect(code).toBe(0)
+    expect(modes).toEqual(['record', 'record'])
   })
 
   it('stops at the first failure rather than reporting a clean run', async () => {
