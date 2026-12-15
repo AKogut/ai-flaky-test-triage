@@ -248,10 +248,13 @@ describe('whether a classifier is available', () => {
     expect(state.notice).toContain('no ANTHROPIC_API_KEY')
   })
 
-  it('names the missing key when a live run was asked for', () => {
-    const state = credentialState({ SENTRA_LIVE: '1' }, 0)
-    expect(state.canRun).toBe(false)
-    expect(state.notice).toContain('no ANTHROPIC_API_KEY')
+  /**
+   * An `ant auth login` profile leaves nothing in the environment, so the
+   * variable is the only way to say it exists. Refusing it sent somebody who was
+   * signed in, and had asked for the model, a report from the baseline.
+   */
+  it('is yes when a live run was asked for, key or no key', () => {
+    expect(credentialState({ SENTRA_LIVE: '1' }, 0)).toEqual({ canRun: true })
   })
 
   it('is yes with either credential the SDK accepts', () => {
@@ -292,7 +295,7 @@ describe('a run with no model', () => {
    * than a page of "unclassified".
    */
   it('classifies with the baseline heuristic instead of giving up', async () => {
-    const report = (await run([], { env: { SENTRA_LIVE: '1' } })).written['report.md'] ?? ''
+    const report = (await run([], { env: {} })).written['report.md'] ?? ''
     expect(report).toContain('baseline heuristic')
     expect(report).toContain('no ANTHROPIC_API_KEY')
     expect(report).not.toContain('unclassified')
@@ -300,14 +303,14 @@ describe('a run with no model', () => {
 
   /** Named for what a fork PR reader needs to know, not for the missing variable. */
   it('says why the model was skipped, in terms of forks', async () => {
-    const report = (await run([], { env: { SENTRA_LIVE: '1' } })).written['report.md'] ?? ''
+    const report = (await run([], { env: {} })).written['report.md'] ?? ''
     expect(report).toContain('from a fork')
     expect(report).toContain('pull_request_target')
   })
 
   /** The control has to be readable, or it is not a fair comparison either. */
   it('produces verdicts a reader could act on, not a stub', async () => {
-    const report = (await run([], { env: { SENTRA_LIVE: '1' } })).written['report.md'] ?? ''
+    const report = (await run([], { env: {} })).written['report.md'] ?? ''
     expect(report).toMatch(/app_code|test_code|environment/)
     expect(report).toContain('no rule matched')
   })
@@ -385,7 +388,7 @@ describe('the accuracy the footer quotes', () => {
 
   /** The CI default today: no key, so the baseline runs, and its numbers are on main. */
   it('quotes the baseline’s figure when the baseline ran', async () => {
-    const { report: text } = await report(metrics(), { env: { SENTRA_LIVE: '1' } })
+    const { report: text } = await report(metrics(), { env: {} })
     expect(text).toContain('Measured accuracy of this classifier: 35% joint')
     expect(text).toContain('(baseline heuristic, dev slice, n=26)')
     expect(text).not.toContain('has not been scored')
@@ -404,7 +407,7 @@ describe('the accuracy the footer quotes', () => {
       [metricsFileFor('agent')]: agentMetrics(),
       [metricsFileFor('baseline')]: metrics(),
     }
-    const control = await run([], { files, env: { SENTRA_LIVE: '1' } })
+    const control = await run([], { files, env: {} })
     expect(control.written['report.md']).toContain('Measured accuracy of this classifier: 35%')
     const model = await run([], { files, transport: stub() })
     expect(model.written['report.md']).toContain('Measured accuracy of this classifier: 62%')
@@ -418,7 +421,7 @@ describe('the accuracy the footer quotes', () => {
   })
 
   it('does not lend the model’s figure to the baseline', async () => {
-    const { report: text } = await report(agentMetrics(), { env: { SENTRA_LIVE: '1' } })
+    const { report: text } = await report(agentMetrics(), { env: {} })
     expect(text).toContain('has not been scored yet')
   })
 
@@ -433,7 +436,7 @@ describe('the accuracy the footer quotes', () => {
     ['not JSON', '{ "version": 1, '],
     ['not a snapshot', JSON.stringify({ version: 1, classifier: 'baseline' })],
   ])('says not scored, and still exits 0, when the metrics file is %s', async (_name, file) => {
-    const { code, report: text } = await report(file, { env: { SENTRA_LIVE: '1' } })
+    const { code, report: text } = await report(file, { env: {} })
     expect(code).toBe(0)
     expect(text).toContain('has not been scored yet')
   })
@@ -442,7 +445,7 @@ describe('the accuracy the footer quotes', () => {
   it('survives a metrics file that cannot be read', async () => {
     const written: Record<string, string> = {}
     const code = await main([], {
-      env: { SENTRA_LIVE: '1' },
+      env: {},
       read: (p) => {
         if (p === metricsFileFor('baseline')) throw new Error('EACCES: permission denied')
         return p === 'analysis.json' ? analysis() : ''
@@ -975,7 +978,7 @@ describe('the diff', () => {
     const report =
       (
         await run([], {
-          env: { SENTRA_LIVE: '1', GITHUB_BASE_REF: 'main' },
+          env: { GITHUB_BASE_REF: 'main' },
           git: fakeGit(DIFF).open,
         })
       ).written['report.md'] ?? ''
@@ -1072,7 +1075,7 @@ describe('the diff', () => {
       const report =
         (
           await run([], {
-            env: { SENTRA_LIVE: '1', GITHUB_BASE_REF: 'main' },
+            env: { GITHUB_BASE_REF: 'main' },
             git: fakeGit(new Error("fatal: bad revision 'origin/main...HEAD'")).open,
           })
         ).written['report.md'] ?? ''

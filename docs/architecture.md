@@ -308,7 +308,11 @@ concurrency limit, token budget, retries, and partial failure.
 Today only the first runs. Root cause and fix suggestion are implemented, and `agents:analyze`
 passes them a threshold of `null` — off — until it reads the one `eval/report.md` derives (#336).
 Without credentials the triage call is replaced by the baseline heuristic, which is every CI run so
-far, and the report says which classifier produced it.
+far, and the report says which classifier produced it. `SENTRA_LIVE=1` says that credentials exist
+where the environment cannot show them, which is the case after `ant auth login`.
+
+[`docs/assets/agent-report.md`](assets/agent-report.md) is a report the agent wrote, on three failures
+of one CI run. The README shows it rendered, and says how it was made.
 
 Beside the report, `agents:analyze` writes `otel-spans.json`: one span for the run and one per
 model call, described in [agent-design.md](agent-design.md#spans). `--spans <path>` moves it, as
