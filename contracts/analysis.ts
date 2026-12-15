@@ -185,6 +185,14 @@ export const ClassificationInputSchema = z
     subject: AnalysedTestSchema,
     /** Diff of the commit under test, when the scenario involves one. */
     diff: z.string().max(20_000).optional(),
+    /**
+     * Every path the commit changes, when `diff` was too long to hold them all.
+     *
+     * Absent when `diff` is whole, because then its headers say the same. Without
+     * this a file past the cut reads as a file the commit did not touch, which is
+     * a false measurement rather than a missing one (#347).
+     */
+    changedPaths: z.array(z.string().min(1)).optional(),
     /** Source of the test itself, when the scenario turns on how it is written. */
     testSource: z.string().max(20_000).optional(),
     /** False when the run had no history to draw on — a cache miss, usually. */

@@ -290,9 +290,9 @@ const withoutDependencies = (stack: string): string =>
     .filter((line) => !/[\\/]node_modules[\\/]/.test(line))
     .join('\n')
 
-export function diffSignal(subject: AnalysedTest, diff: string): DiffSignal {
+/** `paths` is every path the commit changes. A list from a diff that was cut makes `no` a guess. */
+export function diffSignal(subject: AnalysedTest, paths: readonly string[]): DiffSignal {
   const testFile = subject.result.file
-  const paths = changedPaths(diff)
   const product = paths.filter((path) => !isTestPath(path))
 
   const inStack = stackPaths(withoutDependencies(subject.result.error?.stack ?? '')).filter(
@@ -314,8 +314,7 @@ export function diffSignal(subject: AnalysedTest, diff: string): DiffSignal {
 }
 
 /** `3 files changed: app/board.ts, app/board.spec.ts, ...` — paths, so it is untrusted text. */
-const summariseDiff = (diff: string): string => {
-  const paths = changedPaths(diff)
+const summariseDiff = (paths: readonly string[]): string => {
   if (paths.length === 0) return ''
   return `${String(paths.length)} file(s) changed:\n${paths.map((path) => `- ${path}`).join('\n')}`
 }
@@ -357,7 +356,10 @@ export function assembleContext(
   const diff = input.diff ?? ''
   const has = (field: ContextField): boolean => included(field, options)
 
-  const derived = has('derivedDiffSignal') && diff !== '' ? diffSignal(input.subject, diff) : null
+  // The input carries its own list when the diff was cut, and then the headers are not enough.
+  const paths = input.changedPaths ?? changedPaths(diff)
+
+  const derived = has('derivedDiffSignal') && diff !== '' ? diffSignal(input.subject, paths) : null
 
   const untrusted: UntrustedInput = {
     testTitle: has('testTitle') ? result.title : undefined,
@@ -367,7 +369,7 @@ export function assembleContext(
     errorSnippet: has('errorSnippet') ? result.error?.snippet : undefined,
     testSource: has('testSource') ? input.testSource : undefined,
     runContext: has('runContext') ? renderRunContext(input.runContext) : undefined,
-    diffSummary: has('diffSummary') ? summariseDiff(diff) : undefined,
+    diffSummary: has('diffSummary') ? summariseDiff(paths) : undefined,
     diffHunks: has('diffHunks') ? diff : undefined,
   }
 

@@ -145,6 +145,22 @@ describe('reading a diff', () => {
     expect(stat).toContain('src/board.ts')
     expect(stat).not.toContain('+export const cols')
   })
+
+  /** NUL-separated, because git quotes an unusual path in any other form, and both names of a rename. */
+  it('can list the paths instead of the text', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sentra-git-names-'))
+    git(dir, ['init', '--quiet', '--initial-branch=main'])
+    writeFileSync(join(dir, 'before.ts'), 'export const a = 1\nexport const b = 2\n')
+    git(dir, ['add', '.'])
+    git(dir, ['commit', '--quiet', '-m', 'first'])
+    git(dir, ['mv', 'before.ts', 'after.ts'])
+    writeFileSync(join(dir, 'with a space.ts'), 'export const c = 3\n')
+    git(dir, ['add', '.'])
+    git(dir, ['commit', '--quiet', '-m', 'second'])
+
+    const names = await openRepository({ cwd: dir }).diff({ namesOnly: true })
+    expect(names).toBe('after.ts\0before.ts\0with a space.ts\0')
+  })
 })
 
 describe('reading history', () => {

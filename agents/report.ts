@@ -1,6 +1,7 @@
 import { quadrantOf } from '@sentra/contracts'
 import { flakyDebt, type FlakyDebt } from './debt.js'
 import { DIFF_LIMIT } from './diff.js'
+import { GIT_OUTPUT_CAP } from './git.js'
 import { formatSpend, type Spend } from './ledger.js'
 import type { TriagedTest } from './pipeline.js'
 
@@ -106,9 +107,9 @@ export const DEGRADATIONS = {
     'what this change touched. A product change is unproven here, not ruled out. The job log ' +
     'names the git error.',
   diffCut: (chars: number): string =>
-    `The diff is ${String(chars)} characters long and was cut to ${String(DIFF_LIMIT)} before any ` +
-    'verdict was made. Files past the cut are missing from every verdict below, so a product ' +
-    'change among them was not considered.',
+    `The diff is ${chars > GIT_OUTPUT_CAP ? `more than ${String(GIT_OUTPUT_CAP)}` : String(chars)} ` +
+    `characters long and was cut to ${String(DIFF_LIMIT)} before any verdict was made. The ` +
+    'measured signals count every changed file, but the model did not see what changed past the cut.',
   budget:
     'The run reached its token budget. Tests it never reached are listed as unclassified rather ' +
     'than omitted — a missing row would read as "nothing was wrong with this test".',

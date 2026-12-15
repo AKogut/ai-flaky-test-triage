@@ -287,7 +287,8 @@ it earns its place by carrying the signal in the case the stack cannot, a locato
 application frame at all, which is exactly when the answer matters most. Path comparison is
 suffix-on-a-segment-boundary: reporters emit absolute paths while diff headers are
 repository-relative, so equality would make the strongest signal in the bundle silently always
-false.
+false. The changed paths come from the diff's headers, or from git itself when the diff had to be cut:
+the headers that are left would report every later file as untouched (#347).
 
 When neither source names the code, the signal says **not established** rather than `no`. An API test
 that fails on an assertion is the usual case: its stack holds only the spec and the runner, so a diff
@@ -363,7 +364,7 @@ The pipeline never fails the build because of its own problems. It degrades:
 | No credentials              | Baseline heuristic only, and the report states it — every CI run so far; on a fork PR the report is an artifact, not a comment |
 | API error / rate limit      | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                        |
 | Token budget exceeded       | Stop fanning out, report what was classified, note the truncation                                                              |
-| Diff over 20,000 characters | Cut to that length, and the report states the original length                                                                  |
+| Diff over 20,000 characters | Cut for the model; the measured signals still count every changed file, and the report states the original length              |
 | No history file             | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                     |
 | Malformed test report       | Zod error, pipeline step fails loudly — this one _should_ be noisy                                                             |
 | Zero failures               | Skip the agent stage entirely, post nothing                                                                                    |

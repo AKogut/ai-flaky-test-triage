@@ -79,9 +79,9 @@ Measured, published in `eval/report.md`, and expected:
   frame that explained the failure, and the secret scrub is broad enough to redact a hard-coded
   value a test was asserting on. The prompt says how much was removed, and the finding's section in the
   report says it too. Neither can say whether the missing part mattered.
-- **A diff over 20,000 characters is cut before anything reads it**, and the report says how long it was.
-  Files past the cut are also missing from the measured signals, so "the diff does not touch the code
-  under test" can be false on a large pull request (#347).
+- **A diff over 20,000 characters is cut before the model reads it**, and the report says how long it was.
+  The measured signals are computed from every changed file, so they hold. What changed in the files past
+  the cut is not shown, and the cut follows the order git prints files in, not what matters to the test.
 - **A comment can give the answer away.** The agent reads the failing test's source, comments included. A
   comment that explains a known failure hands it the verdict, and the report then looks better than the
   classifier is. This repository's own specs did that until #340, and a test now keeps the labels out of them.

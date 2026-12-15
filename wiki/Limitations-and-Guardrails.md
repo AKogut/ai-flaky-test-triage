@@ -59,6 +59,8 @@ Measured and published in `eval/report.md`, not hypothetical:
   deterministic reason. This bucket and the infrastructure one are the agent's weakest two.
 - **Large diffs dilute the signal.** In a 40-file refactor, "the diff touches the file under test" is
   almost always true, and the strongest heuristic feature goes flat.
+- **A very long diff is cut.** Past 20,000 characters the measured signals still count every changed
+  file, but the model does not see what changed in the later ones. The report says when that happened.
 
 ## Security posture
 

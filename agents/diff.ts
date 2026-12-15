@@ -1,4 +1,4 @@
-import type { GitReader } from './git.js'
+import { GIT_TRUNCATED, type GitReader } from './git.js'
 
 /**
  * The change under test, read once per run, for every classifier to see.
@@ -53,6 +53,8 @@ export interface DiffRead {
   diff?: string
   /** How long the patch was before it was cut to the contract. Absent when it fitted. */
   cutFrom?: number
+  /** Every path the change touches, read from git when the patch was cut. Absent when it fitted. */
+  changedPaths?: string[]
   /** Why the read failed, for the job log. Absent when it worked. */
   failure?: string
 }
@@ -61,13 +63,24 @@ export interface DiffRead {
 export async function readDiff(open: () => GitReader, env: NodeJS.ProcessEnv): Promise<DiffRead> {
   const range = diffRange(env)
   try {
-    const text = await open().diff({ range })
+    const git = open()
+    const text = await git.diff({ range })
     if (text === '') return { range }
     const diff = fitDiff(text)
-    return diff === text ? { range, diff } : { range, diff, cutFrom: text.length }
+    if (diff === text) return { range, diff }
+    // Asked of git, not parsed from `text`: the facade has a ceiling of its own,
+    // so on a very long diff even `text` can be missing its last files.
+    const names = await git.diff({ range, namesOnly: true })
+    return { range, diff, cutFrom: text.length, changedPaths: pathList(names) }
   } catch (error) {
     return { range, failure: error instanceof Error ? error.message : String(error) }
   }
+}
+
+/** Throws on a list that was itself cut: a partial list is what this one exists to replace. */
+function pathList(names: string): string[] {
+  if (names.endsWith(GIT_TRUNCATED)) throw new Error('the change touches too many files to list')
+  return names.split('\0').filter((path) => path !== '')
 }
 
 /** Cut at a line boundary, under the contract's limit, with the cut marked. */

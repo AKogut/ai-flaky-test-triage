@@ -255,7 +255,10 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   if (analysis.historySource === 'unreadable') notices.push(DEGRADATIONS.unreadableHistory)
   else if (!analysis.historyAvailable) notices.push(DEGRADATIONS.noHistory)
   if (change.failure !== undefined) notices.push(DEGRADATIONS.noDiff)
-  if (change.cutFrom !== undefined) notices.push(DEGRADATIONS.diffCut(change.cutFrom))
+  // Only the model reads the patch text. The baseline reads the paths, and has them all.
+  if (change.cutFrom !== undefined && credentials.canRun) {
+    notices.push(DEGRADATIONS.diffCut(change.cutFrom))
+  }
   if (!credentials.canRun) {
     notices.push(credentials.notice ?? DEGRADATIONS.noKey)
     notices.push(DEGRADATIONS.baselineOnly)
@@ -426,6 +429,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
       subject: test,
       historyAvailable: analysis.historyAvailable,
       ...(change.diff === undefined ? {} : { diff: change.diff }),
+      ...(change.changedPaths === undefined ? {} : { changedPaths: change.changedPaths }),
       ...(runContext === null ? {} : { runContext }),
       ...(exists(source) ? { testSource: read(source) } : {}),
     }
