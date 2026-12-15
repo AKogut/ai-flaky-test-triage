@@ -211,9 +211,9 @@ describe('the selector policy', () => {
 
 /**
  * A console warning is a real defect in a React application — a key collision, a
- * state update after unmount — and every one of them is a plausible cause of an
- * intermittent test. In an application built to make flakiness explicable, they
- * cannot be background noise.
+ * state update after unmount — and every one of them is a plausible reason for a
+ * test to fail only some of the time. In an application built to make flakiness
+ * explicable, they cannot be background noise.
  */
 describe('a clean run', () => {
   it('logs no errors or warnings', async () => {
@@ -465,7 +465,7 @@ describe('deleting', () => {
   /**
    * Two steps in the page rather than `window.confirm`. A native dialog blocks
    * the event loop and has to be intercepted by name in Playwright, which is a
-   * genuine source of intermittent failures.
+   * real reason for a test to fail only some of the time.
    */
   it('asks before deleting', async () => {
     await setup()
@@ -880,10 +880,9 @@ describe('reordering', () => {
 /**
  * The bug this application exists to have, asserted rather than hidden.
  *
- * It is `app_code` + `intermittent` — the hard quadrant — and the whole project
- * is built to classify it from a trace. A test that pins it is the only thing
- * standing between "a deliberate fixture" and "somebody tidied it away on a
- * Friday", so this one fails if the race is fixed, and says so.
+ * The whole project is built to classify it from a trace. A test that pins it is
+ * the only thing standing between "a deliberate fixture" and "somebody tidied it
+ * away on a Friday", so this one fails if the race is fixed, and says so.
  *
  * See the comment on `move` in useTasks.ts for the interleaving.
  */

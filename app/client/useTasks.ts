@@ -184,8 +184,9 @@ export function useTasks(): Tasks {
    * ## Why it is still here
    *
    * On purpose, and this comment is the documentation the issue asks for. It is
-   * `app_code` + `intermittent` — the hard quadrant — and it is the failure the
-   * whole project is built to classify. A correctly written test catches it some
+   * the failure the whole project is built to classify, and its label is in
+   * `tests/e2e/README.md` rather than here, because a diff of this file is part
+   * of what the classifier reads. A correctly written test catches it some
    * of the time and passes the rest, which is precisely the shape a rerun-until-
    * green culture ships to users.
    *

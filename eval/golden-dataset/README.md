@@ -78,8 +78,8 @@ Keeping them in `testSource` would hand a classifier the label in prose that no 
 — and the same applies to `error.snippet`, which quotes the few lines around the failure. That one
 cannot be stripped: in production the agent really does see whatever comments are there, and a
 fixture cleaned of them would be easier than the input the pipeline gets. So the fix is at the
-source. A deliberately flaky spec explains itself in its file header, which nothing captures, and
-keeps the lines beside its assertions plain.
+source. A deliberately flaky spec is explained in [`tests/e2e/README.md`](../../tests/e2e/README.md),
+which nothing captures, and its own comments say only what it covers.
 
 **A spec is named after the behaviour it covers, never after the defect it demonstrates.** The file
 path is part of what a classifier sees. A spec called `reorder-race.spec.ts` gives the answer away,
