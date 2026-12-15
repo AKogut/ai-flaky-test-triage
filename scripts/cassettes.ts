@@ -22,10 +22,9 @@ import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
  * send for every fixture the eval scores and every failure the demo classifies,
  * hashes them, and compares against the files on disk. No model is called.
  *
- * Quiet until there is something to protect. Before the first recorded
- * evaluation there are no cassettes, and a check that failed on that would be a
- * check nobody could make pass — so an empty directory is reported as empty and
- * the exit code is zero.
+ * Quiet when there is nothing to protect. A checkout without cassettes cannot
+ * hold a stale one, so an empty directory is reported as empty and the exit code
+ * is zero.
  */
 
 export const DEMO_DIR = 'demo'
@@ -103,9 +102,9 @@ export function main(deps: CheckDeps = {}): number {
 
   const onDisk = (deps.cassettes ?? (() => listCassettes()))()
 
-  // Nothing recorded is the state before #38, not a failure. Expecting requests
-  // against an empty directory would report every one of them missing and fail a
-  // check nobody can make pass without spending money.
+  // Nothing recorded is a state, not a failure. Expecting requests against an
+  // empty directory would report every one of them missing and fail a check
+  // nobody can make pass without spending money.
   if (onDisk.length === 0) {
     log('\n  No cassettes are committed yet, so there is nothing to go stale.\n')
     return 0

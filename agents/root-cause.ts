@@ -33,9 +33,9 @@ import type { Transport } from './transport.js'
  * guess — `null` means the agent does not run at all. The point of running only
  * above a threshold is that the verdict being elaborated on has been *shown* to
  * be right most of the time, and a guessed threshold gives that sentence nothing
- * behind it. Until #38 publishes a calibration there is no number, so there are
- * no root-cause hypotheses, which is the correct amount of confident prose to
- * emit about verdicts of unmeasured quality.
+ * behind it. The first scored run (#38) produced a calibration and a threshold;
+ * the pipeline still passes `null` until it reads that number from the committed
+ * metrics and the agent has recorded answers of its own (#336).
  *
  * **It drops paths the checkout does not have.** A model that names
  * `src/board/reconcile.ts` because the name fits is producing a finding-shaped

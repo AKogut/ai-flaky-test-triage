@@ -168,10 +168,10 @@ describe('the eval CLI', { timeout: 30_000 }, () => {
   })
 
   /**
-   * With no committed cassettes the agent classifier cannot run without a
-   * network, and replay never falls through to one. Exit 1 rather than 2: this
-   * is the run failing, not the caller mistyping. The message is the cassette
-   * miss, which already says how to record.
+   * A sixth sample was never recorded, and replay never falls through to the
+   * network for it. Exit 1 rather than 2: this is the run failing, not the
+   * caller mistyping. The message is the cassette miss, which already says how to
+   * record.
    */
   it('exits 1 when the agent classifier has no cassette to replay', async () => {
     const errors: string[] = []
@@ -179,7 +179,7 @@ describe('the eval CLI', { timeout: 30_000 }, () => {
       errors.push(String(m))
     })
     try {
-      expect(await evalMain(['--classifier=agent'])).toBe(1)
+      expect(await evalMain(['--classifier=agent', '--n=6'])).toBe(1)
     } finally {
       spy.mockRestore()
     }
@@ -205,10 +205,13 @@ describe('the eval CLI', { timeout: 30_000 }, () => {
     expect(await evalMain(['--gate', `--out=${out}`])).toBe(0)
   })
 
-  it('gates on the committed report in the repository', async () => {
-    // The check CI runs, run here so the failure arrives before the push.
-    expect(await evalMain(['--gate'])).toBe(0)
-  })
+  it.each([[['--gate']], [['--classifier=agent', '--gate']]])(
+    'gates on the report committed for it: %j',
+    async (argv) => {
+      // The checks CI runs, run here so the failure arrives before the push.
+      expect(await evalMain(argv)).toBe(0)
+    },
+  )
 
   it('notes that sampling the baseline more than once is wasted', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)

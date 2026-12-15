@@ -4,11 +4,10 @@ Recorded model responses, committed so the pipeline runs with no API key and no 
 claim [ADR-0005](../../../docs/adr/0005-replay-cassettes-for-credential-free-demo.md) exists to
 make true, and what makes the integration tests free and deterministic.
 
-Empty until the first recorded evaluation lands in #38 — recording needs credentials, so it is a
-deliberate act with a cost rather than something that happens on the way past. Until then
-`npm run demo` runs the model-free baseline and says so, and the integration tests drive the agent
-through stub transports instead. The machinery that reads and writes these files is
-`agents/cassettes.ts`.
+They answer the golden dataset, five samples per fixture, and the bundled demo run, for the triage
+prompt in use. Nothing else: a real failure is a question nobody recorded, which is why
+`npm run agents:analyze` with no key runs the baseline rather than replaying. The machinery that
+reads and writes these files is `agents/cassettes.ts`.
 
 ## Recording
 

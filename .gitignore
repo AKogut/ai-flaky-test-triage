@@ -53,6 +53,8 @@ yarn-error.log*
 .eslintcache
 /eval/report-all.md
 /eval/metrics-all.json
+/eval/baseline-report-all.md
+/eval/baseline-metrics-all.json
 
 # TaskFlow's development database. State, not source — the seed script rebuilds it.
 .taskflow/

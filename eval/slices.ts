@@ -160,6 +160,12 @@ const HoldoutRunSchema = z
     slice: z.enum(['holdout', 'all']),
     n: z.number().int().nonnegative(),
     jointAccuracy: z.number().min(0).max(1),
+    /**
+     * What was scored, so "held out once for this prompt" can be read off the log.
+     * Absent on the first entries, which were all the baseline's.
+     */
+    classifier: z.enum(['baseline', 'agent']).optional(),
+    promptVersion: z.string().nullable().optional(),
   })
   .strict()
 export type HoldoutRun = z.infer<typeof HoldoutRunSchema>
