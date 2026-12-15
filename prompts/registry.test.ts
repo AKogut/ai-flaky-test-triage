@@ -8,9 +8,11 @@ import {
   PromptError,
   RUBRIC_FILE,
   RUBRIC_PLACEHOLDER,
+  currentRubricFile,
   listPromptVersions,
   loadPrompt,
   loadRubric,
+  rubricFilesOf,
 } from './registry.js'
 
 const scratch = (files: Record<string, string>): string => {
@@ -26,6 +28,30 @@ describe('loading', () => {
       'triage.v1.md': `Before.\n\n${RUBRIC_PLACEHOLDER}\n\nAfter.\n`,
     })
     expect(loadPrompt('triage.v1', dir).system).toBe('Before.\n\nRule 1. Rule 2.\n\nAfter.')
+  })
+
+  /** A published number is about the rubric it was scored under, so a new one sits beside it. */
+  it('gives each prompt the rubric it names', () => {
+    const dir = scratch({
+      'rubric.md': 'old rules',
+      'rubric.v2.md': 'new rules',
+      'triage.v1.md': '{{rubric}}',
+      'triage.v2.md': '{{rubric.v2}}',
+    })
+    expect(loadPrompt('triage.v1', dir).system).toBe('old rules')
+    expect(loadPrompt('triage.v2', dir).system).toBe('new rules')
+  })
+
+  it('refuses a rubric version that does not exist', () => {
+    const dir = scratch({ 'rubric.md': 'r', 'triage.v1.md': '{{rubric.v9}}' })
+    expect(() => loadPrompt('triage.v1', dir)).toThrow(
+      /rubric is missing: expected .*rubric\.v9\.md/,
+    )
+  })
+
+  it('does not take a rubric for a prompt', () => {
+    const dir = scratch({ 'rubric.md': 'r', 'rubric.v2.md': 'r', 'triage.v1.md': '{{rubric}}' })
+    expect(listPromptVersions(dir)).toEqual(['triage.v1'])
   })
 
   it('reports the version it loaded, since that is what gets recorded', () => {
@@ -105,7 +131,7 @@ describe('the committed prompts', () => {
 
   it.each(versions)('%s embeds the rubric by reference, exactly once', (version) => {
     const template = readFileSync(join(PROMPT_DIR, `${version}.md`), 'utf8')
-    expect(template.split(RUBRIC_PLACEHOLDER)).toHaveLength(2)
+    expect(template.match(/\{\{rubric[^}]*\}\}/g)).toHaveLength(1)
   })
 
   /**
@@ -118,7 +144,9 @@ describe('the committed prompts', () => {
    */
   it.each(versions)('%s contains no pasted copy of the rubric', (version) => {
     const template = readFileSync(join(PROMPT_DIR, `${version}.md`), 'utf8')
-    const substantial = loadRubric()
+    const substantial = rubricFilesOf(template)
+      .map((file) => loadRubric(PROMPT_DIR, file))
+      .join('\n')
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line.length > 40)
@@ -128,8 +156,17 @@ describe('the committed prompts', () => {
   })
 
   it.each(versions)('%s resolves against the real rubric', (version) => {
-    const prompt = loadPrompt(version)
-    expect(prompt.system).toContain(loadRubric())
+    const template = readFileSync(join(PROMPT_DIR, `${version}.md`), 'utf8')
+    const [file] = rubricFilesOf(template)
+    expect(loadPrompt(version).system).toContain(loadRubric(PROMPT_DIR, file))
+  })
+
+  /** Root cause elaborates on a triage verdict. Reading it by other rules would be a different verdict. */
+  it('gives every agent in use the same rubric', () => {
+    const named = Object.values(CURRENT_PROMPT).flatMap((version) =>
+      rubricFilesOf(readFileSync(join(PROMPT_DIR, `${version}.md`), 'utf8')),
+    )
+    expect(new Set(named)).toEqual(new Set([currentRubricFile()]))
   })
 
   it('keeps the rubric where both readers look for it', () => {

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PROMPT_DIR, RUBRIC_FILE } from './registry.js'
+import { PROMPT_DIR, rubricFilesOf } from './registry.js'
 
 /**
  * A published prompt version is immutable.
@@ -23,6 +23,8 @@ import { PROMPT_DIR, RUBRIC_FILE } from './registry.js'
  * load time. An edit there rewrites every published prompt at once while leaving
  * every prompt file untouched — the exact shape of change this check exists to
  * catch, and the one it would miss if the frozen set were the prompt files only.
+ * Which rubric is frozen is read off the published prompt, so a new rubric for a
+ * new prompt can be written beside the old one.
  */
 
 export const METRICS_FILES = [
@@ -101,11 +103,19 @@ export function frozenViolations(ref: string, deps: FreezeDeps): Violation[] {
   const versions = publishedVersions(ref, deps)
   if (versions.length === 0) return []
 
+  // Substituted into the prompts at load time, so an edit to a rubric changes
+  // every prompt that names it without touching one of their files.
+  const rubrics = new Map<string, string[]>()
+  for (const version of versions) {
+    const template = deps.showAtRef(ref, join(PROMPT_DIR, `${version}.md`)) ?? ''
+    for (const file of rubricFilesOf(template)) {
+      rubrics.set(file, [...(rubrics.get(file) ?? []), version])
+    }
+  }
+
   const files = [
     ...versions.map((version) => [join(PROMPT_DIR, `${version}.md`), version] as const),
-    // Substituted into every prompt at load time, so an edit here changes all of
-    // them without touching one of their files.
-    [join(PROMPT_DIR, RUBRIC_FILE), versions.join(', ')] as const,
+    ...[...rubrics].map(([file, users]) => [join(PROMPT_DIR, file), users.join(', ')] as const),
   ]
 
   const violations: Violation[] = []
