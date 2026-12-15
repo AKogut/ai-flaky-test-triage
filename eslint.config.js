@@ -37,6 +37,22 @@ const SDK_PATTERN = {
     'Model calls go through agents/transport.ts. A second SDK client would bypass replay, sanitisation, the token budget and telemetry — see docs/agent-design.md.',
 }
 
+/**
+ * A server that binds no host binds the wildcard address. macOS allows that on a
+ * port another program already holds on 127.0.0.1, and that program then answers
+ * the requests — which made `app/server/api.test.ts` flaky (#343).
+ *
+ * The host is the second argument, so this matches a call with fewer than two and
+ * one whose second is a callback. It refuses the options-object form as well, with
+ * a host or without: nothing here uses it, and one form is easier to check.
+ */
+const HOSTLESS_LISTEN = {
+  selector:
+    "CallExpression[callee.property.name='listen']:matches([arguments.length<2], [arguments.1.type=/Function/])",
+  message:
+    "Pass '127.0.0.1' to listen() as the second argument. Without a host another program on the same port can answer instead — see app/server/listen.ts.",
+}
+
 export default tseslint.config(
   {
     ignores: [
@@ -93,6 +109,7 @@ export default tseslint.config(
       'no-console': 'off',
 
       eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'no-restricted-syntax': ['error', HOSTLESS_LISTEN],
       'no-param-reassign': 'error',
       'prefer-const': ['error', { destructuring: 'all' }],
     },

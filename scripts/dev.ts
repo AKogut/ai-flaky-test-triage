@@ -93,7 +93,7 @@ export async function main(deps: DevDeps = {}): Promise<number> {
   log(
     [
       '',
-      `  API     http://localhost:${String(apiPort)}`,
+      `  API     http://127.0.0.1:${String(apiPort)}`,
       `  Client  http://localhost:${String(webPort)}   (/api proxied to the API)`,
       chaos === null ? '' : `  Chaos   SENTRA_CHAOS=${chaos} — seeded latency injection is ON`,
       '',
@@ -121,13 +121,16 @@ export async function main(deps: DevDeps = {}): Promise<number> {
     // to fetch absolutely — so setting it here pointed the proxy at the API and
     // told the client to skip the proxy at the same time. The API has no CORS
     // headers, on purpose, so the board never loaded. See app/client/vite.config.ts.
+    //
+    // `127.0.0.1`, not `localhost`: it is the address the API binds. `localhost`
+    // tries ::1 first, where another program may hold the same port.
     start(
       'web',
       'npx',
       ['vite', '--config', VITE_CONFIG, '--port', String(webPort), '--strictPort'],
       {
         ...env,
-        SENTRA_API_URL: `http://localhost:${String(apiPort)}`,
+        SENTRA_API_URL: `http://127.0.0.1:${String(apiPort)}`,
         VITE_API_URL: '',
       },
     ),
