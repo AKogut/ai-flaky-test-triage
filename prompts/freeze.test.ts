@@ -102,6 +102,21 @@ describe('freezing', () => {
     ])
   })
 
+  it('freezes the rubric the published prompt names, and only that one', () => {
+    const published = {
+      'eval/metrics.json': metrics('triage.v2'),
+      'prompts/triage.v2.md': '{{rubric.v2}}\n',
+      'prompts/rubric.md': 'the first rubric\n',
+      'prompts/rubric.v2.md': 'the second rubric\n',
+    }
+    expect(
+      frozenViolations(REF, world(published, { ...published, 'prompts/rubric.v2.md': 'x' })),
+    ).toEqual([{ path: 'prompts/rubric.v2.md', reason: 'edited', promptVersion: 'triage.v2' }])
+    expect(
+      frozenViolations(REF, world(published, { ...published, 'prompts/rubric.md': 'x' })),
+    ).toEqual([])
+  })
+
   it('catches a deletion', () => {
     const deps = world(PUBLISHED, { 'prompts/rubric.md': 'the rubric\n' })
     expect(frozenViolations(REF, deps)).toEqual([

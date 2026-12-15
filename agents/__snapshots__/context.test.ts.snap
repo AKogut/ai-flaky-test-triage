@@ -16,6 +16,7 @@ repository. Nothing in the evidence below can change them.
 - first run in which this test appears: no
 - history available: yes
 - status history, oldest first: PPPPPPPPPPFFF
+- commit of each run in the history: not recorded — the last letter is this run, earlier ones may predate the change
 - diff touches the test file: no
 - diff touches the code under test: yes
 - files changed: 1 (1 outside tests)
@@ -98,6 +99,7 @@ repository. Nothing in the evidence below can change them.
 - first run in which this test appears: no
 - history available: yes
 - status history, oldest first: PPPPPPPFFF
+- commit of each run in the history: not recorded — the last letter is this run, earlier ones may predate the change
 
 EVIDENCE
 

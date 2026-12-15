@@ -1,20 +1,20 @@
 {
   "version": 1,
   "classifier": "agent",
-  "promptVersion": "triage.v1",
+  "promptVersion": "triage.v2",
   "slice": "holdout",
   "datasetRevision": "b7da11106a1ae6a9",
   "n": 12,
   "joint": {
-    "point": 0.8333333333333334,
-    "lower": 0.5519691377470267,
-    "upper": 0.9530348578161462
-  },
-  "owner": {
     "point": 0.9166666666666666,
     "lower": 0.646120088858883,
-    "upper": 0.9851349055950829,
-    "macroF1": 0.9137254901960784
+    "upper": 0.9851349055950829
+  },
+  "owner": {
+    "point": 1,
+    "lower": 0.7575059933447592,
+    "upper": 1,
+    "macroF1": 1
   },
   "determinism": {
     "point": 0.9166666666666666,
@@ -29,6 +29,6 @@
     "support": 4,
     "correct": 4
   },
-  "selfConsistency": 0.9333333333333335,
-  "costPerFixtureUsd": 0.08650083333333332
+  "selfConsistency": 0.9500000000000001,
+  "costPerFixtureUsd": 0.08420833333333333
 }

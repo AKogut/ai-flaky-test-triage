@@ -56,13 +56,20 @@ Measured, published in `eval/report.md`, and expected:
 - **`app_code + intermittent` is the most consequential quadrant, and a weak one.** A missed
   product race gets rerun until green and ships. The agent gets 8 of 9 development fixtures right
   there and the baseline 2, so a fork PR, which only has the baseline, is where this bites.
-- **Stale tests are the agent's weakest case.** When the product changed on purpose and the test was
-  left behind, it blames the product: 1 of 6 right. The rubric has no rule for it yet (#335).
+- **Intent that only the diff can show.** A stale test and a regression differ in whether the product
+  changed on purpose. The rubric calls a test stale when the diff replaces or withdraws a contract it
+  uses, and the agent gets 5 of 6 such development fixtures right. Where the diff does not show the
+  intent it guesses: it calls a regression in input validation a stale test in 3 samples of 5.
+- **Infrastructure failures next to a suspicious diff.** When the commit moved a default URL to a host
+  whose certificate has expired, the agent blames the commit in 3 samples of 5. On the three
+  development fixtures of this kind it gets 1 right, and the first prompt got all 3.
 - **Confidence is not automatically trustworthy.** See the calibration section of
   [eval-methodology.md](eval-methodology.md#4-confidence-calibration). Until ECE is measured and
   acceptable, treat the number as a sortable hint, not a probability.
 - **Misleading history is a known trap.** A test flaky for 200 runs that today fails for a new,
-  deterministic reason is under-called as `intermittent`: the agent got 0 of 3.
+  deterministic reason invites `intermittent`. The history file stores no commit for a run, so the
+  agent is told that and reasons from the cause instead. It now gets `determinism` right on all 3 such
+  development fixtures, and `owner` on 1.
 - **Large diffs dilute the signal.** A 40-file refactor makes "the diff touches the file under
   test" nearly always true and the strongest heuristic feature goes flat.
 - **Non-English or heavily templated assertion messages** degrade extraction quality; the dataset

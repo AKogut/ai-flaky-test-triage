@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   buildRequest,
+  cassetteKey,
   compare,
+  correctionRequest,
   isStale,
   listCassettes,
   MODEL_CONFIG,
@@ -11,7 +13,12 @@ import {
   type Cassette,
   type Expectation,
 } from '@sentra/agents'
-import { parseAnalysis, selectForTriage, type ClassificationInput } from '@sentra/contracts'
+import {
+  ClassificationSchema,
+  parseAnalysis,
+  selectForTriage,
+  type ClassificationInput,
+} from '@sentra/contracts'
 import { DEFAULT_SAMPLES, listFixtures, loadPayload } from '@sentra/eval'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 
@@ -96,6 +103,35 @@ function testSource(read: (path: string) => string, file: string): { testSource?
   }
 }
 
+/**
+ * The same requests, plus the second one behind each answer the schema rejected.
+ *
+ * Only the recordings can say which those are, so this reads them: a recorded
+ * answer that fails the schema makes the pipeline ask again, and replay needs
+ * that answer too. Without this step the second recording would be reported as
+ * orphaned, and deleting it as advised would break the run it belongs to.
+ */
+export function withCorrections(
+  wanted: readonly Expectation[],
+  onDisk: readonly Cassette[],
+): Expectation[] {
+  const answers = new Map(onDisk.map(({ key, response }) => [key, response.raw]))
+
+  return wanted.flatMap((first) => {
+    const chain = [first]
+    let { request } = first
+    for (let retry = 1; retry <= MODEL_CONFIG.schemaRetries; retry++) {
+      const key = cassetteKey(request)
+      if (!answers.has(key)) break
+      const parsed = ClassificationSchema.safeParse(answers.get(key))
+      if (parsed.success) break
+      request = correctionRequest(first.request, parsed.error)
+      chain.push({ source: `${first.source}, correction ${String(retry)}`, request })
+    }
+    return chain
+  })
+}
+
 export function main(deps: CheckDeps = {}): number {
   const read = deps.read ?? ((path: string) => readFileSync(path, 'utf8'))
   const log = deps.log ?? console.log
@@ -110,7 +146,7 @@ export function main(deps: CheckDeps = {}): number {
     return 0
   }
 
-  const report = compare(expectations(read), onDisk, {
+  const report = compare(withCorrections(expectations(read), onDisk), onDisk, {
     promptVersion: CURRENT_PROMPT.triage,
     model: MODEL_CONFIG.model,
   })

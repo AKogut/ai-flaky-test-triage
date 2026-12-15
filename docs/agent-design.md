@@ -251,7 +251,7 @@ the user message, with nothing interpolated across the line. That split is the r
 any other placeholder: a prompt file that could interpolate evidence would be a prompt file that
 can put attacker text inside an instruction.
 
-System (`prompts/triage.v1.md`):
+System (`prompts/triage.v2.md`):
 
 1. Role, and what the output is for.
 2. The rubric — the two-axis definition and the ordered labelling rules, substituted verbatim from
@@ -267,7 +267,7 @@ User (`agents/sanitise.ts`):
 
 **Design notes:**
 
-- **The rubric has one copy.** `prompts/rubric.md` is substituted into the prompt at load time and
+- **The rubric has one copy.** `prompts/rubric.v2.md` is substituted into the prompt at load time and
   generated into [taxonomy.md](taxonomy.md#the-rubric), which is what the human labeller applies.
   A prompt whose definition of `intermittent` has drifted from the dataset's would make the
   evaluation measure agreement with a rule nobody is following, and the figure would look exactly
@@ -286,15 +286,15 @@ User (`agents/sanitise.ts`):
   is checked: each quoted fragment must appear in the text the model was shown, with whitespace
   normalised and elisions honoured, so the count means "invented" rather than "reformatted".
   Reported, not rejected — throwing away an otherwise usable classification would hide the rate, and
-  the rate is the thing worth knowing. Over the development slice it is 0 of 941
+  the rate is the thing worth knowing. Over the development slice it is 0 of 890
   (`eval/evidence.test.ts`).
-- **Prompts are versioned and published versions are immutable.** `prompts/triage.v1.md`;
+- **Prompts are versioned and published versions are immutable.** `prompts/triage.v2.md`;
   `eval/report.md` and `eval/metrics.json` record which version produced which numbers, so a
   regression is attributable. Editing a version in place keeps the record and destroys the link —
-  the report still names `triage.v1`, and `triage.v1` is now different text — so
+  the report still names `triage.v2`, and `triage.v2` is now different text — so
   `npm run prompts:freeze` fails the build on any change to a prompt the committed metrics name,
-  the rubric included, since it is a section of every prompt rather than a document about them.
-  The next version is the way forward, not an edit.
+  and to the rubric that prompt names, since it is a section of the prompt rather than a document
+  about it. The next version is the way forward, not an edit.
 
 ### Running it
 

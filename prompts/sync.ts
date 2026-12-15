@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { PROMPT_DIR, loadRubric } from './registry.js'
+import { PROMPT_DIR, currentRubricFile, loadRubric } from './registry.js'
 
 /**
  * Copying the rubric into the documentation, mechanically.
@@ -25,7 +25,8 @@ export const TAXONOMY_DOC = 'docs/taxonomy.md'
 export const BEGIN_MARKER = '<!-- rubric:begin -->'
 export const END_MARKER = '<!-- rubric:end -->'
 
-const NOTICE = `<!-- Generated from ${PROMPT_DIR}/rubric.md by \`npm run prompts:sync\`. Edit that file, not this block. -->`
+const notice = (file: string): string =>
+  `<!-- Generated from ${PROMPT_DIR}/${file} by \`npm run prompts:sync\`. Edit that file, not this block. -->`
 
 export class SyncError extends Error {
   constructor(message: string) {
@@ -35,7 +36,7 @@ export class SyncError extends Error {
 }
 
 /** The document with its rubric block replaced. Idempotent, so `--check` can compare. */
-export function syncedDoc(doc: string, rubric: string): string {
+export function syncedDoc(doc: string, rubric: string, file: string = currentRubricFile()): string {
   const start = doc.indexOf(BEGIN_MARKER)
   const end = doc.indexOf(END_MARKER)
 
@@ -46,7 +47,7 @@ export function syncedDoc(doc: string, rubric: string): string {
     )
   }
 
-  const block = [BEGIN_MARKER, '', NOTICE, '', rubric, '', END_MARKER].join('\n')
+  const block = [BEGIN_MARKER, '', notice(file), '', rubric, '', END_MARKER].join('\n')
   return doc.slice(0, start) + block + doc.slice(end + END_MARKER.length)
 }
 
@@ -61,7 +62,7 @@ export interface SyncDeps {
 export const fileDeps = {
   readDoc: (path: string): string => readFileSync(path, 'utf8'),
   writeDoc: (path: string, contents: string): void => writeFileSync(path, contents),
-  rubric: (): string => loadRubric(),
+  rubric: (): string => loadRubric(PROMPT_DIR, currentRubricFile()),
 }
 
 /** Exit code, not `process.exit`, so a test can run the whole thing. */
@@ -76,13 +77,13 @@ export function main(argv: readonly string[], deps: SyncDeps = {}): number {
   const next = syncedDoc(current, rubric())
 
   if (current === next) {
-    log(`${TAXONOMY_DOC} is in sync with ${PROMPT_DIR}/rubric.md.`)
+    log(`${TAXONOMY_DOC} is in sync with ${PROMPT_DIR}/${currentRubricFile()}.`)
     return 0
   }
 
   if (check) {
     log(
-      `${TAXONOMY_DOC} does not match ${PROMPT_DIR}/rubric.md.\n\n` +
+      `${TAXONOMY_DOC} does not match ${PROMPT_DIR}/${currentRubricFile()}.\n\n` +
         '  The rubric the model is sent and the rubric the dataset was labelled by have drifted.\n' +
         '  Every accuracy figure measured across that gap is agreement with a rule nobody applied.\n\n' +
         '  Fix with: npm run prompts:sync',

@@ -56,15 +56,14 @@ record/replay, calibration measurement, and self-consistency sampling.
 its confidence interval — or the finding that it does not is documented in the README. Either way,
 `npm run demo` runs the classifier end to end with no API key.
 
-**Met, on both slices (#38).** On the 31 scored development fixtures the agent gets both axes right
-on 67.7% and the baseline on 35.5%. The paired difference is +32.3pp, with a 95% interval of +7.5 to
-+52.0, so the margin survives. On the held-out slice, scored once, it is +50.0pp [+12.2 to +72.1]
-over 12. `npm run demo` replays the agent's recorded answers with no key.
+**Met, on both slices (#38, then #335).** On the 31 scored development fixtures the agent gets both
+axes right on 80.6% and the baseline on 35.5%. The paired difference is +45.2pp, with a 95% interval of
++19.0 to +64.0, so the margin survives. On the held-out slice, scored once for each prompt, it is
++58.3pp [+19.7 to +79.0] over 12. `npm run demo` replays the agent's recorded answers with no key.
 
 The criterion is about the baseline, and the project's own floor is stricter. The gate asks for a
-joint lower bound of 65%, the agent's is 50.1%, and #335 tracks the gap. Nine of the agent's ten
-misses come from three causes outside the model: a rubric with no rule for a stale test, a history
-that does not say which commit a run was on, and a diff signal that states a guess as a fact.
+joint lower bound of 65%, which takes 26 of 31, and the agent gets 25: 63.7%. #171 grows the dataset,
+which is what can settle it.
 
 ## M4 — TaskFlow application
 
@@ -214,8 +213,8 @@ The ablation harness (#78) exists: `npm run eval:ablation` runs every context va
 methodology and writes `eval/ablation.md`. What that file holds today is the baseline control,
 because the agent's variants need model calls of their own and none are recorded yet — so the exit
 criterion's "justified by the numbers" is still the agent's to answer. The three experiments built
-on the harness (#79–#81) are not started, and each needs those calls. #335 is the second triage
-prompt, aimed at what the first scored run got wrong.
+on the harness (#79–#81) are not started, and each needs those calls. The second triage prompt (#335)
+is done. It took the agent from 21 to 25 of 31 development fixtures.
 
 ## M10 — Documentation, wiki & v1.0
 

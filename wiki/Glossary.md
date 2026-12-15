@@ -155,8 +155,8 @@ threshold, it states a hypothesis, the files and symbols it implicates, a mechan
 exists.
 
 **Rubric** — the classification rules the triage prompt carries and the golden dataset was
-labelled by. One file, `prompts/rubric.md`; `docs/taxonomy.md` carries a generated copy, and CI
-fails when the two differ.
+labelled by. One file per version, now `prompts/rubric.v2.md`; `docs/taxonomy.md` carries a generated
+copy, and CI fails when the two differ.
 
 **Scripted transport** — a stand-in for the model API in tests, answering each call with a reply
 the test wrote. It is how the agents are tested with no key and no cassettes.

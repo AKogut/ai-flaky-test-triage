@@ -289,6 +289,12 @@ suffix-on-a-segment-boundary: reporters emit absolute paths while diff headers a
 repository-relative, so equality would make the strongest signal in the bundle silently always
 false.
 
+When neither source names the code, the signal says **not established** rather than `no`. An API test
+that fails on an assertion is the usual case: its stack holds only the spec and the runner, so a diff
+that rewrites the route it calls used to be reported as not touching the code under test (#335). The
+history gets the same treatment. It stores no commit for a run, and the bundle says so, because a pass
+from before the change is not evidence about the change.
+
 Per [ADR-0006](adr/0006-single-shot-agents-no-loop.md) there is no loop in which a model can go
 and find what it was not given, so the ceiling on classifier accuracy is set here rather than in
 the prompt.
