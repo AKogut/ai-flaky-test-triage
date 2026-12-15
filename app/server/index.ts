@@ -1,6 +1,7 @@
 import { createApp } from './app.js'
 import { chaosFrom, type Chaos } from './chaos.js'
 import { open } from './db.js'
+import { HOST, listen } from './listen.js'
 import { seed } from './seed.js'
 
 /**
@@ -43,7 +44,13 @@ export interface ServeOptions {
   log?: (message: string) => void
 }
 
-export function serve(options: ServeOptions = {}): { close: () => Promise<void>; port: number } {
+export interface Running {
+  close: () => Promise<void>
+  port: number
+}
+
+/** Resolves once the server is listening, and rejects if the port is taken — see listen.ts. */
+export async function serve(options: ServeOptions = {}): Promise<Running> {
   const log = options.log ?? console.log
   const path = options.database ?? process.env.SENTRA_DB ?? DEFAULT_DB
   const port = options.port ?? Number(process.env.PORT ?? DEFAULT_PORT)
@@ -52,13 +59,16 @@ export function serve(options: ServeOptions = {}): { close: () => Promise<void>;
   if (options.reseed === true) seed(db)
 
   const chaos = options.chaos ?? chaosFrom(process.env)
-  const server = createApp({
+  const app = createApp({
     db,
     chaos,
     ...(options.client !== undefined && { client: options.client }),
-  }).listen(port)
-  const bound = address(server, port)
-  log(`  TaskFlow API on http://localhost:${String(bound)} (${path})`)
+  })
+  const { server, port: bound } = await listen(app, port).catch((failure: unknown) => {
+    db.close()
+    throw failure
+  })
+  log(`  TaskFlow API on http://${HOST}:${String(bound)} (${path})`)
   if (chaos.enabled) {
     // Said out loud, every time. A server quietly injecting latency is a server
     // that makes every test in the suite suspect.
@@ -78,14 +88,6 @@ export function serve(options: ServeOptions = {}): { close: () => Promise<void>;
   }
 }
 
-/** `listen(0)` picks a free port, which is how tests avoid the collision they exist to simulate. */
-function address(server: { address: () => unknown }, fallback: number): number {
-  const bound = server.address()
-  return typeof bound === 'object' && bound !== null && 'port' in bound
-    ? (bound as { port: number }).port
-    : fallback
-}
-
 if (process.argv[1]?.endsWith('index.ts') === true) {
-  serve({ reseed: process.argv.includes('--seed') })
+  await serve({ reseed: process.argv.includes('--seed') })
 }
