@@ -130,9 +130,9 @@ Fault injection belongs at the network boundary (`page.route`), not in the appli
 
 The highest-leverage and easiest-to-fool area of the project.
 
-- Prompts are versioned files — `prompts/triage.v1.md` is the only triage version so far. Do not
-  edit a version in place once its numbers are recorded in `eval/report.md`; add the next one,
-  `triage.v2.md`, instead.
+- Prompts are versioned files, and `prompts/triage.v2.md` is the triage prompt in use. Do not edit a
+  version in place once its numbers are recorded in `eval/report.md`; add the next one instead. The
+  rubric is versioned the same way: a prompt names the one it uses, as in `{{rubric.v2}}`.
 - Iterate against the **development slice** of the dataset. The held-out slice is consulted once,
   at the end, and reported separately. Tuning against held-out data silently destroys the only
   honest number in the project.

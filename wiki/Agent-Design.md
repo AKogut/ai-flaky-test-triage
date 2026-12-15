@@ -71,7 +71,7 @@ guarantee.
 rules used to build the dataset are the same file. If they drift, the evaluation measures agreement
 with a rubric nobody is applying — and it would keep producing plausible numbers while doing so.
 
-**Prompts are versioned files.** `prompts/triage.v1.md`, `v2`, and so on. `eval/report.md` records
+**Prompts are versioned files.** `prompts/triage.v2.md` is the one in use. `eval/report.md` records
 which version produced which numbers, so a regression is attributable to a change. Editing a
 version in place after its numbers are published breaks that link, and CI rejects it.
 

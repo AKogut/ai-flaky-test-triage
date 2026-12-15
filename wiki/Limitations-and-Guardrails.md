@@ -46,9 +46,10 @@ guarantee that is not yet enforced says so.
 
 Measured and published in `eval/report.md`, not hypothetical:
 
-- **Stale tests are the agent's weakest case.** When the product changed on purpose and the test was
-  left behind, it usually blames the product. The rubric has no rule for that yet
-  ([#335](https://github.com/AKogut/ai-flaky-test-triage/issues/335)).
+- **Intent that only the diff can show.** A stale test and a regression differ in whether the product
+  changed on purpose. Where the diff does not say, the agent guesses.
+- **Infrastructure failures next to a suspicious diff.** When the commit touched the line that met the
+  broken host, the agent may blame the commit. This is its weakest bucket.
 - **The hard quadrant is the most consequential.** A missed product race gets rerun until green and
   ships. The agent is strong there and the baseline is weak, so a fork pull request, which only has
   the baseline, is where it bites.

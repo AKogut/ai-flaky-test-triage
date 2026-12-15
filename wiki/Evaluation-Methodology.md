@@ -202,10 +202,10 @@ Nothing may make either classifier measurably worse than what is recorded on `ma
 floors are held against the **agent** only: the baseline sits far below them, and a permanently red
 gate is one people learn to merge past.
 
-The agent clears every check but one. It misses the floor on joint accuracy, and the floor was not
-lowered to fit. The gate prints it as a known miss on every run, names the issue that closes the gap
-([#335](https://github.com/AKogut/ai-flaky-test-triage/issues/335)), and starts to block as soon as
-the floor is reached.
+The agent clears every check but one. It misses the floor on joint accuracy by one fixture, and the
+floor was not lowered to fit. The gate prints it as a known miss on every run, names the issue that
+grows the dataset ([#171](https://github.com/AKogut/ai-flaky-test-triage/issues/171)), and starts to
+block as soon as the floor is reached.
 
 Comparisons use interval **lower bounds**, never point estimates: at this dataset size a point
 estimate moves several percentage points between two classifiers that are indistinguishable, so

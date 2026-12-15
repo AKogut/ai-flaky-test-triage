@@ -579,7 +579,7 @@ describe('the spans a run leaves behind', () => {
       'gen_ai.response.model': 'claude-opus-5-5',
       'gen_ai.usage.input_tokens': 100,
       'gen_ai.usage.output_tokens': 30,
-      'sentra.prompt.version': 'triage.v1',
+      'sentra.prompt.version': CURRENT_PROMPT.triage,
       'sentra.call.outcome': 'ok',
       'sentra.call.attempts': 1,
       // 100 in at $4/M and 30 out at $20/M, from agents/pricing.ts.
@@ -741,7 +741,7 @@ describe('what a run cost', () => {
     const result = await run([], { env: {} })
     expect(result.output).toContain('  cost: no model call, $0.0000')
     expect(result.written['report.md']).toContain(
-      'Model `none — the baseline heuristic, no model call` · triage `triage.v1` · 0 tokens · $0.0000',
+      `Model \`none — the baseline heuristic, no model call\` · triage \`${CURRENT_PROMPT.triage}\` · 0 tokens · $0.0000`,
     )
   })
 

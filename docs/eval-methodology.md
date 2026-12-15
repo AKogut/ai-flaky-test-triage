@@ -97,31 +97,52 @@ quotes.
 
 ### What the agent scores
 
-`claude-opus-5-5` under `triage.v1`, five samples per fixture, scored on the consensus label (#38).
+`claude-opus-5-5` under `triage.v2`, five samples per fixture, scored on the consensus label (#335).
 
 | Slice       |   n | Baseline, joint   | Agent, joint      | Difference             | Right by the agent alone | By the baseline alone |
 | ----------- | --: | ----------------- | ----------------- | ---------------------- | -----------------------: | --------------------: |
-| Development |  31 | 35.5% [21.1–53.1] | 67.7% [50.1–81.4] | +32.3pp [+7.5, +52.0]  |                       13 |                     3 |
-| Held out    |  12 | 33.3% [13.8–60.9] | 83.3% [55.2–95.3] | +50.0pp [+12.2, +72.1] |                        6 |                     0 |
+| Development |  31 | 35.5% [21.1–53.1] | 80.6% [63.7–90.8] | +45.2pp [+19.0, +64.0] |                       17 |                     3 |
+| Held out    |  12 | 33.3% [13.8–60.9] | 91.7% [64.6–98.5] | +58.3pp [+19.7, +79.0] |                        7 |                     0 |
 
 **The difference has an interval of its own, and it is a paired one.** Both classifiers answer the
 same fixtures, so the evidence is in the ones where exactly one of them is right. Newcombe's hybrid
 score interval (1998, method 10) is built from the two Wilson intervals and the agreement between
-them. Whether the two separate intervals overlap is a blunter question: on the development slice they
-do, by three points, and the difference still excludes zero. "Beats the baseline" means the lower
+them. Whether the two separate intervals overlap is a blunter question. Under the first prompt they
+did, by three points, and the difference still excluded zero. "Beats the baseline" means the lower
 bound of the difference is above zero. That rule was written into `eval/comparison.ts` before the
 first scored run finished.
 
-**The gain is in `owner`.** It rises by 32.3pp [+9.2 to +51.0]. On `determinism` the agent is 3.2pp
-ahead with an interval that spans zero, so nothing is shown there: a failure streak is a good
-heuristic, and the agent reads the same history.
+**The gain is in `owner`.** It rises by 35.5pp [+10.8 to +55.0]. On `determinism` the agent is 12.9pp
+ahead with an interval that spans zero [−3.5 to +29.8], so nothing is shown there: a failure streak is
+a good heuristic, and the agent reads the same history.
 
-**The misses have causes.** Ten of 31 development fixtures are wrong. Five are stale tests, which the
-rubric has no rule for. Four are deterministic failures called intermittent, because the history does
-not say which commit each run was on. #335 holds the analysis and the next prompt.
+**What the second prompt changed.** `triage.v1` scored 67.7% and 83.3% (#38). Nine of its ten
+development misses came from three causes outside the model, and `triage.v2` addresses each:
+
+- The rubric had no rule for a stale test. It has one now, and that bucket went from 1 of 6 to 5.
+- The bundle gave the history without saying that no commit is recorded for a run, so a pass from
+  before the change counted as evidence about it. `determinism` in the `misleading-history` bucket went
+  from 0 of 3 to 3.
+- The diff signal said `no` about code it could not place. It now says `not established`.
+
+No label was changed, including the ones the new rule makes arguable. It was one prompt and one
+recording, with no revision after the results were seen.
+
+**It is ahead of the first prompt, and not shown to be better.** The paired difference between the two
+is +12.9pp [−5.7, +30.7] on the development slice, with 6 fixtures gained and 2 lost, and +8.3pp
+[−22.7, +38.2] on the held-out one, with 2 gained and 1 lost. The development gain was expected, since
+the causes were found there. The two held-out gains are a stale test and a misleading history, which is
+what the change was for. Twelve fixtures cannot say more than that.
+
+**What it cost.** Both development losses are infrastructure failures beside a diff that touches the
+same line. On one the model blames the commit in 3 samples of 5. On the other it reads a taken port as a
+cause that comes and goes, citing the new determinism rule. The first prompt got both right with a
+confidence under 0.5, so part of this may be chance. Of the four fixtures both prompts miss, two are
+arguments with the label rather than with the evidence: a concurrent setup in the test, and a second
+copy of a control on the page.
 
 **The quotations are real.** The schema requires evidence, and each fragment is checked against the
-text the model was shown. Over the development slice, 941 were quoted in 160 answers and none were
+text the model was shown. Over the development slice, 890 were quoted in 160 answers and none were
 invented. `eval/evidence.test.ts` pins that.
 
 ## 2. An adversarial dataset
@@ -327,11 +348,11 @@ nothing. The values live in `eval/gate.ts`, one file, each with the reason it ha
 | Condition                                                           | Threshold      | Held against | Agent today            |
 | ------------------------------------------------------------------- | -------------- | ------------ | ---------------------- |
 | Joint accuracy lower bound drops below the value recorded on `main` | −5pp           | both         | passes                 |
-| Joint accuracy lower bound below absolute floor                     | 0.65           | the agent    | 0.501, a known miss    |
-| Agent's lower bound below the baseline's                            | any regression | the agent    | passes, 0.501 to 0.211 |
-| Self-consistency below floor                                        | 0.80           | the agent    | passes, 0.981          |
+| Joint accuracy lower bound below absolute floor                     | 0.65           | the agent    | 0.637, a known miss    |
+| Agent's lower bound below the baseline's                            | any regression | the agent    | passes, 0.637 to 0.211 |
+| Self-consistency below floor                                        | 0.80           | the agent    | passes, 0.968          |
 | Hard-quadrant accuracy lower bound below floor                      | 0.50           | the agent    | passes, 0.565          |
-| Cost per fixture rises sharply                                      | +50%           | the agent    | passes, $0.163         |
+| Cost per fixture rises sharply                                      | +50%           | the agent    | passes, $0.165         |
 
 **Comparisons use interval lower bounds, never point estimates.** At n=31 a point estimate moves
 several percentage points between two classifiers that are indistinguishable, so gating on it
@@ -342,10 +363,12 @@ hard-quadrant lower bound 0.063. Holding the control to a target it exists to be
 keep `main` red for good, and a permanently red gate is one people learn to merge past. Its run
 prints those checks with the distance and skips them.
 
-**A floor the agent misses is a known miss, not a lower floor.** The first scored run cleared every
-agent check but the joint floor, which needs 26 of 31 fixtures and got 21. Lowering it to fit would
-turn a target into a description of the result. So `KNOWN_MISSES` in `eval/gate.ts` names the check
-and the issue that closes the gap (#335), and every run prints it as `MISS` without blocking. The
+**A floor the agent misses is a known miss, not a lower floor.** The agent clears every check but the
+joint floor, which needs 26 of 31 fixtures. The first prompt got 21 and the second 25. Lowering the
+floor to fit would turn a target into a description of the result, and a third prompt written against
+the same 31 fixtures would be fitted to them. More fixtures are what can settle it: at 40, the accuracy
+measured now is enough. So `KNOWN_MISSES` in `eval/gate.ts` names the check and the issue that grows the
+dataset (#171), and every run prints it as `MISS` without blocking. The
 regression check still holds the line at what `main` records, and an entry whose check starts to pass
 fails the gate until it is removed, so the floor blocks from the moment it is reached.
 
@@ -431,7 +454,7 @@ run of retries the estimate could not foresee stops before it passes the ceiling
 was estimated, `SENTRA_TOKEN_BUDGET` is checked before anything is spent too, because the token
 budget would otherwise stop the run part-way through requests that were already paid for.
 
-The order, as the first scored run (#38) used it:
+The order, as both scored runs (#38, #335) used it:
 
 ```bash
 npm run eval -- --classifier=agent --estimate               # free; needs a key
@@ -442,8 +465,8 @@ SENTRA_REPLAY=1 npm run eval -- --classifier=agent          # the report that is
 SENTRA_RECORD=1 npm run eval -- --classifier=agent --slice=holdout --batch --max-usd=<worst case>
 ```
 
-That run cost $2.61 for the development slice and $1.04 for the held-out one. The estimate's worst
-case for the first was $14.10, because it prices every answer at `max_tokens`, 8,000, and the mean
+The second run cost $2.66 for the development slice and $1.01 for the held-out one. The estimate's
+worst case for the first was $14.25, because it prices every answer at `max_tokens`, 8,000, and the mean
 answer is under 900 tokens. Both passes need `SENTRA_TOKEN_BUDGET` raised above its default.
 
 The report step sets `SENTRA_REPLAY=1` because, with a key in the environment, the default mode is
