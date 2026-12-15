@@ -63,7 +63,7 @@ const runs: [label: string, run: TestRun][] = [
   ['playwright', normalisePlaywrightReport(read('playwright-1.65.1.json'), meta)],
   [
     'vitest',
-    normaliseVitestReport(read('vitest-5.1.1.json'), { ...meta, repositoryRoot: '/repo' }),
+    normaliseVitestReport(read('vitest-5.1.2.json'), { ...meta, repositoryRoot: '/repo' }),
   ],
 ]
 
