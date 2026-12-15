@@ -27,8 +27,9 @@ with real captured runs rather than to bootstrap it.
 Eleven milestones, M0 to M10, run from the foundations and the golden dataset, through the triage
 agent, the application and its test suite, to the CI wiring, observability and the release. Each
 has one exit criterion. A milestone is not done because its issues are closed; it is done when the
-criterion holds. M7 is the proof: every issue in it is closed, and it is not done. M5 was the same
-until its tenth fixture captured from CI landed.
+criterion holds. M7 showed why: every issue in it was closed and it was not done, so
+[#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336) was opened for what is missing. M5 was the
+same until its tenth fixture captured from CI landed.
 
 Every milestone's theme, status and exit criterion, and what each one in progress is waiting on,
 are in [`ROADMAP.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/ROADMAP.md); the
@@ -45,8 +46,8 @@ mode yet ([#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336)).
 point of maximum temptation to tune until the number looked good. The commitment was made in advance
 and in writing: if the baseline won, the README would say so.
 
-The agent won. It also missed the project's own accuracy floor, and the README says that too. The
-prompt was not changed between the first scored run and the held-out one.
+The agent won. It also missed the project's own accuracy floor, and the README says that too. There have
+been two prompts, and each was scored on the held-out slice once, after it was final.
 
 ## Deliberately out of scope for v1
 

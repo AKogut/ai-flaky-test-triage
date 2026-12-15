@@ -67,8 +67,8 @@ export function isHardQuadrant(c: Pick<Classification, 'owner' | 'determinism'>)
 /**
  * Confidence below which a stated alternative is mandatory.
  *
- * Distinct from `SENTRA_ROOT_CAUSE_THRESHOLD`, which decides whether the agent
- * runs at all and is derived from the calibration curve. This one is about what
+ * Distinct from the root-cause threshold, which decides whether the agent runs
+ * at all and is derived from the calibration curve. This one is about what
  * a hypothesis must contain once it exists.
  */
 export const ALTERNATIVE_REQUIRED_BELOW = 0.7

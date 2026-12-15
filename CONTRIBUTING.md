@@ -9,7 +9,7 @@ someone else could pick up any issue and know exactly what "done" means.
 2. **Prompts are code.** A prompt edit is `feat` or `fix`, never `chore`, and it requires an eval
    delta in the PR description.
 3. **Numbers before opinions.** "This prompt feels better" is not a reason to merge. Run
-   `npm run eval` and paste the table.
+   `npm run eval -- --classifier=agent` and paste the table.
 4. **Guardrails are structural.** If a change would give an agent write access to anything, it
    needs an ADR before it needs code.
 
@@ -42,12 +42,10 @@ npm run test:e2e        # Playwright, one TaskFlow per worker — needs `npx pla
 npm test                # unit and e2e together
 ```
 
-Requires Node ≥ 26.0 — the Active LTS line, all of which every dependency accepts. An
-`ANTHROPIC_API_KEY` is only needed for live model calls; nothing that works today needs one.
-
-```bash
-cp .env.example .env    # optional, for live runs
-```
+Requires Node ≥ 26.0 — the Active LTS line, all of which every dependency accepts. Everything above
+runs without credentials. Live model calls need `ANTHROPIC_API_KEY` in your shell's environment, or
+`SENTRA_LIVE=1` after `ant auth login`. No script loads a dotenv file, so a key saved in one has no
+effect until you export it. [`.env.example`](.env.example) lists every variable and what it does.
 
 ## Workflow
 
@@ -102,11 +100,12 @@ it executes, which is the only point at which reading it helps.
 ## Writing tests
 
 The end-to-end suite is the control group for the whole project. Every number in `eval/report.md`
-is measured against a dataset built from its runs, so a spec that is a little bit flaky does not
+is measured against a dataset partly built from its runs, so a spec that is a little bit flaky does not
 merely fail sometimes — it teaches the classifier that everything is a little bit flaky, and it
 makes the deliberately flaky specs indistinguishable from the noise around them.
 
-Four rules, enforced by `tests/unit/e2e-standards.test.ts` rather than left to memory:
+Four rules. `tests/unit/e2e-standards.test.ts` enforces the first three, and the fixtures make the fourth the
+default:
 
 - **Web-first assertions.** `expect(locator).toHaveCount(3)` retries until the condition holds.
   `expect(await locator.count()).toBe(3)` samples once and races the application. The two look
@@ -117,11 +116,10 @@ Four rules, enforced by `tests/unit/e2e-standards.test.ts` rather than left to m
   moment; every assertion built on one races the next render.
 - **No dependence on another test.** Each test opens the page itself and starts from the seeded
   database. `tests/e2e/fixtures.ts` makes that the default; opting out is one visible line and is
-  reserved for the spec that exists to demonstrate a cross-test leak.
+  reserved for the specs that demonstrate a cross-test leak and the one that tests the harness.
 
-The deliberately flaky specs are held to the same four rules. Their flakiness has to come from the
-application, or from a selector choice that [`tests/e2e/README.md`](tests/e2e/README.md) explains and
-defends — never from a sleep somebody left in, which would make the ground-truth label a guess about
+The specs that fail on purpose are held to the same rules. Their failure has to come from a cause that
+[`tests/e2e/README.md`](tests/e2e/README.md) explains and defends — never from a sleep somebody left in, which would make the ground-truth label a guess about
 the author's intent.
 
 **A spec does not explain its own failure.** The failing test's source is part of what the agent is
@@ -172,8 +170,8 @@ npm run eval:ablation -- --classifier=baseline  # the same variants, baseline �
 `--classifier=agent` scores the triage agent through the same seam as the baseline. With no key it
 answers from the recorded responses in `agents/replay/cassettes/`, which is free and is what CI does.
 With `ANTHROPIC_API_KEY` set the default is a live run, which costs money: set `SENTRA_REPLAY=1` to
-replay anyway. A change to the prompt, the rubric or the assembled context asks questions nobody has
-recorded, so replay stops at the first miss and `npm run cassettes:check` fails until they are
+replay anyway. A change to the prompt, the rubric or the assembled context, or a new or edited fixture,
+asks questions nobody has recorded, so replay stops at the first miss and `npm run cassettes:check` fails until they are
 [recorded again](agents/replay/cassettes/README.md).
 
 The default is the **development slice**, not the whole dataset. That is the discipline: anything

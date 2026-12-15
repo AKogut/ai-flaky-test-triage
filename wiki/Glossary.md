@@ -21,8 +21,8 @@ breaking change.
 **`app_code`** — value on the `owner` axis. The product is wrong and the test correctly caught it.
 
 **Baseline** — the deliberately simple, model-free heuristic classifier that every agent number is
-reported against. It is the control, and it is the only classifier available where there is no API
-key: on fork pull requests, and in this project's own CI until it has one.
+reported against. It is the control, and it is the only classifier available where there are no
+credentials: on fork pull requests, and in this project's own CI until it has an API key.
 
 **Bucket** — a difficulty category in the golden dataset (hard quadrant, misleading history,
 straightforward, …). Metrics are reported per bucket so a high headline cannot come purely from easy
@@ -151,8 +151,8 @@ network. A cassette miss is a loud error, never a silent live call.
 
 **Root-cause agent** — the second agent. For an `app_code` classification above the confidence
 threshold, it states a hypothesis, the files and symbols it implicates, a mechanism, and an
-`alternativeHypothesis` when it is unsure. Implemented and tested; off until a confidence threshold
-exists.
+`alternativeHypothesis` when it is unsure. Implemented and tested; off until
+[#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336).
 
 **Rubric** — the classification rules the triage prompt carries and the golden dataset was
 labelled by. One file per version, now `prompts/rubric.v2.md`; `docs/taxonomy.md` carries a generated
@@ -196,7 +196,7 @@ Playwright's or Vitest's reporter output. Everything downstream is reporter-agno
 
 **Triage agent** — the first agent, and the only one switched on: one model call per failing or
 newly flaky test, returning the two-axis classification with a confidence and the evidence it
-quotes. With no API key the baseline runs in its place, and the report says which ran.
+quotes. With no credentials the baseline runs in its place, and the report says which ran.
 
 **Unclassified** — a failing test the report lists without a classification, with the reason: the
 call failed, the token budget refused it, it was `not-dispatched` because the budget had already

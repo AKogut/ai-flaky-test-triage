@@ -45,9 +45,9 @@ with `ant auth login` there is no key to set: run it with `SENTRA_LIVE=1`.
 ## What does the model's report look like?
 
 [Here is one](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/assets/agent-report.md), on
-three real failures from this repository's CI. The
+seven real failures from this repository's CI. The
 [README](https://github.com/AKogut/ai-flaky-test-triage#what-a-report-looks-like) compares it with what
-the baseline said about the same three, and says how it was made.
+the baseline said about the same seven, and says how it was made.
 
 ## Why is the accuracy number not higher?
 
@@ -139,9 +139,9 @@ project with a different set of problems.
 
 ## Why is the evaluation itself slightly flaky?
 
-Today it is not: it scores the baseline, a pure function, once per fixture. It turns flaky once a
-model is scored, because model output is non-deterministic and this model exposes no sampling
-controls to pretend otherwise. A small dataset adds wide intervals on top — 44 fixtures today, 60
+In CI it is not: the gate replays recorded answers, and the baseline is a pure function. The model behind
+the recording is. Asked the same question five times, it gave a few fixtures more than one answer, because
+model output is non-deterministic and this model exposes no sampling controls to pretend otherwise. A small dataset adds wide intervals on top — 44 fixtures today, 60
 at target, and even at 60 the lower bound of a 95% interval around 90% accuracy sits ten points
 below it. Rather than pretending otherwise, the harness samples each fixture five times when a
 model is classifying, reports variance and label stability, and gates CI on interval lower bounds.

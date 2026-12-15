@@ -53,6 +53,9 @@ evaluation lands (#38) there is nothing to replay, so it runs the model-free bas
 that — the demo degrades honestly rather than failing on a clean clone, which is the one thing it
 exists not to do.
 
+**Updated after acceptance.** The recordings landed with #38, so the demo now replays the triage agent. The
+baseline is what it falls back to if the recordings are missing.
+
 ## Options considered
 
 ### Option A — Mock the SDK client in tests, no demo mode

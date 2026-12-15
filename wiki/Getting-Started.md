@@ -11,15 +11,13 @@
 > Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
-> Commands marked 🚧 below are not implemented yet. Running one names the milestone it
-> arrives in rather than failing with a missing-script error.
 
 <!-- status:end -->
 
 ## Requirements
 
 Node ≥ 26.0, and for the e2e half of `npm test`, Playwright's Chromium — one command, below.
-Nothing else. No Docker, no database, and no API key for anything that works today. A
+Nothing else. No Docker, no database, and no API key, except to ask the model about failures of your own. A
 [Codespace](https://codespaces.new/AKogut/ai-flaky-test-triage) arrives with Node and the
 dependencies already in place.
 
@@ -32,9 +30,7 @@ npm install
 npm run help
 ```
 
-`npm run help` prints every pipeline command, what it does, and — for the ones that do not exist
-yet — which milestone it arrives in. It is the honest version of `npm run` on a project that is
-still being built.
+`npm run help` prints every pipeline command and what it does.
 
 ### What runs today
 
@@ -82,8 +78,7 @@ suspicious outcome.
 ## Running against live models
 
 ```bash
-cp .env.example .env
-# add ANTHROPIC_API_KEY
+export ANTHROPIC_API_KEY=…        # in your shell: no script loads a dotenv file
 npx playwright install chromium   # once: the browser the e2e half of npm test drives
 npm test                     # runs the suite, writes results.json and results-unit.json
 npm run flakemetry:analyze   # test reports + history → analysis.json
@@ -93,7 +88,7 @@ npm run agents:analyze       # analysis.json → report.md
 `npm run analyze` runs the last two in one step; CI runs them as separate jobs, so each can be
 read and retried on its own. With a key, or with `SENTRA_LIVE=1` after `ant auth login`,
 `agents:analyze` calls the triage agent live; otherwise it runs the baseline heuristic and the report says so. Root cause and fix suggestion
-stay off either way until a calibration threshold exists — see
+stay off either way until [#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336) gives them the threshold the evaluation derives — see
 [Architecture Overview](Architecture-Overview#stage-by-stage-and-why-each-exists).
 
 `npm test` deliberately includes tests that fail intermittently. That is the point — they are the
@@ -132,7 +127,8 @@ optimistic-update race is captured for the dataset rather than waited for.
 | `analysis.json`            | `flakemetry:analyze`                                 | no                                                 |
 | `report.md`                | `agents:analyze`, or `npm run demo`                  | no                                                 |
 | `otel-spans.json`          | `agents:analyze`; `--spans <path>` puts it elsewhere | no — CI uploads it in the `triage-report` artifact |
-| `eval/report.md`           | `npm run eval`                                       | **yes** — a regression shows up as a diff          |
+| `eval/report.md`           | `npm run eval -- --classifier=agent`                 | **yes** — a regression shows up as a diff          |
+| `eval/baseline-report.md`  | `npm run eval`                                       | **yes** — the same, for the baseline               |
 | `eval/ablation.md`         | `npm run eval:ablation -- --classifier=baseline`     | **yes** — CI fails when it is stale                |
 | `.flakemetry/history.json` | CI, on `main` only                                   | no — lives in the CI cache                         |
 

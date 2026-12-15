@@ -45,7 +45,7 @@ import { useTasks, type Tasks } from './useTasks.js'
  *
  * Every row renders the same status label — "To do" or "Done" — so how many
  * elements a text locator matches depends on the filter. Under `?filter=all` the
- * seed shows three "To do" and two "Done"; under `?filter=completed` it shows two
+ * seed shows four "To do" and two "Done"; under `?filter=completed` it shows two
  * "Done" and no "To do" at all. The seed also contains two tasks whose titles
  * begin "Review the", so a locator built from a partial title matches two rows
  * under one filter and one under another.

@@ -64,8 +64,9 @@ Measured, published in `eval/report.md`, and expected:
   whose certificate has expired, the agent blames the commit in 3 samples of 5. On the three
   development fixtures of this kind it gets 1 right, and the first prompt got all 3.
 - **Confidence is not automatically trustworthy.** See the calibration section of
-  [eval-methodology.md](eval-methodology.md#4-confidence-calibration). Until ECE is measured and
-  acceptable, treat the number as a sortable hint, not a probability.
+  [eval-methodology.md](eval-methodology.md#4-confidence-calibration). Measured, it orders answers better
+  than chance and is not the observed rate: the calibration error is 0.194. Treat the number as a sortable
+  hint, not a probability.
 - **Misleading history is a known trap.** A test flaky for 200 runs that today fails for a new,
   deterministic reason invites `intermittent`. The history file stores no commit for a run, so the
   agent is told that and reasons from the cause instead. It now gets `determinism` right on all 3 such
@@ -76,8 +77,11 @@ Measured, published in `eval/report.md`, and expected:
   does not currently cover them.
 - **Capping evidence can remove the answer.** A stack trace cut at 4000 characters may lose the
   frame that explained the failure, and the secret scrub is broad enough to redact a hard-coded
-  value a test was asserting on. Neither is silent: the prompt says how much was removed and the
-  report repeats it, so a classification made on partial evidence is legible as one.
+  value a test was asserting on. The prompt says how much was removed, so the agent knows. The report
+  does not say it yet (#345), so a reader cannot tell that a classification was made on partial evidence.
+- **A comment can give the answer away.** The agent reads the failing test's source, comments included. A
+  comment that explains a known failure hands it the verdict, and the report then looks better than the
+  classifier is. This repository's own specs did that until #340, and a test now keeps the labels out of them.
 
 ## Security posture
 
@@ -85,18 +89,18 @@ Measured, published in `eval/report.md`, and expected:
 content in test names, assertion messages, source comments, or diff hunks — all of which flow
 into a prompt.
 
-| Concern                               | Position                                                                                                                                                                                                                                                                   |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Secrets in fork PRs                   | GitHub does not expose secrets to fork-triggered workflows. That is correct and is not worked around. `pull_request_target` is **not** used — it would run untrusted code with a write-scoped token.                                                                       |
-| Degraded mode on forks                | With no API key the pipeline runs the baseline heuristic only and the report says so explicitly. A fork's token is read-only, so that report is uploaded as the `triage-report` artifact rather than posted as a comment. Not yet tried with a real fork.                  |
-| Prompt injection                      | Untrusted text is delimited, capped, and introduced as data by `agents/sanitise.ts`; harness markers are escaped out of content so nothing can close its own block. Output is schema-constrained, so the model can emit enum values and bounded strings, not instructions. |
-| Hidden text in evidence               | Bidirectional overrides and zero-width characters are removed, not escaped. Their only use here is to make a line render as something other than what it says — to the reviewer of the input first, then to the reader of the report that quotes it.                       |
-| Injection impact ceiling              | Nothing executes agent output. The worst outcome is a wrong label and a misleading comment.                                                                                                                                                                                |
-| Markdown/HTML injection in the report | Agent output is escaped before rendering, so injected content cannot forge report structure or embed hidden markers.                                                                                                                                                       |
-| Data leaving the repository           | Once a key is configured, source snippets and diff hunks are sent to the Anthropic API; none is, so nothing has been sent. This is stated in the README and is the one genuine data-egress path. Private forks should not enable the agent job without understanding it.   |
-| Secret leakage into prompts           | A secret-pattern scrub runs over every untrusted field before it enters a prompt, and before the length cap is applied so a credential cannot be sliced past its own pattern. One pattern list, shared with the cassette writer. Best-effort, not a guarantee.             |
-| Untrusted text in spans               | `otel-spans.json` holds identifiers, counts, enums and numbers only. Run id, commit and branch must look like identifiers and pass the secret scrub, or are recorded as `[withheld]`. Failures are recorded by class, never by message. Tested against a hostile title.    |
-| Token scope                           | Least privilege on the triage job: `pull-requests: write`, `contents: read`. No `actions: write`, no `packages`, no org scope. The one `contents: write` in any workflow is the wiki publish, on `main` only.                                                              |
+| Concern                               | Position                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Secrets in fork PRs                   | GitHub does not expose secrets to fork-triggered workflows. That is correct and is not worked around. `pull_request_target` is **not** used — it would run untrusted code with a write-scoped token.                                                                                                                                                                                                                                                        |
+| Degraded mode on forks                | With no API key the pipeline runs the baseline heuristic only and the report says so explicitly. A fork's token is read-only, so that report is uploaded as the `triage-report` artifact rather than posted as a comment. Not yet tried with a real fork.                                                                                                                                                                                                   |
+| Prompt injection                      | Untrusted text is delimited, capped, and introduced as data by `agents/sanitise.ts`; harness markers are escaped out of content so nothing can close its own block. Output is schema-constrained, so the model can emit enum values and bounded strings, not instructions.                                                                                                                                                                                  |
+| Hidden text in evidence               | Bidirectional overrides and zero-width characters are removed, not escaped. Their only use here is to make a line render as something other than what it says — to the reviewer of the input first, then to the reader of the report that quotes it.                                                                                                                                                                                                        |
+| Injection impact ceiling              | Nothing executes agent output. The worst outcome is a wrong label and a misleading comment.                                                                                                                                                                                                                                                                                                                                                                 |
+| Markdown/HTML injection in the report | Agent output is escaped before rendering, so injected content cannot forge report structure or embed hidden markers.                                                                                                                                                                                                                                                                                                                                        |
+| Data leaving the repository           | Source snippets and diff hunks are sent to the Anthropic API whenever the agent runs live. No key is configured on this repository, so its CI sends nothing. What has been sent came from a maintainer's machine: the golden dataset, the demo, three failures of #255 and seven of #344, all of them public. This is stated in the README and is the one genuine data-egress path. Private forks should not enable the agent job without understanding it. |
+| Secret leakage into prompts           | A secret-pattern scrub runs over every untrusted field before it enters a prompt, and before the length cap is applied so a credential cannot be sliced past its own pattern. One pattern list, shared with the cassette writer. Best-effort, not a guarantee.                                                                                                                                                                                              |
+| Untrusted text in spans               | `otel-spans.json` holds identifiers, counts, enums and numbers only. Run id, commit and branch must look like identifiers and pass the secret scrub, or are recorded as `[withheld]`. Failures are recorded by class, never by message. Tested against a hostile title.                                                                                                                                                                                     |
+| Token scope                           | Least privilege on the triage job: `pull-requests: write`, `contents: read`. No `actions: write`, no `packages`, no org scope. The one `contents: write` in any workflow is the wiki publish, on `main` only.                                                                                                                                                                                                                                               |
 
 ## Operational limitations
 
@@ -123,8 +127,8 @@ into a prompt.
   and the answering model, and its tokens and cost are the answering attempt's. A declined attempt
   before it is not counted, though it may be billed: the API reports it only inside
   `usage.iterations`, which the transport does not read, so the usage ledger never sees it. The
-  token budget is checked against one attempt, not two. The comment's header names the first
-  call's model even when a later call fell back. Never exercised against the live API; the
+  token budget is checked against one attempt, not two. The comment's footer names the first
+  call's model even when a later call fell back. No such answer has been recorded from a live run; the
   evaluation path does not fall back at all.
 - **A request that timed out is costed at zero.** The usage ledger records every request, but a
   request with no response carries no usage, so it is recorded at zero tokens. That is right for a

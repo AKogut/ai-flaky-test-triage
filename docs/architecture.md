@@ -38,7 +38,7 @@ flowchart LR
     APP --> TESTS
     TESTS -->|results.json| FM
     FM -->|analysis.json| TRIAGE
-    TRIAGE -.->|"app_code + confident<br/>(off until calibrated)"| RC
+    TRIAGE -.->|"app_code + confident<br/>(off until #336)"| RC
     RC -.-> FIX
     TRIAGE --> REPORT
     RC -.-> REPORT
@@ -311,7 +311,7 @@ Without credentials the triage call is replaced by the baseline heuristic, which
 far, and the report says which classifier produced it. `SENTRA_LIVE=1` says that credentials exist
 where the environment cannot show them, which is the case after `ant auth login`.
 
-[`docs/assets/agent-report.md`](assets/agent-report.md) is a report the agent wrote, on three failures
+[`docs/assets/agent-report.md`](assets/agent-report.md) is a report the agent wrote, on seven failures
 of one CI run. The README shows it rendered, and says how it was made.
 
 Beside the report, `agents:analyze` writes `otel-spans.json`: one span for the run and one per
@@ -341,13 +341,13 @@ fork.
 
 ## State between runs
 
-| What                   | Where                                                             | Why                                                    |
-| ---------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
-| Test-run history       | `actions/cache` keyed on branch, restore-key falls back to `main` | Survives across runs; cache is keyed, unlike artifacts |
-| Golden dataset         | Committed to the repo                                             | It is source, not state                                |
-| Recorded LLM cassettes | Committed under `agents/replay/cassettes/` — none recorded yet    | Makes the demo reproducible                            |
-| Eval baseline scores   | Committed to `eval/baseline-report.md`                            | Regressions become visible in the diff                 |
-| OTel spans             | `otel-spans.json`, in the `triage-report` job artifact            | Diagnostic only, disposable                            |
+| What                   | Where                                                                                              | Why                                                    |
+| ---------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Test-run history       | `actions/cache` keyed on branch, restore-key falls back to `main`                                  | Survives across runs; cache is keyed, unlike artifacts |
+| Golden dataset         | Committed to the repo                                                                              | It is source, not state                                |
+| Recorded LLM cassettes | Committed under `agents/replay/cassettes/`: the golden dataset and the demo run                    | Makes the demo reproducible                            |
+| Eval scores            | Committed to `eval/report.md` and `eval/metrics.json`, the baseline's to `eval/baseline-report.md` | Regressions become visible in the diff                 |
+| OTel spans             | `otel-spans.json`, in the `triage-report` job artifact                                             | Diagnostic only, disposable                            |
 
 **Concurrency hazard:** two PR runs finishing at once both read the same history and both write.
 The loser's update is lost. Mitigations, in order of preference: (a) only the `main` branch job
@@ -360,7 +360,7 @@ The pipeline never fails the build because of its own problems. It degrades:
 
 | Failure                | Behaviour                                                                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| No API key             | Baseline heuristic only, and the report states it — every CI run so far; on a fork PR the report is an artifact, not a comment |
+| No credentials         | Baseline heuristic only, and the report states it — every CI run so far; on a fork PR the report is an artifact, not a comment |
 | API error / rate limit | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                        |
 | Token budget exceeded  | Stop fanning out, report what was classified, note the truncation                                                              |
 | No history file        | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                     |
@@ -369,22 +369,22 @@ The pipeline never fails the build because of its own problems. It degrades:
 
 ### What the pipeline costs, in wall-clock
 
-Measured on run
-[32126433354](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/32126433354), a full
+Measured on 2026-12-15 on run
+[49547898107](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49547898107), a full
 green pass on `main`:
 
 | Job                   | Duration  |
 | --------------------- | --------- |
-| Repository hygiene    | 18 s      |
-| Static analysis       | 48 s      |
-| Unit & contract tests | 37 s      |
-| E2E tests             | 65 s      |
-| Evaluation gate       | 18 s      |
-| Flakiness analysis    | 20 s      |
-| Agent triage          | 25 s      |
-| **Wall clock**        | **138 s** |
+| Repository hygiene    | 23 s      |
+| Static analysis       | 53 s      |
+| Unit & contract tests | 47 s      |
+| E2E tests             | 102 s     |
+| Evaluation gate       | 19 s      |
+| Flakiness analysis    | 24 s      |
+| Agent triage          | 22 s      |
+| **Wall clock**        | **180 s** |
 
-The two analysis stages add 45 seconds of machine time and nothing to the critical path — they run
+The two analysis stages add 46 seconds of machine time and nothing to the critical path — they run
 after the suites, and nothing waits on them. That is the number to watch: the moment triage is on
 the path to a merge, somebody will want it switched off.
 

@@ -45,7 +45,7 @@ interface Options {
   /**
    * True moves this file to the worker's chaotic instance — see `CHAOS_SEED`.
    *
-   * Only `reorder-quick-succession.spec.ts` asks. Injecting latency for the whole suite
+   * Only a few specs ask. Injecting latency for the whole suite
    * would make every failure ambiguous, and a control group that is also being
    * perturbed is not a control group.
    */

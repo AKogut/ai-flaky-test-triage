@@ -462,7 +462,7 @@ function annotate(report: FieldReport): string {
 /**
  * What a human should be told about the evidence the classification was made on.
  *
- * The report carries this next to the verdict. A label derived from a stack
+ * Written for the report, which does not print it yet (#345). A label derived from a stack
  * trace with 3000 characters missing is not wrong, but a reader who does not
  * know that will weigh it as though it were complete.
  */
