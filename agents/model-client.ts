@@ -340,6 +340,25 @@ export function buildRequest<T>(
   }
 }
 
+/**
+ * The request that follows an answer the schema rejected.
+ *
+ * The model is shown its own failure. A bare "try again" retries the same
+ * misunderstanding at the same price.
+ *
+ * Exported because `cassettes:check` has to expect this request as well. A
+ * recorded answer that failed the schema has a second recording behind it, and
+ * replay fails without it.
+ */
+export function correctionRequest(request: ModelRequest, error: z.ZodError): ModelRequest {
+  return {
+    ...request,
+    prompt:
+      `${request.prompt}\n\nYour previous response did not match the required schema:\n` +
+      `${describe(error)}\nReturn a corrected response. Change only what the errors above require.`,
+  }
+}
+
 export async function callModel<T>(
   options: CallOptions<T>,
   deps: CallDeps,
@@ -408,17 +427,16 @@ export async function callModel<T>(
     }
   }
 
-  let corrections = ''
+  let attempt = request
   let lastIssues = ''
 
   try {
     for (let schemaAttempt = 0; schemaAttempt <= config.schemaRetries; schemaAttempt++) {
-      const attempt: ModelRequest = { ...request, prompt: `${options.prompt}${corrections}` }
-
       // Counted every time, because a correction makes the prompt longer — a
       // budget checked once against the first attempt is not a budget.
+      const sending = attempt
       const inputTokens = await withTransientRetry(
-        () => deps.transport.countInputTokens(attempt),
+        () => deps.transport.countInputTokens(sending),
         config,
         counters,
         { sleep, random },
@@ -429,7 +447,7 @@ export async function callModel<T>(
       let response: ModelResponse
       try {
         counters.attempts += 1
-        response = await withTransientRetry(() => send(attempt), config, counters, {
+        response = await withTransientRetry(() => send(sending), config, counters, {
           sleep,
           random,
         })
@@ -464,12 +482,8 @@ export async function callModel<T>(
 
       counters.schemaViolations += 1
       lastIssues = describe(parsed.error)
-
-      // The model is shown its own failure. A bare "try again" retries the same
-      // misunderstanding at the same price.
-      corrections =
-        `\n\nYour previous response did not match the required schema:\n${lastIssues}\n` +
-        `Return a corrected response. Change only what the errors above require.`
+      // From the original request each time, so corrections replace one another.
+      attempt = correctionRequest(request, parsed.error)
     }
 
     throw new SchemaViolationError(options.label, config.schemaRetries + 1, lastIssues)
