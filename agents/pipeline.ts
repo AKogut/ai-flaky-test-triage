@@ -15,6 +15,7 @@ import {
 } from './model-client.js'
 import { mapWithLimit, workList, type MapOptions } from './orchestrate.js'
 import { rootCause, shouldInvestigate, type RootCauseDeps } from './root-cause.js'
+import { describeEvidence } from './sanitise.js'
 import { triage, type TriageDeps } from './triage.js'
 
 /**
@@ -41,6 +42,11 @@ export interface TriagedTest {
   droppedFiles?: string[]
   /** Quoted evidence not present in what the model was shown. */
   unverifiedEvidence?: string[]
+  /**
+   * What was cut or redacted from the evidence the triage agent read. Absent for
+   * the baseline, which caps and redacts nothing.
+   */
+  evidenceNotes?: string[]
   /**
    * Why this row has no classification.
    *
@@ -126,6 +132,7 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
           test,
           classification: triaged.classification,
           unverifiedEvidence: triaged.unverifiedEvidence,
+          evidenceNotes: describeEvidence(triaged.bundle.evidence),
         }
 
         if (

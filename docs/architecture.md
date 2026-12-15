@@ -358,14 +358,15 @@ document it. Option (a) is what ships — see ADR-0004.
 
 The pipeline never fails the build because of its own problems. It degrades:
 
-| Failure                | Behaviour                                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| No credentials         | Baseline heuristic only, and the report states it — every CI run so far; on a fork PR the report is an artifact, not a comment |
-| API error / rate limit | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                        |
-| Token budget exceeded  | Stop fanning out, report what was classified, note the truncation                                                              |
-| No history file        | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                     |
-| Malformed test report  | Zod error, pipeline step fails loudly — this one _should_ be noisy                                                             |
-| Zero failures          | Skip the agent stage entirely, post nothing                                                                                    |
+| Failure                     | Behaviour                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| No credentials              | Baseline heuristic only, and the report states it — every CI run so far; on a fork PR the report is an artifact, not a comment |
+| API error / rate limit      | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                        |
+| Token budget exceeded       | Stop fanning out, report what was classified, note the truncation                                                              |
+| Diff over 20,000 characters | Cut to that length, and the report states the original length                                                                  |
+| No history file             | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                     |
+| Malformed test report       | Zod error, pipeline step fails loudly — this one _should_ be noisy                                                             |
+| Zero failures               | Skip the agent stage entirely, post nothing                                                                                    |
 
 ### What the pipeline costs, in wall-clock
 

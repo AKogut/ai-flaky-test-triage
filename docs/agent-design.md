@@ -408,11 +408,12 @@ Failures of individual agent calls are isolated: one test's API error produces a
 **Report structure** (`report.md`):
 
 1. Header: run summary, counts per quadrant, how many failures were already failing before the
-   run, whether the run was degraded (no credentials, budget hit, missing history).
+   run, whether the run was degraded (no credentials, budget hit, missing history, a diff that could
+   not be read or was too long).
 2. A table of every failure, one row each: test, quadrant, confidence, one-line reason.
 3. A section for each finding the table could not hold: a reason or a test name that was cut to fit its
-   row, and the hypothesis, alternative, fix suggestion and risks once root cause is switched on.
-   `app_code` sections are open.
+   row, what was cut or redacted from the evidence, and the hypothesis, alternative, fix suggestion and
+   risks once root cause is switched on. `app_code` sections are open.
 4. The other sections are collapsed, in `<details>`.
 5. A collapsed flaky-debt section, when there is any: each failure that predates the run, with the
    date it became unstable. Truncation drops it before any finding.
@@ -462,8 +463,9 @@ escape, cap** — and the order is the design:
 Then the guarantees that hold whatever the model does with the text:
 
 5. **The model is told what was cut.** `[... truncated N characters ...]` appears in the prompt, so the
-   model does not mistake partial evidence for complete evidence. The reader is not told yet:
-   `describeEvidence` writes the same note for the report, and nothing calls it (#345).
+   model does not mistake partial evidence for complete evidence. The reader is told too: the finding's
+   section in the report gives the same number for each field that was cut, and says how many values
+   were redacted.
 6. **The total is bounded by construction.** A test sums the caps against the budget, so no
    combination of adversarial inputs can produce an oversized prompt — the runtime check exists
    for the caller who overrides a cap later, not for the defaults.

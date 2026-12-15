@@ -255,6 +255,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   if (analysis.historySource === 'unreadable') notices.push(DEGRADATIONS.unreadableHistory)
   else if (!analysis.historyAvailable) notices.push(DEGRADATIONS.noHistory)
   if (change.failure !== undefined) notices.push(DEGRADATIONS.noDiff)
+  if (change.cutFrom !== undefined) notices.push(DEGRADATIONS.diffCut(change.cutFrom))
   if (!credentials.canRun) {
     notices.push(credentials.notice ?? DEGRADATIONS.noKey)
     notices.push(DEGRADATIONS.baselineOnly)

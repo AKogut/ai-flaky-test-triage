@@ -350,12 +350,29 @@ describe('what earns a test a section', () => {
       },
       'So it loses one.',
     ],
+    [
+      'evidence that was cut or redacted',
+      {
+        evidenceNotes: [
+          'diff: 5096 of 17033 characters cut',
+          'test source: 1 value(s) redacted as possible secrets',
+        ],
+      },
+      '> **Evidence changed before the model read it** — diff: 5096 of 17033 characters cut; ' +
+        'test source: 1 value(s) redacted as possible secrets.',
+    ],
   ])('writes a section for %s, carrying what the row cannot', (_name, over, extra) => {
     const report = renderReport(input({ triaged: [row(over)] }))
     const [table, section] = report.split('\n### ')
     expect(sections(report)).toEqual(['### board › reorders two rows'])
     expect(table).not.toContain(extra)
     expect(section).toContain(extra)
+  })
+
+  it('writes no section for a finding whose evidence arrived whole', () => {
+    const report = renderReport(input({ triaged: [row({ evidenceNotes: [] })] }))
+    expect(sections(report)).toEqual([])
+    expect(report).not.toContain('Evidence changed')
   })
 
   /** Open or collapsed is still decided by the owner, not by what earned the section. */

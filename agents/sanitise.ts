@@ -459,32 +459,42 @@ function annotate(report: FieldReport): string {
   return notes.length > 0 ? ` (${notes.join('; ')})` : ''
 }
 
+/** What the report calls each field. The prompt keeps the field's own name. */
+const FIELD_NAMES: Record<UntrustedField, string> = {
+  testTitle: 'test title',
+  testFile: 'test path',
+  errorMessage: 'error message',
+  errorStack: 'stack trace',
+  errorSnippet: 'code at the failure',
+  testSource: 'test source',
+  runContext: 'tests that ran before it',
+  sourceUnderTest: 'source under test',
+  diffSummary: 'list of changed files',
+  diffHunks: 'diff',
+}
+
 /**
  * What a human should be told about the evidence the classification was made on.
  *
- * Written for the report, which does not print it yet (#345). A label derived from a stack
+ * Printed in the finding's section of the report. A label derived from a stack
  * trace with 3000 characters missing is not wrong, but a reader who does not
  * know that will weigh it as though it were complete.
+ *
+ * Only what was taken out of a field the run had. A field it never had is not
+ * listed: `sourceUnderTest` is empty on every run, so the note would sit under
+ * every finding, and the gaps that change how far to trust a verdict, no diff
+ * and no history, are notices at the top of the report.
  */
 export function describeEvidence(evidence: Evidence): string[] {
-  const notes = evidence.fields
-    .filter(
-      (report) =>
-        report.truncatedChars > 0 || report.secretsRedacted > 0 || report.markersEscaped > 0,
-    )
-    .map((report) => {
-      const parts = [
-        report.truncatedChars > 0 &&
-          `truncated by ${String(report.truncatedChars)} of ${String(report.preparedChars)} characters`,
-        report.secretsRedacted > 0 && `${String(report.secretsRedacted)} secret(s) redacted`,
-        report.markersEscaped > 0 &&
-          `${String(report.markersEscaped)} attempt(s) to forge a data delimiter`,
-      ].filter((part): part is string => part !== false)
-      return `${report.field}: ${parts.join(', ')}`
-    })
-
-  if (evidence.unavailable.length > 0) {
-    notes.push(`not available: ${evidence.unavailable.join(', ')}`)
-  }
-  return notes
+  return evidence.fields.flatMap((report) => {
+    const parts = [
+      report.truncatedChars > 0 &&
+        `${String(report.truncatedChars)} of ${String(report.preparedChars)} characters cut`,
+      report.secretsRedacted > 0 &&
+        `${String(report.secretsRedacted)} value(s) redacted as possible secrets`,
+      report.markersEscaped > 0 &&
+        `${String(report.markersEscaped)} attempt(s) to forge a data delimiter`,
+    ].filter((part): part is string => part !== false)
+    return parts.length > 0 ? [`${FIELD_NAMES[report.field]}: ${parts.join(', ')}`] : []
+  })
 }

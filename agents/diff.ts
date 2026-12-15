@@ -51,6 +51,8 @@ export interface DiffRead {
   range: string
   /** The patch text, capped to the contract. Absent when the read failed or the change is empty. */
   diff?: string
+  /** How long the patch was before it was cut to the contract. Absent when it fitted. */
+  cutFrom?: number
   /** Why the read failed, for the job log. Absent when it worked. */
   failure?: string
 }
@@ -60,7 +62,9 @@ export async function readDiff(open: () => GitReader, env: NodeJS.ProcessEnv): P
   const range = diffRange(env)
   try {
     const text = await open().diff({ range })
-    return text === '' ? { range } : { range, diff: fitDiff(text) }
+    if (text === '') return { range }
+    const diff = fitDiff(text)
+    return diff === text ? { range, diff } : { range, diff, cutFrom: text.length }
   } catch (error) {
     return { range, failure: error instanceof Error ? error.message : String(error) }
   }
