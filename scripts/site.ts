@@ -107,7 +107,7 @@ export function pages(inputs: Inputs): Page[] {
       file: 'report.html',
       title: 'Evaluation report',
       summary:
-        'The scores on the hand-labelled golden dataset, with confidence intervals, as `npm run eval` wrote them.',
+        'The triage agent beside the baseline on the hand-labelled golden dataset, with confidence intervals, as `npm run eval -- --classifier=agent` wrote it.',
       sources: ['eval/report.md'],
       markdown: inputs.report,
       base: 'eval/report.md',
@@ -116,7 +116,7 @@ export function pages(inputs: Inputs): Page[] {
       file: 'ablation.html',
       title: 'Ablation study',
       summary:
-        'What each part of the context is worth to the classifier, measured by withholding it, as `npm run eval:ablation` wrote it.',
+        'What each part of the context is worth to the baseline, measured by withholding it, as `npm run eval:ablation -- --classifier=baseline` wrote it. The same study of the agent has not been run.',
       sources: ['eval/ablation.md'],
       markdown: inputs.ablation,
       base: 'eval/ablation.md',

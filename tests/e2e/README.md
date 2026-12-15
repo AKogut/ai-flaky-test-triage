@@ -270,8 +270,8 @@ The tempting reading is that the application showed a row it should not have —
 `visible-tasks.spec.ts` fails when another file leaks a row into it. The difference is where the row
 comes from. Here it is in the seed, the seed is the specification, and the change that put it there
 is deliberate and documented. Rule 1 does not fire: the page loaded and the assertion ran. Rule 2
-does not either: the spec waits properly and depends on nothing another test did. Rule 3 decides it
-— the failure reproduces against an unchanged product, in an isolated run with a freshly seeded
+does not either: the spec waits properly and depends on nothing another test did, and the change under
+test did not replace a name, a path or a field that it uses. Rule 3 decides it — the failure reproduces against an unchanged product, in an isolated run with a freshly seeded
 database, and the side that is wrong is the expectation.
 
 The second test is the same claim written against `SEED` rather than copied from it, and it passes
@@ -570,8 +570,8 @@ moves is an ordinary thing for a person to do — it is one drag followed by ano
 has finished — and both are supposed to stick.
 
 Every rule the control-group specs follow, this one follows too, and
-`tests/unit/e2e-standards.test.ts` holds it to them: web-first assertions, no `waitForTimeout`, no
-element handles, no dependence on another test. The final assertion runs only after both responses
+`tests/unit/e2e-standards.test.ts` holds it to the first three: web-first assertions, no
+`waitForTimeout`, no element handles, no dependence on another test. The final assertion runs only after both responses
 have arrived, so there is nothing left in flight for it to race.
 
 ### Why it fails anyway
@@ -638,7 +638,7 @@ It was, until the fixture it produces was run through the dataset's own leakage 
 is part of what a classifier sees, and a file named after its defect hands over the answer: any
 model reading `-race` will say `app_code` and `intermittent` and be right for a reason that
 generalises to nothing. The rows it moves were changed for the same reason — one of the seeded
-titles contains a word from the label vocabulary, and an error message quoting it would have leaked
+titles then contained a word from the label vocabulary, and an error message quoting it would have leaked
 through the payload.
 
 Naming a spec after the behaviour under test rather than after the bug is ordinary good practice.

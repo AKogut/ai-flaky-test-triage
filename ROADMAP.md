@@ -153,7 +153,7 @@ failure isolation, and the report writer.
 **Exit criterion:** `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md`
 whose structure is asserted by an integration test running fully in replay mode.
 
-**All nine issues are closed and the criterion is not met, so the milestone is not done.** The
+**Every issue but #336 is closed and the criterion is not met, so the milestone is not done.** The
 command exists and does its job: on this repository's own CI it reads `analysis.json`, writes
 `report.md`, and posts it as a pull-request comment — the first one the pipeline has ever produced.
 An integration test drives it end to end over six scenarios with no network, no key and no cost;
@@ -165,8 +165,9 @@ test still uses a scripted transport, which buys everything replay would — det
 run that cannot touch the network — except real model responses.
 
 Both agents are also off in the shipped pipeline: `agents:analyze` passes `threshold: null`, which
-means neither runs, until a threshold can be read off a calibration curve. `eval/report.md` now
-derives one, 0.50. Switching the agents on at that threshold, and recording their answers, is #336.
+means neither runs. `eval/report.md` derives a threshold, 0.45 under `triage.v2`, which is also the lowest
+confidence the agent gave, so it would let every `app_code` verdict through. Choosing the threshold,
+switching the agents on and recording their answers is #336.
 
 ## M8 — End-to-end CI & PR comment
 
@@ -178,8 +179,8 @@ path, and the truncation notice.
 **Exit criterion:** a pull request that touches a flaky spec produces exactly one bot comment, and
 pushing again updates that comment rather than adding another.
 
-**Four of five issues are closed, and the criterion is not yet demonstrated.** One
-workflow runs tests, `Flakiness analysis` and `Agent triage` as jobs, and the comment upsert is
+**It is wired, and the criterion is not yet demonstrated.** What is open is #75, the demonstration, and #345,
+a report that does not say when evidence was cut. One workflow runs tests, `Flakiness analysis` and `Agent triage` as jobs, and the comment upsert is
 live: a later push edits the comment carrying the `<!-- sentra:report -->` marker instead of adding
 one. `npm run analyze`, the one-command wrapper this milestone planned, was not needed for that;
 it now exists for local runs and chains the same two stages CI runs as separate jobs.
@@ -229,11 +230,12 @@ release.
 **Three of the Definition of Done's five lines hold, so the criterion is not met.**
 [`clean-clone.yml`](.github/workflows/clean-clone.yml) runs lines 1 and 2 on a fresh Linux and
 macOS runner every week (#85); line 4 holds since #38; line 3 waits on #75, and line 5 is the
-release itself (#87). The releases so far are pre-1.0, v0.1.0 to v0.4.0.
+release itself (#87). The releases so far are pre-1.0, v0.1.0 to v0.5.0.
 
 The rest has started. CI publishes the wiki from `wiki/` whenever a merge to `main` changes it (#82). The
-README shows a real comment this repository's CI posted, the baseline's — #83 stays open for a
-comment with a model's classification, which needs an API key in CI. The optional local Jaeger (#86) is done.
+README shows a report the agent wrote about seven failures of this repository's own CI, run by hand, beside
+the comment CI posted about them, which is the baseline's. #83 stays open for a comment that CI posts with a
+model's classification, which needs an API key in CI. The optional local Jaeger (#86) is done.
 
 ---
 

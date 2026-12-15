@@ -9,8 +9,6 @@
 > Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
-> Commands marked 🚧 below are not implemented yet. Running one names the milestone it
-> arrives in rather than failing with a missing-script error.
 
 <!-- status:end -->
 
@@ -90,7 +88,7 @@ Three things, all of which are measured rather than claimed:
    diff, tests that have been flaky for months and today fail for a new reason.
 3. **Reported uncertainty.** The dataset is 44 fixtures, heading for 60, and even at 60 the lower
    bound of a 95% interval around 90% accuracy sits ten points below it. Model output is
-   non-deterministic, with no sampling controls to pretend otherwise. Every metric ships with its confidence interval, and
+   non-deterministic, with no sampling controls to pretend otherwise. Every accuracy figure ships with its confidence interval, and
    the CI gate fires on the lower bound.
 
 There is a pleasing irony in a flaky-test triage tool whose own evaluation turns mildly flaky the

@@ -156,8 +156,8 @@ from the same list, so neither classifier can be denied something the other stil
 
 **Joint accuracy is the number**, as in `eval/report.md`: both axes right on the same fixture.
 
-**Beyond the interval means the two intervals do not overlap.** It is the rule the main report
-applies, and it is conservative — every row scores the same fixtures, so a paired test would
+**Beyond the interval means the two intervals do not overlap.** The main report tests the paired
+difference instead, and this rule is more conservative — every row scores the same fixtures, so a paired test would
 detect smaller moves. At n = 31 the full-context interval alone is 31.9 points wide,
 so most single-field effects land inside it. "Within noise" is a statement about the size of
 the dataset, not evidence that a field does nothing.

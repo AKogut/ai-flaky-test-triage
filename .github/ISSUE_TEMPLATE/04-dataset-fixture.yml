@@ -62,6 +62,7 @@ body:
         - 'Misleading history'
         - 'Environment dressed as regression'
         - 'Stale test after refactor'
+        - 'Unsynchronised test'
         - 'Cross-file state leak'
         - 'Straightforward'
     validations:

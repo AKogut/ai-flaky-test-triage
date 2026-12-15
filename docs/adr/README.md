@@ -3,8 +3,8 @@
 Decisions that were not obvious, that cost something to reverse, or that a reader would otherwise
 have to reconstruct from the code. Format: [MADR](https://adr.github.io/madr/).
 
-ADRs are immutable once accepted. A changed decision means a new ADR that supersedes the old one
-and links back to it.
+The decision in an accepted ADR does not change. A changed decision means a new ADR that supersedes the
+old one and links back to it. A correction of fact is added in place and marked as one.
 
 | #                                                         | Title                                              | Status   |
 | --------------------------------------------------------- | -------------------------------------------------- | -------- |

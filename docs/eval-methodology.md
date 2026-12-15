@@ -161,7 +161,7 @@ composition:
 | Straightforward cases                                         | ~25%  | Sanity floor; a classifier that fails these is broken                    |
 | `lowConfidenceGroundTruth`                                    | ~10%  | Genuinely ambiguous; excluded from headline metrics, reported separately |
 
-Each fixture is a `TestRun`-shaped JSON file plus a sibling `.labels.json` carrying ground truth,
+Each fixture is a JSON file holding the input a classifier gets, plus a sibling `.labels.json` carrying ground truth,
 a prose justification for the label, and the rules from
 [taxonomy.md](taxonomy.md#labelling-rules) that were applied.
 
@@ -221,8 +221,8 @@ timeout, so it is called `test_code`, and the captured port collision ended its 
 failures, so it is called deterministic. A captured run gives the baseline fewer clean signals than
 a hand-authored one, which is the reason captured fixtures exist.
 
-The full confusion matrices and quadrant table are regenerated into `eval/report.md`; the numbers
-here are pinned in `eval/confusion.test.ts`.
+The baseline's confusion matrices and quadrant table for the development slice are regenerated into
+`eval/baseline-report.md`; the numbers here are pinned in `eval/confusion.test.ts`.
 
 ## 3. Reported uncertainty
 
@@ -332,8 +332,8 @@ nothing cannot overwrite one that was paid for.
 - Reliability curve + ECE
 - Cost: requests, tokens and dollars, per fixture and per classification, and the projected cost
   of a 50-failure CI run. Read from the same usage ledger the token budget is charged from, so it
-  includes the responses the run could not use, and names that part. The baseline's section says
-  no model call, $0
+  includes the responses the run could not use, and names that part. The baseline's own report
+  says no model call, $0
 - Prompt version, model ID and dataset revision. Deliberately no timestamp: the report is
   committed, so `git log eval/report.md` dates every set of numbers, and a clock reading in the
   body would make every regeneration a diff
@@ -537,15 +537,16 @@ A field the baseline ignores may still be the one the agent needs, so none of it
 on the context bundle. It does say where the agent has room to win: the baseline never reads the test
 source or the run context, so any accuracy those fields buy is accuracy the control cannot have.
 
-The conclusions in the report are written by the generator, under the rule the main report uses: a
-difference counts only when the intervals do not overlap, and anything less is called within noise
+The conclusions in the report are written by the generator, under a blunter rule than the main report's: a
+difference counts only when the two intervals do not overlap, and anything less is called within noise
 in those words. At n = 31 that is most single-field effects. A paired test would detect smaller
 moves, since every row scores the same fixtures; the per-variant count of changed predictions is
 the paired measurement, reported rather than tested.
 
 CI runs `npm run eval:ablation -- --classifier=baseline --check` in the evaluation job, the same
 freshness check `--gate` applies to `eval/report.md`, so the committed study cannot drift from the
-code and dataset that produce it. A change to the dataset regenerates both files.
+code and dataset that produce it. A change to the dataset regenerates all three reports, and a new or
+edited fixture needs the agent's answers recorded first.
 
 When the agent's variants are recorded (#78), three things move with them:
 the CI check switches to the default command, `npm run cassettes:record` gains an ablation pass, and
@@ -591,8 +592,8 @@ letting a reader assume the split guarantees coverage.
 
 One methodological note, since this is a document about not fooling yourself. Two reasonable
 constructions exist for turning a hash into a uniform value — dividing by 2³², and the slightly
-biased `hash % 100` — and on the 39 fixtures the choice was made against they produced **different
-splits**, 12 held out against 6. Choosing between them after seeing that would be picking a test
+biased `hash % 100` — and on the 33 fixtures the choice was made against they produced **different
+splits**, 11 held out against 6. Choosing between them after seeing that would be picking a test
 set by how convenient it looks. The unbiased one is used; the result is reported, not selected.
 
 ### The usage budget

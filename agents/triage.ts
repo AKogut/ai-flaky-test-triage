@@ -25,7 +25,7 @@ import type { Transport } from './transport.js'
  *
  * It is deliberately small. Everything that decides how well it performs lives
  * somewhere else and is separately testable — the evidence in `context.ts`, the
- * wording in `prompts/triage.v1.md`, the retry policy in `model-client.ts`. What
+ * wording in `prompts/triage.v2.md`, the retry policy in `model-client.ts`. What
  * is left here is the wiring, plus the one check that has nowhere else to live:
  * whether the model's quoted evidence is actually in its input.
  *

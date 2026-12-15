@@ -129,8 +129,8 @@ export default defineConfig({
    * One command, which starts one TaskFlow per worker — see `tests/e2e/servers.ts`
    * for why the fleet lives in a single process.
    *
-   * The health check names worker 0's port. The launcher binds every port in one
-   * synchronous pass, so worker 0 answering means the rest are listening too;
+   * The health check names worker 0's port. The launcher starts every server at
+   * once, so worker 0 answering means the rest are up or a moment from it;
    * checking each would need a URL list this option does not take.
    */
   webServer: {

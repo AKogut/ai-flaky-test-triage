@@ -25,7 +25,7 @@ body:
       description: What exactly changes, what stays fixed, which dataset slice, how many samples per fixture.
       value: |
         - **Variable:**
-        - **Held fixed:** model, temperature, dataset revision, prompt version
+        - **Held fixed:** model, effort, dataset revision, prompt version
         - **Dataset slice:**
         - **Samples per fixture:** 5
     validations:

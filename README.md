@@ -17,7 +17,6 @@
 > Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
-> Commands marked 🚧 in the script table are not implemented yet and say so when run.
 
 <!-- status:end -->
 
@@ -95,31 +94,42 @@ off until the classifier's confidence is calibrated well enough to say which fai
 
 ## What a report looks like
 
+On 2026-12-15 seven end-to-end tests failed in the CI run of
+[#344](https://github.com/AKogut/ai-flaky-test-triage/pull/344). Both classifiers ran on the same analysis
+and the same diff. **The triage agent got all seven right, and the baseline heuristic, which needs no
+model, got four.**
+
+| Failure                                                     | What it is                  | Baseline                 | Agent |
+| ----------------------------------------------------------- | --------------------------- | ------------------------ | ----- |
+| A test expects an old list of tasks                         | `test_code+deterministic`   | `app_code+deterministic` | right |
+| A text locator that matches two rows once the new one is in | `test_code+intermittent`    | `app_code+deterministic` | right |
+| A task completed and reopened at once still shows as done   | `app_code+intermittent`     | `app_code+deterministic` | right |
+| Two quick moves of two tasks, and the second one is undone  | `app_code+intermittent`     | right                    | right |
+| The 55th move of a task is not stored                       | `app_code+deterministic`    | right                    | right |
+| Two tests take the same port at the same time               | `environment+intermittent`  | right                    | right |
+| The WebKit browser is not installed on the runner           | `environment+deterministic` | right                    | right |
+
+All seven had failed before the pull request. The baseline still blamed its change for the first three,
+because the change touched the product's source. Two of those are bugs in the test, so a developer would
+have searched working code for them. This is what the agent wrote:
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agent-report-dark.png">
-  <img src="docs/assets/agent-report-light.png" width="720" alt="The triage agent's report on three failing end-to-end tests from pull request #255: a table calling two of them test_code plus intermittent and one app_code plus intermittent, with a confidence and a reason for each, then the reasoning for the app_code one in full. The footer names the model, the prompt version, 33386 tokens, $0.1737 and a measured accuracy of 81% joint.">
+  <img src="docs/assets/agent-report-light.png" width="760" alt="The triage agent's report on seven failing end-to-end tests from pull request #344: a table with a quadrant, a confidence between 0.60 and 0.93 and a reason for each, then the full reasoning for the three app_code ones. The footer names the model, the prompt version, 79788 tokens, $0.4127 and a measured accuracy of 81% joint.">
 </picture>
 
-This is the triage agent on three failures from this repository's CI, the ones behind
-[#255](https://github.com/AKogut/ai-flaky-test-triage/pull/255). It tells the race in the product from
-the two bugs in the tests, which is the job it is measured on. The baseline heuristic, which needs no
-model, had the same evidence:
-
-| Failure                                                      | What it is               | Baseline                 | Agent |
-| ------------------------------------------------------------ | ------------------------ | ------------------------ | ----- |
-| Two quick moves of a task, and the second one is undone      | `app_code+intermittent`  | right                    | right |
-| A row must appear within 120 ms, on a server with random lag | `test_code+intermittent` | `app_code+intermittent`  | right |
-| A text locator that matches two rows once the new one is in  | `test_code+intermittent` | `app_code+deterministic` | right |
-
 **How it was made.** CI did not post this one. The repository has no API key, so its CI triages with
-the baseline. This is `agents:analyze` run by hand on the same CI run's analysis and diff, and the
-picture is its `report.md` as written ([text](docs/assets/agent-report.md)). One input was changed: the
-comments were removed from the three specs, because at the time each one opened by naming its own
-quadrant. Those explanations have since moved to [a page of their own](tests/e2e/README.md)
-([#340](https://github.com/AKogut/ai-flaky-test-triage/issues/340)).
+the baseline. This is `agents:analyze` run by hand, once, on the analysis that
+[the same CI run](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49544919556) uploaded and on
+the pull request's diff. Nothing was edited before the run or after it, and the picture is its `report.md`
+([text](docs/assets/agent-report.md)). It took 22 seconds and cost $0.41. The right answers were written
+down before the run, in [a page about the deliberate failures](tests/e2e/README.md), and nothing from it was
+in the prompts.
 
-**What it does not show.** Three failures are an example, not a measurement, and all three defects are
-also in the golden dataset. The measurement is this:
+**What it does not show.** Seven failures are an example, not a measurement, and seven out of seven is a
+good run, not the rate to expect. All seven defects are also in the golden dataset, captured from earlier
+runs, and there the agent gets two of them wrong on one axis: the old list of tasks and the text locator.
+The measurement is this:
 
 | Classifier                      | Joint accuracy, dev slice (n = 31) | Hard quadrant, `app_code` + `intermittent` (n = 9) |
 | ------------------------------- | ---------------------------------: | -------------------------------------------------: |
@@ -131,16 +141,15 @@ do not overlap. Both classifiers answered the same fixtures, and the paired diff
 [+19.0 to +64.0].
 
 <details>
-<summary>The comment CI really posted on #255, from the baseline</summary>
+<summary>The comment CI really posted on #344, from the baseline</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pr-comment-dark.png">
-  <img src="docs/assets/pr-comment-light.png" width="720" alt="The triage comment this repository's CI posted on pull request #255: three failing end-to-end tests classified by the baseline heuristic, two as app_code plus intermittent and one as app_code plus deterministic, under a footer giving that classifier's measured accuracy of 35% joint.">
+  <img src="docs/assets/pr-comment-light.png" width="720" alt="The triage comment this repository's CI posted on pull request #344: seven failing end-to-end tests classified by the baseline heuristic, five as app_code and two as environment, under a footer giving that classifier's measured accuracy of 35% joint.">
 </picture>
 
-[The comment itself](https://github.com/AKogut/ai-flaky-test-triage/pull/255#issuecomment-7101432030),
-not retouched. It says twice that no model ran. The pull request touched `agents/`, so the baseline
-blamed all three failures on the change, and it is right about one.
+[The comment itself](https://github.com/AKogut/ai-flaky-test-triage/pull/344#issuecomment-7735717365),
+not retouched. It says twice that no model ran.
 
 </details>
 
@@ -159,7 +168,7 @@ flowchart TB
 
         subgraph agents["Agents (one-shot, structured output)"]
             direction LR
-            T["Triage<br/>model, or baseline without a key"] -.->|"off until calibrated"| RC["Root Cause"] -.-> FIX["Fix Suggestion"]
+            T["Triage<br/>model, or baseline without a key"] -.->|"off until #336"| RC["Root Cause"] -.-> FIX["Fix Suggestion"]
         end
 
         ORCH --> agents
@@ -229,7 +238,7 @@ npm run analyze              # the two stages above as one command
 
 `agents:analyze` calls the triage agent when `ANTHROPIC_API_KEY` is set, and runs the baseline
 heuristic when it is not, naming which in the report. Signed in with `ant auth login` instead of a
-key? Put `SENTRA_LIVE=1` in front. A live run is paid: the three failures above cost $0.17. CI runs the two stages as separate jobs, so
+key? Put `SENTRA_LIVE=1` in front. A live run is paid: the seven failures above cost $0.41. CI runs the two stages as separate jobs, so
 each can be read, retried and cached on its own; `npm run analyze` is the same two steps for a
 terminal.
 
@@ -291,8 +300,8 @@ npm run eval                                         # the baseline alone → ev
 | `npm run eval:ablation`      | M9        | Context-ablation study → eval/ablation.md                                               |
 | `npm run demo`               | M3        | Full pipeline with no credentials, from recorded model responses                        |
 
-🚧 marks a script that is not implemented yet; running it says so and names its issue.
-Everything else runs today. `npm run help` prints this table from the terminal.
+Every script here runs today, and `npm run help` prints this table from the terminal. A script that is
+planned but not implemented would be marked 🚧, and running it would name its issue.
 
 **Spans.** Every `agents:analyze` run writes `otel-spans.json` beside `report.md`, and `jq` reads
 it; there is nothing to install or start. To browse spans in a UI instead, there is an optional
@@ -387,6 +396,7 @@ quotations: all 890 fragments it cited as evidence are in the text it was shown.
 
 - **An infrastructure failure next to a suspicious diff: 1 of 3.** When the commit touched the line
   that met the broken host, it leans towards blaming the commit. The first prompt got all 3.
+- **A misleading history: 1 of 3.** Both misses name the wrong owner. One of them is the next point.
 - **A change whose intent the diff does not show.** A regression in input validation reads like a
   contract withdrawn on purpose, and the agent calls the test stale in 3 samples of 5.
 - **It misses the project's own accuracy floor, by one fixture.** The gate asks for a lower bound of
@@ -438,7 +448,7 @@ is documented rather than hidden: [`docs/eval-methodology.md`](docs/eval-methodo
   untrusted code with write-scoped credentials. On a fork PR the pipeline still produces a
   baseline report that says why the model did not run, and uploads it as the `triage-report`
   artifact; the comment step cannot post with a read-only token. Not yet tried with a real fork.
-- **The classifier is wrong sometimes.** The agent gets about one failure in three wrong on the
+- **The classifier is wrong sometimes.** The agent gets about one failure in five wrong on the
   golden dataset. Measured accuracy and the confusion matrices are in `eval/report.md`, and every PR comment quotes the measured
   accuracy of the classifier that produced it. Treat output as a prioritisation hint, not a verdict.
 - **Prompt injection surface.** Test names, assertion messages, and diff content flow into
@@ -486,16 +496,16 @@ runs 1 and 2 on a fresh Linux and macOS runner every week (#85).
 
 1. `git clone` → `npm install` → `npm run demo` writes `report.md` with no API key and no other
    setup, on Linux and macOS, and the time from clone to output is measured and stated here.
-   Clone to `report.md` took **14 s on Linux and 17 s on macOS**, measured on 2026-11-27 in
-   [run 45997208498](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/45997208498):
-   a full-history clone, `npm install` with no npm cache, and the demo, with Node 24 already
+   Clone to `report.md` took **11 s on Linux and 22 s on macOS**, measured on 2026-12-15 in
+   [run 49550072006](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49550072006):
+   a full-history clone, `npm install` with no npm cache, and the demo, with Node 26 already
    installed. Newer numbers, if this date is old, are on the
    [workflow's runs](https://github.com/AKogut/ai-flaky-test-triage/actions/workflows/clean-clone.yml).
 2. `npm test` and `npm run eval` run to completion without an API key. `npm test` may be red — the
    suite carries specs that fail on purpose — but it writes `results.json` and `results-unit.json`.
    It needs the Playwright browser first: `npx playwright install chromium`, with `--with-deps` on
    a Linux machine that lacks its libraries. In the same run the whole job, clone to last step
-   with the browser download, took 1 min 37 s on Linux and 1 min 44 s on macOS.
+   with the browser download, took 1 min 30 s on Linux and 2 min 42 s on macOS.
 3. A pull request that touches a flaky spec gets exactly one comment, and pushing again updates it
    rather than adding another (#75).
 4. `eval/report.md` scores the triage agent and the baseline on the same fixtures, with intervals —
