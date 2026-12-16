@@ -35,6 +35,8 @@ const from = (status: number): Error =>
 describe('classifying SDK errors', () => {
   it.each([
     [429, 'rate-limit'],
+    [408, 'server'],
+    [409, 'server'],
     [500, 'server'],
     [503, 'server'],
     [529, 'server'],
@@ -334,6 +336,46 @@ describe('AnthropicTransport', () => {
     expect(error.message).toContain('no text block')
   })
 
+  /** The cause is the cap, and "not JSON" sends whoever reads it to look at the prompt. */
+  it.each([
+    ['inside the answer', [textBlock('{"owner": "app_')]],
+    ['while still thinking', [thinkingBlock('…')]],
+  ])('names max_tokens when the reply was cut %s', async (_name, content) => {
+    const cut = reply(content, { stop_reason: 'max_tokens' })
+    const transport = new AnthropicTransport({
+      client: stubClient({ create: () => Promise.resolve(cut) }),
+    })
+    await expect(transport.send(request)).rejects.toThrow(
+      /^the reply was cut at max_tokens, after 34 output tokens: /,
+    )
+  })
+
+  /** The SDK's own client, because the retry loop in question is the SDK's. */
+  it('makes one request a try, so one layer retries and it is the one that counts', async () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response('{}', { status: 500 })))
+    const client = new Anthropic({ apiKey: 'not-a-key', fetch })
+    const transport = new AnthropicTransport({ client })
+    await expect(transport.send(request)).rejects.toThrow(TransportError)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await expect(transport.countInputTokens(request)).rejects.toThrow(TransportError)
+    expect(fetch).toHaveBeenCalledTimes(2)
+
+    const falling = new AnthropicTransport({ client, allowModelFallback: true })
+    await expect(falling.send(request)).rejects.toThrow(TransportError)
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([
+    ['7', 7_000],
+    ['0', undefined],
+    ['soon', undefined],
+    [undefined, undefined],
+  ])('reads a Retry-After of %s', (value, expected) => {
+    const headers = new Headers(value === undefined ? {} : { 'retry-after': value })
+    const limited = Anthropic.APIError.generate(429, {}, undefined, headers)
+    expect(classify(limited).retryAfterMs).toBe(expected)
+  })
+
   it('quotes what it got when the response is not JSON', async () => {
     // Structured output should make this impossible. If it happens anyway, the
     // message has to carry the evidence — otherwise diagnosing it needs a rerun
@@ -362,6 +404,7 @@ describe('AnthropicTransport', () => {
     await expect(transport.countInputTokens(request)).resolves.toBe(4242)
     expect(countTokens).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'claude-opus-5', system: 'classify' }),
+      { maxRetries: 0 },
     )
   })
 
@@ -454,7 +497,7 @@ describe('AnthropicTransport with model fallback', () => {
 
     expect(betaCreate).not.toHaveBeenCalled()
     expect(create).toHaveBeenCalledTimes(1)
-    expect(create.mock.calls[0]).toHaveLength(1)
+    expect(create.mock.calls[0]?.slice(1)).toEqual([{ maxRetries: 0 }])
     const sent = create.mock.calls[0]?.[0]
     // Strict equality catches a key present as `undefined`, which the string
     // comparison would not see.

@@ -109,6 +109,8 @@ export class TransportError extends Error {
      * figure in the project counted.
      */
     readonly response?: BilledResponse,
+    /** How long the API asked to be left alone, when it said. */
+    readonly retryAfterMs?: number,
   ) {
     super(message)
     this.name = 'TransportError'
@@ -117,6 +119,12 @@ export class TransportError extends Error {
   get retryable(): boolean {
     return this.kind === 'rate-limit' || this.kind === 'server'
   }
+}
+
+/** `Retry-After` in milliseconds. Its other form, a date, is not one this API sends. */
+function retryAfter(headers: Headers | undefined): number | undefined {
+  const seconds = Number(headers?.get('retry-after') ?? NaN)
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1_000 : undefined
 }
 
 /**
@@ -134,7 +142,14 @@ export function classify(error: unknown): TransportError {
   if (error instanceof TransportError) return error
 
   if (error instanceof Anthropic.RateLimitError) {
-    return new TransportError('rate-limit', error.message, 429, error)
+    return new TransportError(
+      'rate-limit',
+      error.message,
+      429,
+      error,
+      undefined,
+      retryAfter(error.headers),
+    )
   }
   if (error instanceof Anthropic.APIConnectionError) {
     return new TransportError('server', error.message, undefined, error)
@@ -143,7 +158,9 @@ export function classify(error: unknown): TransportError {
     // `status` is loosely typed on the SDK error; narrowed here rather than
     // trusted, because it decides whether the call is retried.
     const status = typeof error.status === 'number' ? error.status : 0
-    const kind: FailureKind = status >= 500 || status === 0 ? 'server' : 'client'
+    // 408 and 409 are the two 4xx that are about the moment and not the request.
+    const passing = status >= 500 || status === 0 || status === 408 || status === 409
+    const kind: FailureKind = passing ? 'server' : 'client'
     return new TransportError(kind, error.message, status, error)
   }
 
@@ -240,6 +257,16 @@ export interface BatchResult {
  */
 const SERVER_SIDE_FALLBACK = 'server-side-fallback-2026-07-01'
 
+/**
+ * For the two calls `callModel` retries itself.
+ *
+ * The SDK has a retry loop of its own, two more tries by default. Under ours it
+ * multiplied: four tries were twelve requests, and eight of them were in no
+ * ledger entry, no counter and no span. The batch calls are not wrapped in our
+ * loop, so those that are safe to repeat keep the SDK's.
+ */
+const ONE_TRY = { maxRetries: 0 } as const
+
 export interface AnthropicTransportOptions {
   client?: Anthropic
   /**
@@ -286,12 +313,10 @@ export class AnthropicTransport implements Transport, BatchTransport {
   async countInputTokens(request: ModelRequest): Promise<number> {
     const { model, system, messages, output_config } = plainParams(request)
     try {
-      const counted = await this.client.messages.countTokens({
-        model,
-        system,
-        messages,
-        output_config,
-      } satisfies Anthropic.MessageCountTokensParams)
+      const counted = await this.client.messages.countTokens(
+        { model, system, messages, output_config } satisfies Anthropic.MessageCountTokensParams,
+        ONE_TRY,
+      )
       return counted.input_tokens
     } catch (error) {
       throw classify(error)
@@ -308,12 +333,11 @@ export class AnthropicTransport implements Transport, BatchTransport {
       // fallback off leaves nothing of it in the request: no beta header, no
       // extra field, no beta endpoint for the evaluation run to depend on.
       response = fallback
-        ? await this.client.beta.messages.create({
-            ...params,
-            betas: [SERVER_SIDE_FALLBACK],
-            fallbacks: 'default',
-          })
-        : await this.client.messages.create(params)
+        ? await this.client.beta.messages.create(
+            { ...params, betas: [SERVER_SIDE_FALLBACK], fallbacks: 'default' },
+            ONE_TRY,
+          )
+        : await this.client.messages.create(params, ONE_TRY)
     } catch (error) {
       throw classify(error)
     }
@@ -466,7 +490,7 @@ function interpret(
   }
 
   return {
-    raw: extractJson(response.content, billed),
+    raw: extractJson(response, billed),
     stopReason: response.stop_reason,
     ...billed,
   }
@@ -552,9 +576,18 @@ const BATCH_ERROR_KIND: Record<Anthropic.ErrorType, FailureKind> = {
  * it stopped.
  *
  * Either failure carries the response's usage: the reply was billed whether or
- * not anything in it could be read.
+ * not anything in it could be read. And either may have one cause that has
+ * nothing to do with the shape of the answer, a reply that ran into `max_tokens`,
+ * so that is named when it is so.
  */
-function extractJson(content: readonly { type: string }[], billed: BilledResponse): unknown {
+function extractJson(
+  { content, stop_reason }: { content: readonly { type: string }[]; stop_reason: string | null },
+  billed: BilledResponse,
+): unknown {
+  const cut =
+    stop_reason === 'max_tokens'
+      ? `the reply was cut at max_tokens, after ${String(billed.usage.outputTokens)} output tokens: `
+      : ''
   const text = content
     .filter((block): block is { type: 'text'; text: string } => block.type === 'text')
     .map((block) => block.text)
@@ -563,7 +596,7 @@ function extractJson(content: readonly { type: string }[], billed: BilledRespons
   if (text.trim() === '') {
     throw new TransportError(
       'server',
-      'the response carried no text block to parse',
+      `${cut}the response carried no text block to parse`,
       undefined,
       undefined,
       billed,
@@ -578,7 +611,7 @@ function extractJson(content: readonly { type: string }[], billed: BilledRespons
     // own output.
     throw new TransportError(
       'server',
-      `the response was not JSON: ${text.slice(0, 200)}`,
+      `${cut}the response was not JSON: ${text.slice(0, 200)}`,
       undefined,
       undefined,
       billed,
