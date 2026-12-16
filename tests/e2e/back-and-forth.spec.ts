@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { open, row, titles } from './board.js'
+import { action, open, titles } from './board.js'
 import { expect, stored, test } from './fixtures.js'
 
 /**
@@ -12,9 +12,6 @@ import { expect, stored, test } from './fixtures.js'
 const PAIR = ['Renew the staging certificate', 'Review the migration plan'] as const
 const MOVES = 60
 
-const moveUp = (page: Page, title: string): Promise<void> =>
-  row(page, title).getByRole('button', { name: 'Move up' }).click()
-
 const answered = (page: Page): Promise<unknown> =>
   page.waitForResponse((response) => response.url().endsWith('/api/tasks/reorder'))
 
@@ -26,7 +23,7 @@ test('keeps every move when two tasks trade places sixty times', async ({ page, 
   for (let move = 0; move < MOVES; move++) {
     const title = PAIR[move % PAIR.length] ?? ''
 
-    await Promise.all([answered(page), moveUp(page, title)])
+    await Promise.all([answered(page), action(page, title, 'Move up').click()])
     await expect
       .poll(() => stored(db)[1]?.title, `second stored row after move ${String(move + 1)}`)
       .toBe(title)
@@ -39,7 +36,7 @@ test('keeps every move when two tasks trade places a few times', async ({ page, 
   for (let move = 0; move < 4; move++) {
     const title = PAIR[move % PAIR.length] ?? ''
 
-    await Promise.all([answered(page), moveUp(page, title)])
+    await Promise.all([answered(page), action(page, title, 'Move up').click()])
     await expect.poll(() => stored(db)[1]?.title).toBe(title)
 
     await expect(titles(page).nth(1)).toHaveText(title)

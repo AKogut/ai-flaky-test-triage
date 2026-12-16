@@ -1,0 +1,152 @@
+import type { AnalysedTest, Analysis, ClassificationInput } from '@sentra/contracts'
+import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
+import { coveredPaths, runContextFor, type SourceFile } from './context.js'
+import type { PipelineDeps, TriagedTest } from './pipeline.js'
+import type { Transport } from './transport.js'
+
+/**
+ * Putting a run together: which evidence each test gets, and which prompts the
+ * agents run under.
+ *
+ * Shared because three programs have to agree on it to the character.
+ * `agents:analyze` sends these requests, `npm run demo` replays them, and
+ * `cassettes:check` says whether the recordings still answer them. Each of the
+ * last two used to assemble its own copy, which was bearable while the triage
+ * input was four fields. Two more agents and a file reader later, a difference
+ * between the copies would read as a recording gone stale.
+ *
+ * It reads nothing itself. The checkout arrives as two functions, so the demo
+ * can hand in a bundle and a test can hand in an object.
+ */
+
+/** The repository the failures came from, by repository-relative path. */
+export interface Checkout {
+  exists: (path: string) => boolean
+  read: (path: string) => string
+}
+
+/** The commit under test, as `agents/diff.ts` reads it. */
+export interface Change {
+  diff?: string
+  changedPaths?: string[]
+}
+
+/**
+ * Files of source a hypothesis is given.
+ *
+ * The frame that threw and its two callers. `sanitise.ts` caps the field as a
+ * whole, so a longer list would not send more: it would cut the first file,
+ * which is the one that matters, to make room for the seventh.
+ */
+export const IMPLICATED_FILES = 3
+
+/**
+ * Whether a path stays inside the checkout.
+ *
+ * A stack trace is text the pull request's own code printed, and a hypothesis is
+ * text a model wrote after reading it. Neither may name a file above the
+ * repository, or one by its absolute path, and have it opened.
+ */
+const inside = (path: string): boolean =>
+  path !== '' && !path.startsWith('/') && !path.split(/[\\/]/).includes('..')
+
+/** The same checkout, refusing every path that leaves it. */
+export const confined = (checkout: Checkout): Checkout => ({
+  exists: (path) => inside(path) && checkout.exists(path),
+  read: (path) => {
+    if (!inside(path)) throw new Error(`${path} is outside the checkout`)
+    return checkout.read(path)
+  },
+})
+
+/**
+ * The file in this checkout that a stack frame means, or null.
+ *
+ * Reporters print absolute paths, and the machine that ran the tests is often
+ * not the one reading them: a frame from CI names
+ * `/home/runner/work/repo/repo/app/x.ts`. So the longest tail of the path that
+ * exists here is taken. A tail of one segment is not tried, because a bare
+ * `index.ts` at the root would then answer for every `index.ts` in a trace.
+ */
+export function locate(path: string, checkout: Checkout): string | null {
+  const segments = path.split('/')
+  for (let from = 0; from < Math.max(1, segments.length - 1); from++) {
+    const tail = segments.slice(from).join('/')
+    if (checkout.exists(tail)) return tail
+  }
+  return null
+}
+
+/**
+ * The source of the code a failure ran through, as far as that can be known
+ * without asking a model.
+ *
+ * The product files its stack names, nearest frame first, then the file the test
+ * is named after. The same two sources `diffSignal` uses to say whether the
+ * change touches the code under test, so the prompt cannot say a file is
+ * implicated in one place and leave it out in the other. Whole files, not a
+ * window around the line: secrets are redacted before anything is cut, and a
+ * window could open in the middle of one.
+ */
+export function implicatedSource(subject: AnalysedTest, checkout: Checkout): SourceFile[] {
+  const found = coveredPaths(subject)
+    .map((path) => locate(path, checkout))
+    .filter((path): path is string => path !== null)
+  return [...new Set(found)]
+    .slice(0, IMPLICATED_FILES)
+    .map((path) => ({ path, text: checkout.read(path) }))
+}
+
+/** What each agent is told about a test, from the run, the commit and the checkout. */
+export function inputsFrom(
+  analysis: Analysis,
+  change: Change,
+  checkout: Checkout,
+): Required<Pick<PipelineDeps, 'inputFor' | 'sourceFor'>> {
+  const repository = confined(checkout)
+  return {
+    inputFor: (test): ClassificationInput => {
+      const { file, testId } = test.result
+      const runContext = runContextFor(analysis.tests, testId)
+      return {
+        subject: test,
+        historyAvailable: analysis.historyAvailable,
+        ...(change.diff === undefined ? {} : { diff: change.diff }),
+        ...(change.changedPaths === undefined ? {} : { changedPaths: change.changedPaths }),
+        ...(runContext === null ? {} : { runContext }),
+        ...(repository.exists(file) ? { testSource: repository.read(file) } : {}),
+      }
+    },
+    sourceFor: (test) => implicatedSource(test, repository),
+  }
+}
+
+/** The three agents on one transport, each under the prompt version in use. */
+export function agentsOn(
+  transport: Transport,
+  checkout: Checkout,
+): Pick<PipelineDeps, 'triage' | 'rootCause' | 'fixSuggestion'> {
+  const under = (version: string) => {
+    const prompt = loadPrompt(version)
+    return { transport, system: prompt.system, promptVersion: prompt.version }
+  }
+  return {
+    triage: under(CURRENT_PROMPT.triage),
+    rootCause: { ...under(CURRENT_PROMPT['root-cause']), exists: confined(checkout).exists },
+    fixSuggestion: under(CURRENT_PROMPT['fix-suggestion']),
+  }
+}
+
+/**
+ * The prompt each part of a report was written under. Triage always; the other
+ * two only when something in the report is theirs, because a version named in the
+ * footer of a report they took no part in reads as though they had.
+ */
+export function promptsBehind(triaged: readonly TriagedTest[]): Record<string, string> {
+  const { triage, 'root-cause': cause, 'fix-suggestion': fix } = CURRENT_PROMPT
+  return {
+    triage,
+    ...(triaged.some((row) => row.rootCause !== undefined) && { 'root-cause': cause }),
+    ...(triaged.some((row) => row.fixSuggestion !== undefined) && { 'fix-suggestion': fix }),
+  }
+}

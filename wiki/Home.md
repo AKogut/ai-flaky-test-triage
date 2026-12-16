@@ -4,9 +4,9 @@
 
 <!-- status:start -->
 
-> **Project status: M7 — Root-cause & fix-suggestion agents.**
-> 7 of 11 milestones complete.
-> Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
+> **Project status: M9 — Observability, ablation & cost.**
+> 9 of 11 milestones complete.
+> Current exit criterion: `eval/ablation.md` reports every variant from [eval-methodology.md](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#ablation-study), and at least one context field is either justified by the numbers or removed because of them.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
 

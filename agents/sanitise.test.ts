@@ -352,6 +352,14 @@ describe('assembly', () => {
     expect(evidence.unavailable).toHaveLength(FIELD_ORDER.length - 1)
   })
 
+  /** Why it is missing is the caller's to say. "Not available" would be a second, false reason. */
+  it('does not name a field the caller is holding back', () => {
+    const evidence = assembleEvidence({ errorMessage: 'boom', errorStack: null })
+    expect(evidence.text).not.toContain('errorStack')
+    expect(evidence.unavailable).not.toContain('errorStack')
+    expect(evidence.unavailable).toContain('errorSnippet')
+  })
+
   it('treats an empty string as absent, since a blank block says nothing', () => {
     expect(assembleEvidence({ errorMessage: '' }).unavailable).toContain('errorMessage')
   })

@@ -26,8 +26,9 @@ flowchart TB
     FM -->|analysis.json| BUNDLE["Context bundle assembler"]
     DIFF[("git diff<br/>read-only facade")] --> BUNDLE
     SRC[("test source")] --> BUNDLE
+    CODE[("source the stack names")] --> RC
     BUNDLE --> TRIAGE["Triage agent"]
-    TRIAGE -->|"app_code above a calibrated threshold<br/>(off until #336)"| RC["Root-cause agent"]
+    TRIAGE -->|"app_code above a calibrated threshold"| RC["Root-cause agent"]
     RC --> FIX["Fix-suggestion agent"]
     TRIAGE --> REPORT["report.md"]
     RC --> REPORT
@@ -65,9 +66,9 @@ ordinary engineering rather than prompt tinkering, and is arguably the point.
 [Agent Design](Agent-Design).
 
 **Root cause and fix suggestion.** Run only for `app_code` classifications above a confidence
-threshold read off the calibration curve. Both produce text. Neither can write anything. Both are
-implemented and tested, and both are off today: the evaluation derives a confidence threshold, but `agents:analyze`
-does not read it yet ([#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336)).
+threshold read off the calibration curve, which the evaluation writes and the pipeline reads. Both produce
+text. Neither can write anything. They run after every failure has its verdict, so a budget that runs out
+costs explanations before it costs verdicts.
 
 **Report and comment.** One markdown document, posted once and edited in place on subsequent
 pushes. Its footer quotes the measured accuracy of whichever classifier ran — today, the

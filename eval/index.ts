@@ -27,3 +27,6 @@ export { LEAK_TERMS } from './hygiene.js'
  * report four imaginary gaps on every run.
  */
 export { DEFAULT_SAMPLES } from './run-eval.js'
+
+/** For the same check, and as narrowly: what the ablation asks the agent, and nothing that runs it. */
+export { ABLATION_DEFAULTS, ablationRun } from './ablation.js'

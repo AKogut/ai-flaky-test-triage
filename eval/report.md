@@ -82,15 +82,17 @@ like any other and is counted here.
 | projected, 50-failure CI run            |                     $1.6500 |
 
 The projection is 50 classifications at this run's cost per classification, retries
-included — what `agents:analyze` spends on a pull request with that many failures, one triage
-call each, while root cause and fix suggestion are off.
+included — what `agents:analyze` spends on the verdicts of a pull request with that many
+failures, one triage call each. Root cause and fix suggestion add two more calls for every
+`app_code` verdict at or above the threshold below; what a failure costs with all three is in
+[docs/agent-design.md](../docs/agent-design.md#what-a-failure-costs).
 
 Replayed from cassettes, so this run sent nothing and was billed nothing. The tokens are
 the recorded responses’ own: what the same run costs live.
 
 ## Calibration
 
-**Confidence is weakly informative.** Confidence ranks predictions at AUROC 0.88 with an expected calibration error of 0.194. It orders predictions better than chance but the stated number is not the observed rate — treat it as a sortable hint, not a probability. The root-cause threshold derives to 0.45. At 155 predictions from a stratified dataset this is a direction, not a measurement.
+**Confidence is weakly informative.** Confidence ranks predictions at AUROC 0.88 with an expected calibration error of 0.194. It orders predictions better than chance but the stated number is not the observed rate — treat it as a sortable hint, not a probability. The root-cause threshold derives to 0.60. At 155 predictions from a stratified dataset this is a direction, not a measurement.
 
 |                              |                             |
 | ---------------------------- | --------------------------- |
@@ -99,7 +101,7 @@ the recorded responses’ own: what the same run costs live.
 | discrimination (AUROC)       | 0.877 — 0.50 is a coin toss |
 | expected calibration error   | 0.194                       |
 | worst single bin             | 0.279                       |
-| derived root-cause threshold | 0.45                        |
+| derived root-cause threshold | 0.60                        |
 
 ### Reliability curve
 
@@ -119,29 +121,35 @@ two columns equal in every row. Empty bins are omitted; where the classifier nev
 ### Deriving the threshold
 
 Each confidence value the classifier produced, with the accuracy of every prediction at
-or above it. The threshold is the lowest value clearing 70% over at least
-5 predictions — lower is better, because the point is to run the root-cause agent on
-everything it can be right about, and a higher bar buys accuracy by answering less often.
+or above it, and of the predictions at that value alone. The second is smoothed so that it
+never falls as confidence rises: a value with two or three predictions behind it is pooled
+with its neighbour rather than believed.
 
-| threshold | predictions at or above | accuracy |            |
-| --------: | ----------------------: | -------: | ---------- |
-|      0.45 |                     155 |    83.9% | **chosen** |
-|      0.50 |                     149 |    85.9% | eligible   |
-|      0.55 |                     130 |    90.8% | eligible   |
-|      0.60 |                     113 |    94.7% | eligible   |
-|      0.62 |                      77 |   100.0% | eligible   |
-|      0.68 |                      71 |   100.0% | eligible   |
-|      0.70 |                      62 |   100.0% | eligible   |
-|      0.72 |                      51 |   100.0% | eligible   |
-|      0.74 |                      43 |   100.0% | eligible   |
-|      0.75 |                      37 |   100.0% | eligible   |
-|      0.80 |                      33 |   100.0% | eligible   |
-|      0.82 |                      15 |   100.0% | eligible   |
-|      0.84 |                      14 |   100.0% | eligible   |
-|      0.85 |                      12 |   100.0% | eligible   |
-|      0.86 |                       6 |   100.0% | eligible   |
-|      0.92 |                       5 |   100.0% | eligible   |
-|      0.93 |                       4 |   100.0% |            |
+The threshold is the lowest value where both clear 70%, over at least 5 predictions. The
+average above a value is not enough, because the confident answers carry it: lowering the
+threshold adds the verdicts at the new value and no others, so those have to be right often
+enough by themselves. Among the values that qualify lower is better — the point is to run
+the root-cause agent on everything it can be right about.
+
+| threshold | predictions at or above | accuracy | accuracy at this value |            |
+| --------: | ----------------------: | -------: | ---------------------: | ---------- |
+|      0.45 |                     155 |    83.9% |                  33.3% |            |
+|      0.50 |                     149 |    85.9% |                  52.6% |            |
+|      0.55 |                     130 |    90.8% |                  64.7% |            |
+|      0.60 |                     113 |    94.7% |                  83.3% | **chosen** |
+|      0.62 |                      77 |   100.0% |                 100.0% | eligible   |
+|      0.68 |                      71 |   100.0% |                 100.0% | eligible   |
+|      0.70 |                      62 |   100.0% |                 100.0% | eligible   |
+|      0.72 |                      51 |   100.0% |                 100.0% | eligible   |
+|      0.74 |                      43 |   100.0% |                 100.0% | eligible   |
+|      0.75 |                      37 |   100.0% |                 100.0% | eligible   |
+|      0.80 |                      33 |   100.0% |                 100.0% | eligible   |
+|      0.82 |                      15 |   100.0% |                 100.0% | eligible   |
+|      0.84 |                      14 |   100.0% |                 100.0% | eligible   |
+|      0.85 |                      12 |   100.0% |                 100.0% | eligible   |
+|      0.86 |                       6 |   100.0% |                 100.0% | eligible   |
+|      0.92 |                       5 |   100.0% |                 100.0% | eligible   |
+|      0.93 |                       4 |   100.0% |                 100.0% |            |
 
 ## Per quadrant
 

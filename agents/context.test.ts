@@ -10,6 +10,7 @@ import {
   CONTEXT_FIELDS,
   assembleContext,
   changedPaths,
+  coveredPaths,
   diffSignal,
   RUN_CONTEXT_NEIGHBOURS,
   renderContext,
@@ -462,8 +463,69 @@ describe('assembling', () => {
 // Ablation
 // ---------------------------------------------------------------------------
 
+describe('the code a failure ran through', () => {
+  const covered = (stack: string, file = 'app/board.spec.ts'): string[] => {
+    const { subject } = input()
+    return coveredPaths({
+      ...subject,
+      result: { ...subject.result, file, error: { message: 'x', stack } },
+    })
+  }
+
+  it('is the product files in the stack, nearest first, then the one the test is named after', () => {
+    const stack = [
+      '    at save (app/store.ts:8:2)',
+      '    at click (app/button.ts:3:1)',
+      '    at app/board.spec.ts:20:5',
+    ].join('\n')
+    expect(covered(stack)).toEqual(['app/store.ts', 'app/button.ts', 'app/board.ts'])
+  })
+
+  it('does not count a dependency', () => {
+    expect(covered('    at run (/r/node_modules/vite/client.ts:1:1)')).toEqual(['app/board.ts'])
+  })
+})
+
+describe('source for the agents that explain a verdict', () => {
+  const files = [
+    { path: 'app/board.ts', text: 'export const board = 1' },
+    { path: 'app/store.ts', text: 'const token = "abcdefghijkl"' },
+  ]
+
+  it('is fenced with the rest of the evidence, each file under its path', () => {
+    const text = renderContext(assembleContext(input(), {}, files))
+    const start = text.indexOf('===== app/board.ts\nexport const board = 1')
+    expect(start).toBeGreaterThan(text.indexOf('BEGIN UNTRUSTED DATA'))
+    expect(start).toBeLessThan(text.lastIndexOf('END UNTRUSTED DATA'))
+    expect(text).toContain('===== app/store.ts')
+  })
+
+  it('has its secrets redacted like any other field', () => {
+    const text = renderContext(assembleContext(input(), {}, files))
+    expect(text).not.toContain('abcdefghijkl')
+  })
+
+  it('is cut like any other field, from the end, so the nearest file survives', () => {
+    const long = [...files.slice(0, 1), { path: 'app/long.ts', text: 'x\n'.repeat(20_000) }]
+    const text = renderContext(assembleContext(input(), {}, long))
+    expect(text).toContain('export const board = 1')
+    expect(text.length).toBeLessThan(20_000)
+  })
+
+  /** Triage passes none, and what it is told must stay true. */
+  it('is said to be unavailable when none is given', () => {
+    const unavailable = /Not available for this failure: .*sourceUnderTest/
+    expect(renderContext(assembleContext(input()))).toMatch(unavailable)
+    expect(renderContext(assembleContext(input(), {}, files))).not.toMatch(unavailable)
+  })
+})
+
 describe('ablation', () => {
   const full = input({ diff: gitDiff('app/board.ts'), testSource: 'it(...)' })
+
+  /** The fields a prompt says the run never had. */
+  const unavailableIn = (rendered: string): string[] =>
+    /Not available for this failure: (.*)\./.exec(rendered)?.[1]?.split(', ') ?? []
 
   it.each(CONTEXT_FIELDS)('can run without %s', (field) => {
     const bundle = assembleContext(full, { include: { [field]: false } })
@@ -493,9 +555,27 @@ describe('ablation', () => {
     const rendered = renderContext(
       assembleContext(input({ diff: gitDiff('a.ts') }), { include: { errorStack: false } }),
     )
-    expect(rendered).toContain('Withheld from this run on purpose (ablation): errorStack')
-    expect(rendered).toContain('Not available for this failure')
-    expect(rendered).not.toContain('errorSnippet, testSource, diffSummary')
+    expect(rendered).toContain('Withheld from this run on purpose (ablation): errorStack.')
+    // Named once, as withheld. The list of what the run never had is there, without it.
+    expect(unavailableIn(rendered)).toEqual([
+      'errorSnippet',
+      'testSource',
+      'runContext',
+      'sourceUnderTest',
+    ])
+  })
+
+  it.each(CONTEXT_FIELDS)('never says %s is both withheld and unavailable', (field) => {
+    // Once where the run had the field, and once where it had nothing to withhold.
+    for (const given of [full, input()]) {
+      const before = unavailableIn(renderContext(assembleContext(given)))
+      const after = unavailableIn(
+        renderContext(assembleContext(given, { include: { [field]: false } })),
+      )
+      expect(after).not.toContain(field)
+      // Nothing else moves between the two: the withheld field is the only variable.
+      expect(after).toEqual(before.filter((name) => name !== field))
+    }
   })
 
   it('can drop everything at once', () => {
@@ -506,6 +586,8 @@ describe('ablation', () => {
     const bundle = assembleContext(full, { include: nothing })
     expect(bundle.facts).toEqual([])
     expect(bundle.evidence.fields).toEqual([])
+    // The source under test is no ablation's to withhold. Triage is never given it.
+    expect(bundle.evidence.unavailable).toEqual(['sourceUnderTest'])
 
     // No signals section at all rather than an empty heading, which would read
     // as "we measured nothing" instead of "we sent nothing".

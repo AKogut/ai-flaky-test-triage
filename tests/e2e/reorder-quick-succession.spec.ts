@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { open, row, titles } from './board.js'
+import { action, open, titles } from './board.js'
 import { expect, stored, test } from './fixtures.js'
 
 /**
@@ -22,9 +22,6 @@ function reorderResponses(page: Page): () => number {
   return () => answered
 }
 
-const moveUp = (page: Page, title: string): Promise<void> =>
-  row(page, title).getByRole('button', { name: 'Move up' }).click()
-
 test.beforeEach(async ({ page }) => {
   await open(page)
 })
@@ -33,10 +30,10 @@ test('keeps both moves when a task is moved twice in quick succession', async ({
   const answered = reorderResponses(page)
 
   // The task starts at index 4. Two moves up put it at index 2.
-  await moveUp(page, TASK)
+  await action(page, TASK, 'Move up').click()
   await expect(titles(page).nth(3)).toHaveText(TASK)
 
-  await moveUp(page, TASK)
+  await action(page, TASK, 'Move up').click()
   await expect(titles(page).nth(2)).toHaveText(TASK)
 
   await expect.poll(answered).toBe(2)
@@ -48,10 +45,10 @@ test('keeps both moves when a task is moved twice in quick succession', async ({
 test('keeps both moves when two different tasks are moved', async ({ page, db }) => {
   const answered = reorderResponses(page)
 
-  await moveUp(page, TASK)
+  await action(page, TASK, 'Move up').click()
   await expect(titles(page).nth(3)).toHaveText(TASK)
 
-  await moveUp(page, OTHER)
+  await action(page, OTHER, 'Move up').click()
   await expect(titles(page).first()).toHaveText(OTHER)
 
   await expect.poll(answered).toBe(2)

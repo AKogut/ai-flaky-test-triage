@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { cassetteKey, type Cassette } from './cassettes.js'
-import { compare, isStale, render, type Expectation } from './staleness.js'
+import {
+  ABLATION_RECORD_COMMAND,
+  compare,
+  isStale,
+  RECORD_COMMAND,
+  render,
+  type Expectation,
+} from './staleness.js'
 import type { ModelRequest } from './transport.js'
 
-const CURRENT = { promptVersion: 'triage.v1', model: 'claude-opus-5' }
+/** One of the prompts in use, and the one these requests are made under. */
+const TRIAGE = 'triage.v1'
+const CURRENT = { promptVersions: [TRIAGE, 'root-cause.v1'], model: 'claude-opus-5' }
 
 const request = (over: Partial<ModelRequest> = {}): ModelRequest => ({
   model: CURRENT.model,
@@ -13,7 +22,7 @@ const request = (over: Partial<ModelRequest> = {}): ModelRequest => ({
   prompt: 'a failure',
   schemaName: 'classification',
   jsonSchema: { type: 'object', properties: {} },
-  promptVersion: CURRENT.promptVersion,
+  promptVersion: TRIAGE,
   ...over,
 })
 
@@ -90,6 +99,17 @@ describe('comparing what is asked for against what is recorded', () => {
     expect(report.missing).toHaveLength(1)
   })
 
+  /** Each agent has a version of its own, and all of them are current at once. */
+  it('knows the current version of every agent, not just the first', () => {
+    const rows = [
+      recorded({ promptVersion: 'root-cause.v1', prompt: 'a question nobody asks' }),
+      recorded({ promptVersion: 'root-cause.v0' }),
+    ]
+    const report = compare([], rows, CURRENT)
+    expect(report.orphaned.map((row) => row.promptVersion)).toEqual(['root-cause.v1'])
+    expect(report.stale.map((row) => row.promptVersion)).toEqual(['root-cause.v0'])
+  })
+
   it('treats each sample index as its own request', () => {
     const report = compare(
       [expect_({ sample: 0 }), expect_({ sample: 1 })],
@@ -123,14 +143,47 @@ describe('comparing what is asked for against what is recorded', () => {
 })
 
 describe('the message', () => {
-  it('names the command that fixes it, whatever went wrong', () => {
-    for (const report of [
-      compare([expect_()], [], CURRENT),
-      compare([], [recorded({ promptVersion: 'triage.v0' })], CURRENT),
-      compare([], [recorded({ prompt: 'x' })], CURRENT),
+  it('names the command that records what is missing', () => {
+    expect(render(compare([expect_()], [], CURRENT))).toContain(RECORD_COMMAND)
+  })
+
+  /** Recording would pay for the whole dataset again, and fix nothing: the files would still be there. */
+  it('asks for no recording when every request has its answer', () => {
+    for (const extra of [
+      recorded({ promptVersion: 'triage.v0' }),
+      recorded({ prompt: 'a question nobody asks' }),
     ]) {
-      expect(render(report)).toContain('npm run cassettes:record')
+      const text = render(compare([expect_()], [recorded(), extra], CURRENT))
+      expect(text).toContain('Delete these files')
+      expect(text).not.toContain('npm run')
     }
+  })
+
+  /** Recording everything would pay for the dataset again and replace its answers. */
+  it('asks for the demo alone when only the demo is missing answers', () => {
+    const demo = expect_({ prompt: 'a root cause' }, 'demo root_cause request')
+    const dataset = expect_({ prompt: 'a fixture' }, 'eval a #0')
+    const command = 'npm run cassettes:record -- --demo'
+    expect(render(compare([demo], [], CURRENT))).toContain(command)
+    expect(render(compare([demo, dataset], [], CURRENT))).not.toContain(command)
+  })
+
+  it('asks the ablation for its own answers, and the dataset for nothing', () => {
+    const ablation = expect_({ prompt: 'a fixture without history' }, 'ablation No history: a #0')
+    const demo = expect_({ prompt: 'a root cause' }, 'demo root_cause request')
+    const dataset = expect_({ prompt: 'a fixture' }, 'eval a #0')
+
+    const alone = render(compare([ablation], [], CURRENT))
+    expect(alone).toContain(ABLATION_RECORD_COMMAND)
+    expect(alone).not.toContain(RECORD_COMMAND)
+
+    expect(render(compare([ablation, demo], [], CURRENT))).toContain(
+      `    ${RECORD_COMMAND} -- --demo\n    ${ABLATION_RECORD_COMMAND}\n`,
+    )
+    // The dataset first: the ablation reuses its answers rather than buying them.
+    expect(render(compare([ablation, demo, dataset], [], CURRENT))).toContain(
+      `    ${RECORD_COMMAND}\n    ${ABLATION_RECORD_COMMAND}\n`,
+    )
   })
 
   it('reports the three kinds separately', () => {

@@ -185,6 +185,31 @@ describe('driving the three agents', () => {
     expect(result.triaged).toEqual([])
   })
 
+  /**
+   * Only the two that explain a verdict, and only for a verdict that qualifies:
+   * the files are read when they are needed, and triage is never shown them.
+   */
+  it('hands the source of the code to root cause and fix suggestion, not to triage', async () => {
+    const transport = stub()
+    const asked: string[] = []
+    const sourceFor = (t: AnalysedTest) => {
+      asked.push(t.result.testId)
+      return [{ path: 'app/board.ts', text: 'export const reconcile = () => 0' }]
+    }
+    await runPipeline(analysis([test('a')]), deps(transport, { sourceFor }))
+    expect(
+      transport.sent.map(({ schemaName, prompt }) => [schemaName, prompt.includes('reconcile =')]),
+    ).toEqual([
+      ['classification', false],
+      ['root_cause', true],
+      ['fix_suggestion', true],
+    ])
+    expect(asked).toEqual(['a'])
+
+    await runPipeline(analysis([test('b')]), deps(transport, { sourceFor, threshold: 0.95 }))
+    expect(asked).toEqual(['a'])
+  })
+
   /** One span per agent call: the record has to reach every agent, not only the first. */
   it('reports every call of all three agents to onCall', async () => {
     const calls: CallRecord[] = []
@@ -225,6 +250,108 @@ describe('when one call fails', () => {
     expect(result.triaged[0]?.unclassified).toMatchObject({ reason: 'error' })
     expect(result.triaged[0]?.unclassified?.detail).toContain('429')
     expect(result.degraded).toBe(true)
+  })
+})
+
+/** The agents in the order they were called, by the schema each answers in. */
+const order = (transport: { sent: ModelRequest[] }): string[] =>
+  transport.sent.map(({ schemaName }) => schemaName)
+
+describe('verdicts before hypotheses', () => {
+  it('classifies every test before it explains any of them', async () => {
+    const transport = stub()
+    await runPipeline(
+      analysis([test('a', 0.9), test('b', 0.1)]),
+      deps(transport, { concurrency: 1 }),
+    )
+    expect(order(transport)).toEqual([
+      'classification',
+      'classification',
+      'root_cause',
+      'fix_suggestion',
+      'root_cause',
+      'fix_suggestion',
+    ])
+  })
+
+  /** In one pass the first essay would have been paid for with the last verdict. */
+  it('spends a small budget on verdicts, and says which have no hypothesis', async () => {
+    const transport = stub()
+    const result = await runPipeline(
+      analysis([test('a', 0.9), test('b', 0.5), test('c', 0.1)]),
+      // 100 tokens a call: three verdicts, and no room for the first hypothesis.
+      deps(transport, { budget: new TokenBudget(350), concurrency: 1 }),
+    )
+    expect(order(transport)).toEqual(['classification', 'classification', 'classification'])
+    expect(result.triaged.every((row) => row.classification !== undefined)).toBe(true)
+    expect(result.triaged.map((row) => row.unexplained?.reason)).toEqual([
+      'budget',
+      'not-dispatched',
+      'not-dispatched',
+    ])
+    expect(result.degraded).toBe(true)
+  })
+})
+
+describe('when an explanation fails', () => {
+  /** A stub whose answer to one schema is an error, or an answer the schema refuses. */
+  const failingOn = (schema: string): ReturnType<typeof stub> => {
+    const inner = stub()
+    return {
+      ...inner,
+      send: async (request) => {
+        const response = await inner.send(request)
+        if (request.schemaName === schema) throw new Error('529 overloaded')
+        return response
+      },
+    }
+  }
+
+  /** The verdict was reached before the hypothesis was asked for, and it is still right. */
+  it('keeps the verdict when root cause fails, and asks for no fix', async () => {
+    const transport = failingOn('root_cause')
+    const result = await runPipeline(analysis([test('a')]), deps(transport))
+    const [row] = result.triaged
+    expect(row?.classification?.owner).toBe('app_code')
+    expect(row?.unclassified).toBeUndefined()
+    expect(row?.rootCause).toBeUndefined()
+    expect(row?.unexplained).toEqual({ reason: 'error', detail: '529 overloaded' })
+    expect(order(transport)).not.toContain('fix_suggestion')
+    expect(result.degraded).toBe(true)
+  })
+
+  it('keeps the hypothesis when only the fix fails', async () => {
+    const result = await runPipeline(analysis([test('a')]), deps(failingOn('fix_suggestion')))
+    const [row] = result.triaged
+    expect(row?.rootCause?.mechanism).toBe('race')
+    expect(row?.fixSuggestion).toBeUndefined()
+    expect(row?.unexplained).toMatchObject({ reason: 'error' })
+  })
+
+  it('goes on to the next verdict', async () => {
+    let refused = false
+    const inner = stub()
+    const transport: Transport = {
+      ...inner,
+      send: (request) => {
+        if (request.schemaName !== 'root_cause' || refused) return inner.send(request)
+        refused = true
+        return Promise.reject(new Error('529 overloaded'))
+      },
+    }
+    const result = await runPipeline(
+      analysis([test('a', 0.9), test('b', 0.1)]),
+      deps(transport, { concurrency: 1 }),
+    )
+    expect(result.triaged.map((row) => row.rootCause !== undefined)).toEqual([false, true])
+  })
+
+  /** Below the threshold nothing was owed, so nothing is missing. */
+  it('is not what a verdict below the threshold is', async () => {
+    const result = await runPipeline(analysis([test('a')]), deps(stub(), { threshold: 0.95 }))
+    expect(result.triaged[0]?.rootCause).toBeUndefined()
+    expect(result.triaged[0]?.unexplained).toBeUndefined()
+    expect(result.degraded).toBe(false)
   })
 })
 

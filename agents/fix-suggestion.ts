@@ -74,7 +74,7 @@ export function fixSuggestionOptions(
   input: FixSuggestionInput,
   deps: Pick<FixSuggestionDeps, 'system' | 'promptVersion' | 'context' | 'label'>,
 ): { options: CallOptions<FixSuggestion>; bundle: ContextBundle } {
-  const bundle = assembleContext(input, deps.context ?? {})
+  const bundle = assembleContext(input, deps.context ?? {}, input.implicatedSource)
   return {
     bundle,
     options: {

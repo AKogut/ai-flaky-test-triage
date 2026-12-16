@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { CURRENT_PROMPT } from '@sentra/prompts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShallowCheckoutError, type GitReader } from './git.js'
@@ -304,6 +305,12 @@ describe('a run with no model', () => {
     expect(report).not.toContain('unclassified')
   })
 
+  /** The usual case in CI: there is a key, and nobody asked this run to spend with it (#351). */
+  it('says why the model was skipped when nobody asked for a live run', async () => {
+    const report = (await run([], { env: {} })).written['report.md'] ?? ''
+    expect(report).toContain('only when a maintainer asks')
+  })
+
   /** Named for what a fork PR reader needs to know, not for the missing variable. */
   it('says why the model was skipped, in terms of forks', async () => {
     const report = (await run([], { env: {} })).written['report.md'] ?? ''
@@ -462,6 +469,123 @@ describe('the accuracy the footer quotes', () => {
     })
     expect(code).toBe(0)
     expect(written['report.md']).toContain('has not been scored yet')
+  })
+})
+
+/**
+ * Whether root cause and fix suggestion run at all.
+ *
+ * Decided by the committed evaluation and by nothing else: there is no flag for
+ * it and no default, so a prompt nobody has scored cannot set a model explaining
+ * verdicts nobody has checked.
+ */
+describe('the two agents after triage', () => {
+  const ANSWERS: Record<string, unknown> = {
+    classification: CLASSIFICATION,
+    root_cause: {
+      hypothesis: 'Whichever response arrives last wins.',
+      implicatedFiles: ['app/board.ts', 'app/imagined.ts'],
+      implicatedSymbols: ['reconcile'],
+      mechanism: 'race',
+      confidence: 0.8,
+    },
+    fix_suggestion: {
+      summary: 'Discard responses that are not the newest.',
+      approach: 'Tag each request with an increasing id and ignore stale replies.',
+      risks: ['Callers relying on every response being applied will see some discarded'],
+    },
+  }
+
+  const answering = (seen: ModelRequest[]): Transport => ({
+    countInputTokens: () => Promise.resolve(100),
+    send: (request) => {
+      seen.push(request)
+      return Promise.resolve({
+        raw: ANSWERS[request.schemaName],
+        stopReason: 'end_turn',
+        model: 'claude-opus-5-5',
+        usage: { inputTokens: 100, outputTokens: 30 },
+      })
+    },
+  })
+
+  const scored = (over: Record<string, unknown> = {}): string =>
+    JSON.stringify({
+      version: 1,
+      classifier: 'agent',
+      promptVersion: CURRENT_PROMPT.triage,
+      slice: 'dev',
+      n: 26,
+      joint: { point: 0.62 },
+      rootCauseThreshold: CLASSIFICATION.confidence,
+      ...over,
+    })
+
+  /** A failure with a frame in application code, in a checkout that has the file. */
+  const withFrame = (): string => {
+    const doc = JSON.parse(analysis()) as { tests: { result: { error: object } }[] }
+    for (const { result } of doc.tests) {
+      result.error = { ...result.error, stack: '    at reconcile (/ci/repo/app/board.ts:12:4)' }
+    }
+    return JSON.stringify(doc)
+  }
+
+  const explain = async (
+    metrics: string | undefined,
+  ): Promise<{ asked: string[]; seen: ModelRequest[]; report: string; output: string }> => {
+    const seen: ModelRequest[] = []
+    const { written, output } = await run([], {
+      files: {
+        'analysis.json': withFrame(),
+        [join(process.cwd(), 'app/board.ts')]: 'export const reconcile = () => 0',
+        ...(metrics === undefined ? {} : { [metricsFileFor('agent')]: metrics }),
+      },
+      transport: answering(seen),
+    })
+    const asked = seen.map(({ schemaName }) => schemaName)
+    return { asked, seen, report: written['report.md'] ?? '', output }
+  }
+
+  it('run on a verdict at the threshold the evaluation recorded', async () => {
+    const { asked, report, output } = await explain(scored())
+    expect(asked).toEqual(['classification', 'root_cause', 'fix_suggestion'])
+    expect(report).toContain('**Hypothesis** (race, confidence 0.80)')
+    expect(report).toContain('**Suggested fix:** Discard responses that are not the newest.')
+    expect(report).toContain(CURRENT_PROMPT['fix-suggestion'])
+    expect(output).toContain('run on app_code verdicts at 0.90 or above')
+  })
+
+  it('are shown the source the stack names, and triage is not', async () => {
+    const { seen } = await explain(scored())
+    expect(seen.map(({ prompt }) => prompt.includes('export const reconcile'))).toEqual([
+      false,
+      true,
+      true,
+    ])
+  })
+
+  /** The same checkout answers whether a file the hypothesis names is real. */
+  it('keep the files that exist out of those the hypothesis names', async () => {
+    const { report } = await explain(scored())
+    expect(report).toContain('app/board.ts')
+    expect(report).not.toContain('app/imagined.ts')
+  })
+
+  it('leave a verdict below the threshold alone', async () => {
+    const { asked, report } = await explain(scored({ rootCauseThreshold: 0.95 }))
+    expect(asked).toEqual(['classification'])
+    expect(report).not.toContain(CURRENT_PROMPT['root-cause'])
+  })
+
+  it.each([
+    ['there are no metrics', undefined],
+    ['the metrics are for another prompt', scored({ promptVersion: 'triage.v0' })],
+    ['the evaluation supported no threshold', scored({ rootCauseThreshold: null })],
+  ])('are off when %s, and the run says so', async (_name, metrics) => {
+    const { asked, output } = await explain(metrics)
+    expect(asked).toEqual(['classification'])
+    expect(output).toContain('root cause and fix suggestion are off')
+    expect(output).toContain(`no threshold for ${CURRENT_PROMPT.triage}`)
   })
 })
 

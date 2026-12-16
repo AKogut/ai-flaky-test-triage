@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import {
+  TokenBudget,
   buildRequest,
   cassetteKey,
   compare,
@@ -9,32 +9,37 @@ import {
   listCassettes,
   MODEL_CONFIG,
   render,
+  runPipeline,
   triageOptions,
   type Cassette,
   type Expectation,
+  type Transport,
 } from '@sentra/agents'
+import { ClassificationSchema } from '@sentra/contracts'
 import {
-  ClassificationSchema,
-  parseAnalysis,
-  selectForTriage,
-  type ClassificationInput,
-} from '@sentra/contracts'
-import { DEFAULT_SAMPLES, listFixtures, loadPayload } from '@sentra/eval'
+  ABLATION_DEFAULTS,
+  ablationRun,
+  DEFAULT_SAMPLES,
+  listFixtures,
+  loadPayload,
+} from '@sentra/eval'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
+import { RECORD_THRESHOLD, demoPipeline, loadBundle } from './demo.js'
 
 /**
  * `npm run cassettes:check` — are the committed recordings still current?
  *
- * Offline and free. It asks the triage agent to assemble the requests it would
- * send for every fixture the eval scores and every failure the demo classifies,
+ * Offline and free. It asks the agents to assemble the requests they would send
+ * — triage for every fixture the eval scores, and all three for the demo run —
  * hashes them, and compares against the files on disk. No model is called.
+ *
+ * The ablation's requests join them once it has been recorded. Until then they
+ * are counted and said to be missing, and nothing fails: see `ablationExpectations`.
  *
  * Quiet when there is nothing to protect. A checkout without cassettes cannot
  * hold a stale one, so an empty directory is reported as empty and the exit code
  * is zero.
  */
-
-export const DEMO_DIR = 'demo'
 
 interface CheckDeps {
   read?: (path: string) => string
@@ -43,73 +48,76 @@ interface CheckDeps {
 }
 
 /**
- * Every request a committed run would make.
+ * Every request the evaluation makes.
  *
- * The union of the eval harness and the demo, because both are expected to work
- * offline and each asks for something the other does not. The eval's sample
- * count comes from the same constant the harness defaults to — a check that
- * expected one sample while the harness asks for five would report four
- * imaginary gaps on every run.
+ * The sample count comes from the same constant the harness defaults to — a
+ * check that expected one sample while the harness asks for five would report
+ * four imaginary gaps on every run.
  */
-export function expectations(read: (path: string) => string): Expectation[] {
-  const version = CURRENT_PROMPT.triage
-  const prompt = loadPrompt(version)
-  const of = (input: ClassificationInput, sample: number, source: string): Expectation => ({
-    source,
-    request: buildRequest(
-      triageOptions(input, { system: prompt.system, promptVersion: prompt.version, sample })
-        .options,
-    ),
-  })
-
-  const wanted: Expectation[] = []
-
-  for (const name of listFixtures()) {
+export function datasetExpectations(): Expectation[] {
+  const prompt = loadPrompt(CURRENT_PROMPT.triage)
+  return listFixtures().flatMap((name) => {
     const { payload } = loadPayload(name)
-    for (let sample = 0; sample < DEFAULT_SAMPLES.agent; sample++) {
-      wanted.push(of(payload, sample, `eval ${name} #${String(sample)}`))
-    }
-  }
-
-  const analysis = parseAnalysis(
-    JSON.parse(read(join(DEMO_DIR, 'analysis.json'))),
-    join(DEMO_DIR, 'analysis.json'),
-  )
-  const diff = read(join(DEMO_DIR, 'diff.patch'))
-  for (const subject of selectForTriage(analysis)) {
-    wanted.push(
-      of(
-        {
-          subject,
-          diff,
-          historyAvailable: analysis.historyAvailable,
-          ...testSource(read, subject.result.file),
-        },
-        0,
-        `demo ${subject.result.testId}`,
+    return Array.from({ length: DEFAULT_SAMPLES.agent }, (_, sample) => ({
+      source: `eval ${name} #${String(sample)}`,
+      request: buildRequest(
+        triageOptions(payload, { system: prompt.system, promptVersion: prompt.version, sample })
+          .options,
       ),
-    )
-  }
-
-  return wanted
-}
-
-/** Mirrors what the demo does, including giving up quietly when a source is absent. */
-function testSource(read: (path: string) => string, file: string): { testSource?: string } {
-  try {
-    return { testSource: read(join(DEMO_DIR, 'sources', file)) }
-  } catch {
-    return {}
-  }
+    }))
+  })
 }
 
 /**
- * The same requests, plus the second one behind each answer the schema rejected.
+ * Every request the demo makes, found by running it on the recordings.
+ *
+ * The dataset's requests can be listed from its inputs alone. These cannot: a
+ * root-cause request quotes the verdict it elaborates on, and a fix request
+ * quotes the hypothesis, so the second and third question exist only once the
+ * one before has an answer. So the pipeline is run on a transport that answers
+ * from the cassettes and writes down what it was asked. Where an answer is not
+ * recorded the chain stops there, and the request it stopped at is the one the
+ * check reports missing.
+ *
+ * Run at `RECORD_THRESHOLD` rather than the one in force, like the recording.
+ */
+export async function demoExpectations(
+  read: (path: string) => string,
+  onDisk: readonly Cassette[],
+): Promise<Expectation[]> {
+  const answers = new Map(onDisk.map((cassette) => [cassette.key, cassette]))
+  const asked = new Map<string, Expectation>()
+
+  const recorded: Transport = {
+    countInputTokens: () => Promise.resolve(0),
+    send: (request) => {
+      const key = cassetteKey(request)
+      asked.set(key, { source: `demo ${request.schemaName} request`, request })
+      const answer = answers.get(key)
+      return answer === undefined
+        ? Promise.reject(new Error(`no cassette for ${key}`))
+        : Promise.resolve(answer.response)
+    },
+  }
+
+  await runPipeline(
+    loadBundle(read).analysis,
+    demoPipeline(loadBundle(read), recorded, {
+      threshold: RECORD_THRESHOLD,
+      budget: new TokenBudget(Number.MAX_SAFE_INTEGER),
+    }),
+  )
+  return [...asked.values()]
+}
+
+/**
+ * The dataset's requests, plus the second one behind each answer the schema rejected.
  *
  * Only the recordings can say which those are, so this reads them: a recorded
  * answer that fails the schema makes the pipeline ask again, and replay needs
  * that answer too. Without this step the second recording would be reported as
- * orphaned, and deleting it as advised would break the run it belongs to.
+ * orphaned, and deleting it as advised would break the run it belongs to. The
+ * demo needs no such step: its pipeline asks again by itself.
  */
 export function withCorrections(
   wanted: readonly Expectation[],
@@ -132,7 +140,42 @@ export function withCorrections(
   })
 }
 
-export function main(deps: CheckDeps = {}): number {
+/**
+ * The requests only the ablation makes: those `elsewhere` does not already expect.
+ *
+ * From the run `npm run eval:ablation` plans by default, so the check and the
+ * recording cannot disagree about what the study asks. Its full context is the
+ * dataset's own run, and so is every fixture a variant takes nothing from. Those
+ * answers are expected either way and say nothing about whether the ablation was
+ * recorded, so they are left out here.
+ *
+ * Recording it is a separate purchase, which may not have been made. `main`
+ * expects these once any of them is on disk. From then on they are like the rest:
+ * a study with some of its answers replays no better than a dataset with some.
+ */
+export function ablationExpectations(elsewhere: readonly Expectation[]): Expectation[] {
+  const seen = new Set(elsewhere.map(({ request }) => cassetteKey(request)))
+  return ablationRun(ABLATION_DEFAULTS)
+    .parts.flatMap(({ requests }) => requests)
+    .filter(({ request }) => {
+      const key = cassetteKey(request)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .map(({ label, request }) => ({ source: `ablation ${label}`, request }))
+}
+
+const notRecorded = (requests: number): string =>
+  [
+    `The agent's ablation is not recorded yet: none of its own ${String(requests)} request(s) has an answer`,
+    'here. That is allowed, and they are not counted above. Once one of them is recorded, this',
+    'check fails until all of them are. What recording them costs is free to ask:',
+    '',
+    '    npm run eval:ablation -- --estimate',
+  ].join('\n')
+
+export async function main(deps: CheckDeps = {}): Promise<number> {
   const read = deps.read ?? ((path: string) => readFileSync(path, 'utf8'))
   const log = deps.log ?? console.log
 
@@ -146,12 +189,22 @@ export function main(deps: CheckDeps = {}): number {
     return 0
   }
 
-  const report = compare(withCorrections(expectations(read), onDisk), onDisk, {
-    promptVersion: CURRENT_PROMPT.triage,
+  const committed = [
+    ...withCorrections(datasetExpectations(), onDisk),
+    ...(await demoExpectations(read, onDisk)),
+  ]
+  const ablation = ablationExpectations(committed)
+  const keys = new Set(onDisk.map(({ key }) => key))
+  const ablationRecorded = ablation.some(({ request }) => keys.has(cassetteKey(request)))
+
+  const wanted = ablationRecorded ? [...committed, ...withCorrections(ablation, onDisk)] : committed
+  const report = compare(wanted, onDisk, {
+    promptVersions: Object.values(CURRENT_PROMPT),
     model: MODEL_CONFIG.model,
   })
 
-  const text = render(report)
+  const text = [render(report), ...(ablationRecorded ? [] : ['', notRecorded(ablation.length)])]
+    .join('\n')
     .split('\n')
     .map((line) => (line === '' ? '' : `  ${line}`))
     .join('\n')
@@ -165,5 +218,5 @@ export function main(deps: CheckDeps = {}): number {
 }
 
 if (process.argv[1]?.endsWith('cassettes.ts') === true) {
-  process.exitCode = main()
+  process.exitCode = await main()
 }

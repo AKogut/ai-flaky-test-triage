@@ -199,6 +199,29 @@ describe('the eval CLI', { timeout: 30_000 }, () => {
     expect(await evalMain(['--gate', `--out=${out}`])).toBe(1)
   })
 
+  /**
+   * The pipeline acts on a number in this file, the threshold for root cause. An
+   * edit to it changes behaviour without changing a word of the report.
+   */
+  it('exits 1 when the committed metrics were edited, though the report was not', async () => {
+    const out = join(scratch(), 'report.md')
+    const metrics = out.replace(/\.md$/, '.metrics.json')
+    await evalMain([`--out=${out}`])
+    const recorded = JSON.parse(readFileSync(metrics, 'utf8')) as Record<string, unknown>
+    writeFileSync(
+      metrics,
+      `${JSON.stringify({ ...recorded, rootCauseThreshold: 0.01 }, null, 2)}\n`,
+    )
+
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      expect(await evalMain(['--gate', `--out=${out}`])).toBe(1)
+      expect(errors.mock.calls.flat().join('\n')).toContain(metrics)
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
   it('exits 0 when the committed report is current', async () => {
     const out = join(scratch(), 'report.md')
     await evalMain([`--out=${out}`])

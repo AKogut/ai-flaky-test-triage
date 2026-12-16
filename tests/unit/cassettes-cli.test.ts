@@ -1,14 +1,24 @@
 import { readFileSync } from 'node:fs'
 import {
   cassetteKey,
+  listCassettes,
   resolveMode,
   type Cassette,
+  type Expectation,
   type ModelRequest,
   type Transport,
 } from '@sentra/agents'
+import { ABLATION_DEFAULTS, ablationRun } from '@sentra/eval'
+import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { describe, expect, it, vi } from 'vitest'
-import { expectations, main as check, withCorrections } from '../../scripts/cassettes.js'
-import { main as record } from '../../scripts/record.js'
+import {
+  ablationExpectations,
+  datasetExpectations,
+  demoExpectations,
+  main as check,
+  withCorrections,
+} from '../../scripts/cassettes.js'
+import { main as record, type DemoRecording } from '../../scripts/record.js'
 
 const read = (path: string): string => readFileSync(path, 'utf8')
 
@@ -43,45 +53,44 @@ const asCassette = (request: ModelRequest, raw: unknown = VALID): Cassette => ({
   },
 })
 
-describe('what the check expects', () => {
-  const wanted = expectations(read)
+const keysOf = (rows: readonly Expectation[]): string[] =>
+  rows.map((row) => cassetteKey(row.request))
 
-  it('covers the golden dataset and the demo', () => {
-    expect(wanted.some((row) => row.source.startsWith('eval '))).toBe(true)
-    expect(wanted.some((row) => row.source.startsWith('demo '))).toBe(true)
-  })
+const agentsAsked = (rows: readonly Expectation[]): string[] =>
+  rows.map((row) => row.request.schemaName)
 
+const committed = listCassettes()
+const dataset = datasetExpectations()
+const demo = await demoExpectations(read, committed)
+const ablation = ablationExpectations([...dataset, ...demo])
+
+/**
+ * A complete set: every dataset request answered by a stand-in, and the demo by
+ * its own recordings, since the later questions of the demo quote the earlier
+ * answers and a stand-in would lead to questions nobody recorded.
+ */
+const complete = (): Cassette[] => {
+  const wanted = new Set(keysOf(demo))
+  return [
+    ...dataset.map((row) => asCassette(row.request)),
+    ...committed.filter(({ key }) => wanted.has(key)),
+  ]
+}
+
+describe('what the check expects of the dataset', () => {
   it('asks for every sample the harness runs by default', () => {
-    const forOneFixture = wanted.filter((row) => row.source.startsWith('eval '))
     const perFixture = new Map<string, number>()
-    for (const row of forOneFixture) {
+    for (const row of dataset) {
       const name = row.source.split(' ')[1] ?? ''
       perFixture.set(name, (perFixture.get(name) ?? 0) + 1)
     }
     expect([...new Set(perFixture.values())]).toEqual([5])
   })
 
-  /**
-   * Mirrors what the demo does. If the check assumed a source the demo cannot
-   * read, every demo key would differ and the check would report failures that
-   * only exist inside itself.
-   */
-  it('gives up on an unreadable test source exactly as the demo does', () => {
-    const withoutSources = (path: string): string => {
-      if (path.includes('sources')) throw new Error('ENOENT')
-      return readFileSync(path, 'utf8')
-    }
-    const wantedWithout = expectations(withoutSources)
-    expect(wantedWithout).toHaveLength(wanted.length)
-    // The demo requests change; the dataset's do not, since they carry their own source.
-    const demoKeys = (rows: typeof wanted): string[] =>
-      rows.filter((row) => row.source.startsWith('demo ')).map((row) => cassetteKey(row.request))
-    expect(demoKeys(wantedWithout)).not.toEqual(demoKeys(wanted))
-  })
-
-  it('names the current prompt version on every request', () => {
-    expect(new Set(wanted.map((row) => row.request.promptVersion)).size).toBe(1)
-    expect(wanted[0]?.request.promptVersion).toMatch(/^triage\.v\d+$/)
+  it('names the current triage prompt on every request', () => {
+    expect([...new Set(dataset.map((row) => row.request.promptVersion))]).toEqual([
+      CURRENT_PROMPT.triage,
+    ])
   })
 
   /**
@@ -94,7 +103,6 @@ describe('what the check expects', () => {
   // run, 3.8s on a busy machine.
   it('is the key the agent would really send', { timeout: 30_000 }, async () => {
     const { triage } = await import('@sentra/agents')
-    const { loadPrompt, CURRENT_PROMPT } = await import('@sentra/prompts')
     const { loadPayload, listFixtures } = await import('@sentra/eval')
 
     const sent: ModelRequest[] = []
@@ -120,39 +128,129 @@ describe('what the check expects', () => {
       sample: 3,
     })
 
-    const predicted = new Set(expectations(read).map((row) => cassetteKey(row.request)))
+    const predicted = new Set(keysOf(datasetExpectations()))
     expect(sent).toHaveLength(1)
     expect(sent.map((request) => predicted.has(cassetteKey(request)))).toEqual([true])
+  })
+})
+
+/**
+ * The demo asks in a chain: a root-cause request quotes the verdict, and a fix
+ * request quotes the hypothesis. So what is expected depends on what is recorded.
+ */
+describe('what the check expects of the demo', () => {
+  it('is an answer from each of the three agents, under its own prompt', () => {
+    expect(new Set(demo.map((row) => row.request.promptVersion))).toEqual(
+      new Set(Object.values(CURRENT_PROMPT)),
+    )
+    expect(demo.every((row) => row.source.startsWith('demo '))).toBe(true)
+  })
+
+  /** Otherwise a threshold that moved would leave the demo without an answer. */
+  it('covers every application verdict, whatever its confidence', () => {
+    const answers = new Map(committed.map(({ key, response }) => [key, response.raw]))
+    const application = demo.filter((row) => {
+      const raw = answers.get(cassetteKey(row.request)) as { owner?: string } | undefined
+      return raw?.owner === 'app_code'
+    })
+    expect(application.length).toBeGreaterThan(0)
+    const asked = agentsAsked(demo)
+    expect(asked.filter((name) => name === 'root_cause')).toHaveLength(application.length)
+    expect(asked.filter((name) => name === 'fix_suggestion')).toHaveLength(application.length)
+  })
+
+  it('is only the verdicts when none of them is recorded', async () => {
+    const first = await demoExpectations(read, [])
+    expect(new Set(agentsAsked(first))).toEqual(new Set(['classification']))
+  })
+
+  /** The chain stops at the first question without an answer, and that one is reported. */
+  it('stops at the hypothesis that is not recorded, and names it', async () => {
+    const verdicts = committed.filter(({ request }) => request.schemaName === 'classification')
+    const asked = agentsAsked(await demoExpectations(read, verdicts))
+    expect(asked).toContain('root_cause')
+    expect(asked).not.toContain('fix_suggestion')
+  })
+
+  /**
+   * Mirrors what the demo does. If the check assumed a source the demo cannot
+   * read, every demo key would differ and the check would report failures that
+   * only exist inside itself.
+   */
+  it('gives up on an unreadable test source exactly as the demo does', async () => {
+    const withoutSources = (path: string): string => {
+      if (path.includes('sources')) throw new Error('ENOENT')
+      return readFileSync(path, 'utf8')
+    }
+    const without = await demoExpectations(withoutSources, committed)
+    const verdicts = demo.filter((row) => row.request.schemaName === 'classification')
+    expect(without).toHaveLength(verdicts.length)
+    expect(keysOf(without)).not.toEqual(keysOf(verdicts))
+  })
+})
+
+/**
+ * The ablation is recorded by a command of its own, some time after the dataset
+ * or never. So its requests are known before they are expected.
+ */
+describe('what the check expects of the ablation', () => {
+  it('is what the study has to buy once the dataset is recorded', () => {
+    const answered = new Set(keysOf([...dataset, ...demo]))
+    const asked = ablationRun(ABLATION_DEFAULTS).parts.flatMap(({ requests }) =>
+      requests.map(({ request }) => cassetteKey(request)),
+    )
+    const own = new Set(asked.filter((key) => !answered.has(key)))
+    expect(new Set(keysOf(ablation))).toEqual(own)
+    expect(ablation).toHaveLength(own.size)
+    expect(ablation.length).toBeGreaterThan(0)
+  })
+
+  it('names the variant, the fixture and the sample', () => {
+    expect(ablation[0]?.source).toMatch(/^ablation No history: \S+ #0$/)
+    // The full context is the dataset's own run, so none of it is the ablation's.
+    expect(ablation.some(({ source }) => source.includes('Full context'))).toBe(false)
   })
 })
 
 // Most of these build every expected request and then run the check, which
 // builds them again: 1s on an ordinary run, 7.4s on a busy machine.
 describe('the check', { timeout: 30_000 }, () => {
-  it('passes and says why when nothing is recorded', () => {
+  it('passes and says why when nothing is recorded', async () => {
     const lines: string[] = []
-    expect(check({ read, cassettes: () => [], log: (m) => lines.push(m) })).toBe(0)
+    expect(await check({ read, cassettes: () => [], log: (m) => lines.push(m) })).toBe(0)
     expect(lines.join('')).toContain('nothing to go stale')
   })
 
-  it('passes when every expected recording is present', () => {
-    const all = expectations(read).map((row) => asCassette(row.request))
-    expect(check({ read, cassettes: () => all, log: () => undefined })).toBe(0)
+  it('passes when every expected recording is present', async () => {
+    expect(await check({ read, cassettes: complete, log: () => undefined })).toBe(0)
   })
 
-  it('fails, loudly, when one is missing', () => {
-    const all = expectations(read).map((row) => asCassette(row.request))
+  const failure = async (cassettes: Cassette[]): Promise<string> => {
     const errors: string[] = []
     const spy = vi.spyOn(console, 'error').mockImplementation((m: unknown) => {
       errors.push(String(m))
     })
     try {
-      expect(check({ read, cassettes: () => all.slice(1), log: () => undefined })).toBe(1)
+      expect(await check({ read, cassettes: () => cassettes, log: () => undefined })).toBe(1)
     } finally {
       spy.mockRestore()
     }
-    expect(errors.join('')).toContain('Missing')
-    expect(errors.join('')).toContain('npm run cassettes:record')
+    return errors.join('')
+  }
+
+  it('fails, loudly, when one is missing', async () => {
+    const text = await failure(complete().slice(1))
+    expect(text).toContain('Missing')
+    expect(text).toContain('npm run cassettes:record')
+  })
+
+  /** The whole dataset is not asked again for the sake of one hypothesis. */
+  it('asks for the demo alone when a hypothesis is missing', async () => {
+    const text = await failure(
+      complete().filter(({ request }) => request.schemaName !== 'root_cause'),
+    )
+    expect(text).toContain('demo root_cause request')
+    expect(text).toContain('npm run cassettes:record -- --demo')
   })
 
   /**
@@ -162,7 +260,6 @@ describe('the check', { timeout: 30_000 }, () => {
    */
   it('expects the correction behind an answer the schema rejected', async () => {
     const { triage } = await import('@sentra/agents')
-    const { loadPrompt, CURRENT_PROMPT } = await import('@sentra/prompts')
     const { loadPayload, listFixtures } = await import('@sentra/eval')
 
     const sent: ModelRequest[] = []
@@ -189,12 +286,10 @@ describe('the check', { timeout: 30_000 }, () => {
     if (first === undefined || second === undefined) throw new Error('expected two requests')
 
     const rejected = asCassette(first, { ...VALID, confidence: 7 })
-    const others = expectations(read)
-      .filter((row) => cassetteKey(row.request) !== rejected.key)
-      .map((row) => asCassette(row.request))
+    const others = complete().filter(({ key }) => key !== rejected.key)
 
     expect(
-      check({
+      await check({
         read,
         cassettes: () => [...others, rejected, asCassette(second)],
         log: () => undefined,
@@ -203,28 +298,87 @@ describe('the check', { timeout: 30_000 }, () => {
 
     const chain = withCorrections([{ source: 'eval a #0', request: first }], [rejected])
     expect(chain.map(({ source }) => source)).toEqual(['eval a #0', 'eval a #0, correction 1'])
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    try {
-      expect(check({ read, cassettes: () => [...others, rejected], log: () => undefined })).toBe(1)
-    } finally {
-      spy.mockRestore()
+    await failure([...others, rejected])
+  })
+
+  describe('and the ablation', () => {
+    const study = (): Cassette[] => ablation.map((row) => asCassette(row.request))
+
+    const passing = async (cassettes: Cassette[]): Promise<string> => {
+      const lines: string[] = []
+      const code = await check({ read, cassettes: () => cassettes, log: (m) => lines.push(m) })
+      expect(code).toBe(0)
+      return lines.join('')
     }
+
+    it('passes while none of it is recorded, and says so', async () => {
+      const text = await passing(complete())
+      expect(text).toContain('present and current')
+      expect(text).toContain("The agent's ablation is not recorded yet")
+      expect(text).toContain(`none of its own ${String(ablation.length)} request(s)`)
+      expect(text).toContain('npm run eval:ablation -- --estimate')
+    })
+
+    it('counts it with the rest once all of it is recorded', async () => {
+      const text = await passing([...complete(), ...study()])
+      const expected = complete().length + ablation.length
+      expect(text).toContain(`All ${String(expected)} expected cassette(s)`)
+      expect(text).not.toContain('not recorded yet')
+    })
+
+    /** The state an interrupted recording leaves, and a fixture added after the study. */
+    it.each([
+      ['one answer is all there is', (): Cassette[] => study().slice(0, 1)],
+      ['one answer is all that is missing', (): Cassette[] => study().slice(1)],
+    ])('fails when %s, and asks for the ablation alone', async (_case, recorded) => {
+      const text = await failure([...complete(), ...recorded()])
+      expect(text).toContain(
+        `Missing — replay fails on these (${String(ablation.length - recorded().length)})`,
+      )
+      expect(text).toMatch(/ablation [^:]+: \S+ #\d/)
+      expect(text).toContain('SENTRA_RECORD=1 npm run eval:ablation -- --batch')
+      expect(text).not.toContain('cassettes:record')
+      expect(text).not.toContain('not recorded yet')
+    })
+
+    it('expects the correction behind an answer of it the schema rejected', async () => {
+      const [first, ...rest] = study()
+      const request = ablation[0]?.request
+      if (first === undefined || request === undefined) throw new Error('the ablation is empty')
+      const rejected = asCassette(request, { ...VALID, confidence: 7 })
+      const text = await failure([...complete(), ...rest, rejected])
+      expect(text).toMatch(/ablation No history: \S+ #0, correction 1/)
+
+      const second = withCorrections([{ source: 'x', request }], [rejected])[1]?.request
+      if (second === undefined) throw new Error('expected a correction')
+      await passing([...complete(), ...rest, rejected, asCassette(second)])
+    })
+
+    /**
+     * Only what the withheld variants are told has changed. The study has to be
+     * bought again, the dataset does not, and its old answers are in the way.
+     */
+    it('fails on answers to a wording it no longer uses, without asking for the dataset', async () => {
+      const old = ablation.map((row) =>
+        asCassette({ ...row.request, prompt: `${row.request.prompt}\nan older wording` }),
+      )
+      const text = await failure([...complete(), ...old])
+      expect(text).toContain(`nothing asks for them (${String(ablation.length)})`)
+      expect(text).toContain('Delete these files')
+      expect(text).toContain("The agent's ablation is not recorded yet")
+      expect(text).not.toContain('cassettes:record')
+    })
   })
 
   /**
    * The failure the whole check exists for: a prompt reworded, every recording
    * silently answering a question nobody asks any more.
    */
-  it('fails when the recordings answer a prompt that no longer exists', () => {
-    const stale = expectations(read).map((row) =>
+  it('fails when the recordings answer a prompt that no longer exists', async () => {
+    const stale = [...dataset, ...demo].map((row) =>
       asCassette({ ...row.request, system: 'an older wording of the rubric' }),
     )
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    try {
-      expect(check({ read, cassettes: () => stale, log: () => undefined })).toBe(1)
-    } finally {
-      spy.mockRestore()
-    }
+    expect(await failure(stale)).toContain('Orphaned')
   })
 })
 
@@ -285,32 +439,77 @@ describe('the recorder', () => {
     expect(steps).toEqual(['eval --classifier=agent --batch --max-usd=12 --wait=90', 'demo'])
   })
 
-  it.each([['--estimate'], ['--slice=holdout'], ['--n=1'], ['--max-usd']])(
-    'refuses %s before anything is spent',
-    async (flag) => {
-      const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-      const steps: string[] = []
-      try {
-        const code = await record({
-          argv: [flag],
-          env: { ANTHROPIC_API_KEY: 'sk-ant-test' },
-          runEval: () => {
-            steps.push('eval')
-            return Promise.resolve(0)
-          },
-          runDemo: () => {
-            steps.push('demo')
-            return Promise.resolve(0)
-          },
-          log: () => undefined,
-        })
-        expect(code).toBe(2)
-        expect(steps).toEqual([])
-      } finally {
-        spy.mockRestore()
-      }
-    },
-  )
+  it.each([
+    [['--estimate']],
+    [['--slice=holdout']],
+    [['--n=1']],
+    [['--max-usd']],
+    [['--demo', '--batch']],
+    [['--demo', '--max-usd=lots']],
+  ])('refuses %j before anything is spent', async (argv) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const steps: string[] = []
+    try {
+      const code = await record({
+        argv,
+        env: { ANTHROPIC_API_KEY: 'sk-ant-test' },
+        runEval: () => {
+          steps.push('eval')
+          return Promise.resolve(0)
+        },
+        runDemo: () => {
+          steps.push('demo')
+          return Promise.resolve(0)
+        },
+        log: () => undefined,
+      })
+      expect(code).toBe(2)
+      expect(steps).toEqual([])
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  /**
+   * `--demo` is for a change that leaves triage as it was. The dataset pass would
+   * cost several dollars and replace the answers the published numbers rest on.
+   */
+  it.each<[string[], DemoRecording]>([
+    [['--demo'], { keepRecorded: true }],
+    [['--demo', '--max-usd=1.5'], { keepRecorded: true, maxUsd: 1.5 }],
+  ])('records only what the demo is missing for %j', async (argv, expected) => {
+    const told: DemoRecording[] = []
+    const runEval = vi.fn(() => Promise.resolve(0))
+    const code = await record({
+      argv,
+      env: { ANTHROPIC_API_KEY: 'sk-ant-test' },
+      runEval,
+      runDemo: (options) => {
+        told.push(options)
+        return Promise.resolve(0)
+      },
+      log: () => undefined,
+    })
+    expect(code).toBe(0)
+    expect(runEval).not.toHaveBeenCalled()
+    expect(told).toEqual([expected])
+  })
+
+  /** After a full dataset pass the demo is asked again too, like everything else. */
+  it('keeps nothing in an ordinary recording', async () => {
+    const told: DemoRecording[] = []
+    await record({
+      argv: ['--max-usd=12'],
+      env: { ANTHROPIC_API_KEY: 'sk-ant-test' },
+      runEval: () => Promise.resolve(0),
+      runDemo: (options) => {
+        told.push(options)
+        return Promise.resolve(0)
+      },
+      log: () => undefined,
+    })
+    expect(told).toEqual([{}])
+  })
 
   it('sets record mode for the runs it drives', async () => {
     const env: NodeJS.ProcessEnv = { ANTHROPIC_API_KEY: 'sk-ant-test' }

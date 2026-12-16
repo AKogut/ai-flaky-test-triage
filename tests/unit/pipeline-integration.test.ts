@@ -1,7 +1,16 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import {
+  CassetteTransport,
+  DEGRADATIONS,
+  TokenBudget,
+  escapeAgentText,
+  runPipeline,
+  type TriagedTest,
+} from '@sentra/agents'
 import { CURRENT_PROMPT } from '@sentra/prompts'
-import { describe, expect, it, vi } from 'vitest'
+import { unreachable } from '@sentra/eval'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { GitReader } from '../../agents/git.js'
 import { main } from '../../agents/run.js'
 import type { ModelRequest, ModelResponse, Transport } from '../../agents/transport.js'
@@ -19,10 +28,12 @@ import { MetricsSnapshotSchema } from '../../eval/gate.js'
  * test hands in one that throws on *every* call, so a code path that reached out
  * would fail rather than quietly work on somebody's machine and not in CI.
  *
- * It is not cassette replay. Replay needs recorded answers, and root cause and fix
- * suggestion have none until #336. Everything replay would buy here
- * except the recorded responses themselves is bought by a scripted transport:
- * determinism, zero cost, and a run that cannot touch the network.
+ * Two kinds of run. The last part of this file replays the bundled demo run from
+ * the recorded answers of all three agents, with no transport handed in at all:
+ * that is the exit criterion, and the only place real model responses meet the
+ * report writer. The rest use a scripted transport, because what they are about
+ * is what a recording cannot be asked for — a call that fails part-way, a budget
+ * that runs out, eleven failures in one run.
  */
 
 vi.setConfig({ testTimeout: 15_000 })
@@ -260,5 +271,148 @@ describe('no network, by construction', () => {
     expect(result.code).toBe(0)
     expect(result.files.sort()).toEqual(['otel-spans.json', 'report.md'])
     expect(result.report).toContain('no network in this test')
+  })
+})
+
+/**
+ * M7's exit criterion: `agents:analyze` turns a fixture `analysis.json` into a
+ * `report.md`, in replay mode.
+ *
+ * The fixture is the bundled demo run, because it is the one whose answers are
+ * recorded for all three agents. Everything from the command down is the real
+ * thing: the mode is read from the environment, the recordings are the committed
+ * files, and no transport is passed in, so a request nobody recorded is a miss
+ * and a visible gap.
+ *
+ * Nothing here says which test gets which verdict, or at what confidence. The
+ * answers are recorded again whenever the prompt or the model changes, and what
+ * has to survive that is the shape: every qualified verdict has its hypothesis
+ * and its fix, and no other verdict has either.
+ */
+describe('the whole run, replayed from recorded answers', () => {
+  const demo = (path: string): string => readFileSync(join(root, 'demo', path), 'utf8')
+
+  /** The commit under test is the bundled one, not the one the suite runs at. */
+  const bundledChange: GitReader = {
+    ...noChange,
+    diff: () => Promise.resolve(demo('diff.patch')),
+  }
+
+  /** The committed metrics, with the one field these runs vary. */
+  const metricsAt = (threshold?: number | null): string => {
+    const committed = JSON.parse(readFileSync(join(root, METRICS), 'utf8')) as object
+    return JSON.stringify({
+      ...committed,
+      ...(threshold === undefined ? {} : { rootCauseThreshold: threshold }),
+    })
+  }
+
+  const replay = async (metrics: string): Promise<{ code: number; report: string }> => {
+    // The checkout the failures came from is the bundle's, under this directory.
+    const bundled = (path: string): string | null => {
+      const here = `${process.cwd()}/`
+      const source = join(root, 'demo/sources', path.slice(here.length))
+      return path.startsWith(here) && existsSync(source) ? source : null
+    }
+    let report = ''
+    const code = await main([], {
+      env: { SENTRA_REPLAY: '1' },
+      read: (path) => {
+        if (path === 'analysis.json') return demo('analysis.json')
+        if (path === METRICS) return metrics
+        return readFileSync(bundled(path) ?? path, 'utf8')
+      },
+      exists: (path) => path === 'analysis.json' || path === METRICS || bundled(path) !== null,
+      write: (path, contents) => {
+        if (path === 'report.md') report = contents
+      },
+      log: () => undefined,
+      git: () => bundledChange,
+    })
+    return { code, report }
+  }
+
+  /** What the recordings hold, read by the pipeline itself at a threshold of zero. */
+  let recorded: TriagedTest[] = []
+  beforeAll(async () => {
+    const { RECORD_THRESHOLD, demoPipeline, loadBundle } = await import('../../scripts/demo.js')
+    const bundle = loadBundle((path) => readFileSync(join(root, path), 'utf8'))
+    const transport = new CassetteTransport(unreachable(), { mode: 'replay' })
+    const { triaged } = await runPipeline(
+      bundle.analysis,
+      demoPipeline(bundle, transport, {
+        threshold: RECORD_THRESHOLD,
+        budget: new TokenBudget(Number.MAX_SAFE_INTEGER),
+      }),
+    )
+    recorded = triaged
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const hypotheses = (report: string): number => report.split('**Hypothesis** (').length - 1
+  const fixes = (report: string): number => report.split('**Suggested fix:**').length - 1
+  const qualified = (threshold: number): TriagedTest[] =>
+    recorded.filter(
+      ({ classification }) =>
+        classification?.owner === 'app_code' && classification.confidence >= threshold,
+    )
+
+  it('has an application failure to explain, or the rest of this proves nothing', () => {
+    expect(qualified(0).length).toBeGreaterThan(0)
+  })
+
+  it('writes the header, the table, a finding with its hypothesis and fix, and the footer', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      throw new Error('the run reached the network')
+    })
+    const { code, report } = await replay(metricsAt(0))
+
+    expect(code).toBe(0)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(report.startsWith('<!-- sentra:report -->\n## Flaky-test triage')).toBe(true)
+    const rows = report.split('\n').filter((line) => line.trim().startsWith('| tests/'))
+    expect(rows).toHaveLength(recorded.length)
+
+    for (const { test, rootCause, fixSuggestion } of qualified(0)) {
+      const [, after = ''] = report.split(`\n### ${test.result.title}\n`)
+      const [section = ''] = after.split(/\n#{2,3} |\n---\n/)
+      const parts = [
+        `**Hypothesis** (${rootCause?.mechanism ?? 'missing'}, confidence`,
+        escapeAgentText(rootCause?.hypothesis ?? 'missing'),
+        `**Suggested fix:** ${escapeAgentText(fixSuggestion?.summary ?? 'missing')}`,
+        escapeAgentText(fixSuggestion?.risks[0] ?? 'missing'),
+      ]
+      const found = parts.map((part) => section.indexOf(part))
+      expect(found).not.toContain(-1)
+      expect(found).toEqual([...found].sort((a, b) => a - b))
+    }
+
+    for (const version of Object.values(CURRENT_PROMPT)) expect(report).toContain(version)
+    expect(report).toContain('Measured accuracy of this classifier')
+  })
+
+  /** The line is drawn at a verdict the recordings hold, so there is always one on it. */
+  it('explains the verdicts at or above the threshold in the metrics, and no others', async () => {
+    const threshold = Math.max(...qualified(0).map((row) => row.classification?.confidence ?? 0))
+    const { report } = await replay(metricsAt(threshold))
+    expect(hypotheses(report)).toBe(qualified(threshold).length)
+    expect(fixes(report)).toBe(qualified(threshold).length)
+  })
+
+  it('explains none when the metrics support no threshold', async () => {
+    const { report } = await replay(metricsAt(null))
+    expect(hypotheses(report) + fixes(report)).toBe(0)
+    expect(report).not.toContain(CURRENT_PROMPT['root-cause'])
+  })
+
+  /** Whatever the committed number is: every answer it can ask for is recorded. */
+  it('has no gap at the threshold committed on this branch', async () => {
+    const { report } = await replay(metricsAt())
+    expect(report).not.toContain('unclassified')
+    expect(report).not.toContain(DEGRADATIONS.unexplained(1))
+    expect(report).not.toMatch(/\*\*No (root cause|suggested fix)\*\*/)
   })
 })

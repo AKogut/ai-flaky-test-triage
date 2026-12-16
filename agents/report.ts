@@ -3,7 +3,7 @@ import { flakyDebt, type FlakyDebt } from './debt.js'
 import { DIFF_LIMIT } from './diff.js'
 import { GIT_OUTPUT_CAP } from './git.js'
 import { formatSpend, type Spend } from './ledger.js'
-import type { TriagedTest } from './pipeline.js'
+import type { Gap, TriagedTest } from './pipeline.js'
 
 /**
  * The one document this pipeline writes, and the only thing most people read.
@@ -116,6 +116,9 @@ export const DEGRADATIONS = {
   unclassified: (n: number): string =>
     `${String(n)} test(s) went unclassified. Their rows say why. Read the counts above as covering ` +
     'the rest of the run, not all of it.',
+  unexplained: (n: number): string =>
+    `${String(n)} verdict(s) that should have come with a root cause and a suggested fix are missing ` +
+    'one or both. The verdicts themselves are unaffected, and their sections say what happened.',
   baselineOnly:
     'These verdicts come from the baseline heuristic — a set of rules over the error text, the ' +
     'diff and the flakiness signal. It is the control the model is measured against, not the ' +
@@ -213,6 +216,8 @@ function derivedNotices(input: ReportInput): string[] {
   if (input.triaged.some((r) => r.unclassified?.reason === 'budget')) {
     notices.push(DEGRADATIONS.budget)
   }
+  const unexplained = input.triaged.filter((r) => r.unexplained !== undefined).length
+  if (unexplained > 0) notices.push(DEGRADATIONS.unexplained(unexplained))
   return notices
 }
 
@@ -345,13 +350,14 @@ function row(entry: TriagedTest): string {
  * Whether a test's section says anything its table row does not.
  *
  * A section opens by restating the row — file, quadrant, confidence, reason —
- * and while root cause and fix suggestion are off, that restatement was all a
- * section held, so every finding was said twice. One is written now only for
- * what a row has no room for:
+ * and for a finding nobody explained further that restatement was all a section
+ * held, so every finding was said twice. One is written now only for what a row
+ * has no room for:
  *
  * - a root-cause hypothesis, with its mechanism and confidence, any alternative,
  *   the files it implicates and a count of the paths it named that do not exist;
  * - a fix suggestion: summary, approach, illustrative patch, risks, test gap;
+ * - why either of them is missing, when the verdict qualified for both;
  * - what was cut or redacted from the evidence the verdict was made on;
  * - the whole reason, when the row had to cut it;
  * - the title and the file in full, when the row had to cut the test's id.
@@ -364,6 +370,7 @@ function addsToRow(entry: TriagedTest): boolean {
   return (
     entry.rootCause !== undefined ||
     entry.fixSuggestion !== undefined ||
+    entry.unexplained !== undefined ||
     (entry.evidenceNotes ?? []).length > 0 ||
     cut(c.reasoning, ROW_REASON) ||
     cut(entry.test.result.testId, ROW_NAME)
@@ -432,6 +439,11 @@ function section(entry: TriagedTest, open: boolean): string {
     if (fix.testGap !== undefined) lines.push(`**Test gap:** ${escapeAgentText(fix.testGap)}`, '')
   }
 
+  if (entry.unexplained !== undefined) {
+    const missing = entry.rootCause === undefined ? 'No root cause' : 'No suggested fix'
+    lines.push(`> **${missing}** — ${whyUnexplained(entry.unexplained)}.`, '')
+  }
+
   if (open) return lines.join('\n')
   return [
     '<details>',
@@ -442,6 +454,12 @@ function section(entry: TriagedTest, open: boolean): string {
     '',
   ].join('\n')
 }
+
+/** The detail is an error's message, which can quote what the model was sent. */
+const whyUnexplained = ({ reason, detail }: Gap): string =>
+  reason === 'error'
+    ? `the call failed: ${cell(detail, ROW_REASON)}`
+    : 'the run reached its token budget first'
 
 const METHODOLOGY =
   '[Methodology](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md)'
@@ -461,7 +479,10 @@ function renderFooter(input: ReportInput): string {
     input.accuracy === undefined
       ? '**This classifier has not been scored yet.** No accuracy figure exists, so none is quoted — ' +
         `read every verdict above as a suggestion from an unmeasured system. ${METHODOLOGY}`
-      : measured(input.accuracy),
+      : measured(
+          input.accuracy,
+          input.triaged.some((entry) => entry.rootCause !== undefined),
+        ),
     '',
   ].join('\n')
 }
@@ -473,8 +494,13 @@ function renderFooter(input: ReportInput): string {
  * request can edit, so they go through `cell` like any other repository string.
  * The two percentages are derived from one rounded number, so they always sum
  * to 100.
+ *
+ * Where the report explains a verdict too, the line says the figure stops at the
+ * verdict. The dataset labels who owns a failure and how it behaves, not why it
+ * happened, so a root cause under "81% joint" would borrow a number nobody
+ * measured for it.
  */
-function measured(accuracy: MeasuredAccuracy): string {
+function measured(accuracy: MeasuredAccuracy, explains: boolean): string {
   const right = Math.round(accuracy.joint * 100)
   const scored =
     accuracy.classifier === 'baseline'
@@ -483,7 +509,9 @@ function measured(accuracy: MeasuredAccuracy): string {
   return (
     `**Measured accuracy of this classifier: ${String(right)}% joint** on the golden dataset ` +
     `(${scored}, ${cell(accuracy.slice, 40)} slice, n=${String(accuracy.n)}). It is wrong about ` +
-    `${String(100 - right)}% of failures — read the verdicts above with that in mind. ${METHODOLOGY}`
+    `${String(100 - right)}% of failures — read the verdicts above with that in mind. ` +
+    (explains ? 'Root causes and suggested fixes are not scored at all. ' : '') +
+    METHODOLOGY
   )
 }
 

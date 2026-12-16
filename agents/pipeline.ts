@@ -6,6 +6,7 @@ import {
   type FixSuggestion,
   type RootCause,
 } from '@sentra/contracts'
+import type { SourceFile } from './context.js'
 import { suggestFix, type FixSuggestionDeps } from './fix-suggestion.js'
 import {
   BudgetExceededError,
@@ -31,7 +32,26 @@ import { triage, type TriageDeps } from './triage.js'
  * unhealthy would be a poor joke, and a run with forty failures where the
  * twelfth rate-limits should still deliver thirty-nine classifications and one
  * honest gap. #67 builds on this.
+ *
+ * **Every verdict comes before any hypothesis.** The run makes two passes: triage
+ * over all the failures, then root cause and fix suggestion over the verdicts
+ * that qualify. One pass would be simpler and would spend the token budget on
+ * explaining the first failures while the last ones went unclassified, and a
+ * verdict on every test is worth more than an essay on half of them. For the same
+ * reason a hypothesis that fails costs its row the hypothesis and nothing else:
+ * the verdict was already reached, and it stands.
  */
+
+/**
+ * Why something the report would have held is not there.
+ *
+ * Budget exhaustion is kept distinct from an API error: one means the run was
+ * too big for its allowance, the other means something broke.
+ */
+export interface Gap {
+  reason: 'budget' | 'error' | 'not-dispatched' | 'not-run'
+  detail: string
+}
 
 export interface TriagedTest {
   test: AnalysedTest
@@ -43,32 +63,37 @@ export interface TriagedTest {
   /** Quoted evidence not present in what the model was shown. */
   unverifiedEvidence?: string[]
   /**
-   * What was cut or redacted from the evidence the triage agent read. Absent for
-   * the baseline, which caps and redacts nothing.
+   * What was cut or redacted from the evidence the agents read, the source given
+   * to root cause included when it ran. Absent for the baseline, which caps and
+   * redacts nothing.
    */
   evidenceNotes?: string[]
   /**
    * Why this row has no classification.
    *
    * A missing row reads as "nothing was wrong with this test", which is the
-   * opposite of the truth, so the gap is stated. Budget exhaustion is kept
-   * distinct from an API error: one means the run was too big for its
-   * allowance, the other means something broke.
+   * opposite of the truth, so the gap is stated.
    */
-  unclassified?: { reason: 'budget' | 'error' | 'not-dispatched' | 'not-run'; detail: string }
+  unclassified?: Gap
+  /**
+   * Why a verdict that qualified has no hypothesis, or a hypothesis no suggested
+   * fix. Whichever is missing is the one that failed: the second waits for the
+   * first. The classification is unaffected.
+   */
+  unexplained?: Gap
 }
 
 export interface PipelineResult {
   triaged: TriagedTest[]
   telemetry: CallTelemetry[]
-  /** True when at least one test went unclassified for any reason. */
+  /** True when at least one test went unclassified, or a verdict unexplained, for any reason. */
   degraded: boolean
 }
 
 export interface PipelineDeps {
   /** Everything the triage agent needs, minus the per-test input. */
   triage: Omit<TriageDeps, 'budget'>
-  /** Absent when the downstream agents are not configured; then only triage runs. */
+  /** Absent when the two agents after triage are not configured; then only triage runs. */
   rootCause?: Omit<RootCauseDeps, 'budget'>
   fixSuggestion?: Omit<FixSuggestionDeps, 'budget'>
   /**
@@ -79,6 +104,12 @@ export interface PipelineDeps {
   budget: TokenBudget
   /** Builds the classifier input for a test. Reads files, so the caller owns it. */
   inputFor: (test: AnalysedTest) => ClassificationInput
+  /**
+   * Source of the product code a failure ran through, for the two agents that
+   * explain it. Reads files, so the caller owns it. Asked only for a verdict that
+   * qualifies. Absent, they are told the source is unavailable.
+   */
+  sourceFor?: (test: AnalysedTest) => readonly SourceFile[]
   concurrency?: number
   onTelemetry?: (telemetry: CallTelemetry) => void
   /** Every model call, however it ended — what the run's spans are built from. */
@@ -86,19 +117,29 @@ export interface PipelineDeps {
 }
 
 /** Budget exhaustion mid-run is expected; anything else is a fault worth naming as one. */
-const gap = (error: unknown): NonNullable<TriagedTest['unclassified']> =>
+const gap = (error: unknown): Gap =>
   error instanceof BudgetExceededError
     ? { reason: 'budget', detail: error.message }
     : { reason: 'error', detail: (error as Error).message }
 
+/** A row whose verdict was reached, with the input it was reached on. */
+interface Verdict {
+  row: TriagedTest
+  input: ClassificationInput
+  classification: Classification
+}
+
 export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promise<PipelineResult> {
   const work = workList(analysis)
   const telemetry: CallTelemetry[] = []
-  const collect = (t: CallTelemetry): void => {
-    telemetry.push(t)
-    deps.onTelemetry?.(t)
+  const shared = {
+    budget: deps.budget,
+    onTelemetry: (t: CallTelemetry): void => {
+      telemetry.push(t)
+      deps.onTelemetry?.(t)
+    },
+    ...(deps.onCall === undefined ? {} : { onCall: deps.onCall }),
   }
-  const observe = deps.onCall === undefined ? {} : { onCall: deps.onCall }
 
   /**
    * Once the budget has refused a call, the run is over.
@@ -110,77 +151,114 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
    * stop when the allowance landed on exactly zero, which it never does.
    */
   let exhausted = false
+  const gapFrom = (error: unknown): Gap => {
+    if (error instanceof BudgetExceededError) exhausted = true
+    return gap(error)
+  }
 
   const options: MapOptions = {
     ...(deps.concurrency === undefined ? {} : { concurrency: deps.concurrency }),
     shouldContinue: () => !exhausted,
   }
 
-  const { results, skipped } = await mapWithLimit(
+  const verdicts: Verdict[] = []
+  const { results } = await mapWithLimit(
     work,
     async (test): Promise<TriagedTest> => {
       try {
         const input = deps.inputFor(test)
-        const triaged = await triage(input, {
-          ...deps.triage,
-          budget: deps.budget,
-          onTelemetry: collect,
-          ...observe,
-        })
-
+        const triaged = await triage(input, { ...deps.triage, ...shared })
         const row: TriagedTest = {
           test,
           classification: triaged.classification,
           unverifiedEvidence: triaged.unverifiedEvidence,
           evidenceNotes: describeEvidence(triaged.bundle.evidence),
         }
-
-        if (
-          deps.rootCause === undefined ||
-          !shouldInvestigate(triaged.classification, deps.threshold)
-        ) {
-          return row
-        }
-
-        const cause = await rootCause(
-          { ...input, classification: triaged.classification },
-          { ...deps.rootCause, budget: deps.budget, onTelemetry: collect, ...observe },
-        )
-        row.rootCause = cause.rootCause
-        row.droppedFiles = cause.droppedFiles
-
-        if (deps.fixSuggestion === undefined) return row
-
-        const fix = await suggestFix(
-          { ...input, classification: triaged.classification, rootCause: cause.rootCause },
-          { ...deps.fixSuggestion, budget: deps.budget, onTelemetry: collect, ...observe },
-        )
-        row.fixSuggestion = fix.suggestion
+        verdicts.push({ row, input, classification: triaged.classification })
         return row
       } catch (error) {
         // One test's failure is one row. Never a dead pipeline.
-        if (error instanceof BudgetExceededError) exhausted = true
-        return { test, unclassified: gap(error) }
+        return { test, unclassified: gapFrom(error) }
       }
     },
     options,
   )
 
-  const triaged = work.map((test, index) => {
-    const done = results[index]
-    if (done !== undefined) return done
-    return {
-      test,
-      unclassified: {
-        reason: 'not-dispatched' as const,
-        detail: 'the run reached its token budget before this test was reached',
+  const triaged = work.map(
+    (test, index): TriagedTest =>
+      results[index] ?? {
+        test,
+        unclassified: {
+          reason: 'not-dispatched',
+          detail: 'the run reached its token budget before this test was reached',
+        },
       },
+  )
+
+  if (deps.rootCause !== undefined) {
+    // In the work order, not the order the verdicts came back in: if the budget
+    // runs out here too, what it was spent on must not depend on the network.
+    const qualified = verdicts
+      .filter(({ classification }) => shouldInvestigate(classification, deps.threshold))
+      .sort((a, b) => triaged.indexOf(a.row) - triaged.indexOf(b.row))
+    const investigate = explainer(deps.rootCause, deps.fixSuggestion, deps.sourceFor, shared)
+
+    const { skipped } = await mapWithLimit(
+      qualified,
+      async (verdict) => {
+        try {
+          await investigate(verdict)
+        } catch (error) {
+          verdict.row.unexplained = gapFrom(error)
+        }
+      },
+      options,
+    )
+    for (const index of skipped) {
+      const row = qualified[index]?.row
+      if (row === undefined) continue
+      row.unexplained = {
+        reason: 'not-dispatched',
+        detail: 'the run reached its token budget before this verdict was reached',
+      }
     }
-  })
+  }
 
   return {
     triaged,
     telemetry,
-    degraded: skipped.length > 0 || triaged.some((row) => row.unclassified !== undefined),
+    degraded: triaged.some(
+      (row) => row.unclassified !== undefined || row.unexplained !== undefined,
+    ),
+  }
+}
+
+/**
+ * Root cause, then a suggested fix, written onto the verdict's row as each
+ * arrives — so a fix that fails leaves the hypothesis it was for.
+ */
+function explainer(
+  causeDeps: NonNullable<PipelineDeps['rootCause']>,
+  fixDeps: PipelineDeps['fixSuggestion'],
+  sourceFor: PipelineDeps['sourceFor'],
+  shared: Pick<RootCauseDeps, 'budget' | 'onTelemetry' | 'onCall'>,
+): (verdict: Verdict) => Promise<void> {
+  return async ({ row, input, classification }) => {
+    const implicatedSource = sourceFor?.(row.test) ?? []
+    const found = { ...input, classification, implicatedSource }
+
+    const cause = await rootCause(found, { ...causeDeps, ...shared })
+    row.rootCause = cause.rootCause
+    row.droppedFiles = cause.droppedFiles
+    // The same evidence triage read, and the source. So this says everything the
+    // triage notes did.
+    row.evidenceNotes = describeEvidence(cause.bundle.evidence)
+
+    if (fixDeps === undefined) return
+    const fix = await suggestFix(
+      { ...found, rootCause: cause.rootCause },
+      { ...fixDeps, ...shared },
+    )
+    row.fixSuggestion = fix.suggestion
   }
 }

@@ -302,10 +302,34 @@ which is why no confidence interval is attached to ECE and why the report calls 
 direction rather than a measurement at this dataset size.
 
 **The threshold is read off the data.** The sweep runs over the confidence values the classifier
-actually produced — a threshold between two values it never emits behaves identically to one of
-them and looks more considered than it is — and takes the **lowest** value clearing the target
-accuracy over at least five predictions. Lower is better: the point is to run the root-cause agent
-on everything it can be right about, and a higher bar buys accuracy by answering less often.
+actually produced, because a threshold between two values it never emits behaves identically to one of
+them and looks more considered than it is. A value qualifies when all three hold:
+
+- at least five predictions are at or above it;
+- those predictions are right at least 70% of the time;
+- the predictions **at** that value are right at least 70% of the time themselves.
+
+The **lowest** qualifying value wins. The point is to run the root-cause agent on everything it can be
+right about, and a higher bar buys accuracy by answering less often.
+
+The third condition was added in #336, because of what the first two chose without it. Under `triage.v2`
+every answer above 0.60 was right, and they carried the answers at 0.45, right one time in three, over
+the target. The rule picked 0.45, the lowest confidence the agent ever stated, which is no threshold at
+all. Lowering a threshold adds the verdicts at the new value and no others, so those are what it has to
+be judged on. The target did not move, and it was not what decided the result: on those numbers any
+target from 65% to 83% picks the same value.
+
+A single value often has two or three predictions behind it, and one miss among them is noise. So the
+accuracy at each value is smoothed first, by isotonic regression: where a higher confidence did worse than
+a lower one, the two are pooled and share one rate. That assumes only that more confidence is not less
+accuracy, which having a threshold assumes already.
+
+**The pipeline reads this number.** It is written to `eval/metrics.json` as `rootCauseThreshold`, and
+`agents:analyze` switches root cause and fix suggestion on with it — see
+[agent-design.md](agent-design.md#2-root-cause-agent). The gate checks that file against a fresh run as
+well as the report, because an edit there would change behaviour without changing a word anybody reads.
+`eval/holdout-report.md` still shows the value the earlier rule read: writing it again would spend a
+consultation, and nothing reads a threshold from it.
 
 When no threshold qualifies, the report says which of the two problems it hit. "No threshold
 reaches 70%" printed next to a row showing 100% is a message a reader stops trusting; short support
@@ -511,17 +535,17 @@ the raw input removes the hunks while keeping the paths. Withholding by input ke
 classifiers' deprivation identical by construction.
 
 **A withheld input reaches the two classifiers differently, on purpose.** The agent is told:
-`agents/context.ts` drops the fields and names them in the prompt as withheld, never as missing,
-because "no stack trace was captured" and "we chose not to send one" are different inputs and only
-the second is the variable. With nothing withheld the prompt is byte-identical to the one
-`npm run eval` sends, so the full-context row replays the same cassettes. The same holds fixture by
-fixture: a variant tells the agent about an input only when the fixture carries it. Where there is
-no diff to withhold, "No diff" asks the full-context question, and the full-context answer is its
-answer. Asking again would measure sampling noise and charge for it. The baseline reads the raw
-input rather than a prompt, so there is nobody to tell; the input is blanked instead, to the value
-that carries no signal. "No history" is blanked to what the analyser emits on a cache miss — computed
-by `flakemetry-lib` itself, so the variant tests an input the pipeline really produces rather than
-zeroes chosen for the occasion.
+`agents/context.ts` drops the fields and names them in the prompt as withheld, and leaves them out
+of the prompt's list of what the run never had, because "no stack trace was captured" and "we chose
+not to send one" are different inputs and only the second is the variable. With nothing withheld the
+prompt is byte-identical to the one `npm run eval` sends, so the full-context row replays the same
+cassettes. The same holds fixture by fixture: a variant tells the agent about an input only when the
+fixture carries it. Where there is no diff to withhold, "No diff" asks the full-context question,
+and the full-context answer is its answer. Asking again would measure sampling noise and charge for
+it. The baseline reads the raw input rather than a prompt, so there is nobody to tell; the input is
+blanked instead, to the value that carries no signal. "No history" is blanked to what the analyser
+emits on a cache miss — computed by `flakemetry-lib` itself, so the variant tests an input the
+pipeline really produces rather than zeroes chosen for the occasion.
 
 **The held-out slice is never ablated.** An ablation is iteration by definition, and spending the
 held-out budget on it would leave nothing to confirm a result with. `--slice` is refused rather than
@@ -604,10 +628,12 @@ freshness check `--gate` applies to `eval/report.md`, so the committed study can
 code and dataset that produce it. A change to the dataset regenerates all three reports, and a new or
 edited fixture needs the agent's answers recorded first.
 
-When the agent's variants are recorded (#78), two things move with them: the CI check switches to the
-default command, and `npm run cassettes:check` learns the ablation's requests — without that, every
-recorded ablation cassette would read as orphaned. `npm run cassettes:record` does not change: the
-ablation records its own answers, and a new fixture's are bought by running it again.
+`npm run cassettes:check` knows the ablation's requests. While none of them is recorded it passes and
+says that the study is missing. Once one is, it fails until all of them are, so a new fixture cannot
+leave the study half answered. What fixes that is the ablation command, which buys only the missing
+answers. `npm run cassettes:record` does not record the ablation.
+
+When the agent's variants are recorded (#78), the CI check switches to the default command.
 
 ## Development and held-out slices
 

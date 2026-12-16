@@ -4,8 +4,9 @@ Recorded model responses, committed so the pipeline runs with no API key and no 
 claim [ADR-0005](../../../docs/adr/0005-replay-cassettes-for-credential-free-demo.md) exists to
 make true, and what makes the integration tests free and deterministic.
 
-They answer the golden dataset, five samples per fixture, and the bundled demo run, for the triage
-prompt in use. Nothing else: a real failure is a question nobody recorded, which is why
+They answer the golden dataset, five samples per fixture, for the triage agent, and the bundled demo run
+for all three agents, each under its prompt in use. The [ablation study](../../../docs/eval-methodology.md#ablation-study)
+adds its own once it is recorded. Nothing else: a real failure is a question nobody recorded, which is why
 `npm run agents:analyze` with no key runs the baseline rather than replaying. The machinery that
 reads and writes these files is `agents/cassettes.ts`.
 
@@ -19,8 +20,8 @@ One command, two passes — the golden dataset and the bundled demo run. They as
 things, and re-recording only one leaves the other replaying answers to questions nobody asks any
 more. Commit whatever it writes.
 
-Recording needs credentials and costs money; it is the only script here that does, which is why it
-refuses to start without them rather than producing a confident-looking run that recorded nothing.
+Recording needs credentials and costs money, which is why it refuses to start without them rather than
+producing a confident-looking run that recorded nothing.
 
 Price it first, and record the dataset as one Message Batch at half the price, under a ceiling:
 
@@ -34,14 +35,39 @@ difference. If the batch outlives its wait, its id is saved in `.sentra/`, and r
 command again collects it instead of paying for it twice. `--max-usd` caps the dataset pass. The
 demo pass is a handful of synchronous requests and has no cap.
 
+When only the demo is missing answers, record only those:
+
+```bash
+npm run cassettes:record -- --demo --max-usd=1
+```
+
+This is the one to use after a change to the root-cause or fix-suggestion prompt, or to what those two
+agents are shown. It keeps every answer already on disk, the demo's verdicts included, and asks only for
+the rest. Recording everything would pay for the dataset again and replace the answers its published
+numbers rest on.
+
+The demo is recorded with the confidence threshold at zero, so every `app_code` verdict in it has a root
+cause and a fix on disk. The threshold in use moves when the dataset is scored again, and replay then
+still has every answer.
+
+The ablation is recorded by its own command, which buys only what is not on disk, whether that is the
+whole study or the answers for one new fixture:
+
+```bash
+npm run eval:ablation -- --estimate                                        # free, and shows the split
+SENTRA_RECORD=1 npm run eval:ablation -- --batch --max-usd=<worst case>
+```
+
 ## Checking
 
 ```bash
 npm run cassettes:check
 ```
 
-Offline, free, and run in CI on every push. It asks the triage agent to assemble the requests it
-*would* send and compares their keys against these files, reporting three things separately:
+Offline, free, and run in CI on every push. It assembles the requests the dataset and the demo *would*
+send and compares their keys against these files. The demo's are found by running it on the recordings,
+because a root-cause request quotes the verdict before it, and a fix request quotes the hypothesis. It
+reports three things separately:
 
 - **missing** — a request with nothing recorded for it. Replay fails here.
 - **stale** — recorded under a prompt version or model no longer in use. Expected after a bump.
@@ -49,6 +75,10 @@ Offline, free, and run in CI on every push. It asks the triage agent to assemble
   alarming one: same version, same model, different content means the prompt or the assembled
   context moved without the version being bumped, so any published number attributed to that
   version describes text that no longer exists.
+
+The ablation's requests are expected as soon as one of them is recorded. Before that the check passes
+and says the study is not recorded. Each failure ends with the command that records what is missing and
+nothing else. When nothing is missing, what is left is to delete the files nobody asks for.
 
 ## Reading a diff
 

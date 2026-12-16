@@ -165,9 +165,12 @@ export function auroc(points: readonly Point[]): number | null {
 /**
  * Accuracy the root-cause agent's input has to clear.
  *
- * The agent spends tokens elaborating on a triage verdict. Below this, most of
- * what it elaborates on is wrong, and a confident wrong hypothesis is worse than
- * none — it redirects attention.
+ * The agent spends tokens elaborating on a triage verdict. Below this, too much
+ * of what it elaborates on is wrong, and a confident wrong hypothesis is worse
+ * than none — it redirects attention.
+ *
+ * Held against the verdicts *at* a confidence, not only against the average of
+ * everything above it. See `deriveThreshold`.
  */
 export const TARGET_ACCURACY = 0.7
 
@@ -182,9 +185,16 @@ export const MIN_SUPPORT = 5
 
 export interface SweepRow {
   threshold: number
+  /** Predictions at or above this value, and the share of them that were right. */
   count: number
   accuracy: number
-  /** Whether this row could be chosen: over target and over the support floor. */
+  /**
+   * The share right at this value, smoothed so that it never falls as confidence
+   * rises — see `accuracyAtEach`. What the threshold is judged on: these are the
+   * predictions that lowering it this far would let in.
+   */
+  accuracyAt: number
+  /** Whether this row could be chosen: over target both ways and over the support floor. */
   eligible: boolean
 }
 
@@ -198,11 +208,56 @@ export interface Threshold {
 }
 
 /**
+ * How often the classifier is right at each confidence it stated, ascending.
+ *
+ * Isotonic regression, by pooling adjacent violators: start from the raw share
+ * right at each value, and wherever a higher confidence did worse than a lower
+ * one, merge the two and give both their common rate. A single value often has
+ * two or three predictions behind it, and one miss there is noise rather than
+ * evidence that 0.86 is a worse verdict than 0.84. Pooling spends the one thing
+ * the threshold already assumes — that more confidence is not less accuracy —
+ * and nothing else: no bins to choose the edges of, no window to choose the
+ * width of.
+ */
+function accuracyAtEach(points: readonly Point[], values: readonly number[]): number[] {
+  const pools: { right: number; count: number; values: number }[] = []
+
+  for (const value of values) {
+    const at = points.filter((point) => point.confidence === value)
+    let pool = { right: at.filter((point) => point.correct).length, count: at.length, values: 1 }
+    for (
+      let below = pools.at(-1);
+      below !== undefined && below.right / below.count > pool.right / pool.count;
+      below = pools.at(-1)
+    ) {
+      pools.pop()
+      pool = {
+        right: below.right + pool.right,
+        count: below.count + pool.count,
+        values: below.values + pool.values,
+      }
+    }
+    pools.push(pool)
+  }
+
+  return pools.flatMap((pool) => Array.from({ length: pool.values }, () => pool.right / pool.count))
+}
+
+/**
  * Read the threshold off the data rather than guessing it.
  *
  * The sweep is over the confidence values the classifier actually produced, not
  * a grid: a threshold between two values it never emits is a threshold that
  * behaves identically to one of them and looks more considered than it is.
+ *
+ * **The verdicts at the threshold have to clear the target themselves.** The
+ * first rule asked only for the average of everything at or above it, and that
+ * average is a bad judge of the lowest verdicts in it: under `triage.v2` every
+ * answer above 0.60 was right, and they carried the ones at 0.45, right one time
+ * in three, over 70%. The rule then chose 0.45, the lowest confidence the agent
+ * ever stated, which is no threshold at all (#336). What lowering a threshold
+ * buys is the verdicts at the new value and nothing else, so those are what it
+ * is judged on.
  *
  * The **lowest** qualifying value wins. A higher one would clear the target too
  * and pass fewer failures to the root-cause agent, which is a worse trade — the
@@ -214,16 +269,20 @@ export function deriveThreshold(
   minSupport: number = MIN_SUPPORT,
 ): Threshold {
   const candidates = [...new Set(points.map((point) => point.confidence))].sort((a, b) => a - b)
+  const accuracyAt = accuracyAtEach(points, candidates)
 
-  const sweep = candidates.map((threshold): SweepRow => {
+  const rows = candidates.map((threshold, index) => {
     const above = points.filter((point) => point.confidence >= threshold)
-    const accuracy = average(above.map((point) => (point.correct ? 1 : 0)))
-    return {
+    const row = {
       threshold,
       count: above.length,
-      accuracy,
-      eligible: accuracy >= target && above.length >= minSupport,
+      accuracy: average(above.map((point) => (point.correct ? 1 : 0))),
+      accuracyAt: accuracyAt[index] ?? 0,
     }
+    return { ...row, accurate: row.accuracy >= target && row.accuracyAt >= target }
+  })
+  const sweep = rows.map(({ accurate, ...row }): SweepRow => {
+    return { ...row, eligible: accurate && row.count >= minSupport }
   })
 
   const chosen = sweep.find((row) => row.eligible)
@@ -238,13 +297,13 @@ export function deriveThreshold(
     // a message a reader stops trusting. Short support and low accuracy are
     // separate problems with separate fixes — more fixtures, or a better
     // classifier.
-    const starved = sweep.filter((row) => row.accuracy >= target && row.count < minSupport)
+    const starved = rows.find((row) => row.accurate)
     const reason =
       points.length === 0
         ? 'there were no predictions to derive one from'
-        : starved.length > 0
-          ? `the only thresholds reaching ${pct(target)} do so over fewer than ${String(minSupport)} predictions ` +
-            `(best: ${pct(starved[0]?.accuracy ?? 0)} over ${String(starved[0]?.count ?? 0)}), which is noise with a decimal point`
+        : starved !== undefined
+          ? `the only confidence values right ${pct(target)} of the time have fewer than ${String(minSupport)} predictions ` +
+            `at or above them (best: ${pct(starved.accuracy)} over ${String(starved.count)}), which is noise with a decimal point`
           : `no confidence value reaches ${pct(target)} accuracy at all; the best any threshold managed was ${pct(best?.accuracy ?? 0)}`
 
     return {
@@ -263,7 +322,7 @@ export function deriveThreshold(
     sweep,
     reason:
       `predictions at or above ${chosen.threshold.toFixed(2)} are right ${pct(chosen.accuracy)} of the time ` +
-      `over ${String(chosen.count)} predictions, the lowest value that clears ${pct(target)}`,
+      `over ${String(chosen.count)} predictions, and it is the lowest value where the predictions at it clear ${pct(target)} themselves`,
   }
 }
 

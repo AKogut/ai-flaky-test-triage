@@ -6,9 +6,9 @@
 
 <!-- status:start -->
 
-> **Project status: M7 — Root-cause & fix-suggestion agents.**
-> 7 of 11 milestones complete.
-> Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
+> **Project status: M9 — Observability, ablation & cost.**
+> 9 of 11 milestones complete.
+> Current exit criterion: `eval/ablation.md` reports every variant from [eval-methodology.md](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#ablation-study), and at least one context field is either justified by the numbers or removed because of them.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
 
@@ -87,9 +87,9 @@ npm run agents:analyze       # analysis.json → report.md
 
 `npm run analyze` runs the last two in one step; CI runs them as separate jobs, so each can be
 read and retried on its own. With a key, or with `SENTRA_LIVE=1` after `ant auth login`,
-`agents:analyze` calls the triage agent live; otherwise it runs the baseline heuristic and the report says so. Root cause and fix suggestion
-stay off either way until [#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336) gives them the threshold the evaluation derives — see
-[Architecture Overview](Architecture-Overview#stage-by-stage-and-why-each-exists).
+`agents:analyze` calls the triage agent live, then root cause and fix suggestion on the `app_code` verdicts
+that are confident enough; otherwise it runs the baseline heuristic and the report says so. Live calls are
+paid: [what a failure costs](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/agent-design.md#what-a-failure-costs).
 
 `npm test` deliberately includes tests that fail intermittently. That is the point — they are the
 input the pipeline exists to interpret. See [Architecture Overview](Architecture-Overview) for what
