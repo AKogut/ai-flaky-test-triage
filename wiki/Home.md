@@ -4,9 +4,9 @@
 
 <!-- status:start -->
 
-> **Project status: M9 — Observability, ablation & cost.**
-> 9 of 11 milestones complete.
-> Current exit criterion: `eval/ablation.md` reports every variant from [eval-methodology.md](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#ablation-study), and at least one context field is either justified by the numbers or removed because of them.
+> **Project status: M10 — Documentation, wiki & v1.0.**
+> 10 of 11 milestones complete.
+> Current exit criterion: the Definition of Done in the README holds end to end on a clean clone, and `v1.0.0` is tagged with `eval/report.md` headline numbers in the release notes.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
 

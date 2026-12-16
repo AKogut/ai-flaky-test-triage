@@ -128,8 +128,16 @@ Triage is one decision over a fixed, complete input — error, stack, history, d
 needs discovering, so a loop would mostly re-read text the model already has, at the cost of
 latency, money, and non-determinism.
 
-That is a claim rather than an axiom, and the ablation study will test it against a bounded
-multi-step variant (🚧 M9, #80). If the loop wins on the hard quadrant, the architecture changes.
+That is a claim rather than an axiom, and it has not been tested. A bounded multi-step variant
+([#80](https://github.com/AKogut/ai-flaky-test-triage/issues/80)) is planned for after v1.0. If the loop wins on
+the hard quadrant, the architecture changes.
+
+## Does it need a large model?
+
+Probably not. On the 39 development fixtures `claude-haiku-5-5` lost nothing against `claude-opus-5-5`, at 1/27
+of the cost ([the study](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/model-tier.md)). The
+pipeline still runs on the larger one, because the choice has to be confirmed on fixtures it was not made on
+([#397](https://github.com/AKogut/ai-flaky-test-triage/issues/397)).
 
 ## What happens on a pull request from a fork?
 

@@ -14,20 +14,25 @@ and the interval of that difference still includes zero.
 
 ## The bets
 
-| What we assumed                                                              | What the data showed                                                                                                                                           | So         |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| A product race that looks like a flake would be the hardest quadrant         | The agent gets 10 of 11. Its weakest is a broken environment that fails every time, 2 of 4                                                                     | **Wrong**  |
-| The test's own source is the signal in a product race                        | Taking it away changed the label of none of the 26 fixtures that carry it                                                                                      | **Wrong**  |
-| Building the dataset first would test the premise first                      | The agent was ready in August and scored in December, after the application, the suite and the CI integration, because there was no key to call the model with | **Wrong**  |
-| The rubric said everything a labeller needs                                  | It never said what a stale test is, and the first prompt got 1 of 6 right. A rule was added, and the second got 5                                              | **Wrong**  |
-| Fixtures written by hand would flatter the agent                             | It does better on captured failures: 94.1% of 17 against 77.3% of 22. The difference, +16.8pp [−7.7, +38.1], includes zero                                     | Not seen   |
-| The run history earns the machinery that keeps it                            | Without it `determinism` falls by 12.8pp, past the 10 set in advance, and the hard quadrant from 10 right to 6. The paired interval just includes zero         | Held       |
-| Stated confidence might carry no information                                 | It ranks answers well (AUROC 0.887). As a probability it is wrong by 0.219 on average, mostly by saying too little: every answer above 0.60 was right          | Half right |
-| Two axes with ordered rules give labels that a second person would reproduce | Nobody else has labelled a fixture                                                                                                                             | Not tested |
-| One call per failure is enough                                               | The multi-step agent it should be compared with was not built (#80). The ablation says which fields a verdict can do without, and not which it lacks           | Not tested |
-| A hypothesis and a suggested fix are worth reading                           | Two were read against the known cause, and both named it. Nothing scores them                                                                                  | Not tested |
+| What we assumed                                                              | What the data showed                                                                                                                                                | So         |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| A product race that looks like a flake would be the hardest quadrant         | The agent gets 10 of 11. Its weakest is a broken environment that fails every time, 2 of 4                                                                          | **Wrong**  |
+| The test's own source is the signal in a product race                        | Taking it away changed the label of none of the 26 fixtures that carry it                                                                                           | **Wrong**  |
+| Building the dataset first would test the premise first                      | The agent was ready in August and scored in December, after the application, the suite and the CI integration, because there was no key to call the model with      | **Wrong**  |
+| The rubric said everything a labeller needs                                  | It never said what a stale test is, and the first prompt got 1 of 6 right. A rule was added, and the second got 5                                                   | **Wrong**  |
+| Fixtures written by hand would flatter the agent                             | It does better on captured failures: 94.1% of 17 against 77.3% of 22. The difference, +16.8pp [−7.7, +38.1], includes zero                                          | Not seen   |
+| The run history earns the machinery that keeps it                            | Without it `determinism` falls by 12.8pp, past the 10 set in advance, and the hard quadrant from 10 right to 6. The paired interval just includes zero              | Held       |
+| Stated confidence might carry no information                                 | It ranks answers well (AUROC 0.887). As a probability it is wrong by 0.219 on average, mostly by saying too little: every answer above 0.60 was right               | Half right |
+| Two axes with ordered rules give labels that a second person would reproduce | Nobody else has labelled a fixture                                                                                                                                  | Not tested |
+| A smaller model would hold on easy failures and lose the ambiguous ones      | `claude-haiku-5-5` lost nothing to `claude-opus-5-5` on either, and gained three, at 1/27 of the cost. One slice, and not yet confirmed on held-out fixtures (#397) | **Wrong**  |
+| One call per failure is enough                                               | The multi-step agent it should be compared with was not built (#80). The ablation says which fields a verdict can do without, and not which it lacks                | Not tested |
+| A hypothesis and a suggested fix are worth reading                           | Two were read against the known cause, and both named it. Nothing scores them                                                                                       | Not tested |
 
 ## What surprised us
+
+**The smaller model was enough.** The last experiment before v1.0 cost $0.13 and says that the task may never have
+needed the larger model. It was planned in July and run last, after every other number here had been bought from the larger
+one.
 
 **The diff helps and misleads at once.** It is the field that matters most: without it 84.6% becomes 59.0%. And
 of the three infrastructure failures that sit next to a suspicious change, the agent gets one right with the

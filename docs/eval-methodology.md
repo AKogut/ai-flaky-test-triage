@@ -576,7 +576,7 @@ context bundle gets pruned, since a field that contributes nothing is cost with 
 | No run context           | Does the worker sequence earn its place? (ADR-0008)   | the worker run context                  |
 | Error message only       | How far does the trivial input get?                   | everything but the error message        |
 | Baseline heuristic       | Is the LLM needed at all?                             | — a different classifier                |
-| Multi-step agent variant | Does a loop beat one call? (#80, see agent-design.md) | — not built: a different agent          |
+| Multi-step agent variant | Does a loop beat one call? (#80, see agent-design.md) | — not built, planned for after v1.0     |
 | Smaller model            | What does the capability tier buy? (#81)              | — [its own study](#the-model-tier)      |
 
 `eval/variants.ts` holds the variants and `eval/variants.test.ts` reads this table, so a row added
@@ -724,8 +724,9 @@ little on the easy fixtures and a lot in the hard quadrant, then capability buys
 ambiguity, and a cheap first pass that escalates is worth designing. If it loses little anywhere, the
 task does not need the larger model.
 
-**Nothing has been bought yet.** The report has the model in use, and says of each candidate that it was
-not run. The rule below was written first, so that no answer could choose the test it is held to.
+**`claude-haiku-5-5` is measured, and it lost nothing** ([what the smaller model did](#what-the-smaller-model-did)).
+`claude-sonnet-5-5` was not run. The rule below was merged before the first answer was bought (#386), so that
+no answer could choose the test it is held to.
 
 **The model is the only variable.** A candidate is sent the requests the main evaluation sends, with
 another `model` in them, and a test compares the two request by request. The prompt, the context, the
@@ -772,6 +773,32 @@ The rule does not say whether the hypothesis holds, so what each result would me
 #81 says "substantially more" for the hard quadrant and gives no figure. The third row is the figure: the
 paired interval of the difference has to lie wholly below zero.
 
+### What the smaller model did
+
+Recorded on 2026-12-16 as one Message Batch: 200 requests and 14 schema corrections, $0.13 against an estimate
+of $0.08, because it writes about twice as much as the model in use. The numbers are in
+[`eval/model-tier.md`](../eval/model-tier.md), which is generated.
+
+- **The hypothesis is wrong.** #81 expected a small loss on easy fixtures and a larger one in the hard
+  quadrant. `claude-haiku-5-5` gets 92.3% [79.7–97.3] where `claude-opus-5-5` gets 84.6% [70.3–92.8]: three
+  fixtures gained and none lost. It gets 12 of 12 straightforward ones and 11 of 11 in the hard quadrant.
+- **It is not shown to be better.** The paired interval, −3.0pp to +20.0pp, includes zero.
+- **It costs 1/27**, $0.0061 a fixture against $0.1632.
+- **So there is nothing to escalate.** A cheap first pass is worth designing when the larger model is better at
+  what the first pass finds hard, and here it is not.
+
+Because the result was a surprise, two things were checked. The 200 requests are the ones the model in use was
+sent, word for word, and none of the answers repeats the one recorded for that model.
+
+**The pipeline still runs on `claude-opus-5-5`.** Three things are in the way of a switch, and #397 is the
+issue for it:
+
+- This is the slice the choice was made on. Confirming it is what the held-out slice is for.
+- Its confidence says less: AUROC 0.739 against 0.887, and a calibration error of 0.284 against 0.219. The
+  threshold that starts the root-cause agent is read from that ranking.
+- 14 of its 214 replies did not fit the schema and were asked for again, against 1 of 201. And nothing scores a
+  root cause or a suggested fix, so nothing is known about those two agents on a smaller model.
+
 ### Paying for a model
 
 ```bash
@@ -797,7 +824,7 @@ The estimate of 2026-12-16, for 200 requests and 915,600 input tokens a model:
 | `claude-sonnet-5-5` |             $1.62 |               $8.92 |                 $3.25 |                  $17.83 |
 
 The expected case assumes an answer as long as the model in use gave to the same question, 708 tokens on
-average, and the estimate says so. Both runs need `SENTRA_TOKEN_BUDGET` raised above its default, to
+average, and the estimate says so. `claude-haiku-5-5` wrote 1,376, and its run was billed $0.13. Both runs need `SENTRA_TOKEN_BUDGET` raised above its default, to
 1,200,000 for room to correct an answer.
 
 A model that thinks past the output limit leaves a reply that cannot be parsed. The run sends that request

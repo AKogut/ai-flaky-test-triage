@@ -141,6 +141,9 @@ the 15 fixtures now in the slice, and at that size it confirms the direction, no
   the agent is wrong.
 - **What it needs.** Without the diff it drops to 59.0%, without the history to 76.9%
   ([the ablation](eval/ablation.md)).
+- **What it may not need** is the larger model. `claude-haiku-5-5` lost none of these 39 fixtures to
+  `claude-opus-5-5` and gained three, at [1/27 of the cost](eval/model-tier.md). The pipeline has not moved to
+  it: that is to be confirmed on held-out fixtures first (#397).
 - **What nobody scores:** root causes and suggested fixes. They are there to be read, not trusted.
 
 The author labelled the dataset, so the numbers rest on three things: a [baseline](agents/baseline.ts) of
@@ -168,9 +171,9 @@ In full: [`docs/limitations-and-guardrails.md`](docs/limitations-and-guardrails.
 
 <!-- status:start -->
 
-> **Project status: M9 — Observability, ablation & cost.**
-> 9 of 11 milestones complete.
-> Current exit criterion: `eval/ablation.md` reports every variant from [eval-methodology.md](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#ablation-study), and at least one context field is either justified by the numbers or removed because of them.
+> **Project status: M10 — Documentation, wiki & v1.0.**
+> 10 of 11 milestones complete.
+> Current exit criterion: the Definition of Done in the README holds end to end on a clean clone, and `v1.0.0` is tagged with `eval/report.md` headline numbers in the release notes.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
 

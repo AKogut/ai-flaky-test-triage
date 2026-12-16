@@ -244,10 +244,10 @@ On 39 fixtures the agent scores:
 [The methodology](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-agents-study-found)
 says how sure each of these is. Two rows vary the classifier rather than its input.
 [A multi-step agent](https://github.com/AKogut/ai-flaky-test-triage/issues/80) is not built.
-[A smaller model](https://github.com/AKogut/ai-flaky-test-triage/issues/81) has a study of its own,
-`npm run eval:model-tier`, whose
-[rule](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#the-model-tier) is
-set and whose answers are not recorded yet.
+[A smaller model](https://github.com/AKogut/ai-flaky-test-triage/issues/81) has
+[a study of its own](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/model-tier.md), and it did at
+least as well on these fixtures at 1/27 of the cost. The pipeline has not moved to it: that has to be
+[confirmed on the held-out slice](https://github.com/AKogut/ai-flaky-test-triage/issues/397) first.
 
 ## Threats to validity
 

@@ -41,6 +41,9 @@ are in [`ROADMAP.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/R
 current one is in the status banner on [Home](Home). They are not copied here, because a second copy
 of a status is the one that goes stale.
 
+M9 closed with a narrower criterion than it opened with, and `ROADMAP.md` says so: the multi-step agent was
+moved to after v1.0.
+
 M3 met its criterion when the agent was scored against the baseline. M7 met its own when root cause and
 fix suggestion got recorded answers, and its integration test could run on them in replay mode.
 
@@ -63,12 +66,14 @@ the dataset grew to 39. There have been two prompts, and each was scored on the 
 
 ## Open experiments
 
-One is answered:
+Two are answered. As expected,
 [history context earns its place](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-agents-study-found)
-([#79](https://github.com/AKogut/ai-flaky-test-triage/issues/79)). Two have no result yet, and both need
-live model calls. They may close as _not adopted_ — the finding is the deliverable:
+([#79](https://github.com/AKogut/ai-flaky-test-triage/issues/79)). And, as a surprise,
+[a smaller model did as well](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/model-tier.md)
+([#81](https://github.com/AKogut/ai-flaky-test-triage/issues/81)). Two are planned for after v1.0. They may close
+as _not adopted_ — the finding is the deliverable:
 
 - [Does a multi-step agent beat a single call on the hard quadrant?](https://github.com/AKogut/ai-flaky-test-triage/issues/80)
   Not built.
-- [What does model capability tier actually buy?](https://github.com/AKogut/ai-flaky-test-triage/issues/81)
-  The harness and the rule it is judged by are on `main`; the answers are not bought.
+- [Can triage move to the smaller model?](https://github.com/AKogut/ai-flaky-test-triage/issues/397)
+  It needs one run on the held-out slice.
