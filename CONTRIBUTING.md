@@ -198,6 +198,37 @@ It becomes worth filing when the case represents a **pattern** the dataset does 
 right response is usually a fixture, not a bug report — use the dataset template, and the fix will
 be measurable.
 
+## Upkeep
+
+What runs without anybody:
+
+| What                            | When                                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| `keep-history.yml`              | Monday and Thursday. It reads the run history, which GitHub deletes after 7 days unread |
+| `clean-clone.yml`, `codeql.yml` | Monday                                                                                  |
+| `scorecard.yml`                 | Tuesday                                                                                 |
+| Dependabot                      | Monthly, in groups. A security update does not wait                                     |
+
+None of them calls the model, so none of them costs money.
+
+Once a month:
+
+1. Merge the Dependabot pull requests that are green. Held-back packages are in `.github/dependabot.yml`,
+   each with its reason.
+2. Look at the last scheduled run of each workflow.
+
+**After 60 days without activity GitHub switches workflows with a schedule off.** Merging something each
+month prevents it. If it has happened, the Actions page says so, and each one is switched on again by name:
+
+```bash
+gh workflow enable keep-history.yml
+```
+
+`ci.yml` has no schedule for this reason: the checks a pull request needs are never switched off.
+
+A new version of the model or of `@anthropic-ai/sdk` is not upkeep. It can move the classifier, so it comes
+with a new evaluation ([Working on prompts](#working-on-prompts)).
+
 ## Code of conduct
 
 [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md). Short version: be decent.

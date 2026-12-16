@@ -2,9 +2,10 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: '/'
+    # Monthly, and grouped below: upkeep is one sitting a month (CONTRIBUTING.md).
+    # Security updates do not wait for it.
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 5
     # A release is proposed once it is two weeks old, not the day it ships. A
     # compromised or broken version is usually found and pulled within days, and
@@ -51,6 +52,11 @@ updates:
           - '@types/express'
           - 'better-sqlite3'
           - '@types/better-sqlite3'
+      # Whatever no group above claims, in one pull request. A major update stays
+      # on its own, because somebody has to read its notes.
+      everything-else:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
     ignore:
       # The SDK version is pinned deliberately — a bump can move classifier behaviour,
       # so it is upgraded manually with an eval run attached to the PR.
