@@ -13,7 +13,13 @@ import { NO_SPEND, spendLine, UsageLedger } from './ledger.js'
 import { TokenBudget } from './model-client.js'
 import { DEFAULT_CONCURRENCY, hasWork, workList } from './orchestrate.js'
 import { runPipeline, type PipelineDeps } from './pipeline.js'
-import { BASELINE_MODEL, DEGRADATIONS, renderReport } from './report.js'
+import {
+  BASELINE_MODEL,
+  DEGRADATIONS,
+  renderReport,
+  TRUNCATION_NOTICE,
+  type ReportInput,
+} from './report.js'
 import {
   collectorFrom,
   RunSpans,
@@ -47,6 +53,9 @@ import { AnthropicTransport, type Transport } from './transport.js'
 
 const ANALYSIS = 'analysis.json'
 const REPORT = 'report.md'
+
+/** `report.md` → `report-full.md`. */
+const fullReportPath = (out: string): string => `${out.replace(/\.md$/, '')}-full.md`
 
 /** A generous default. The point is a ceiling, not a tight one. */
 const DEFAULT_BUDGET = 200_000
@@ -317,25 +326,22 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
      * a baseline nobody would read is not a fair comparison.
      */
     if (!credentials.canRun) {
-      write(
-        options.out,
-        renderReport({
-          triaged: analysis.tests
-            .filter((t) => hasWork({ ...analysis, tests: [t] }))
-            .map((test) => ({
-              test,
-              classification: classifyWithBaseline(inputFor(test)),
-            })),
-          commitSha: analysis.commitSha,
-          branch: analysis.branch,
-          runId: analysis.runId,
-          model: BASELINE_MODEL,
-          promptVersions: { triage: triagePrompt.version },
-          spend: NO_SPEND,
-          notices,
-          ...scored,
-        }),
-      )
+      writeReport({
+        triaged: analysis.tests
+          .filter((t) => hasWork({ ...analysis, tests: [t] }))
+          .map((test) => ({
+            test,
+            classification: classifyWithBaseline(inputFor(test)),
+          })),
+        commitSha: analysis.commitSha,
+        branch: analysis.branch,
+        runId: analysis.runId,
+        model: BASELINE_MODEL,
+        promptVersions: { triage: triagePrompt.version },
+        spend: NO_SPEND,
+        notices,
+        ...scored,
+      })
       log(`  wrote ${options.out} (degraded: ${String(notices.length)} notice(s))`)
       log(spendLine(NO_SPEND))
       const considered = workList(analysis).length
@@ -391,20 +397,17 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
 
     const result = await runPipeline(analysis, pipelineDeps)
 
-    write(
-      options.out,
-      renderReport({
-        triaged: result.triaged,
-        commitSha: analysis.commitSha,
-        branch: analysis.branch,
-        runId: analysis.runId,
-        model: result.telemetry[0]?.model ?? 'unknown',
-        promptVersions: promptsBehind(result.triaged),
-        spend: ledger.spend,
-        notices,
-        ...scored,
-      }),
-    )
+    writeReport({
+      triaged: result.triaged,
+      commitSha: analysis.commitSha,
+      branch: analysis.branch,
+      runId: analysis.runId,
+      model: result.telemetry[0]?.model ?? 'unknown',
+      promptVersions: promptsBehind(result.triaged),
+      spend: ledger.spend,
+      notices,
+      ...scored,
+    })
     log(
       `  wrote ${options.out} (${String(result.triaged.length)} tests, degraded: ${String(result.degraded)})`,
     )
@@ -417,6 +420,17 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
       classified: result.triaged.filter((row) => row.classification !== undefined).length,
       budgetUsed: pipelineDeps.budget.spent,
     })
+  }
+
+  /**
+   * The report, cut to what a comment holds. When that loses something, the whole
+   * of it goes beside it, because the notice in the cut one says where it is.
+   */
+  function writeReport(input: ReportInput): void {
+    const report = renderReport(input)
+    write(options.out, report)
+    if (report.includes(TRUNCATION_NOTICE))
+      write(fullReportPath(options.out), renderReport({ ...input, limit: Infinity }))
   }
 
   /** Null when absent or unreadable — a footer is never worth failing the run over. */

@@ -11,6 +11,7 @@ results.json
 results-unit.json
 analysis.json
 report.md
+report-full.md
 otel-spans.json
 _site/
 
