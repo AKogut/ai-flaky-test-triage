@@ -48,6 +48,6 @@ describe('the evidence in the recorded answers', () => {
     }
 
     expect(invented).toEqual([])
-    expect({ answers, quoted }).toEqual({ answers: 200, quoted: 1117 })
+    expect({ answers, quoted }).toEqual({ answers: 200, quoted: 923 })
   })
 })

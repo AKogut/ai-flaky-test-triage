@@ -113,7 +113,7 @@ const input = (over: Partial<ReportInput> = {}): ReportInput => ({
   commitSha: 'abc1234def',
   branch: 'main',
   runId: '42',
-  model: 'claude-opus-5',
+  models: ['claude-opus-5'],
   promptVersions: { triage: 'triage.v1' },
   spend: spendOf([dispatch()]),
   ...over,

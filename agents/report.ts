@@ -183,7 +183,8 @@ export interface ReportInput {
   commitSha: string
   branch: string
   runId: string
-  model: string
+  /** Every model that answered, in the order the agents run. One per agent, or fewer. */
+  models: readonly string[]
   promptVersions: Record<string, string>
   /**
    * What the run was billed, from the usage ledger: every response that arrived,
@@ -511,7 +512,7 @@ function renderFooter(input: ReportInput): string {
     '',
     '---',
     '',
-    `Model \`${input.model}\` · ${versions} · ${String(spend.inputTokens + spend.outputTokens)} tokens · ${formatSpend(spend)}`,
+    `Model${input.models.length > 1 ? 's' : ''} ${input.models.map((model) => `\`${model}\``).join(', ')} · ${versions} · ${String(spend.inputTokens + spend.outputTokens)} tokens · ${formatSpend(spend)}`,
     '',
     input.accuracy === undefined
       ? '**This classifier has not been scored yet.** No accuracy figure exists, so none is quoted — ' +

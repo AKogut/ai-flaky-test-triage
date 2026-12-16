@@ -4,8 +4,8 @@ Recorded model responses, committed so the pipeline runs with no API key and no 
 claim [ADR-0005](../../../docs/adr/0005-replay-cassettes-for-credential-free-demo.md) exists to
 make true, and what makes the integration tests free and deterministic.
 
-They answer the golden dataset, five samples per fixture, for the triage agent, the same again from the smaller
-model of the [model tier](../../../docs/eval-methodology.md#the-model-tier), its development slice again
+They answer the golden dataset, five samples per fixture, for the triage agent, the same again from the larger
+model it is compared with in the [model tier](../../../docs/eval-methodology.md#the-model-tier) study, its development slice again
 for every variant of the [ablation study](../../../docs/eval-methodology.md#ablation-study), and the bundled
 demo run for all three agents, each under its prompt in use. Nothing else: a real failure is a question nobody recorded, which is why
 `npm run agents:analyze` with no key runs the baseline rather than replaying. The machinery that
@@ -59,15 +59,16 @@ npm run eval:ablation -- --estimate                                        # fre
 SENTRA_RECORD=1 npm run eval:ablation -- --batch --max-usd=<worst case>
 ```
 
-So is each smaller model of the [model tier study](../../../docs/eval-methodology.md#the-model-tier), one
+So is each other model of the [model tier study](../../../docs/eval-methodology.md#the-model-tier), one
 model at a time:
 
 ```bash
-npm run eval:model-tier -- --estimate                                      # free, every candidate
+npm run eval:model-tier -- --estimate                                      # free, the smaller models
 SENTRA_RECORD=1 npm run eval:model-tier -- --model=<id> --batch --max-usd=<worst case>
 ```
 
-With `--slice=holdout` the same command buys the held-out answers of the model chosen there. It scores them too,
+The larger model, `claude-opus-5-5`, is one of the ids: a new fixture needs its answer too. With `--slice=holdout` the
+same command buys the held-out answers of either of the two models compared there. It scores them too,
 and that is logged: [read the rule first](../../../docs/eval-methodology.md#confirming-the-choice-on-held-out-fixtures).
 
 ## Checking
@@ -90,7 +91,8 @@ reports three things separately:
 
 The ablation's requests are expected as soon as one of them is recorded. Before that the check passes
 and says the study is not recorded. The model tier study follows the same rule, model by model:
-`claude-haiku-5-5` is recorded and `claude-sonnet-5-5` is not. Each failure ends with the command that records what is missing and
+`claude-opus-5-5` is recorded and `claude-sonnet-5-5` is not. The answers of `claude-haiku-5-5` are the dataset's own,
+because triage runs on it. Each failure ends with the command that records what is missing and
 nothing else. When nothing is missing, what is left is to delete the files nobody asks for.
 
 ## Reading a diff

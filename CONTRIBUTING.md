@@ -169,7 +169,7 @@ npm run eval                               # the baseline on its own → eval/ba
 npm run eval -- --classifier=agent --slice=holdout  # the held-out slice — see the budget below
 npm run eval:ablation                      # the context ablation, from the recordings
 npm run eval:ablation -- --classifier=baseline --out=/tmp/ablation.md  # the baseline's rows alone
-npm run eval:model-tier                    # smaller models against the one in use, from the recordings
+npm run eval:model-tier                    # the triage model against the larger one, from the recordings
 ```
 
 `--classifier=agent` scores the triage agent through the same seam as the baseline. With no key it
@@ -177,7 +177,8 @@ answers from the recorded responses in `agents/replay/cassettes/`, which is free
 With `ANTHROPIC_API_KEY` set the default is a live run, which costs money: set `SENTRA_REPLAY=1` to
 replay anyway. A change to the prompt, the rubric or the assembled context, or a new or edited fixture,
 asks questions nobody has recorded, so replay stops at the first miss and `npm run cassettes:check` fails until they are
-[recorded again](agents/replay/cassettes/README.md).
+[recorded again](agents/replay/cassettes/README.md). A new fixture needs the answers of two models: the one triage runs
+on, and the larger one that the [model tier study](docs/eval-methodology.md#keeping-the-comparison-current) compares it with.
 
 The default is the **development slice**, not the whole dataset. That is the discipline: anything
 run habitually must not touch the held-out fixtures, or they stop being held out.

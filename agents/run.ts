@@ -3,7 +3,7 @@ import { dirname } from 'node:path'
 import { parseAnalysis, type Analysis } from '@sentra/contracts'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { measuredAccuracy, measuredThreshold, metricsFileFor } from './accuracy.js'
-import { agentsOn, inputsFrom, promptsBehind } from './assembly.js'
+import { agentsOn, inputsFrom, modelsBehind, promptsBehind } from './assembly.js'
 import { CassetteTransport, listCassettes, resolveMode } from './cassettes.js'
 import { classifyWithBaseline } from './baseline.js'
 import { checkoutAt } from './checkout.js'
@@ -340,7 +340,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
       commitSha: analysis.commitSha,
       branch: analysis.branch,
       runId: analysis.runId,
-      model: BASELINE_MODEL,
+      models: [BASELINE_MODEL],
       promptVersions: { triage: triagePrompt.version },
       spend,
       notices: said,
@@ -407,7 +407,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
       commitSha: analysis.commitSha,
       branch: analysis.branch,
       runId: analysis.runId,
-      model: result.telemetry[0]?.model ?? 'unknown',
+      models: modelsBehind(result.telemetry),
       promptVersions: promptsBehind(result.triaged),
       spend: ledger.spend,
       notices,

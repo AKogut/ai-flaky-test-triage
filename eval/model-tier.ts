@@ -64,11 +64,15 @@ import {
  * `npm run eval:model-tier` — the golden dataset once per model, and
  * `eval/model-tier.md`.
  *
- * The question is #81: what does a smaller model lose against the one in use?
- * The model identifier is the only variable. Each candidate is `evaluate` from
+ * The question is #81: what does a smaller model lose against the larger one?
+ * The model identifier is the only variable. Each model is `evaluate` from
  * `run-eval.ts` with one more argument, so the prompt, the context, the effort,
  * the output limit, the fixtures, the samples and the scoring are the ones behind
- * `eval/report.md`, and the model in use is read from that run's own recordings.
+ * `eval/report.md`.
+ *
+ * When it was run, the larger model was the one in use. Triage has moved to the
+ * smaller one since (#397), so the answers of the model in use are now those of a
+ * candidate, and the larger model's are kept for this study alone.
  *
  * ## The rule comes first
  *
@@ -80,7 +84,7 @@ import {
  *
  * Without `--model` this command reads recordings, whatever credentials are in
  * the environment, and a candidate with an answer missing is reported as not
- * run. `--model` names the one candidate whose missing answers to buy, and
+ * run. `--model` names the one model whose missing answers to buy, and
  * `SENTRA_RECORD=1` has to agree: an answer that was paid for and not kept could
  * not be in the report. `--estimate`, `--batch`, `--max-usd` and `--wait` are the
  * flags the other paid commands have, through the same `paid-run.ts`.
@@ -89,7 +93,7 @@ import {
  *
  * Choosing a model is iteration, like an ablation, so the study above reads the
  * development slice and nothing else. `--slice=holdout` is the other half (#397):
- * the one model that was chosen there, against the one in use, on the fixtures
+ * the one model that was chosen there, against the larger one, on the fixtures
  * the choice has not seen. It has a rule of its own, `confirmationOf`, a report of
  * its own, and one entry in the held-out log for the two models it scores.
  */
@@ -102,13 +106,15 @@ import {
  * The smaller models, larger first.
  *
  * Checked against the Models API and the API's documentation on 2026-12-16: both
- * take the request the model in use takes, unchanged. That is a JSON schema in
+ * take the request the larger model takes, unchanged. That is a JSON schema in
  * `output_config.format`, `effort: high`, no `thinking` field (adaptive thinking
  * is on by default on both), no sampling parameter, and a Message Batch.
  */
 export const CANDIDATE_MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5'] as const
 
 export type CandidateModel = (typeof CANDIDATE_MODELS)[number]
+/** Every model the study asks, and can buy the answers of. */
+export type TierModel = typeof REFERENCE_MODEL | CandidateModel
 
 /** Where a model is chosen. The held-out slice only confirms: see the module comment. */
 export const TIER_SLICE: Slice = 'dev'
@@ -122,7 +128,8 @@ export const MODEL_TIER_PATH = 'eval/model-tier.md'
  * the study was made.
  *
  * Named here and not read from `MODEL_CONFIG`, because the study compared these
- * two and goes on saying so whichever of them triage asks today.
+ * two and goes on saying so whichever of them triage asks today. The report of the
+ * confirmation calls it the model in use, and it was, on the day it was consulted.
  */
 export const REFERENCE_MODEL = 'claude-opus-5-5'
 
@@ -155,10 +162,10 @@ const judgementsIn = (evaluation: Evaluation, group: Group) =>
     .map((f) => f.judgement)
 
 /**
- * A candidate against the model in use, fixture by fixture. Negative is a loss.
+ * A candidate against the larger model, fixture by fixture. Negative is a loss.
  *
  * `pairedDifference` calls its two sides the agent and the baseline. Here they
- * are the candidate and the model in use.
+ * are the candidate and the larger model.
  */
 export const difference = (
   candidate: Evaluation,
@@ -306,7 +313,7 @@ export function confirmationOf(
 // ---------------------------------------------------------------------------
 
 export interface PriceBound {
-  /** Times cheaper if it read and wrote exactly the tokens the model in use did. */
+  /** Times cheaper if it read and wrote exactly the tokens the larger model did. */
   sameTokens: number
   /** Times cheaper if it read the same and wrote nothing at all: no answer can do better. */
   ceiling: number
@@ -342,8 +349,8 @@ export function priceBound(
 export interface ModelTierOptions extends PaidOptions {
   /** `dev` compares every candidate. `holdout` confirms the chosen one, and is logged. */
   slice: Slice
-  /** The candidate whose missing answers this run may pay for. Null is none of them. */
-  model: CandidateModel | null
+  /** The model whose missing answers this run may pay for. Null is none of them. */
+  model: TierModel | null
   /** Verify the committed report matches a fresh run. Writes nothing. */
   check: boolean
   out: string
@@ -357,8 +364,12 @@ export const MODEL_TIER_DEFAULTS: ModelTierOptions = {
   ...PAID_DEFAULTS,
 }
 
-const isCandidate = (value: string | undefined): value is CandidateModel =>
-  CANDIDATE_MODELS.some((model) => model === value)
+const TIER_MODELS: readonly TierModel[] = [REFERENCE_MODEL, ...CANDIDATE_MODELS]
+/** The two the held-out slice is asked about. */
+const CONFIRMED_WITH: readonly TierModel[] = [REFERENCE_MODEL, CHOSEN_MODEL]
+
+const isTierModel = (value: string | undefined): value is TierModel =>
+  TIER_MODELS.some((model) => model === value)
 
 export function parseArgs(argv: string[]): ModelTierOptions {
   const options: ModelTierOptions = { ...MODEL_TIER_DEFAULTS }
@@ -370,9 +381,9 @@ export function parseArgs(argv: string[]): ModelTierOptions {
 
     switch (flag) {
       case 'model':
-        if (!isCandidate(value)) {
+        if (!isTierModel(value)) {
           throw new UsageError(
-            `--model must be one of ${CANDIDATE_MODELS.join(' | ')}, got "${value ?? ''}"`,
+            `--model must be one of ${TIER_MODELS.join(' | ')}, got "${value ?? ''}"`,
           )
         }
         options.model = value
@@ -417,7 +428,7 @@ export function parseArgs(argv: string[]): ModelTierOptions {
     )
   }
   if (options.slice === 'holdout') {
-    if (options.model !== null && options.model !== CHOSEN_MODEL) {
+    if (options.model !== null && !CONFIRMED_WITH.includes(options.model)) {
       throw new UsageError(
         `the held-out slice confirms a choice, and the development slice chose ${CHOSEN_MODEL}; there is no choice of ${options.model} to confirm`,
       )
@@ -439,12 +450,12 @@ export function parseArgs(argv: string[]): ModelTierOptions {
  * Where a batched purchase keeps its batch ids: a file per model and slice, so two
  * purchases can be waited for at once and neither can be handed the other's batch.
  */
-export const tierStatePath = (model: CandidateModel, slice: Slice = TIER_SLICE): string =>
+export const tierStatePath = (model: TierModel, slice: Slice = TIER_SLICE): string =>
   `.sentra/batch-model-tier-${slice === TIER_SLICE ? '' : `${slice}-`}${model}.json`
 
-/** One candidate's answers on one slice, as a run to pay for. */
+/** One model's answers on one slice, as a run to pay for. */
 export function tierRun(
-  model: CandidateModel,
+  model: TierModel,
   options: PaidOptions = PAID_DEFAULTS,
   slice: Slice = TIER_SLICE,
 ): PaidRun {
@@ -470,7 +481,7 @@ export interface Candidate {
 }
 
 export interface TierStudy {
-  /** The model in use, from the recordings behind `eval/report.md`. */
+  /** The larger model, from recordings that only this study still asks for. */
   reference: Evaluation
   /** One per `CANDIDATE_MODELS`, in that order. */
   candidates: Candidate[]
@@ -501,8 +512,8 @@ const scoreModel = (model: string, slice: Slice, transport: Transport): Promise<
  *
  * A recording that is missing ends that candidate and only that candidate.
  * Anything else — a spent budget, a refusal, a corrupt cassette — ends the run,
- * and so does a missing answer of the model in use: there is no comparison
- * without it, and `npm run eval` is what records it.
+ * and so does a missing answer of the larger model: there is no comparison
+ * without it.
  */
 export async function runTiers(transportFor: (model: string) => Transport): Promise<TierStudy> {
   const score = (model: string): Promise<Evaluation> =>
@@ -524,7 +535,7 @@ export async function runTiers(transportFor: (model: string) => Transport): Prom
 /** Why a run that names a model to pay for may not start, or null when it may. */
 function refusal(
   { slice }: Pick<ModelTierOptions, 'slice'>,
-  model: CandidateModel,
+  model: TierModel,
   mode: ReturnType<typeof resolveMode>,
 ): string | null {
   if (mode === 'record') return null
@@ -587,8 +598,11 @@ export function renderModelTier(study: TierStudy): string {
     '',
     `> Generated by \`${REGENERATE}\`. Do not edit by hand — the next run overwrites it.`,
     '',
-    `The question is ${ISSUE_81}: what does a smaller model lose against the one in use, and where?`,
+    `The question is ${ISSUE_81}: what does a smaller model lose against the larger one, and where?`,
     'The model identifier is the only variable.',
+    '',
+    `**The answer was acted on.** Triage ran on ${code(REFERENCE_MODEL)} when this was measured. It runs on`,
+    `${code(CHOSEN_MODEL)} since ${ISSUE_397}, after [the held-out slice](model-tier-holdout.md) confirmed the choice.`,
     '',
     '## Result',
     '',
@@ -646,7 +660,7 @@ function renderTable({ reference, candidates }: TierStudy): string {
         'cost / fixture',
       ],
       [
-        row(`**${code(REFERENCE_MODEL)}**, in use`, reference),
+        row(`**${code(REFERENCE_MODEL)}**, the larger model`, reference),
         ...candidates.map(({ model, evaluation }) => row(code(model), evaluation)),
       ],
       ['left', 'right', 'right', 'right', 'right', 'right'],
@@ -665,7 +679,7 @@ function renderVerdicts({ reference, candidates }: TierStudy): string {
   const floor = signedPoints(pairedInterval(n, 0, 0, 0).lower)
 
   return [
-    `**The rule.** Yes, if the smaller model is within ${points(maxLoss)} of the one in use on straightforward fixtures, at a`,
+    `**The rule.** Yes, if the smaller model is within ${points(maxLoss)} of the larger one on straightforward fixtures, at a`,
     `cost at least ${String(minCostRatio)} times lower. The issue set it, and the code that applies it was committed before either`,
     'model had been asked anything. It reads the measured difference, and the interval beside it says how far to trust it.',
     '',
@@ -736,7 +750,7 @@ function renderVerdict(
     ),
     '',
     `  A single run, which is what a pull request gets, is right on ${(evaluation.sampling.meanJoint * 100).toFixed(1)}% of the fixtures on average, against`,
-    `  ${(reference.sampling.meanJoint * 100).toFixed(1)}% for the model in use.`,
+    `  ${(reference.sampling.meanJoint * 100).toFixed(1)}% for the larger model.`,
   ].join('\n')
 }
 
@@ -749,7 +763,7 @@ function renderPrices(reference: Evaluation): string {
   const impossible = bounds.filter(({ bound }) => bound.ceiling < minCostRatio - HAIR)
 
   return [
-    'Known before any answer is bought, from the tokens the model in use was billed for and the prices in',
+    'Known before any answer is bought, from the tokens the larger model was billed for and the prices in',
     '`agents/pricing.ts`.',
     '',
     markdownTable(
@@ -815,7 +829,7 @@ function renderProvenance(reference: Evaluation): string {
     markdownTable(
       ['', ''],
       [
-        ['model in use', code(REFERENCE_MODEL)],
+        ['larger model', code(REFERENCE_MODEL)],
         ['candidates', CANDIDATE_MODELS.map(code).join(', ')],
         ['prompt version', code(reference.classifier.promptVersion ?? CURRENT_PROMPT.triage)],
         ['effort', `${code(MODEL_CONFIG.effort)}, sent to every model`],
@@ -832,8 +846,9 @@ function renderProvenance(reference: Evaluation): string {
       ['left', 'left'],
     ),
     '',
-    'Every figure comes from the recordings in `agents/replay/cassettes/`. The model in use is not asked again:',
-    'its row is the run behind [`eval/report.md`](report.md), so the two reports carry the same numbers.',
+    'Every figure comes from the recordings in `agents/replay/cassettes/`. The model triage runs on is not asked',
+    `again: the row of ${code(MODEL_CONFIG.models.triage)} is the run behind [\`eval/report.md\`](report.md), so the two`,
+    'reports carry the same numbers.',
   ].join('\n')
 }
 
@@ -841,7 +856,7 @@ function renderHowToRead(reference: Evaluation): string {
   const hard = judgementsIn(reference, 'hard').length
   return [
     '**The difference is paired.** Every model answers the same fixtures, so what carries the evidence is the ones',
-    'where exactly one of the two is right. `lost` counts those only the model in use gets, `gained` those only the',
+    'where exactly one of the two is right. `lost` counts those only the larger model gets, `gained` those only the',
     'candidate gets, and the interval is the one `eval/report.md` uses for the agent against the baseline.',
     '',
     `**The hard quadrant is ${String(hard)} fixtures.** "Substantially more" in the issue has no figure, so one was fixed with the`,
@@ -899,7 +914,8 @@ export interface ConfirmationStudy {
 }
 
 /**
- * Buy what the chosen model is missing, and score it against the model in use.
+ * Buy what one of the two models is missing, and score the chosen one against the
+ * larger one.
  *
  * Nothing is scored until every answer is on disk, so a run that cannot finish has
  * read no verdict and leaves nothing to log. The check comes before the purchase
@@ -913,21 +929,21 @@ export async function confirmChoice(
   deps: TierDeps = {},
 ): Promise<{ study: ConfirmationStudy; billed: Spend | null }> {
   const slice = deps.consult?.slice ?? 'holdout'
-  const inUse = REFERENCE_MODEL
 
   // Everything this run does not buy has to be there already.
   for (const of of [slice, TIER_SLICE]) {
-    refuseUnrecorded(inUse, of, deps)
-    if (options.model === null || of !== slice) refuseUnrecorded(CHOSEN_MODEL, of, deps)
+    for (const model of CONFIRMED_WITH) {
+      if (options.model !== model || of !== slice) refuseUnrecorded(model, of, deps)
+    }
   }
 
   let billed: Spend | null = null
   if (options.model !== null) {
-    const prepared = await prepareRun(tierRun(CHOSEN_MODEL, options, slice), deps)
+    const prepared = await prepareRun(tierRun(options.model, options, slice), deps)
     if (prepared !== null) {
       // The loop that scores is also the one that asks: it knows when an answer does
       // not fit the schema and has to be asked for again. Its result is dropped here.
-      await scoreModel(CHOSEN_MODEL, slice, prepared.transport)
+      await scoreModel(options.model, slice, prepared.transport)
       prepared.settle()
       billed = prepared.paid.spend
     }
@@ -936,7 +952,7 @@ export async function confirmChoice(
   const dir = deps.cassetteDir === undefined ? {} : { dir: deps.cassetteDir }
   const recorded = new CassetteTransport(unreachable(), { mode: 'replay', ...dir })
   const pair = async (of: Slice): Promise<Pair> => ({
-    reference: await scoreModel(inUse, of, recorded),
+    reference: await scoreModel(REFERENCE_MODEL, of, recorded),
     candidate: await scoreModel(CHOSEN_MODEL, of, recorded),
   })
   return {
@@ -946,7 +962,7 @@ export async function confirmChoice(
 }
 
 /** Stop unless every first answer of a model on a slice is on disk. Reads no answer and no label. */
-function refuseUnrecorded(model: string, slice: Slice, deps: PaidRunDeps): void {
+function refuseUnrecorded(model: TierModel, slice: Slice, deps: PaidRunDeps): void {
   const requests = planRun({ slice, samples: TIER_SAMPLES }, [], model)
   const { pending } = splitRun(
     { parts: [{ name: model, requests }], reuse: true },
@@ -957,14 +973,10 @@ function refuseUnrecorded(model: string, slice: Slice, deps: PaidRunDeps): void 
     [
       `${String(pending.length)} of the ${String(requests.length)} answers of ${model} on the ${slice} slice are not recorded, so there is`,
       'nothing to compare. No fixture was scored, so this was not a consultation and is not logged.',
-      ...(model === CHOSEN_MODEL
-        ? [
-            '',
-            'What buying them would cost is free to ask:',
-            '',
-            `    SENTRA_RECORD=1 npm run eval:model-tier --${sliceFlag(slice)} --model=${model} --estimate`,
-          ]
-        : []),
+      '',
+      'What buying them would cost is free to ask:',
+      '',
+      `    SENTRA_RECORD=1 npm run eval:model-tier --${sliceFlag(slice)} --model=${model} --estimate`,
     ].join('\n'),
   )
 }
@@ -1228,11 +1240,20 @@ async function confirmMain(options: ModelTierOptions, deps: TierDeps): Promise<n
   const logged = [...runs, entry]
   const consultation = consultationIn(logged)
   if (consultation === null) throw new Error('the entry just made is not in the log')
-  reference.holdout = usageOf(logged)
+
+  // The held-out report beside it is the one `npm run eval` would write, so it is
+  // about the model triage runs on. That was the larger one when this was asked.
+  const current = [reference, candidate].find(
+    ({ classifier }) => classifier.model === MODEL_CONFIG.models.triage,
+  )
+  if (current === undefined) {
+    throw new Error(`triage runs on ${MODEL_CONFIG.models.triage}, which this did not score`)
+  }
+  current.holdout = usageOf(logged)
 
   // Everything is built before anything is written. An entry with no report behind
   // it would have to be made again, and the log would count one look as two.
-  const inUse = await artefactsOf(reference)
+  const inUse = await artefactsOf(current)
   const report = await buildConfirmation(study, consultation)
   appendHoldoutRun(entry, files.log)
   writeFileSync(files.report, report)
@@ -1259,9 +1280,10 @@ const USAGE = `
     --check                       verify the committed report matches a fresh run; writes nothing
     --out=<path>                  where to write              (default: ${MODEL_TIER_PATH})
     --model=<id>                  buy what is not recorded of this model, and score it; needs
-                                  SENTRA_RECORD=1             (${CANDIDATE_MODELS.join(' | ')})
+                                  SENTRA_RECORD=1
+                                  (${TIER_MODELS.join(' | ')})
     --slice=dev|holdout           dev compares the candidates. holdout scores ${CHOSEN_MODEL},
-                                  the one chosen there, against the model in use and writes
+                                  the one chosen there, against ${REFERENCE_MODEL} and writes
                                   ${CONFIRMATION_FILES.report}. Every such run is logged
                                   as a consultation, except --check        (default: ${TIER_SLICE})
 
@@ -1269,8 +1291,7 @@ const USAGE = `
 
 ${PAID_FLAGS_USAGE}
 
-  An answer that is already recorded is never paid for again, and the model in use is only
-  ever read from its recordings.
+  An answer that is already recorded is never paid for again.
 
   Always ${String(TIER_SAMPLES)} samples per fixture.
 `

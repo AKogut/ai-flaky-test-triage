@@ -160,7 +160,7 @@ describe('what the comment carries', () => {
       commitSha: 'abc1234def5678',
       branch: 'main',
       runId: '1',
-      model: 'claude-opus-5',
+      models: ['claude-opus-5'],
       promptVersions: { triage: 'triage.v1' },
       spend: NO_SPEND,
     })

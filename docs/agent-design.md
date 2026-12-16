@@ -79,19 +79,25 @@ was answered, the run stops asking and the baseline classifies.
 ### The model is pinned, and refusals are not papered over
 
 Each agent has a model of its own. The three IDs live in `MODEL_CONFIG` and nowhere else in the pipeline, so "which
-model produced this number" has one answer per agent and commit. Today all three are `claude-opus-5-5`. A study names the
-models it compared in its own code, so it goes on saying the same after a change here. The one study that asks other models,
-[the model tier](eval-methodology.md#the-model-tier), names each of them in its own report. It found a smaller
-model that does as well on the development slice, and the held-out slice confirmed it, just. Moving triage to it is #397. `.github/dependabot.yml` ignores the SDK for the same reason: a model change
-moves every figure in `eval/report.md` and belongs in a reviewable commit with an eval run attached.
+model produced this number" has one answer per agent and commit:
+
+| Agent          | Model              | Why                                                                                                              |
+| -------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Triage         | `claude-haiku-5-5` | It did as well as the larger one, at 1/27 of the cost ([ADR-0012](adr/0012-triage-runs-on-the-smaller-model.md)) |
+| Root cause     | `claude-opus-5-5`  | Nothing scores a hypothesis, so nothing says that a smaller model would do                                       |
+| Fix suggestion | `claude-opus-5-5`  | The same                                                                                                         |
+
+A study names the models it compared in its own code, so it goes on saying the same after a change here.
+`.github/dependabot.yml` ignores the SDK for the same reason: a model change moves every figure in `eval/report.md` and
+belongs in a reviewable commit with an eval run attached.
 
 Server-side model fallback on a refusal is **off by default** and on for the PR-comment path
 only. There, `agents/run.ts` builds the transport with `allowModelFallback: true`, which sends the
 request to the beta endpoint with `fallbacks: "default"`: when the pinned model declines, the API
 re-runs the request inside the same call on the model it routes that refusal category to. The
 response names the model that answered, so that call's telemetry and span name it too, and it is priced as
-that model. The report's footer names the first call's model only (this, and what is left uncounted, is under
-[operational limitations](limitations-and-guardrails.md#operational-limitations)). On a pull
+that model. The report's footer names every model that answered, in the order it first did. What is left uncounted is
+under [operational limitations](limitations-and-guardrails.md#operational-limitations). On a pull
 request, an answer from a second model beats no answer. `npm run eval` never asks for it: a silent
 substitution part-way through an evaluation would make the headline a blend of two models while
 the report still names one. With fallback off the request is the plain `messages.create` call,
@@ -196,24 +202,33 @@ the count used to leave out.
 
 ### What a failure costs
 
-About **$0.06** when it stops at triage, and about **$0.19** when all three agents handle it. Measured
-on 2026-12-16 with `agents:analyze`, live, on the seven end-to-end failures of
-[CI run 49568877670](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49568877670):
+About **$0.002** when it stops at triage, and about **$0.13** when all three agents handle it. Almost all of the
+second figure is root cause and the fix, which run on the larger model.
 
-| Agent          | Requests | Input tokens  | Output tokens | Cost per request                 |
-| -------------- | -------: | ------------- | ------------- | -------------------------------- |
-| Triage         |        7 | 10,270–11,029 | 288–1,181     | $0.047–$0.068, $0.060 on average |
-| Root cause     |        1 | 11,309        | 924           | $0.064                           |
-| Fix suggestion |        1 | 11,039        | 1,220         | $0.069                           |
+| Agent          | Model              | Requests | Input tokens  | Output tokens | Cost per request      |
+| -------------- | ------------------ | -------: | ------------- | ------------- | --------------------- |
+| Triage         | `claude-haiku-5-5` |        — | 10,270–11,029 | about 1,700   | $0.002, **estimated** |
+| Root cause     | `claude-opus-5-5`  |        1 | 11,309        | 924           | $0.064, measured      |
+| Fix suggestion | `claude-opus-5-5`  |        1 | 11,039        | 1,220         | $0.069, measured      |
 
-The run cost $0.55. Two of the seven verdicts were `app_code`, and one of those was confident enough to
-explain, so the last two rows are one request each: a size, not an average. The model was
-`claude-opus-5-5`, priced from `agents/pricing.ts`.
+The input tokens and the last two rows were measured on 2026-12-16 with `agents:analyze`, live, on the seven
+end-to-end failures of [CI run 49568877670](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49568877670).
+Two of the seven verdicts were `app_code`, and one of those was confident enough to explain, so those rows are one
+request each: a size, not an average.
 
-Almost all of the input is the rubric and the evidence, which is why the three agents cost about the
-same. The default `--budget` of 200,000 input tokens is about 18 requests of this size, or $1.10.
-Verdicts are paid for first, so a run with more failures than that spends all of it on triage and
-explains none.
+**The triage row is an estimate.** That run was on `claude-opus-5-5`, where the seven triage requests cost $0.047–$0.068,
+$0.060 on average, and the whole run $0.55. There has been no live run on the smaller model yet. The estimate takes the
+same input and twice the output, which is what the smaller model writes on the golden dataset, at the price in
+`agents/pricing.ts`. The four triage answers of the demo, on smaller inputs, cost $0.0007 to $0.0013.
+
+**The average failure got cheaper by less than triage did.** Triage costs 1/27, and the share of failures that get a root
+cause went up, because [the threshold](eval-methodology.md#4-confidence-calibration) is now 0.40. With the mix of verdicts
+of the development slice, 108 of 195 would be explained, and 97 of 195 were before. That makes about $0.08 a failure
+and was about $0.13. It is rough, because the two measured rows are from one request each.
+
+The default `--budget` of 200,000 input tokens is about 18 requests of this size. Verdicts are paid for first, so
+a run with more failures than that spends all of it on triage, about $0.04, and explains none. The most expensive
+way to spend it is six failures that are all explained, about $0.80.
 
 `eval/report.md` gives a lower figure per classification, because the fixtures of the golden dataset are
 smaller than a real failure with its whole diff.
@@ -332,7 +347,7 @@ Those were written by the model on an earlier call, and they are not fenced.
   is checked: each quoted fragment must appear in the text the model was shown, with whitespace
   normalised and elisions honoured, so the count means "invented" rather than "reformatted".
   Reported, not rejected — throwing away an otherwise usable classification would hide the rate, and
-  the rate is the thing worth knowing. Over the development slice it is 0 of 1,117
+  the rate is the thing worth knowing. Over the development slice it is 0 of 923
   (`eval/evidence.test.ts`).
 - **Prompts are versioned and published versions are immutable.** `prompts/triage.v2.md`;
   `eval/report.md` and `eval/metrics.json` record which version produced which numbers, so a

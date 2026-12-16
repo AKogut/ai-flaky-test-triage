@@ -6,6 +6,7 @@ import {
   cassetteKey,
   CassetteMissError,
   CassetteTransport,
+  MODEL_CONFIG,
   priceTokens,
   TransportError,
   type ModelRequest,
@@ -56,7 +57,7 @@ import { readHoldoutLog, sliceOf, type HoldoutRun } from './slices.js'
  * The model tier study, without a model.
  *
  * The rule is tested on numbers, because it has to be right before there is an
- * answer to apply it to. The rest runs the harness for real: the model in use
+ * answer to apply it to. The rest runs the harness for real: the larger model
  * from its committed recordings, and the candidates through a stand-in that
  * repeats those answers and gets chosen fixtures wrong.
  *
@@ -87,7 +88,7 @@ interface Classified {
   owner: string
 }
 
-/** The answers of the model in use from anyone, with the named fixtures answered wrongly. */
+/** The answers of the larger model from anyone, with the named fixtures answered wrongly. */
 function echo(
   over: { wrong?: readonly string[]; outputTokens?: number } = {},
 ): Transport & { sent: ModelRequest[] } {
@@ -113,7 +114,7 @@ function echo(
   }
 }
 
-/** The model in use from its recordings, and each candidate from what is given for it, or a miss. */
+/** The larger model from its recordings, and each candidate from what is given for it, or a miss. */
 const study = (answers: Partial<Record<string, Transport>> = {}): Promise<TierStudy> =>
   runTiers((model) => (model === REFERENCE_MODEL ? recorded : (answers[model] ?? missing)))
 
@@ -134,10 +135,10 @@ const missing: Transport = {
 
 const reference = await evaluate(
   { ...DEFAULTS, classifier: 'agent', samples: TIER_SAMPLES, slice: 'dev' },
-  { env: REPLAY },
+  { env: REPLAY, model: REFERENCE_MODEL },
 )
 
-/** Fixtures of a group the model in use gets right, so a stand-in can lose them. */
+/** Fixtures of a group the larger model gets right, so a stand-in can lose them. */
 const won = (group: Group): string[] =>
   headline(reference)
     .filter(GROUPS[group].has)
@@ -283,6 +284,8 @@ describe('parseArgs', () => {
     [['--check'], { check: true }],
     [['--out=/tmp/x.md'], { out: '/tmp/x.md' }],
     [[`--model=${HAIKU}`], { model: HAIKU }],
+    // The larger one too: no other command buys its answers for a new fixture.
+    [[`--model=${REFERENCE_MODEL}`], { model: REFERENCE_MODEL }],
     [['--estimate'], { estimate: true, model: null }],
     [['--estimate', '--max-usd=3'], { estimate: true, maxUsd: 3 }],
     [
@@ -309,8 +312,6 @@ describe('parseArgs', () => {
     [['--samples=3'], /the model is the only variable/],
     [['--model'], /must be one of/],
     [['--model=claude-haiku-4-5'], /must be one of/],
-    // Its answers are the main run's. Buying them here would record over them.
-    [[`--model=${REFERENCE_MODEL}`], /must be one of/],
     [['--out='], /needs a path/],
     [['--modle=x'], /unknown flag/],
     [['haiku'], /unexpected argument/],
@@ -332,13 +333,13 @@ describe('parseArgs', () => {
 
 describe('what a candidate is asked', () => {
   it.each(CANDIDATE_MODELS)(
-    'is what the model in use was asked, but for the model: %s',
+    'is what the larger model was asked, but for the model: %s',
     (model) => {
       const asked = tierRun(model).parts.flatMap(({ requests }) => requests)
-      const inUse = tierPlan(REFERENCE_MODEL)
-      expect(asked).toHaveLength(inUse.length)
+      const larger = tierPlan(REFERENCE_MODEL)
+      expect(asked).toHaveLength(larger.length)
       expect(asked.map(({ request }) => request)).toEqual(
-        inUse.map(({ request }) => ({ ...request, model })),
+        larger.map(({ request }) => ({ ...request, model })),
       )
     },
   )
@@ -383,9 +384,9 @@ describe('what a candidate is asked', () => {
 // ---------------------------------------------------------------------------
 
 describe('a study nobody has bought', () => {
-  it('has the model in use, and says the others were not run', async () => {
+  it('has the larger model, and says the others were not run', async () => {
     const report = renderModelTier(await study())
-    expect(report).toContain(`**\`${REFERENCE_MODEL}\`**, in use`)
+    expect(report).toContain(`**\`${REFERENCE_MODEL}\`**, the larger model`)
     for (const model of CANDIDATE_MODELS) {
       expect(report).toMatch(notRun(model))
       expect(report).toContain(`- \`${model}\`: **not answered.**`)
@@ -393,7 +394,7 @@ describe('a study nobody has bought', () => {
     expect(report).not.toContain('worth pursuing.**')
   })
 
-  it('scores the model in use as `npm run eval` does', async () => {
+  it('scores a model as `npm run eval` does', async () => {
     const { reference: scored } = await study()
     expect(scored.fixtures.map((f) => f.judgement)).toEqual(
       reference.fixtures.map((f) => f.judgement),
@@ -401,7 +402,7 @@ describe('a study nobody has bought', () => {
     expect(scored.cost.atStandardRate).toBe(reference.cost.atStandardRate)
   })
 
-  it('cannot be read without the model in use', async () => {
+  it('cannot be read without the larger model', async () => {
     await expect(runTiers(() => missing)).rejects.toThrow(CassetteMissError)
   })
 
@@ -673,8 +674,8 @@ describe('the rule for the switch, as it was written before the run', () => {
   })
 })
 
-describe('what a switch is already known to change', () => {
-  /** The methodology says so, and it is a reason to look at root cause before switching. */
+describe('what the switch changed besides the answers', () => {
+  /** Derived by the rule that was there before, and not set by hand. */
   it('is the threshold: the chosen model gets its lowest confidence, which holds nothing back', async () => {
     const { candidates } = await runTiers(() => recorded)
     const chosen = candidates.find(({ model }) => model === CHOSEN_MODEL)?.evaluation
@@ -685,6 +686,9 @@ describe('what a switch is already known to change', () => {
       `is ${chosen.threshold.value?.toFixed(2) ?? 'none'}, the lowest confidence it stated`,
     )
     expect(reference.threshold.value).toBe(0.55)
+    // Triage runs on it since, so this is the value the pipeline reads.
+    const metrics = JSON.parse(readFileSync('eval/metrics.json', 'utf8')) as Record<string, unknown>
+    expect(metrics.rootCauseThreshold).toBe(chosen.threshold.value)
   })
 })
 
@@ -692,10 +696,10 @@ describe('what the chosen model is asked to confirm', () => {
   const asked = tierRun(CHOSEN_MODEL, undefined, 'holdout')
   const requests = asked.parts.flatMap((part) => part.requests)
 
-  it('is what the model in use was asked about the held-out slice, and nothing else', () => {
-    const inUse = planRun({ slice: 'holdout', samples: TIER_SAMPLES })
+  it('is what the larger model was asked about the held-out slice, and nothing else', () => {
+    const larger = planRun({ slice: 'holdout', samples: TIER_SAMPLES }, [], REFERENCE_MODEL)
     expect(requests.map(({ request }) => request)).toEqual(
-      inUse.map(({ request }) => ({ ...request, model: CHOSEN_MODEL })),
+      larger.map(({ request }) => ({ ...request, model: CHOSEN_MODEL })),
     )
     const names = new Set(requests.map(({ label }) => label.replace(/ #\d+$/, '')))
     expect([...names].filter((name) => sliceOf(name) !== 'holdout')).toEqual([])
@@ -716,10 +720,10 @@ describe('the report of a confirmation', () => {
   }
   /** The development slice stands in for the held-out one, which no test may score. */
   const reported = async (wrong: readonly string[]): Promise<string> => {
-    const { reference: inUse, candidates } = await study({ [HAIKU]: echo({ wrong }) })
+    const { reference: larger, candidates } = await study({ [HAIKU]: echo({ wrong }) })
     const candidate = candidates[1]?.evaluation
     if (candidate == null) throw new Error('expected an evaluation')
-    const pair = { reference: inUse, candidate }
+    const pair = { reference: larger, candidate }
     return renderConfirmation({ model: HAIKU, heldOut: pair, development: pair }, consultation)
   }
 
@@ -832,13 +836,16 @@ describe('the confirmation, as a command', { timeout: 120_000 }, () => {
       slice: 'holdout',
       n: 39,
       jointAccuracy: reference.metrics.joint.point,
+      model: REFERENCE_MODEL,
       classifier: 'agent',
       candidate: { model: CHOSEN_MODEL },
     })
 
-    // The report of the model in use is the one `npm run eval` would have written.
+    // The report beside it is the one `npm run eval` would have written, so it is
+    // about the model triage runs on now and not the one the choice was made against.
     const metrics = JSON.parse(readFileSync(files.inUse.metrics, 'utf8')) as { n: number }
     expect(metrics).toEqual(JSON.parse(readFileSync('eval/metrics.json', 'utf8')))
+    expect(readFileSync(files.inUse.report, 'utf8')).toContain(`\`${MODEL_CONFIG.models.triage}\``)
     expect(readFileSync(files.inUse.report, 'utf8')).toContain('1 evaluation(s) in the last 30')
 
     // What the development slice is already known to say.

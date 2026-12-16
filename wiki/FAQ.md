@@ -134,12 +134,16 @@ the hard quadrant, the architecture changes.
 
 ## Does it need a large model?
 
-Probably not. On the 39 development fixtures `claude-haiku-5-5` lost nothing against `claude-opus-5-5`, at 1/27
+For triage, probably not, and it no longer uses one. On the 39 development fixtures `claude-haiku-5-5` lost nothing against `claude-opus-5-5`, at 1/27
 of the cost ([the study](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/model-tier.md)). On the 15
 held-out fixtures it lost two and gained one
 ([the confirmation](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/model-tier-holdout.md)). That was
-the most the rule allowed, so it is a yes, and a narrow one. The pipeline still runs on the larger model, because the
-switch is a change of its own ([#397](https://github.com/AKogut/ai-flaky-test-triage/issues/397)).
+the most the rule allowed, so it is a yes, and a narrow one. What got worse is in
+[ADR-0012](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0012-triage-runs-on-the-smaller-model.md): its stated
+confidence says less, and it has to be asked again more often.
+
+Root cause and fix suggestion still run on the larger model. Nothing scores them, so nothing could show what a smaller
+one loses. They are almost all of what a failure costs: about $0.13 with all three agents, and $0.002 for a verdict alone.
 
 ## What happens on a pull request from a fork?
 

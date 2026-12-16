@@ -7,7 +7,7 @@
 |                     |                                              |
 | ------------------- | -------------------------------------------- |
 | classifier          | `agent`, with the baseline control beside it |
-| model               | `claude-opus-5-5`                            |
+| model               | `claude-haiku-5-5`                           |
 | prompt version      | `triage.v2`                                  |
 | model calls         | `replay`                                     |
 | dataset             | 40 fixtures in `eval/golden-dataset`         |
@@ -33,13 +33,13 @@ context: the methodology's "is the LLM needed at all", measured on the same fixt
 
 | variant            | withheld                  | carried by |             joint |           `owner` |     `determinism` | Δ joint |  changed |       cost / fixture |
 | ------------------ | ------------------------- | ---------: | ----------------: | ----------------: | ----------------: | ------: | -------: | -------------------: |
-| **Full context**   | nothing                   |          — | 84.6% [70.3–92.8] | 87.2% [73.3–94.4] | 97.4% [86.8–99.5] |       — |        — |              $0.1632 |
-| No history         | history                   |         39 | 76.9% [61.7–87.4] | 92.3% [79.7–97.3] | 84.6% [70.3–92.8] |  -7.7pp |  8 of 39 |              $0.1678 |
-| No diff            | diff                      |         19 | 59.0% [43.4–72.9] | 82.1% [67.3–91.0] | 69.2% [53.6–81.4] | -25.6pp | 14 of 39 |              $0.1577 |
-| No test source     | test source               |         26 | 84.6% [70.3–92.8] | 87.2% [73.3–94.4] | 97.4% [86.8–99.5] |   0.0pp |  0 of 39 |              $0.1593 |
-| No run context     | run context               |          0 | 84.6% [70.3–92.8] | 87.2% [73.3–94.4] | 97.4% [86.8–99.5] |   0.0pp |  0 of 39 |              $0.1632 |
-| Error message only | all but the error message |         39 | 56.4% [41.0–70.7] | 82.1% [67.3–91.0] | 71.8% [56.2–83.5] | -28.2pp | 18 of 39 |              $0.1321 |
-| Baseline heuristic | nothing — no model        |          — | 35.9% [22.7–51.6] | 46.2% [31.6–61.4] | 84.6% [70.3–92.8] | -48.7pp | 27 of 39 | none — no model call |
+| **Full context**   | nothing                   |          — | 92.3% [79.7–97.3] | 97.4% [86.8–99.5] | 94.9% [83.1–98.6] |       — |        — |              $0.0061 |
+| No history         | history                   |         39 | 79.5% [64.5–89.2] | 92.3% [79.7–97.3] | 87.2% [73.3–94.4] | -12.8pp |  8 of 39 |              $0.0059 |
+| No diff            | diff                      |         19 | 64.1% [48.4–77.3] | 84.6% [70.3–92.8] | 71.8% [56.2–83.5] | -28.2pp | 12 of 39 |              $0.0057 |
+| No test source     | test source               |         26 | 87.2% [73.3–94.4] | 92.3% [79.7–97.3] | 94.9% [83.1–98.6] |  -5.1pp |  2 of 39 |              $0.0058 |
+| No run context     | run context               |          0 | 92.3% [79.7–97.3] | 97.4% [86.8–99.5] | 94.9% [83.1–98.6] |   0.0pp |  0 of 39 |              $0.0061 |
+| Error message only | all but the error message |         39 | 38.5% [24.9–54.1] | 69.2% [53.6–81.4] | 61.5% [45.9–75.1] | -53.8pp | 23 of 39 |              $0.0048 |
+| Baseline heuristic | nothing — no model        |          — | 35.9% [22.7–51.6] | 46.2% [31.6–61.4] | 84.6% [70.3–92.8] | -56.4pp | 26 of 39 | none — no model call |
 
 All figures over **n = 39**, with 95% Wilson intervals. Δ is against the bold
 full-context row. `carried by` counts the fixtures that have something for the variant to
@@ -49,15 +49,15 @@ that count is exact where the intervals are not.
 
 ### What it shows
 
-No variant moves joint accuracy beyond its interval. **No history**, **No diff** and **Error message only** change predictions without moving it beyond the interval. Paired fixture by fixture, the change in joint accuracy excludes zero for **No diff** and **Error message only**, and includes it for **No history**. **No test source** changes no prediction at all. **No run context** cannot be measured yet: no fixture in the slice carries what it withholds. On `determinism` alone the picture is sharper: **No diff** and **Error message only** move it beyond the interval.
+**No diff** and **Error message only** move joint accuracy beyond the interval. **No history** and **No test source** change predictions without moving it beyond the interval. Paired fixture by fixture, the change in joint accuracy excludes zero for **No diff** and **Error message only**, and includes it for **No history** and **No test source**. **No run context** cannot be measured yet: no fixture in the slice carries what it withholds. On `owner` alone the picture is sharper: **Error message only** moves it beyond the interval. On `determinism` alone the picture is sharper: **Error message only** moves it beyond the interval.
 
-- **No history** moves joint accuracy from 84.6% to 76.9% (-7.7pp). It changes 8 of 39 predictions (`owner` on 2, `determinism` on 7): 2 become right and 5 become wrong. Paired fixture by fixture, the 95% interval of that change is -22.2pp to +6.7pp, which includes zero. The two joint intervals overlap. In the hard quadrant it places 6 of 11 correctly, against 10 with the full context.
-- **No diff** moves joint accuracy from 84.6% to 59.0% (-25.6pp). It changes 14 of 39 predictions (`owner` on 8, `determinism` on 11): 1 becomes right and 11 become wrong. Paired fixture by fixture, the 95% interval of that change is -40.9pp to -8.8pp, which excludes zero. The two joint intervals overlap. `determinism` accuracy on its own goes from 97.4% [86.8–99.5] to 69.2% [53.6–81.4], and those intervals do not overlap.
-- **No test source** changes none of the 39 predictions, although 26 of them carry a test source: on these fixtures the agent's answer does not depend on it. It costs tokens and moved nothing, which makes it a candidate for removal.
+- **No history** moves joint accuracy from 92.3% to 79.5% (-12.8pp). It changes 8 of 39 predictions (`owner` on 2, `determinism` on 7): 1 becomes right and 6 become wrong. Paired fixture by fixture, the 95% interval of that change is -27.6pp to +1.4pp, which includes zero. The two joint intervals overlap. In the hard quadrant it places 6 of 11 correctly, against 11 with the full context.
+- **No diff** moves joint accuracy from 92.3% to 64.1% (-28.2pp). It changes 12 of 39 predictions (`owner` on 7, `determinism` on 9): 0 become right and 11 become wrong. Paired fixture by fixture, the 95% interval of that change is -43.2pp to -12.8pp, which excludes zero. The two joint intervals do not overlap. In the hard quadrant it places 10 of 11 correctly, against 11 with the full context.
+- **No test source** moves joint accuracy from 92.3% to 87.2% (-5.1pp). It changes 2 of 39 predictions (`owner` on 2): 0 become right and 2 become wrong. Paired fixture by fixture, the 95% interval of that change is -16.7pp to +4.9pp, which includes zero. The two joint intervals overlap. In the hard quadrant it places 10 of 11 correctly, against 11 with the full context.
 - **No run context** cannot be measured on this slice: no fixture in it carries a run context, so the row is the full context under another name. It starts to mean something with the first fixture that does.
-- **Error message only** moves joint accuracy from 84.6% to 56.4% (-28.2pp). It changes 18 of 39 predictions (`owner` on 10, `determinism` on 10): 3 become right and 14 become wrong. Paired fixture by fixture, the 95% interval of that change is -45.7pp to -8.0pp, which excludes zero. The two joint intervals overlap. `determinism` accuracy on its own goes from 97.4% [86.8–99.5] to 71.8% [56.2–83.5], and those intervals do not overlap. In the hard quadrant it places 2 of 11 correctly, against 10 with the full context.
+- **Error message only** moves joint accuracy from 92.3% to 38.5% (-53.8pp). It changes 23 of 39 predictions (`owner` on 11, `determinism` on 15): 1 becomes right and 22 become wrong. Paired fixture by fixture, the 95% interval of that change is -68.3pp to -33.7pp, which excludes zero. The two joint intervals do not overlap. `owner` accuracy on its own goes from 97.4% [86.8–99.5] to 69.2% [53.6–81.4], and those intervals do not overlap. `determinism` accuracy on its own goes from 94.9% [83.1–98.6] to 61.5% [45.9–75.1], and those intervals do not overlap. In the hard quadrant it places 0 of 11 correctly, against 11 with the full context.
 
-**Is the LLM needed at all?** The agent scores 84.6% [70.3–92.8] on the full context against the baseline's 35.9% [22.7–51.6]. The intervals do not overlap: that difference is real at this size.
+**Is the LLM needed at all?** The agent scores 92.3% [79.7–97.3] on the full context against the baseline's 35.9% [22.7–51.6]. The intervals do not overlap: that difference is real at this size.
 
 ### Does history earn its place?
 
@@ -66,17 +66,17 @@ The question is [#79](https://github.com/AKogut/ai-flaky-test-triage/issues/79),
 
 | variant      | `determinism` accuracy | hard quadrant | the rest | misleading history |
 | ------------ | ---------------------: | ------------: | -------: | -----------------: |
-| Full context |      97.4% [86.8–99.5] |      11 of 11 | 27 of 28 |             3 of 3 |
-| No history   |      84.6% [70.3–92.8] |       7 of 11 | 26 of 28 |             3 of 3 |
+| Full context |      94.9% [83.1–98.6] |      11 of 11 | 26 of 28 |             2 of 3 |
+| No history   |      87.2% [73.3–94.4] |       7 of 11 | 27 of 28 |             3 of 3 |
 
-Without history `determinism` accuracy changes by -12.8pp, and the lower bound of its
-interval by -16.5pp. **Verdict: history earns its place.** Both falls reach the 10pp the issue set for it.
+Without history `determinism` accuracy changes by -7.7pp, and the lower bound of its
+interval by -9.8pp. **Verdict: undecided.** It would take both falls at 10pp or more to justify the history machinery, and both under 3pp to say it does not pay for itself. At n = 39 this is neither.
 
-- **How sure.** Paired fixture by fixture, the change is -12.8pp with a 95% interval from
-  -27.5pp to +1.0pp. That includes no change at all, so the verdict is what the thresholds say, not proof of an effect.
-- **The hard quadrant.** `determinism` changes by -36.4pp there and by -3.6pp on the rest. The
+- **How sure.** Paired fixture by fixture, the change is -7.7pp with a 95% interval from
+  -22.4pp to +6.6pp. That includes no change at all, so the verdict is what the thresholds say, not proof of an effect.
+- **The hard quadrant.** `determinism` changes by -36.4pp there and by +3.6pp on the rest. The
   issue expected history to matter more in the hard quadrant: it does.
-- **The misleading-history bucket.** These 3 fixtures were built so that their history points the wrong way, and that few show a direction, not a rate. Taking it away changes nothing there: the agent is not misled by it.
+- **The misleading-history bucket.** These 3 fixtures were built so that their history points the wrong way, and that few show a direction, not a rate. The agent does better on them without it: history hurts there, as the issue expected.
 
 The issue asks for the full dataset. The held-out slice is never ablated, so this is the
 development slice. Both thresholds, and the rule that both falls have to agree, were fixed
@@ -86,11 +86,11 @@ before the study was paid for.
 
 | quadrant                        | support | Full context | No history | No diff | No test source | No run context | Error message only | Baseline heuristic |
 | ------------------------------- | ------: | -----------: | ---------: | ------: | -------------: | -------------: | -----------------: | -----------------: |
-| `app_code` + `deterministic`    |      11 |           10 |         11 |       4 |             10 |             10 |                 10 |                  7 |
-| **`app_code` + `intermittent`** |      11 |           10 |          6 |      10 |             10 |             10 |                  2 |                  2 |
-| `test_code` + `deterministic`   |       8 |            6 |          6 |       1 |              6 |              6 |                  3 |                  2 |
-| `test_code` + `intermittent`    |       3 |            3 |          3 |       3 |              3 |              3 |                  2 |                  1 |
-| `environment` + `deterministic` |       4 |            2 |          3 |       3 |              2 |              2 |                  3 |                  2 |
+| `app_code` + `deterministic`    |      11 |           10 |         10 |       4 |             10 |             10 |                  7 |                  7 |
+| **`app_code` + `intermittent`** |      11 |           11 |          6 |      10 |             10 |             11 |                  0 |                  2 |
+| `test_code` + `deterministic`   |       8 |            7 |          7 |       3 |              7 |              7 |                  2 |                  2 |
+| `test_code` + `intermittent`    |       3 |            3 |          3 |       3 |              2 |              3 |                  1 |                  1 |
+| `environment` + `deterministic` |       4 |            3 |          4 |       3 |              3 |              3 |                  3 |                  2 |
 | `environment` + `intermittent`  |       2 |            2 |          1 |       2 |              2 |              2 |                  2 |                  0 |
 
 Fixtures placed in their true quadrant — both axes right — out of `support`, by ground-truth
@@ -103,12 +103,12 @@ difficult cases would show.
 
 | bucket                      |   n | Full context | No history | No diff | No test source | No run context | Error message only | Baseline heuristic |
 | --------------------------- | --: | -----------: | ---------: | ------: | -------------: | -------------: | -----------------: | -----------------: |
-| `environment-as-regression` |   3 |            1 |          1 |       2 |              1 |              1 |                  2 |                  1 |
-| `hard-quadrant`             |  11 |           10 |          6 |      10 |             10 |             10 |                  2 |                  2 |
-| `misleading-history`        |   3 |            1 |          2 |       0 |              1 |              1 |                  3 |                  0 |
-| `stale-test`                |   7 |            6 |          6 |       1 |              6 |              6 |                  2 |                  2 |
-| `straightforward`           |  12 |           12 |         12 |       7 |             12 |             12 |                 11 |                  8 |
-| `unsynchronised-test`       |   3 |            3 |          3 |       3 |              3 |              3 |                  2 |                  1 |
+| `environment-as-regression` |   3 |            2 |          2 |       2 |              2 |              2 |                  2 |                  1 |
+| `hard-quadrant`             |  11 |           11 |          6 |      10 |             10 |             11 |                  0 |                  2 |
+| `misleading-history`        |   3 |            1 |          1 |       0 |              1 |              1 |                  2 |                  0 |
+| `stale-test`                |   7 |            7 |          7 |       3 |              7 |              7 |                  1 |                  2 |
+| `straightforward`           |  12 |           12 |         12 |       7 |             12 |             12 |                  9 |                  8 |
+| `unsynchronised-test`       |   3 |            3 |          3 |       3 |              2 |              3 |                  1 |                  1 |
 
 Jointly correct fixtures per difficulty bucket. Each adversarial bucket was built to defeat one
 kind of reasoning — `misleading-history` punishes reading the flakiness score alone,
@@ -119,12 +119,12 @@ removes the input a bucket attacks is expected to move that bucket first.
 
 | variant            | input tokens | output tokens |   total | per fixture | vs full context |
 | ------------------ | -----------: | ------------: | ------: | ----------: | --------------: |
-| Full context       |       920416 |        142374 | $6.5291 |     $0.1632 |               — |
-| No history         |       904715 |        154726 | $6.7134 |     $0.1678 |           +2.8% |
-| No diff            |       891815 |        137076 | $6.3088 |     $0.1577 |           -3.4% |
-| No test source     |       887245 |        141151 | $6.3720 |     $0.1593 |           -2.4% |
-| No run context     |       920416 |        142374 | $6.5291 |     $0.1632 |            0.0% |
-| Error message only |       761857 |        111873 | $5.2849 |     $0.1321 |          -19.1% |
+| Full context       |       979148 |        294519 | $0.2452 |     $0.0061 |               — |
+| No history         |       969975 |        274887 | $0.2344 |     $0.0059 |           -4.4% |
+| No diff            |       918880 |        268613 | $0.2262 |     $0.0057 |           -7.7% |
+| No test source     |       937125 |        280335 | $0.2339 |     $0.0058 |           -4.6% |
+| No run context     |       979148 |        294519 | $0.2452 |     $0.0061 |            0.0% |
+| Error message only |       800289 |        222398 | $0.1912 |     $0.0048 |          -22.0% |
 
 At 5 sample(s) per fixture, every token at the standard rate, which is what a pull
 request pays. A Message Batch bills half of it. These are the tokens behind each answer, not a

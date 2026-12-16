@@ -57,15 +57,16 @@ record/replay, calibration measurement, and self-consistency sampling.
 its confidence interval — or the finding that it does not is documented in the README. Either way,
 `npm run demo` runs the classifier end to end with no API key.
 
-**Met, on both slices (#38, then #335).** On the 39 scored development fixtures the agent gets both
-axes right on 84.6% and the baseline on 35.9%. The paired difference is +48.7pp, with a 95% interval of
-+26.2 to +65.0, so the margin survives. On the held-out slice it was +58.3pp [+19.7 to +79.0] over 12
+**Met, on both slices (#38, then #335).** These are the figures the milestone closed with, on `claude-opus-5-5`. On
+the 39 scored development fixtures the agent gets both axes right on 84.6% and the baseline on 35.9%. The paired
+difference is +48.7pp, with a 95% interval of +26.2 to +65.0, so the margin survives. On the held-out slice it was +58.3pp [+19.7 to +79.0] over 12
 fixtures, and it is +40.0pp [+5.0 to +64.0] over the 15 there are now. `npm run demo` replays the agent's
 recorded answers with no key.
 
 The criterion is about the baseline, and the project's own floor is stricter. The gate asks for a
 joint lower bound of 65%. At 31 fixtures the agent missed it by one. #171 grew the slice to 39, the agent
-gets 33 of them, and its lower bound is 70.3%, so the floor now blocks a merge like every other check.
+got 33 of them, and its lower bound was 70.3%, so the floor now blocks a merge like every other check. On the model in
+use since #397 it is 36 of 39, and 79.7%.
 
 ## M4 — TaskFlow application
 
@@ -216,16 +217,17 @@ the spans, the report footer, the console line after a run and `eval/report.md` 
 figures from it. The report carries cost per fixture and a 50-failure projection, and the gate's
 cost check is enforced whenever a model ran.
 
-**The ablation is measured (#78, #79).** `eval/ablation.md` holds the agent's study on 39 fixtures, recorded
-for $9.58. History is justified by the numbers, under thresholds set before the run. The diff is the field
-that matters most. The test source changed no answer and is a candidate for removal with the next prompt
-([what was decided](docs/eval-methodology.md#what-the-agents-study-found)).
+**The ablation is measured (#78, #79).** It was recorded on 39 fixtures for $9.58, on `claude-opus-5-5`. History was
+justified by the numbers, under thresholds set before the run. The diff is the field that matters most. The test source
+changed no answer. `eval/ablation.md` now holds the same study on the model in use (#397). There the verdict on history is
+undecided, and the test source does move two answers
+([both readings](docs/eval-methodology.md#what-the-agents-study-found)).
 
-**The smaller model is measured (#81).** `claude-haiku-5-5` lost nothing to the model in use on the same 39
+**The smaller model is measured (#81).** `claude-haiku-5-5` lost nothing to `claude-opus-5-5` on the same 39
 fixtures, at 1/27 of the cost. [`eval/model-tier.md`](eval/model-tier.md) has the comparison, and its rule was on
 `main` before the answers were bought. On the 15 held-out fixtures it lost two and gained one, which is the limit
 of [the rule set for that](docs/eval-methodology.md#what-the-held-out-slice-said). So the choice is confirmed, just,
-and the pipeline has not moved yet (#397).
+and triage has moved (#397, [ADR-0012](docs/adr/0012-triage-runs-on-the-smaller-model.md)).
 
 **The criterion was narrowed to close this milestone, on 2026-12-16.** It said "every variant", and the table
 also lists a multi-step agent (#80). That is another agent and not a withheld input, it is not built, and it
@@ -261,8 +263,9 @@ running, and a defect that is reported is looked at. No feature is planned. What
 a month is in [CONTRIBUTING](CONTRIBUTING.md#upkeep).
 
 Work that is worth doing and that the release did not need is in the milestone
-[After v1.0](https://github.com/AKogut/ai-flaky-test-triage/milestone/12). The first of it is moving triage to the smaller
-model, which the held-out slice has confirmed ([what that needs](docs/eval-methodology.md#what-a-switch-needs), #397).
+[After v1.0](https://github.com/AKogut/ai-flaky-test-triage/milestone/12). The first of it is done: triage runs on the smaller
+model ([what that changed](docs/eval-methodology.md#what-the-switch-changed), #397). The held-out slice can be scored on
+that model from 2027-01-15.
 
 ---
 

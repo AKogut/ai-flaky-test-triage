@@ -1212,6 +1212,7 @@ export const logEntry = (
   jointAccuracy: evaluation.metrics.joint.point,
   classifier: evaluation.options.classifier,
   promptVersion: evaluation.classifier.promptVersion,
+  model: evaluation.classifier.model,
 })
 
 /** What the log says about the slice today, for a report that scored it. */

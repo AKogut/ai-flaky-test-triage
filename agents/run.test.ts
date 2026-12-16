@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShallowCheckoutError, type GitReader } from './git.js'
 import { DEGRADATIONS } from './report.js'
 import { metricsFileFor } from './accuracy.js'
+import { MODEL_CONFIG } from './model-client.js'
 import { credentialState, main, parseArgs, USAGE, UsageError, type RunDeps } from './run.js'
 import type { IdGenerator } from './spans.js'
 import {
@@ -555,7 +556,7 @@ describe('the two agents after triage', () => {
       return Promise.resolve({
         raw: ANSWERS[request.schemaName],
         stopReason: 'end_turn',
-        model: 'claude-opus-5-5',
+        model: request.model,
         usage: { inputTokens: 100, outputTokens: 30 },
       })
     },
@@ -607,6 +608,19 @@ describe('the two agents after triage', () => {
     expect(output).toContain('run on app_code verdicts at 0.90 or above')
   })
 
+  it('are asked of their own models, and the footer names every model that answered', async () => {
+    const { models } = MODEL_CONFIG
+    const { seen, report } = await explain(scored())
+    expect(seen.map(({ model }) => model)).toEqual([
+      models.triage,
+      models['root-cause'],
+      models['fix-suggestion'],
+    ])
+    const names = [...new Set(seen.map(({ model }) => `\`${model}\``))]
+    expect(names).toHaveLength(2)
+    expect(report).toContain(`\nModels ${names.join(', ')} · triage `)
+  })
+
   it('are shown the source the stack names, and triage is not', async () => {
     const { seen } = await explain(scored())
     expect(seen.map(({ prompt }) => prompt.includes('export const reconcile'))).toEqual([
@@ -627,6 +641,7 @@ describe('the two agents after triage', () => {
     const { asked, report } = await explain(scored({ rootCauseThreshold: 0.95 }))
     expect(asked).toEqual(['classification'])
     expect(report).not.toContain(CURRENT_PROMPT['root-cause'])
+    expect(report).toContain(`\nModel \`${MODEL_CONFIG.models.triage}\` · triage `)
   })
 
   it.each([
@@ -719,7 +734,10 @@ describe('the spans a run leaves behind', () => {
 
   it('are one span for the run and one per model call beneath it', async () => {
     const file = spansIn((await run([], { transport: stub() })).written)
-    expect(file.spans.map((span) => span.name)).toEqual(['sentra.run', 'chat claude-opus-5-5'])
+    expect(file.spans.map((span) => span.name)).toEqual([
+      'sentra.run',
+      `chat ${MODEL_CONFIG.models.triage}`,
+    ])
 
     const [root, call] = file.spans
     expect(root?.parentSpanId).toBeUndefined()
@@ -757,7 +775,8 @@ describe('the spans a run leaves behind', () => {
       'gen_ai.operation.name': 'chat',
       'gen_ai.provider.name': 'anthropic',
       'gen_ai.agent.name': 'triage',
-      'gen_ai.request.model': 'claude-opus-5-5',
+      'gen_ai.request.model': MODEL_CONFIG.models.triage,
+      // What the stub says answered, which is the model the cost is for.
       'gen_ai.response.model': 'claude-opus-5-5',
       'gen_ai.usage.input_tokens': 100,
       'gen_ai.usage.output_tokens': 30,

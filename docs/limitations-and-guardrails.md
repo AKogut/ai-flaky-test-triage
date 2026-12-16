@@ -68,52 +68,60 @@ is off by default, and a test asserts that too.
 
 The numbers are from the development slice, 39 fixtures with five samples each. They are published in
 [`eval/report.md`](../eval/report.md) and [`eval/ablation.md`](../eval/ablation.md), and
-[eval-methodology.md](eval-methodology.md#what-the-agent-scores) says how to read them.
+[eval-methodology.md](eval-methodology.md#what-the-agent-scores) says how to read them. Triage runs on
+`claude-haiku-5-5` since #397, and the figures are of that model unless the text names another.
 
-| Measured                                                    | Triage agent        | Baseline heuristic |
-| ----------------------------------------------------------- | ------------------- | ------------------ |
-| Both axes right                                             | 84.6% [70.3–92.8]   | 35.9% [22.7–51.6]  |
-| `owner` right                                               | 87.2% [73.3–94.4]   | 46.2% [31.6–61.4]  |
-| `determinism` right                                         | 97.4% [86.8–99.5]   | 84.6% [70.3–92.8]  |
-| Hard quadrant, `app_code` + `intermittent`                  | 10 of 11            | 2 of 11            |
-| Fixtures that got more than one answer in five samples      | 3 of 39             | none, it is fixed  |
-| Cost of one classification, at the standard rate            | $0.0326             | $0                 |
-| Cost of a real failure, triage only / with all three agents | about $0.06 / $0.19 | $0                 |
+| Measured                                                    | Triage agent         | Baseline heuristic |
+| ----------------------------------------------------------- | -------------------- | ------------------ |
+| Both axes right                                             | 92.3% [79.7–97.3]    | 35.9% [22.7–51.6]  |
+| `owner` right                                               | 97.4% [86.8–99.5]    | 46.2% [31.6–61.4]  |
+| `determinism` right                                         | 94.9% [83.1–98.6]    | 84.6% [70.3–92.8]  |
+| Hard quadrant, `app_code` + `intermittent`                  | 11 of 11             | 2 of 11            |
+| Fixtures that got more than one answer in five samples      | 4 of 39              | none, it is fixed  |
+| Cost of one classification, at the standard rate            | $0.0012              | $0                 |
+| Cost of a real failure, triage only / with all three agents | about $0.002 / $0.13 | $0                 |
 
-So about one verdict in six is wrong on one axis or both. The last row is from
-[a live run](agent-design.md#what-a-failure-costs), and is higher because a real failure comes with a
+So about one verdict in thirteen is wrong on one axis or both here. **Do not expect that rate of a failure the
+prompt has not seen.** These are the fixtures the prompt was written against and the model was chosen on. On the 15
+held-out ones this model gets 73.3% [48.0–89.1], about one in four wrong. The last row is
+[partly an estimate](agent-design.md#what-a-failure-costs), and is higher because a real failure comes with a
 larger diff than a fixture.
 
 **Known failure patterns**, the ones that cost most first:
 
 - **`app_code + intermittent` is the most consequential quadrant, and the baseline is weak there.** A
-  missed product race gets rerun until green and ships. The agent gets 10 of 11 development fixtures right
-  and the baseline 2. A fork PR only has the baseline, and so does every run here that nobody asked to be
+  missed product race gets rerun until green and ships. The agent gets all 11 development fixtures right
+  and the baseline 2. On the held-out ones it misses one of four. A fork PR only has the baseline, and so does every run here that nobody asked to be
   live, so that is where this bites.
 - **Nothing scores a root cause or a suggested fix.** The golden dataset labels who owns a failure and how
   it behaves, not why it happened. The accuracy in a report's footer covers the verdicts alone, and the
-  footer says so. The threshold means the verdict behind a hypothesis is usually right; the hypothesis can
-  still be wrong.
+  footer says so. The verdict behind a hypothesis is usually right; the hypothesis can still be wrong. And the
+  threshold holds almost nothing back now: at 0.40 every `app_code` verdict of the development slice is explained,
+  4 of the 108 wrongly blamed on the application.
 - **Intent that only the diff can show.** A stale test and a regression differ in whether the product
   changed on purpose. The rubric calls a test stale when the diff replaces or withdraws a contract it
-  uses, and the agent gets 6 of 7 such development fixtures right. Where the diff does not show the
-  intent it guesses: it calls a regression in input validation a stale test in 3 samples of 5.
-- **Infrastructure failures next to a suspicious diff.** When the commit moved a default URL to a host
-  whose certificate has expired, the agent blames the commit in 3 samples of 5. On the three
-  development fixtures of this kind it gets 1 right, and the first prompt got all 3.
+  uses, and the agent gets all 7 such development fixtures right. Where the diff does not show the
+  intent it guesses: it calls a regression in input validation a stale test in all five samples.
+- **Infrastructure failures next to a suspicious diff.** On the three development fixtures of this kind it gets 2
+  right. It finds the owner each time, and calls a port that the previous job still holds intermittent. The larger
+  model got 1 of the 3, because it also blamed a commit for an expired certificate.
+- **An answer that is too long.** 14 of 200 first replies on the development slice had a `reasoning` over the 400
+  characters that fit, and were asked for again. The larger model did that once. After three tries the failure is
+  listed as `unclassified`. That has not been seen, but in the ablation one correction out of 30 was too long as well.
 - **Confidence is not automatically trustworthy.** See the calibration section of
   [eval-methodology.md](eval-methodology.md#4-confidence-calibration). Measured, it orders answers better
-  than chance and is not the observed rate: the calibration error is 0.219. Treat the number as a sortable
-  hint, not a probability.
-- **It leans on two inputs, and either can be missing.** Without the diff the agent gets 59.0% right
-  instead of 84.6%, and a first commit, a shallow clone or a failed `git` call leaves it without one.
-  Without the history it gets 76.9%, and 6 of the 11 product races instead of 10. After a cache miss every
+  than chance and is not the observed rate: AUROC is 0.739 and the calibration error 0.284. The larger model was
+  better at this, 0.887 and 0.219. Treat the number as a sortable hint, not a probability.
+- **It leans on two inputs, and either can be missing.** Without the diff the agent gets 64.1% right
+  instead of 92.3%, and a first commit, a shallow clone or a failed `git` call leaves it without one.
+  Without the history it gets 79.5%, and 6 of the 11 product races instead of all. With only the error message it
+  is no better than the baseline, 38.5% against 35.9%. After a cache miss every
   verdict is made that way. The report says when either is missing, but nothing in the pipeline lowers the
   agent's stated confidence to match.
 - **Misleading history is a known trap.** A test flaky for 200 runs that today fails for a new,
   deterministic reason invites `intermittent`. The history file stores no commit for a run, so the
-  agent is told that and reasons from the cause instead. It now gets `determinism` right on all 3 such
-  development fixtures, and `owner` on 1.
+  agent is told that and reasons from the cause instead. Of the 3 such development fixtures it gets
+  `determinism` right on 2 and `owner` on 2, both on one. Without the history it gets `determinism` right on all 3.
 - **Large diffs dilute the signal.** A 40-file refactor makes "the diff touches the file under
   test" nearly always true and the strongest heuristic feature goes flat.
 - **Non-English or heavily templated assertion messages** degrade extraction quality; the dataset
@@ -192,8 +200,8 @@ into a prompt.
   and the answering model, and its tokens and cost are the answering attempt's. A declined attempt
   before it is not counted, though it may be billed: the API reports it only inside
   `usage.iterations`, which the transport does not read, so the usage ledger never sees it. The
-  token budget is checked against one attempt, not two. The comment's footer names the first
-  call's model even when a later call fell back. No such answer has been recorded from a live run; the
+  token budget is checked against one attempt, not two. The comment's footer names every model that
+  answered, and does not say which of them was a fallback. No such answer has been recorded from a live run; the
   evaluation path does not fall back at all.
 - **A request that timed out is costed at zero.** The usage ledger records every request, but a
   request with no response carries no usage, so it is recorded at zero tokens. (A request that already
@@ -218,8 +226,8 @@ where it stood. They are listed here because a corrected page does not show that
   code under test when the pipeline could not tell, and let it read old passes as evidence about a new
   change. Both now say what is not known (#335).
 - **That the test's own source carries the signal in a product race.** [taxonomy.md](taxonomy.md) said so from
-  the first day. 26 of the 39 scored fixtures carry that source, and without it no label changed. The history
-  is what moves that quadrant.
+  the first day. 26 of the 39 scored fixtures carry that source. Without it no label changed on the first model, and two
+  did on the one in use, one of them a product race. The history is what moves that quadrant: 5 of 11.
 - **That our own specs were a fair demonstration.** The header of each planted failure named its class, and
   the agent reads comments. Three live verdicts on them proved nothing. No published number came from those
   specs, and the headers were moved out before CI called the model (#340).

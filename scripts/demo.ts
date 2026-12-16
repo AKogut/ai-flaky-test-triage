@@ -159,7 +159,7 @@ export function reportInput(
     commitSha: analysis.commitSha,
     branch: analysis.branch,
     runId: analysis.runId,
-    model: chosen.model,
+    models: [chosen.model],
     promptVersions: promptsBehind(rows),
     spend,
     notices,
