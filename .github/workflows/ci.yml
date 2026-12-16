@@ -410,11 +410,13 @@ jobs:
       # eval/ablation.md is committed for the same reason eval/report.md is, and
       # goes stale the same way: a dataset or classifier change that nobody
       # regenerated it for. This is its `--gate`, minus thresholds — an ablation
-      # describes, it does not block. The baseline control, explicitly, because
-      # it is the study that can run without a model; the agent's waits on #78.
+      # describes, it does not block. The agent's answers are replayed, so no
+      # model is called.
       - name: Committed ablation study matches a fresh run
         if: ${{ !cancelled() }}
-        run: npm run eval:ablation -- --classifier=baseline --check
+        env:
+          SENTRA_REPLAY: '1'
+        run: npm run eval:ablation -- --check
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

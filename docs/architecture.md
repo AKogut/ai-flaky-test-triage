@@ -352,7 +352,7 @@ fork.
 | ---------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | Test-run history       | `actions/cache` keyed on branch, restore-key falls back to `main`                                  | Survives across runs; cache is keyed, unlike artifacts |
 | Golden dataset         | Committed to the repo                                                                              | It is source, not state                                |
-| Recorded LLM cassettes | Committed under `agents/replay/cassettes/`: the golden dataset and the demo run                    | Makes the demo reproducible                            |
+| Recorded LLM cassettes | Committed under `agents/replay/cassettes/`: the golden dataset, its ablation and the demo run      | Makes the demo reproducible                            |
 | Eval scores            | Committed to `eval/report.md` and `eval/metrics.json`, the baseline's to `eval/baseline-report.md` | Regressions become visible in the diff                 |
 | OTel spans             | `otel-spans.json`, in the `triage-report` job artifact                                             | Diagnostic only, disposable                            |
 

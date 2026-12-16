@@ -390,6 +390,11 @@ size. The second prompt leads the first on both slices, by 12.9pp [−5.7, +30.7
 agent gets 10 of those 11 development fixtures right and the baseline 2. It also invented no
 quotations: all 1,117 fragments it cited as evidence are in the text it was shown.
 
+**What it needs.** [An ablation](eval/ablation.md) took the context away one part at a time. Without the diff
+the agent drops to 59.0%. Without the history it drops to 76.9%, and gets 6 of the 11 races instead of 10.
+With nothing but the error message it gets 56.4%, and 2 of the 11. The test's own source changed no label at
+all ([what was decided from that](docs/eval-methodology.md#what-the-agents-study-found)).
+
 **Where it fails** is just as clear, and it is not spread evenly.
 
 - **An infrastructure failure next to a suspicious diff: 1 of 3.** When the commit touched the line

@@ -282,7 +282,7 @@ describe('the rendered baseline report', { timeout: 60_000 }, () => {
   })
 
   it('labels the study as the control, and names what the agent is waiting on', () => {
-    expect(report).toContain("## Baseline control — the agent's ablation waits on #78")
+    expect(report).toContain('## Baseline control, on its own')
     expect(report).not.toContain('## Agent')
   })
 
@@ -308,7 +308,19 @@ describe('the rendered baseline report', { timeout: 60_000 }, () => {
 
   it('states its conclusions in terms of the interval', () => {
     expect(report).toMatch(/beyond (its|the) interval/)
-    expect(report).toContain('within noise')
+    expect(report).toMatch(/which (excludes|includes) zero/)
+  })
+
+  it('names the same variants in the summary as the paired interval of each one does', () => {
+    const summary = /excludes zero for (.*?)(?:, and includes it for (.*?))?\. /.exec(report)
+    const bullets = [...report.matchAll(/^- \*\*(.+?)\*\* .*which (excludes|includes) zero/gm)]
+    const named = (verb: string): string[] =>
+      bullets.filter((bullet) => bullet[2] === verb).map((bullet) => bullet[1] ?? '')
+
+    expect(named('excludes').length).toBeGreaterThan(0)
+    expect(named('includes').length).toBeGreaterThan(0)
+    for (const name of named('excludes')) expect(summary?.[1]).toContain(`**${name}**`)
+    for (const name of named('includes')) expect(summary?.[2]).toContain(`**${name}**`)
   })
 
   it('carries no timestamp, so an unchanged run produces no diff', () => {
@@ -386,7 +398,7 @@ describe('the agent through a transport', { timeout: 60_000 }, () => {
 
     expect(report).toContain('## Agent')
     expect(report).toContain('## Baseline control')
-    expect(report).not.toContain('waits on #78')
+    expect(report).not.toContain('Baseline control, on its own')
     expect(report.indexOf('## Agent')).toBeLessThan(report.indexOf('## Baseline control'))
     expect(report).toContain('| Baseline heuristic')
     expect(report).toContain('**Is the LLM needed at all?**')
@@ -404,7 +416,7 @@ describe('the agent through a transport', { timeout: 60_000 }, () => {
     expect(agent?.runs.find((r) => r.variant.name === 'No history')?.notRun).toBe(NO_CASSETTES)
 
     const report = renderAblation(ablation)
-    expect(report).toContain('not run — no cassettes, see [#78]')
+    expect(report).toContain(`not run — ${NO_CASSETTES}`)
     expect(report).toMatch(/Not run: No history, .* and Error message only/)
     expect(report).toContain('Not answered: the variant without history did not run.')
   })
@@ -612,7 +624,7 @@ describe('the CLI', { timeout: 60_000 }, () => {
 
   it('passes the check CI runs against the committed report', async () => {
     quiet()
-    expect(await main(['--classifier=baseline', '--check'])).toBe(0)
+    expect(await main(['--check'], { env: REPLAY })).toBe(0)
   })
 
   it('exits 1 and writes nothing when only the full context has cassettes', async () => {
@@ -625,7 +637,7 @@ describe('the CLI', { timeout: 60_000 }, () => {
     expect(existsSync(out)).toBe(false)
 
     const message = captured.error.join('\n')
-    expect(message).toContain('not run — no cassettes, see #78')
+    expect(message).toContain(`not run — ${NO_CASSETTES}`)
     expect(message).toContain('npm run eval:ablation -- --estimate')
     expect(message).toContain('npm run eval:ablation -- --classifier=baseline')
     expect(message).toContain(`${out} was left as it is`)
@@ -687,7 +699,8 @@ describe('the committed report', { timeout: 60_000 }, () => {
 
   it('matches what a run produces right now', async () => {
     // What CI checks, run here too so the failure arrives before the push.
-    expect(await buildAblation(baseline)).toBe(readFileSync(ABLATION_PATH, 'utf8'))
+    const agent = await ablate(ABLATION_DEFAULTS, { env: REPLAY })
+    expect(await buildAblation(agent)).toBe(readFileSync(ABLATION_PATH, 'utf8'))
   })
 
   it('is formatted the way Prettier formats it', async () => {

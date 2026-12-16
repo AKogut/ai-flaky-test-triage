@@ -58,9 +58,10 @@ been two prompts, and each was scored on the held-out slice once, after it was f
 
 ## Open experiments
 
-None has started. Each runs on the ablation harness, `npm run eval:ablation` (#78), and each needs
-live model calls. They may close as _not adopted_ — the finding is the deliverable:
+One is answered:
+[history context earns its place](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-agents-study-found)
+([#79](https://github.com/AKogut/ai-flaky-test-triage/issues/79)). Two have not started, and each needs
+code of its own and live model calls. They may close as _not adopted_ — the finding is the deliverable:
 
-- [Does history context earn its place?](https://github.com/AKogut/ai-flaky-test-triage/issues/79)
 - [Does a multi-step agent beat a single call on the hard quadrant?](https://github.com/AKogut/ai-flaky-test-triage/issues/80)
 - [What does model capability tier actually buy?](https://github.com/AKogut/ai-flaky-test-triage/issues/81)

@@ -220,22 +220,31 @@ you can wave through at 3am is not a gate.
 ## The ablation study
 
 `npm run eval:ablation` re-runs the development slice once per variant, with parts of the context
-withheld — no history, no diff, no test source, no run context, error message only — and writes
-`eval/ablation.md`. The agent's variants need model calls of their own, so until
-[#78](https://github.com/AKogut/ai-flaky-test-triage/issues/78) records them the command reports each
-as not run and writes nothing. `--classifier=baseline` runs the same variants through
-the baseline today, which says which signals the control relies on; that is the committed report,
-and CI checks it against a fresh run. The baseline heuristic, multi-step agent and smaller-model rows
-of the methodology vary the classifier rather than its input, and the last two are not built.
+withheld, and writes
+[`eval/ablation.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/ablation.md). The
+agent's answers are recorded, so it runs without a key, and CI checks the committed report against a
+fresh run.
 
-This is the part that will turn "I built an AI classifier" into "I measured which parts of it
-work". It is also how the context bundle will get pruned — a field that contributes nothing is cost
-and latency with no return, and the only way to know which is to remove them one at a time.
+On 39 fixtures the agent scores:
 
-Three of these are tracked as experiments, none started yet:
-[history](https://github.com/AKogut/ai-flaky-test-triage/issues/79) ·
-[multi-step agent](https://github.com/AKogut/ai-flaky-test-triage/issues/80) ·
-[model tier](https://github.com/AKogut/ai-flaky-test-triage/issues/81).
+| Withheld                         | Joint accuracy |  Change |
+| -------------------------------- | -------------: | ------: |
+| nothing                          |          84.6% |         |
+| the history                      |          76.9% |  −7.7pp |
+| the diff                         |          59.0% | −25.6pp |
+| the test source                  |          84.6% |   0.0pp |
+| everything but the error message |          56.4% | −28.2pp |
+
+- **History earns its place**, by thresholds set before the run: without it `determinism` accuracy falls by
+  12.8 points, almost all of it in the hard quadrant.
+- **The diff matters most.**
+- **The test source changed no answer.** It is a candidate for removal with the next prompt.
+- **The worker run context could not be measured**, because no fixture carries one.
+
+[The methodology](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-agents-study-found)
+says how sure each of these is. Two rows vary the classifier rather than its input, and are not built:
+[a multi-step agent](https://github.com/AKogut/ai-flaky-test-triage/issues/80) and
+[a smaller model](https://github.com/AKogut/ai-flaky-test-triage/issues/81).
 
 ## Threats to validity
 

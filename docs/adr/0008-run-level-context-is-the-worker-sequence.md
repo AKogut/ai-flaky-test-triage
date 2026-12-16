@@ -90,4 +90,5 @@ uses it is a measurement, and that measurement needs live model calls (#38). Thi
 decision about what information the bundle carries, not a claim about accuracy.
 
 **Updated after acceptance.** #38 scored the agent and did not answer this: no fixture in the scored slice
-carries run context, so the ablation (#78) has nothing to withhold yet.
+carries run context, so the ablation (#78) had nothing to withhold when it was recorded on 2026-12-16. Its
+"No run context" row is the full context under another name.

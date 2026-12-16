@@ -129,7 +129,7 @@ optimistic-update race is captured for the dataset rather than waited for.
 | `otel-spans.json`          | `agents:analyze`; `--spans <path>` puts it elsewhere | no — CI uploads it in the `triage-report` artifact |
 | `eval/report.md`           | `npm run eval -- --classifier=agent`                 | **yes** — a regression shows up as a diff          |
 | `eval/baseline-report.md`  | `npm run eval`                                       | **yes** — the same, for the baseline               |
-| `eval/ablation.md`         | `npm run eval:ablation -- --classifier=baseline`     | **yes** — CI fails when it is stale                |
+| `eval/ablation.md`         | `npm run eval:ablation`                              | **yes** — CI fails when it is stale                |
 | `.flakemetry/history.json` | CI, on `main` only                                   | no — lives in the CI cache                         |
 
 ## Common questions

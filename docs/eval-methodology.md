@@ -657,38 +657,55 @@ differences:
 The report is committed from the replay, as `eval/report.md` is, because it names the mode its model
 calls ran in and CI regenerates it in replay.
 
-### What runs today
+### What the agent's study found
 
-The agent's full context is recorded, shared with `npm run eval`. The variants that withhold
-something need model calls of their own, and none are recorded (#78). `npm run eval:ablation` defaults
-to the agent anyway, because the study is the agent's: on a clean clone it lists those variants as
-"not run — no cassettes, see #78", exits 1 and writes nothing. It never estimates a row it could not
-score, and replay never falls through to a live call.
+Recorded on 2026-12-16 as one Message Batch: 630 requests and one schema correction, $9.58 against an
+estimate of $9.95. The numbers are in [`eval/ablation.md`](../eval/ablation.md), which is generated. What
+follows is what was decided from them.
 
-`npm run eval:ablation -- --classifier=baseline` runs the same variants through the baseline. That
-costs nothing and answers a narrower question that is still a real one — which signals the
-**control** relies on — and it is what `eval/ablation.md` holds today, under a heading that says so.
-A field the baseline ignores may still be the one the agent needs, so none of its rows is a verdict
-on the context bundle. It does say where the agent has room to win: the baseline never reads the test
-source or the run context, so any accuracy those fields buy is accuracy the control cannot have.
+- **History stays.** Without it `determinism` accuracy falls from 97.4% to 84.6%, and the lower bound by
+  16.5 points. Both pass the 10 points #79 set in advance. Most of it is in the hard quadrant, where
+  `determinism` goes from 11 of 11 to 7. The paired interval, −27.5pp to +1.0pp, still includes zero, so
+  this is a decision by the rule and not a proof.
+- **A misleading history did not mislead it about `determinism`**, which is right on 3 of 3 with the history
+  and without. With both axes counted it is 1 of 3 with the history and 2 of 3 without, because one owner
+  comes out right. One fixture is too few to act on.
+- **The diff stays.** It is the field that matters most: without it joint accuracy falls by 25.6 points,
+  one answer is gained and eleven are lost. It also misleads, as intended: of the three environment
+  failures next to a suspicious change the agent gets one right with the diff and two without.
+- **The test source bought nothing here.** Of the 26 fixtures that carry it, none changed its label
+  without it. It stays in triage for now. It is 2.4% of the cost, and taking it out changes every request,
+  so every published number would have to be measured again, the held-out ones included. The next
+  version of the triage prompt is the time to drop it.
+- **The run context is still not measured.** No fixture in the slice carries one, so
+  [ADR-0008](adr/0008-run-level-context-is-the-worker-sequence.md) has no answer from this study.
+- **The error message alone gets 56.4%**, against 35.9% for the baseline with everything it reads. In the
+  hard quadrant it gets 2 of 11, where the full context gets 10. That is what the rest of the bundle is for.
 
-The conclusions in the report are written by the generator, under a blunter rule than the main report's: a
-difference counts only when the two intervals do not overlap, and anything less is called within noise
-in those words. At n = 39 that is most single-field effects. A paired comparison detects smaller
-moves, since every row scores the same fixtures: every variant has its count of changed predictions,
-and the one question with a threshold set in advance, history, has a paired interval as well.
+### Two measures of a change
 
-CI runs `npm run eval:ablation -- --classifier=baseline --check` in the evaluation job, the same
-freshness check `--gate` applies to `eval/report.md`, so the committed study cannot drift from the
-code and dataset that produce it. A change to the dataset regenerates all three reports, and a new or
-edited fixture needs the agent's answers recorded first.
+The conclusions in the report are written by the generator, and they give two measures.
 
-`npm run cassettes:check` knows the ablation's requests. While none of them is recorded it passes and
-says that the study is missing. Once one is, it fails until all of them are, so a new fixture cannot
-leave the study half answered. What fixes that is the ablation command, which buys only the missing
-answers. `npm run cassettes:record` does not record the ablation.
+- **Whether the two intervals overlap** is the rule the report had before the study was paid for. By that
+  rule no variant moves joint accuracy.
+- **The paired interval** is what the main report uses, since every row scores the same fixtures. It was
+  added after the study had been read, because the first rule could not see eleven answers lost against
+  one gained. It excludes zero for "No diff" and "Error message only", and includes it for "No history".
 
-When the agent's variants are recorded (#78), the CI check switches to the default command.
+A test chosen after the result is weaker evidence than one chosen before, so the report says which is
+which. The verdict on history rests on neither: its thresholds were set in #79.
+
+### Keeping the study current
+
+CI runs `npm run eval:ablation -- --check` in the evaluation job, in replay, so the committed study cannot
+drift from the code and the dataset that produce it. `npm run cassettes:check` expects every answer the
+study asks for, so a new or edited development fixture needs its answers recorded first. The ablation
+command buys only the ones that are missing, and replay never falls through to a live call.
+
+`npm run eval:ablation -- --classifier=baseline` runs the same variants through the baseline alone. The
+report carries them as well, under "Baseline control". They say which signals the **control** relies on: it
+never reads the test source or the run context, so any accuracy those fields buy is accuracy it cannot
+have.
 
 ## Development and held-out slices
 
