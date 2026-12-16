@@ -203,12 +203,12 @@ be measurable.
 
 What runs without anybody:
 
-| What                            | When                                                                                    |
-| ------------------------------- | --------------------------------------------------------------------------------------- |
-| `keep-history.yml`              | Monday and Thursday. It reads the run history, which GitHub deletes after 7 days unread |
-| `clean-clone.yml`, `codeql.yml` | Monday                                                                                  |
-| `scorecard.yml`                 | Tuesday                                                                                 |
-| Dependabot                      | Monthly, in groups. A security update does not wait                                     |
+| What               | When                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------- |
+| `keep-history.yml` | Monday and Thursday. It reads the run history, which GitHub deletes after 7 days unread |
+| `clean-clone.yml`  | Monday                                                                                  |
+| `scorecard.yml`    | Tuesday                                                                                 |
+| Dependabot         | Monthly, in groups. A security update does not wait                                     |
 
 None of them calls the model, so none of them costs money.
 

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   CassetteTransport,
   DEGRADATIONS,
@@ -38,7 +39,7 @@ import { MetricsSnapshotSchema } from '../../eval/gate.js'
 
 vi.setConfig({ testTimeout: 15_000 })
 
-const root = new URL('../..', import.meta.url).pathname
+const root = fileURLToPath(new URL('../..', import.meta.url))
 const fixture = (name: string): string =>
   readFileSync(join(root, `tests/fixtures/pipeline/${name}.analysis.json`), 'utf8')
 

@@ -424,10 +424,25 @@ describe('writing a history', () => {
   })
 
   /** Nobody reviews this file, but somebody eventually reads it to find out why a score is wrong. */
-  it('writes it indented, so it can be read when the pipeline is the suspect', () => {
+  it('writes each test on a line of its own, so grep finds one with its whole history', () => {
+    const { tests } = merged()
     writeHistory(merged(), file)
     const text = readFileSync(file, 'utf8')
-    expect(text).toContain('\n  "tests"')
+    const lines = text.split('\n')
+    for (const [testId, test] of Object.entries(tests)) {
+      const line = lines.filter((l) => l.startsWith(`${JSON.stringify(testId)}:`))
+      expect(line).toHaveLength(1)
+      expect(line[0]).toContain(JSON.stringify(test.entries))
+    }
     expect(text.endsWith('\n')).toBe(true)
+  })
+
+  it('writes a title that needs escaping, and a history with no tests, so both read back', () => {
+    const odd = merged()
+    odd.tests['a "quoted"\ntitle › \\'] = Object.values(odd.tests)[0]!
+    for (const history of [odd, emptyHistory()]) {
+      writeHistory(history, file)
+      expect(readHistory(file)).toEqual(history)
+    }
   })
 })

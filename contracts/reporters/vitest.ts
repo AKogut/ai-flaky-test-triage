@@ -7,7 +7,7 @@ import {
   type TestRun,
   type TestStatus,
 } from '../test-run.js'
-import type { RunMetadata } from './playwright.js'
+import { relativise, type RunMetadata } from './playwright.js'
 
 /**
  * Vitest JSON reporter → `TestRun`.
@@ -74,10 +74,13 @@ export function toRepositoryPath(absolute: string, repositoryRoot: string): stri
  * Vitest concatenates failure messages; the first line is the assertion and the
  * rest is the stack. Splitting them keeps the error shape identical to
  * Playwright's, so nothing downstream has to know which reporter it came from.
+ *
+ * The checkout's path is taken out of both, for the reasons `relativise` gives.
  */
-function toError(messages: string[]): TestError | undefined {
-  const raw = messages[0]
-  if (raw === undefined || raw.trim() === '') return undefined
+function toError(messages: string[], root: string): TestError | undefined {
+  const first = messages[0]
+  if (first === undefined || first.trim() === '') return undefined
+  const raw = relativise(first, root)
 
   const lines = raw.split('\n')
   const firstFrame = lines.findIndex((line) => /^\s+at\s/.test(line))
@@ -143,7 +146,7 @@ export function normaliseVitestReport(
               : [],
       }
 
-      const error = toError(assertion.failureMessages)
+      const error = toError(assertion.failureMessages, meta.repositoryRoot)
       if (error !== undefined) result.error = error
 
       results.push(result)

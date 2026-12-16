@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { CURRENT_PROMPT } from '@sentra/prompts'
 import { describe, expect, it } from 'vitest'
 import { measuredAccuracy, measuredThreshold, metricsFileFor } from './accuracy.js'
@@ -70,7 +71,7 @@ describe('a figure for the classifier that ran', () => {
     { classifier: 'baseline' as const },
     { classifier: 'agent' as const, promptVersion: CURRENT_PROMPT.triage },
   ])('finds the $classifier’s own figure in the file committed for it', (ran) => {
-    const root = new URL('..', import.meta.url).pathname
+    const root = fileURLToPath(new URL('..', import.meta.url))
     const committed = readFileSync(join(root, metricsFileFor(ran.classifier)), 'utf8')
     expect(measuredAccuracy(committed, ran)?.classifier).toBe(ran.classifier)
   })

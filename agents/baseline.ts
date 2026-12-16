@@ -1,4 +1,5 @@
 import type { Classification, ClassificationInput } from '@sentra/contracts'
+import { diffHeaders } from './diff-headers.js'
 
 /**
  * The control.
@@ -110,8 +111,7 @@ const CONFIDENCE = {
  * headers no longer name every file.
  */
 function changedProductPaths({ diff = '', changedPaths }: ClassificationInput): string[] {
-  const paths =
-    changedPaths ?? [...diff.matchAll(/^diff --git a\/(\S+) b\/\S+$/gm)].map((m) => m[1] ?? '')
+  const paths = changedPaths ?? diffHeaders(diff).map(({ from }) => from)
   return paths.filter(
     (p) => p !== '' && SOURCE_EXTENSION.test(p) && !isTestPath(p) && !isNotProduct(p),
   )

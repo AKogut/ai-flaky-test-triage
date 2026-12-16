@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { main } from '../../agents/run.js'
@@ -22,7 +23,7 @@ import type { ModelRequest, ModelResponse, Transport } from '../../agents/transp
  * rather than trusting the config's shape. What is here is the runtime half.
  */
 
-const root = new URL('../..', import.meta.url).pathname
+const root = fileURLToPath(new URL('../..', import.meta.url))
 const guarantees = readFileSync(join(root, 'docs/limitations-and-guardrails.md'), 'utf8')
 const workflow = parse(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')) as {
   permissions?: Record<string, string>

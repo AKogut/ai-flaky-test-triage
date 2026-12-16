@@ -190,20 +190,26 @@ export const MetricsSnapshotSchema = z
  *
  * A missing file is an ordinary state — the first run, or a branch older than
  * this feature — and yields null so the comparison is skipped rather than
- * failed. A file that exists but does not parse is a different thing entirely
- * and throws: silently treating a corrupt reference as "no reference" would
- * disable the gate exactly when something is wrong.
+ * failed. A ref git does not know and a file that does not parse are different
+ * things entirely, and throw: silently treating either as "no reference" would
+ * disable the gate exactly when something is wrong. A shallow checkout that
+ * never fetched `origin/main` is the usual way to the first.
  */
 export function readReferenceSnapshot(path: string, ref = 'origin/main'): MetricsSnapshot | null {
-  let raw: string
-  try {
-    raw = execFileSync('git', ['show', `${ref}:${path}`], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
-  } catch {
-    return null
+  const git = (...args: string[]): string | null => {
+    try {
+      return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+    } catch {
+      return null
+    }
   }
+  if (git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`) === null)
+    throw new Error(
+      `git does not know \`${ref}\`, so there is nothing to compare these numbers with. ` +
+        'Fetch it, or name another ref with --reference.',
+    )
+  const raw = git('show', `${ref}:${path}`)
+  if (raw === null) return null
 
   const parsed = MetricsSnapshotSchema.safeParse(JSON.parse(raw))
   if (!parsed.success) {

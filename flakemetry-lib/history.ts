@@ -50,14 +50,13 @@ export const HISTORY_FILE = '.flakemetry/history.json'
  * shaping the score. And it has to stay small enough that the file is not the
  * thing that breaks the cache.
  *
- * The size is measured rather than estimated, because the estimate was wrong by
- * a factor of two. This repository's own unit suite — 1758 tests — reaches
- * **13.6 MB** at fifty entries each, about 155 bytes per entry once the `testId`
- * keys are counted. That is comfortably inside GitHub's budget and parses in
- * milliseconds, but it is not the two megabytes this comment claimed before
- * anybody ran the numbers. A suite an order of magnitude larger would want a
- * lower cap, and the CI job warns past 25 MB so that arrives as a message rather
- * than as a cache that silently stops persisting.
+ * The size is measured rather than estimated, because the first estimate was
+ * wrong by a factor of two. On 2026-12-16 this repository had 3623 tests on
+ * record and the file was 26 MB, a third of it indentation. Written one
+ * test per line, fifty entries are about 5 KB, so the same history is 17 MB.
+ * A suite much larger than this would want a lower cap, and the CI job warns
+ * past 25 MB so that arrives as a message rather than as a cache that silently
+ * stops persisting.
  *
  * Configurable per call, because a suite that runs on every push accumulates a
  * month of runs in a week.
@@ -182,6 +181,19 @@ export function mergeRun(history: History, run: TestRun, options: MergeOptions =
 }
 
 /**
+ * One test per line. Indenting every field was a third of the file, and one line
+ * for everything could not be read when the pipeline is the suspect: here `grep`
+ * finds a test with its whole history.
+ */
+function serialise({ tests, ...rest }: History): string {
+  const lines = Object.entries(tests).map(
+    ([testId, test]) => `${JSON.stringify(testId)}:${JSON.stringify(test)}`,
+  )
+  const head = JSON.stringify({ ...rest, tests: {} }).slice(0, -2)
+  return `${head}\n${lines.join(',\n')}\n}}\n`
+}
+
+/**
  * Write a history to `file`, atomically, creating the directory if needed.
  *
  * A failed write removes its own temp file before rethrowing. The leftover would
@@ -194,7 +206,7 @@ export function writeHistory(history: History, file: string = HISTORY_FILE): voi
 
   const temp = tempPathFor(file)
   try {
-    writeFileSync(temp, `${JSON.stringify(history, null, 2)}\n`)
+    writeFileSync(temp, serialise(history))
     renameSync(temp, file)
   } catch (error) {
     try {

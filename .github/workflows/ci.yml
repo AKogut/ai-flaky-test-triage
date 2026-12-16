@@ -23,11 +23,17 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run before it. On `main` it waits
+# instead: that run is the only one that writes the run history, and a cancelled
+# one leaves its results out of it.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
+  # What the report calls this run. On a pull request `github.sha` is a merge
+  # commit GitHub made for the test, which nobody will find in the branch.
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   # The newest 26.x, the line `.nvmrc` names. The floor is `engines.node`: 26.0,
   # which every dependency accepts (jsdom takes `^22.22.2 || ^24.15.0 || >=26.0.0`).
   NODE_VERSION: '26'
@@ -607,9 +613,11 @@ jobs:
             const body = fs.readFileSync('report.md', 'utf8');
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;
+            // Anyone can post the marker, so the author is checked as well: a
+            // report written into a stranger's comment is theirs to edit.
             const existing = (await github.paginate(
               github.rest.issues.listComments, { owner, repo, issue_number }
-            )).find(c => c.body?.startsWith(MARKER));
+            )).find(c => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(MARKER));
             if (existing) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
             } else {
