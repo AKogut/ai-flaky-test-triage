@@ -98,14 +98,13 @@ describe('splice', () => {
 describe('the committed pages', () => {
   const milestones = parseRoadmap(readFileSync(join(root, 'ROADMAP.md'), 'utf8'))
 
-  it.each([
-    ['README.md', 'readme'],
-    ['wiki/Home.md', 'wiki'],
-    ['wiki/Getting-Started.md', 'wiki'],
-  ] as const)('%s matches what generation produces', (file, variant) => {
-    const page = readFileSync(join(root, file), 'utf8')
-    expect(splice(page, renderBanner(milestones, variant))).toBe(page)
-  })
+  it.each(['README.md', 'wiki/Home.md', 'wiki/Getting-Started.md'])(
+    '%s matches what generation produces',
+    (file) => {
+      const page = readFileSync(join(root, file), 'utf8')
+      expect(splice(page, renderBanner(milestones))).toBe(page)
+    },
+  )
 
   /**
    * The wiki described `npm run demo` in the present tense while it was a

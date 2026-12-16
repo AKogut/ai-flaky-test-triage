@@ -23,7 +23,7 @@ means the same thing to you as it did to whoever decided it.
 You are not re-deciding that. If what you find contradicts it, say so in the hypothesis and lower
 your confidence; do not quietly answer a different question.
 
-{{rubric}}
+{{rubric.v2}}
 
 ## What you are given
 

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { CURRENT_PROMPT } from '@sentra/prompts'
 import { describe, expect, it } from 'vitest'
-import { METRICS_FILE, measuredAccuracy } from './accuracy.js'
+import { measuredAccuracy, metricsFileFor } from './accuracy.js'
 
 /**
  * The footer's accuracy figure, matched to the classifier that ran.
@@ -64,19 +65,14 @@ describe('a figure for the classifier that ran', () => {
     ).toBeDefined()
   })
 
-  /** The committed file is the one CI reads; it has to be one this module understands. */
-  it('understands the snapshot committed on this branch', () => {
+  /** The committed files are the ones CI reads; each has to hold the figure it is read for. */
+  it.each([
+    { classifier: 'baseline' as const },
+    { classifier: 'agent' as const, promptVersion: CURRENT_PROMPT.triage },
+  ])('finds the $classifier’s own figure in the file committed for it', (ran) => {
     const root = new URL('..', import.meta.url).pathname
-    const committed = readFileSync(join(root, METRICS_FILE), 'utf8')
-    const { classifier, promptVersion } = JSON.parse(committed) as {
-      classifier: 'baseline' | 'agent'
-      promptVersion: string | null
-    }
-    const ran =
-      classifier === 'agent'
-        ? { classifier, promptVersion: promptVersion ?? '' }
-        : { classifier: 'baseline' as const }
-    expect(measuredAccuracy(committed, ran)).toBeDefined()
+    const committed = readFileSync(join(root, metricsFileFor(ran.classifier)), 'utf8')
+    expect(measuredAccuracy(committed, ran)?.classifier).toBe(ran.classifier)
   })
 })
 

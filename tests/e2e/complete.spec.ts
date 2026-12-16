@@ -11,11 +11,9 @@ import { expect, stored, test } from './fixtures.js'
  * and "the server agrees" are genuinely different claims. Both are asserted, and
  * separately.
  *
- * Optimism is not flakiness. The paint is synchronous and the reconciliation
- * replaces one field of one row, so there is no interleaving to lose: two
- * completions in flight touch different rows, and a completion racing its own
- * response converges on the server's answer. The race this project is about
- * lives in `move`, not here, and #52 is the spec that catches it.
+ * The paint is synchronous and the reconciliation replaces one row, so there is
+ * no interleaving to lose here: two completions in flight touch different rows,
+ * and one completion converges on the server's answer.
  */
 
 const ACTIVE = 'Draft the release notes'
@@ -31,8 +29,8 @@ test('marks a task done', async ({ page, db }) => {
   await expect(row(page, ACTIVE).getByTestId('task-status')).toHaveText('Done')
   // `expect.poll`, not a plain read. The row above turns "Done" the instant it
   // is clicked — that is what optimistic means — so the screen agreeing says
-  // nothing about the server having agreed yet. Read once, this assertion is a
-  // race, and it is the one CI caught: expected "completed", received "active".
+  // nothing about the server having agreed yet. Read once, this assertion can run
+  // before the write lands, and in CI it did: expected "completed", received "active".
   await expect
     .poll(() => stored(db).find((task) => task.title === ACTIVE)?.status)
     .toBe('completed')
@@ -102,8 +100,8 @@ test('completes every task, one after another', async ({ page }) => {
 })
 
 /**
- * The rollback path. Forced at the network boundary so it is deterministic:
- * the request never reaches the server, so there is no timing to get wrong.
+ * The rollback path. Forced at the network boundary, so it happens every time:
+ * the request never reaches the server, and there is no timing to get wrong.
  *
  * What it demonstrates is the interesting half of an optimistic write — the row
  * flips, the server refuses, and the row flips back. A UI that painted and then

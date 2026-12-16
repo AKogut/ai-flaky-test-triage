@@ -73,7 +73,7 @@
     },
     {
       "name": "eval",
-      "description": "Golden-dataset evaluation \u2192 eval/report.md",
+      "description": "Golden-dataset evaluation, the baseline by default; --classifier=agent \u2192 eval/report.md",
       "milestone": "M2",
       "issue": 27,
       "status": "implemented"
@@ -87,7 +87,7 @@
     },
     {
       "name": "demo",
-      "description": "Full pipeline with no credentials; baseline until cassettes exist",
+      "description": "Full pipeline with no credentials, from recorded model responses",
       "milestone": "M3",
       "issue": 39,
       "status": "implemented"

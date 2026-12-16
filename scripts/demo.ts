@@ -3,10 +3,10 @@ import { join } from 'node:path'
 import {
   BASELINE_MODEL,
   DEGRADATIONS,
-  METRICS_FILE,
   NO_SPEND,
   listCassettes,
   measuredAccuracy,
+  metricsFileFor,
   renderReport,
   resolveMode,
   type Mode,
@@ -65,11 +65,11 @@ export interface Chosen {
 /**
  * Which classifier the demo can actually run.
  *
- * Replay needs cassettes, and until the first recorded evaluation lands there
- * are none. Rather than fail on a clean clone — the one thing this script exists
- * not to do — it falls back to the baseline heuristic and says so in the banner
- * and in the report. A degraded run that announces itself is worth more than a
- * broken one, and far more than a polished one that quietly ran something else.
+ * Replay needs cassettes, and a checkout without them still has to run: failing
+ * there is the one thing this script exists not to do. So it falls back to the
+ * baseline heuristic and says so in the banner and in the report. A degraded run
+ * that announces itself is worth more than a broken one, and far more than a
+ * polished one that quietly ran something else.
  */
 export function pick(mode: Mode, cassettes: number): Chosen {
   if (mode !== 'replay') {
@@ -87,7 +87,7 @@ export function pick(mode: Mode, cassettes: number): Chosen {
       }
     : {
         classifier: 'baseline',
-        why: 'no cassettes are recorded yet, so the model-free baseline ran instead (#38 records them)',
+        why: 'no recorded responses were found, so the model-free baseline ran instead',
         model: BASELINE_MODEL,
       }
 }
@@ -97,9 +97,9 @@ export function pick(mode: Mode, cassettes: number): Chosen {
  *
  * The same `ReportInput` `agents:analyze` builds, with one notice of its own in
  * front: which classifier the demo ran and why, on one line, because the example
- * page is labelled from it. `metrics` is the contents of `eval/metrics.json`, or
- * null when there is none, and the footer quotes it only for the classifier that
- * ran.
+ * page is labelled from it. `metrics` is what `npm run eval` recorded for the
+ * classifier that ran, or null when there is none, and the footer quotes it only
+ * for that classifier.
  */
 export function reportInput(
   analysis: Analysis,
@@ -168,7 +168,10 @@ export async function main(deps: DemoDeps = {}): Promise<number> {
   }
 
   const spend = chosen.classifier === 'baseline' ? NO_SPEND : classifier.ledger.spend
-  write(OUTPUT, renderReport(reportInput(analysis, chosen, rows, scores(read), spend)))
+  write(
+    OUTPUT,
+    renderReport(reportInput(analysis, chosen, rows, scores(read, chosen.classifier), spend)),
+  )
 
   log(`  Classified ${String(rows.length)} of ${String(analysis.tests.length)} tests.`)
   log(`  Wrote ${OUTPUT}.\n`)
@@ -188,9 +191,9 @@ function source(read: (path: string) => string, subject: AnalysedTest): { testSo
 }
 
 /** Null when the file is not there. The footer then says the classifier has not been scored. */
-function scores(read: (path: string) => string): string | null {
+function scores(read: (path: string) => string, classifier: Chosen['classifier']): string | null {
   try {
-    return read(METRICS_FILE)
+    return read(metricsFileFor(classifier))
   } catch {
     return null
   }

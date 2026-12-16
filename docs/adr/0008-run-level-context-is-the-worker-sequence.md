@@ -88,3 +88,6 @@ work.
 Whether it _helps_. The field puts the culprit in front of the classifier; whether the classifier
 uses it is a measurement, and that measurement needs live model calls (#38). This ADR records a
 decision about what information the bundle carries, not a claim about accuracy.
+
+**Updated after acceptance.** #38 scored the agent and did not answer this: no fixture in the scored slice
+carries run context, so the ablation (#78) has nothing to withhold yet.

@@ -507,13 +507,23 @@ describe('describeEvidence', () => {
 
   it('reports a redaction, so nobody wonders where a value went', () => {
     const evidence = assembleEvidence({ testSource: 'const token = "abcdefghijkl"' })
-    expect(describeEvidence(evidence)[0]).toBe('testSource: 1 secret(s) redacted')
+    expect(describeEvidence(evidence)[0]).toEqual(
+      'test source: 1 value(s) redacted as possible secrets',
+    )
   })
 
   it('gives a human the same numbers the model was given', () => {
     const evidence = assembleEvidence({ errorStack: 'a'.repeat(10_000) })
     const notes = describeEvidence(evidence)
-    expect(notes[0]).toContain('errorStack: truncated by')
-    expect(notes[0]).toContain(String(evidence.fields[0]?.truncatedChars))
+    const cut = String(evidence.fields[0]?.truncatedChars)
+    expect(notes).toEqual([`stack trace: ${cut} of 10000 characters cut`])
+    expect(evidence.text).toContain(`[... truncated ${cut} characters ...]`)
+  })
+
+  /** Some field is empty on every run, so this would put a note under every finding. */
+  it('does not list what the run never had', () => {
+    const evidence = assembleEvidence({ errorMessage: 'expected 3 to equal 4' })
+    expect(evidence.unavailable).not.toEqual([])
+    expect(describeEvidence(evidence)).toEqual([])
   })
 })

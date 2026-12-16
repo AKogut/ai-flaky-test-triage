@@ -46,24 +46,26 @@ A flag the command does not know, or one with no value after it, stops it before
 anything.
 
 It writes **payloads only**, and the four steps it prints afterwards are the work: replace the
-scenario, trim the source, apply the ordered rules by hand, and regenerate. A tool that guessed a
+scenario, trim the source, apply the ordered rules by hand, and record the agent's answers so the reports
+can be regenerated. A tool that guessed a
 label would turn the dataset into a record of what the pipeline already believes.
 
 CI keeps every run's report as an artifact for fourteen days, so the input is a download:
 
 ```sh
-gh run download <run-id> -n test-results -D runs/<n>
+gh run download <run-id> -n test-results -D downloads/<n>
+cp downloads/<n>/results.json runs/<n>.json
 ```
 
-Name the directories so they sort in run order — the command reads the number in the filename — and
-point `--history` at the collection. The signal comes out of what those runs actually did, and it
+Number the files in run order — the command reads the number in the filename — and point `--history` at
+`runs`. It reads the JSON files in that directory and does not look inside subdirectories. The signal comes out of what those runs actually did, and it
 stops at the run being captured: a history that continued past the failure would describe a future
 the classifier could not have seen.
 
 ## Captured fixtures
 
 A fixture is `captured` when its `subject.result` came out of a real run rather than out of
-somebody's imagination. Three rules apply to them, and each exists because of something that went
+somebody's imagination. The rules below apply to them, and each exists because of something that went
 wrong the first time one was made.
 
 **Paths are relative to the checkout, everywhere — including inside the error.** Playwright
@@ -78,8 +80,8 @@ Keeping them in `testSource` would hand a classifier the label in prose that no 
 — and the same applies to `error.snippet`, which quotes the few lines around the failure. That one
 cannot be stripped: in production the agent really does see whatever comments are there, and a
 fixture cleaned of them would be easier than the input the pipeline gets. So the fix is at the
-source. A deliberately flaky spec explains itself in its file header, which nothing captures, and
-keeps the lines beside its assertions plain.
+source. A deliberately flaky spec is explained in [`tests/e2e/README.md`](../../tests/e2e/README.md),
+which nothing captures, and its own comments say only what it covers.
 
 **A spec is named after the behaviour it covers, never after the defect it demonstrates.** The file
 path is part of what a classifier sees. A spec called `reorder-race.spec.ts` gives the answer away,

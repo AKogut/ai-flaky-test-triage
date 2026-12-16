@@ -18,8 +18,15 @@ import type { MeasuredAccuracy } from './report.js'
  * Pure: the caller reads the file and passes its contents in.
  */
 
-/** Written by `npm run eval`; read relative to the working directory. */
-export const METRICS_FILE = 'eval/metrics.json'
+/**
+ * Where each classifier's dev-slice score is recorded, relative to the working directory.
+ *
+ * Two files, so each classifier can quote its own figure: the model where there
+ * is a key, the baseline where there is none, such as a pull request from a
+ * fork. `eval/run-eval.ts` writes both, and a test there holds the paths equal.
+ */
+export const metricsFileFor = (classifier: RanClassifier['classifier']): string =>
+  classifier === 'agent' ? 'eval/metrics.json' : 'eval/baseline-metrics.json'
 
 /**
  * The part of the snapshot the footer needs.

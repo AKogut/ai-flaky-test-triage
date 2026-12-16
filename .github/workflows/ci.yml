@@ -359,8 +359,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Full history. The gate measures a regression against the metrics
-      # recorded on main, and the scope check needs a merge base — neither is
-      # computable from the single commit checkout fetches by default.
+      # recorded on main, which the single commit checkout fetches by default
+      # does not have.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -373,41 +373,8 @@ jobs:
 
       # This job is a required check, so it must report on every pull request —
       # a required check that skips leaves the PR waiting for a status that
-      # never arrives. It therefore always runs, and this flag decides how much
-      # work it does rather than whether it runs at all. Today the whole thing
-      # is free: no model, no network. From M3 the flag is what stops a
-      # docs-only change from spending money on a model.
-      # Fails safe: anything other than a confidently empty diff reports
-      # "changed". Guessing wrong in that direction wastes a run; guessing wrong
-      # the other way silently skips the evaluation on a change that needed it,
-      # which is the failure nobody notices. An earlier version defaulted the
-      # other way and reported "nothing changed" on a pull request that rewrote
-      # eval/ — the merge base was unreachable from a depth-1 checkout, the diff
-      # came back empty, and the check believed it.
-      - name: Did anything the evaluation depends on change?
-        id: scope
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-
-          base='${{ github.event.pull_request.base.sha }}'
-          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::Base commit $base unreachable — assuming the evaluation is in scope."
-            exit 0
-          fi
-
-          changed_files=$(git diff --name-only "$base" HEAD)
-          if [ -z "$changed_files" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::Empty diff against the base — assuming the evaluation is in scope."
-          elif printf '%s\n' "$changed_files" | grep -Eq '^(agents|eval|prompts)/'; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No change under agents/, eval/ or prompts/ — from M3 the model run is skipped here."
-          fi
+      # never arrives. Both classifiers are scored from what is committed, with
+      # no model and no network, so it can always run whole.
 
       # eval/report.md attributes its numbers to a prompt version. Editing that
       # version in place keeps the record and breaks the link, so a published
@@ -417,24 +384,28 @@ jobs:
       - name: Published prompt versions were not edited in place
         run: npm run prompts:freeze -- --ref=origin/main
 
-      - name: Run golden-dataset evaluation
+      # The agent, answering from agents/replay/cassettes/. Replay is asked for
+      # rather than left to the absence of a key, and no key is passed in: a gate
+      # that could reach the model would cost money on every pull request and
+      # compare a fresh answer with a committed report. A prompt or context change
+      # that needs new answers fails here, or at cassettes:check, until somebody
+      # records them.
+      - name: Agent evaluation gate
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          # Without --classifier the gate scores the baseline, which calls no
-          # model, so neither the key nor SENTRA_REPLAY is read today. Both
-          # matter once it scores the agent: with no key (fork PR) that run
-          # replays from agents/replay/cassettes/, where nothing is recorded
-          # yet (#38), so it would stop at the first cassette miss.
-          SENTRA_REPLAY: ${{ secrets.ANTHROPIC_API_KEY == '' && '1' || '' }}
-          SENTRA_EVAL_SCOPE_CHANGED: ${{ steps.scope.outputs.changed }}
+          SENTRA_REPLAY: '1'
+        run: npm run eval -- --classifier=agent --gate
+
+      # The control the agent is compared with. `!cancelled()`, here and below, so
+      # one red check does not hide another.
+      - name: Baseline evaluation gate
+        if: ${{ !cancelled() }}
         run: npm run eval -- --gate
 
       # eval/ablation.md is committed for the same reason eval/report.md is, and
       # goes stale the same way: a dataset or classifier change that nobody
       # regenerated it for. This is its `--gate`, minus thresholds — an ablation
       # describes, it does not block. The baseline control, explicitly, because
-      # it is the study that can run without a model; the agent's waits on #38.
-      # `!cancelled()` so a red gate above does not hide a stale study as well.
+      # it is the study that can run without a model; the agent's waits on #78.
       - name: Committed ablation study matches a fresh run
         if: ${{ !cancelled() }}
         run: npm run eval:ablation -- --classifier=baseline --check
@@ -446,6 +417,8 @@ jobs:
           path: |
             eval/report.md
             eval/metrics.json
+            eval/baseline-report.md
+            eval/baseline-metrics.json
             eval/ablation.md
           retention-days: 30
 

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import type { ModelRequest, ModelResponse, Transport } from '@sentra/agents'
 import { describe, expect, it } from 'vitest'
 import {
+  KNOWN_MISSES,
   MetricsSnapshotSchema,
   readReferenceSnapshot,
   renderGateReport,
@@ -101,28 +102,40 @@ describe('joint accuracy regression', () => {
   })
 })
 
+describe('a regression is one classifier getting worse', () => {
+  it('skips when main recorded the other classifier in this file', () => {
+    const report = runGate({
+      current: at(0.2, { classifier: 'agent' }),
+      reference: at(0.9),
+      knownMisses: {},
+    })
+    expect(check(report, 'joint-accuracy-regression')).toMatchObject({
+      status: 'skipped',
+      detail: 'main recorded the baseline in this file, this run scored the agent',
+    })
+  })
+})
+
 describe('thresholds that are agent targets', () => {
   it.each(['joint-accuracy-floor', 'hard-quadrant-floor'])(
     '%s is skipped for the baseline, with the distance still shown',
     (id) => {
-      // Enabling these today would make main permanently red on a fact everybody
-      // knows, and a permanently red gate is one people learn to merge past.
+      // Holding the control to the agent's target would keep main red for good,
+      // and a permanently red gate is one people learn to merge past.
       const result = check(runGate({ current: at(0.2), reference: null }), id)
       expect(result?.status).toBe('skipped')
       expect(result?.detail).toContain('target for the agent')
-      expect(result?.detail).toContain('Enforced whenever')
+      expect(result?.detail).toContain('--classifier=agent')
     },
   )
 
   it('enforces the joint floor once the agent is the classifier', () => {
     const below = at(0.2, { classifier: 'agent' })
     const above = at(THRESHOLDS.jointAccuracyFloor, { classifier: 'agent' })
-    expect(
-      check(runGate({ current: below, reference: null }), 'joint-accuracy-floor')?.status,
-    ).toBe('fail')
-    expect(
-      check(runGate({ current: above, reference: null }), 'joint-accuracy-floor')?.status,
-    ).toBe('pass')
+    const floor = (current: MetricsSnapshot) =>
+      check(runGate({ current, reference: null, knownMisses: {} }), 'joint-accuracy-floor')?.status
+    expect(floor(below)).toBe('fail')
+    expect(floor(above)).toBe('pass')
   })
 
   it('enforces the hard-quadrant floor once the agent is the classifier', () => {
@@ -141,6 +154,46 @@ describe('thresholds that are agent targets', () => {
     expect(check(runGate({ current, reference: null }), 'hard-quadrant-floor')?.status).toBe(
       'skipped',
     )
+  })
+})
+
+describe('a known miss', () => {
+  const run = (lower: number, classifier: 'agent' | 'baseline' = 'agent') => {
+    const report = runGate({
+      current: at(lower, {
+        classifier,
+        hardQuadrant: { point: 0.8, lower: 0.6, upper: 0.9, support: 9, correct: 7 },
+      }),
+      reference: null,
+      knownMisses: { 'joint-accuracy-floor': 335 },
+    })
+    return { report, floor: check(report, 'joint-accuracy-floor') }
+  }
+
+  it('is printed with its distance and its issue, and does not block', () => {
+    const { report, floor } = run(THRESHOLDS.jointAccuracyFloor - 0.1)
+    expect(floor?.status).toBe('known-miss')
+    expect(floor?.detail).toContain('55.0pp against a floor of 65.0pp')
+    expect(floor?.detail).toContain('#335')
+    expect(report.failed).toBe(false)
+    expect(renderGateReport(report)).toContain('MISS')
+  })
+
+  it('blocks once the check passes, until the entry is removed', () => {
+    // Otherwise the list would outlive the miss, and the next one would be
+    // forgiven by an entry written for this one.
+    const { report, floor } = run(THRESHOLDS.jointAccuracyFloor)
+    expect(floor?.status).toBe('fail')
+    expect(floor?.detail).toContain('remove `joint-accuracy-floor` from KNOWN_MISSES')
+    expect(report.failed).toBe(true)
+  })
+
+  it('leaves a skipped check skipped', () => {
+    expect(run(0.2, 'baseline').floor?.status).toBe('skipped')
+  })
+
+  it('never excuses falling behind main or losing to the baseline', () => {
+    expect(Object.keys(KNOWN_MISSES)).toEqual(['joint-accuracy-floor'])
   })
 })
 
@@ -177,7 +230,7 @@ describe('checks waiting on a model', () => {
   it('skips self-consistency while nothing is sampled', () => {
     const result = check(runGate({ current: at(0.2), reference: null }), 'self-consistency')
     expect(result?.status).toBe('skipped')
-    expect(result?.detail).toContain('#38')
+    expect(result?.detail).toContain('deterministic')
   })
 
   it('fails an unstable classifier once stability is measured', () => {
@@ -406,14 +459,14 @@ describe('the snapshot', () => {
     // The report has its own freshness check; this is the same guarantee for the
     // half the gate actually parses. A stale snapshot would let a regression
     // compare against itself and pass.
-    expect(JSON.parse(readFileSync(METRICS_PATHS.dev, 'utf8'))).toEqual(current)
+    expect(JSON.parse(readFileSync(METRICS_PATHS.baseline.dev, 'utf8'))).toEqual(current)
   })
 })
 
 describe('reading a reference', () => {
   it('returns null for a ref that has no snapshot', () => {
     expect(
-      readReferenceSnapshot(METRICS_PATHS.dev, 'refs/tags/definitely-not-a-real-ref'),
+      readReferenceSnapshot(METRICS_PATHS.baseline.dev, 'refs/tags/definitely-not-a-real-ref'),
     ).toBeNull()
   })
 

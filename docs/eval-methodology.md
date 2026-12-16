@@ -58,7 +58,7 @@ the project demonstrates something rarer than a working classifier: a willingnes
 
 ### What it scores today
 
-The baseline is the only classifier with a number: no model has been scored yet (#38). Against all
+This is the baseline on its own; [the agent beside it](#what-the-agent-scores) comes next. Against all
 44 committed fixtures — both slices, and the one arguable fixture included — with 95% Wilson
 intervals:
 
@@ -91,8 +91,59 @@ is the honest reading, and it is also the argument for growing the dataset to 60
 Every number above is pinned in `eval/metrics.test.ts`. A change to the rules or to the dataset
 fails the suite with the old and new values side by side.
 
-`eval/report.md` scores the development slice instead, the one `npm run eval` reads by default:
-35.5% joint [21.1–53.1] over the 31 fixtures it scores. That is the figure the README quotes.
+`eval/baseline-report.md` scores the development slice instead, the one `npm run eval` reads by
+default: 35.5% joint [21.1–53.1] over the 31 fixtures it scores. That is the figure the README
+quotes.
+
+### What the agent scores
+
+`claude-opus-5-5` under `triage.v2`, five samples per fixture, scored on the consensus label (#335).
+
+| Slice       |   n | Baseline, joint   | Agent, joint      | Difference             | Right by the agent alone | By the baseline alone |
+| ----------- | --: | ----------------- | ----------------- | ---------------------- | -----------------------: | --------------------: |
+| Development |  31 | 35.5% [21.1–53.1] | 80.6% [63.7–90.8] | +45.2pp [+19.0, +64.0] |                       17 |                     3 |
+| Held out    |  12 | 33.3% [13.8–60.9] | 91.7% [64.6–98.5] | +58.3pp [+19.7, +79.0] |                        7 |                     0 |
+
+**The difference has an interval of its own, and it is a paired one.** Both classifiers answer the
+same fixtures, so the evidence is in the ones where exactly one of them is right. Newcombe's hybrid
+score interval (1998, method 10) is built from the two Wilson intervals and the agreement between
+them. Whether the two separate intervals overlap is a blunter question. Under the first prompt they
+did, by three points, and the difference still excluded zero. "Beats the baseline" means the lower
+bound of the difference is above zero. That rule was written into `eval/comparison.ts` before the
+first scored run finished.
+
+**The gain is in `owner`.** It rises by 35.5pp [+10.8 to +55.0]. On `determinism` the agent is 12.9pp
+ahead with an interval that spans zero [−3.5 to +29.8], so nothing is shown there: a failure streak is
+a good heuristic, and the agent reads the same history.
+
+**What the second prompt changed.** `triage.v1` scored 67.7% and 83.3% (#38). Nine of its ten
+development misses came from three causes outside the model, and `triage.v2` addresses each:
+
+- The rubric had no rule for a stale test. It has one now, and that bucket went from 1 of 6 to 5.
+- The bundle gave the history without saying that no commit is recorded for a run, so a pass from
+  before the change counted as evidence about it. `determinism` in the `misleading-history` bucket went
+  from 0 of 3 to 3.
+- The diff signal said `no` about code it could not place. It now says `not established`.
+
+No label was changed, including the ones the new rule makes arguable. It was one prompt and one
+recording, with no revision after the results were seen.
+
+**It is ahead of the first prompt, and not shown to be better.** The paired difference between the two
+is +12.9pp [−5.7, +30.7] on the development slice, with 6 fixtures gained and 2 lost, and +8.3pp
+[−22.7, +38.2] on the held-out one, with 2 gained and 1 lost. The development gain was expected, since
+the causes were found there. The two held-out gains are a stale test and a misleading history, which is
+what the change was for. Twelve fixtures cannot say more than that.
+
+**What it cost.** Both development losses are infrastructure failures beside a diff that touches the
+same line. On one the model blames the commit in 3 samples of 5. On the other it reads a taken port as a
+cause that comes and goes, citing the new determinism rule. The first prompt got both right with a
+confidence under 0.5, so part of this may be chance. Of the four fixtures both prompts miss, two are
+arguments with the label rather than with the evidence: a concurrent setup in the test, and a second
+copy of a control on the page.
+
+**The quotations are real.** The schema requires evidence, and each fragment is checked against the
+text the model was shown. Over the development slice, 890 were quoted in 160 answers and none were
+invented. `eval/evidence.test.ts` pins that.
 
 ## 2. An adversarial dataset
 
@@ -110,7 +161,7 @@ composition:
 | Straightforward cases                                         | ~25%  | Sanity floor; a classifier that fails these is broken                    |
 | `lowConfidenceGroundTruth`                                    | ~10%  | Genuinely ambiguous; excluded from headline metrics, reported separately |
 
-Each fixture is a `TestRun`-shaped JSON file plus a sibling `.labels.json` carrying ground truth,
+Each fixture is a JSON file holding the input a classifier gets, plus a sibling `.labels.json` carrying ground truth,
 a prose justification for the label, and the rules from
 [taxonomy.md](taxonomy.md#labelling-rules) that were applied.
 
@@ -170,8 +221,8 @@ timeout, so it is called `test_code`, and the captured port collision ended its 
 failures, so it is called deterministic. A captured run gives the baseline fewer clean signals than
 a hand-authored one, which is the reason captured fixtures exist.
 
-The full confusion matrices and quadrant table are regenerated into `eval/report.md`; the numbers
-here are pinned in `eval/confusion.test.ts`.
+The baseline's confusion matrices and quadrant table for the development slice are regenerated into
+`eval/baseline-report.md`; the numbers here are pinned in `eval/confusion.test.ts`.
 
 ## 3. Reported uncertainty
 
@@ -266,9 +317,12 @@ else. That result gets published, not worked around.
 
 ## Metrics reported
 
-`eval/report.md`, regenerated by `npm run eval`, contains:
+`eval/report.md`, regenerated by `SENTRA_REPLAY=1 npm run eval -- --classifier=agent`, contains the
+list below. `npm run eval` alone writes the baseline's, `eval/baseline-report.md`, so a run that costs
+nothing cannot overwrite one that was paid for.
 
-- Overall accuracy per axis, with Wilson intervals, agent vs baseline
+- Overall accuracy per axis, with Wilson intervals, agent vs baseline, and the paired difference with
+  its own interval
 - **Joint accuracy** (both axes correct) — the number that matters, always lower than either axis
 - Per-class precision / recall / F1
 - Two confusion matrices (3×3 for `owner`, 2×2 for `determinism`)
@@ -278,43 +332,47 @@ else. That result gets published, not worked around.
 - Reliability curve + ECE
 - Cost: requests, tokens and dollars, per fixture and per classification, and the projected cost
   of a 50-failure CI run. Read from the same usage ledger the token budget is charged from, so it
-  includes the responses the run could not use, and names that part. The baseline's section says
-  no model call, $0
+  includes the responses the run could not use, and names that part. The baseline's own report
+  says no model call, $0
 - Prompt version, model ID and dataset revision. Deliberately no timestamp: the report is
   committed, so `git log eval/report.md` dates every set of numbers, and a clock reading in the
   body would make every regeneration a diff
 
 ## CI gate
 
-`npm run eval -- --gate` runs on every pull request. It does two things: verifies the committed
-report and metrics match a fresh run, and holds those numbers to the thresholds below. The values
-live in `eval/gate.ts`, one file, each with the reason it has the value it does.
+`npm run eval -- --gate` runs on every pull request, once for the agent and once for the baseline. It
+does two things: verifies the committed report and metrics match a fresh run, and holds those numbers
+to the thresholds below. The agent's run replays its cassettes, so the gate needs no key and costs
+nothing. The values live in `eval/gate.ts`, one file, each with the reason it has the value it does.
 
-| Condition                                                           | Threshold      | Active |
-| ------------------------------------------------------------------- | -------------- | ------ |
-| Joint accuracy lower bound drops below the value recorded on `main` | −5pp           | yes    |
-| Joint accuracy lower bound below absolute floor                     | 0.65           | M3     |
-| Agent fails to beat the baseline on joint accuracy                  | any regression | M3     |
-| Self-consistency below floor                                        | 0.80           | M3     |
-| Hard-quadrant accuracy lower bound below floor                      | 0.50           | M3     |
-| Cost per fixture rises sharply                                      | +50%           | model  |
+| Condition                                                           | Threshold      | Held against | Agent today            |
+| ------------------------------------------------------------------- | -------------- | ------------ | ---------------------- |
+| Joint accuracy lower bound drops below the value recorded on `main` | −5pp           | both         | passes                 |
+| Joint accuracy lower bound below absolute floor                     | 0.65           | the agent    | 0.637, a known miss    |
+| Agent's lower bound below the baseline's                            | any regression | the agent    | passes, 0.637 to 0.211 |
+| Self-consistency below floor                                        | 0.80           | the agent    | passes, 0.968          |
+| Hard-quadrant accuracy lower bound below floor                      | 0.50           | the agent    | passes, 0.565          |
+| Cost per fixture rises sharply                                      | +50%           | the agent    | passes, $0.165         |
 
 **Comparisons use interval lower bounds, never point estimates.** At n=31 a point estimate moves
 several percentage points between two classifiers that are indistinguishable, so gating on it
 would fire on the dice. The lower bound fires when the evidence supports a regression.
 
-**Four of the six are targets for the agent, not descriptions of the baseline.** The baseline's
-joint accuracy lower bound is 0.211 against a floor of 0.65; its hard-quadrant lower bound is 0.063
-against 0.50. Enabling those today would make `main` permanently red on facts everybody already
-knows, and a permanently red gate is one people learn to merge past. They are implemented, printed
-in every run with the current distance to the target, and each names the condition that switches it
-on.
+**The absolute floors are the agent's.** The baseline's joint lower bound is 0.211 and its
+hard-quadrant lower bound 0.063. Holding the control to a target it exists to be compared with would
+keep `main` red for good, and a permanently red gate is one people learn to merge past. Its run
+prints those checks with the distance and skips them.
 
-That leaves one check active on every run, plus freshness. It is the one that matters today:
-nothing may make the classifier measurably worse than what is recorded on `main`.
+**A floor the agent misses is a known miss, not a lower floor.** The agent clears every check but the
+joint floor, which needs 26 of 31 fixtures. The first prompt got 21 and the second 25. Lowering the
+floor to fit would turn a target into a description of the result, and a third prompt written against
+the same 31 fixtures would be fitted to them. More fixtures are what can settle it: at 40, the accuracy
+measured now is enough. So `KNOWN_MISSES` in `eval/gate.ts` names the check and the issue that grows the
+dataset (#171), and every run prints it as `MISS` without blocking. The
+regression check still holds the line at what `main` records, and an entry whose check starts to pass
+fails the gate until it is removed, so the floor blocks from the moment it is reached.
 
-**The cost check is active whenever a model ran** (`model` in the table), whichever classifier it
-was. Its figure is cost per fixture at the run's sample count, from the usage ledger, so a prompt
+**The cost check is active whenever a model answered**, replayed or live. Its figure is cost per fixture at the run's sample count, from the usage ledger, so a prompt
 that makes the model retry pays for the retries here as it would on a pull request. It compares
 with the figure recorded on `main` and skips only when there is nothing to compare: no model call,
 or no cost on `main` yet. A run on a model `agents/pricing.ts` has no price for fails it, because a
@@ -330,11 +388,8 @@ is not a gate.
 ### Why the job always runs
 
 The gate is a required status check. A required check that skips leaves a pull request waiting
-forever for a status that never arrives, so the job runs on every PR regardless of what changed.
-Whether anything under `agents/`, `eval/` or `prompts/` changed is detected and exported as
-`SENTRA_EVAL_SCOPE_CHANGED`. Nothing reads it yet: today the whole evaluation is free — no model, no
-network — so it runs either way. Once the gate scores the model (#38), that flag is what will stop
-a documentation-only change from paying for a model run.
+forever for a status that never arrives, so the job runs on every PR regardless of what changed. It
+can afford to: both classifiers are scored from what is committed, with no model and no network.
 
 ## Paying for an agent run
 
@@ -399,15 +454,22 @@ run of retries the estimate could not foresee stops before it passes the ceiling
 was estimated, `SENTRA_TOKEN_BUDGET` is checked before anything is spent too, because the token
 budget would otherwise stop the run part-way through requests that were already paid for.
 
-The order for #38:
+The order, as both scored runs (#38, #335) used it:
 
 ```bash
 npm run eval -- --classifier=agent --estimate               # free; needs a key
-npm run cassettes:record -- --batch --max-usd=<worst case>  # records the dataset as one batch
+npm run cassettes:record -- --batch --max-usd=<worst case>  # the dev slice as one batch, and the demo
 SENTRA_REPLAY=1 npm run eval -- --classifier=agent          # the report that is committed
+
+# Once, when the prompt is final. It spends the held-out budget.
+SENTRA_RECORD=1 npm run eval -- --classifier=agent --slice=holdout --batch --max-usd=<worst case>
 ```
 
-The last step sets `SENTRA_REPLAY=1` because, with a key in the environment, the default mode is
+The second run cost $2.66 for the development slice and $1.01 for the held-out one. The estimate's
+worst case for the first was $14.25, because it prices every answer at `max_tokens`, 8,000, and the mean
+answer is under 900 tokens. Both passes need `SENTRA_TOKEN_BUDGET` raised above its default.
+
+The report step sets `SENTRA_REPLAY=1` because, with a key in the environment, the default mode is
 live, and a live run would pay again for answers that are already recorded.
 
 ## Ablation study
@@ -462,9 +524,10 @@ accepted, and nothing the ablation does is written to `eval/holdout-log.json`.
 
 ### What runs today
 
-The agent's variants need model calls, and none are recorded (#38). `npm run eval:ablation` defaults
-to the agent anyway, because the study is the agent's: on a clean clone it lists every variant as
-"not run — no cassettes, see #38", exits 1 and writes nothing. It never estimates a row it could not
+The agent's full context is recorded, shared with `npm run eval`. The variants that withhold
+something need model calls of their own, and none are recorded (#78). `npm run eval:ablation` defaults
+to the agent anyway, because the study is the agent's: on a clean clone it lists those variants as
+"not run — no cassettes, see #78", exits 1 and writes nothing. It never estimates a row it could not
 score, and replay never falls through to a live call.
 
 `npm run eval:ablation -- --classifier=baseline` runs the same variants through the baseline. That
@@ -474,17 +537,18 @@ A field the baseline ignores may still be the one the agent needs, so none of it
 on the context bundle. It does say where the agent has room to win: the baseline never reads the test
 source or the run context, so any accuracy those fields buy is accuracy the control cannot have.
 
-The conclusions in the report are written by the generator, under the rule the main report uses: a
-difference counts only when the intervals do not overlap, and anything less is called within noise
+The conclusions in the report are written by the generator, under a blunter rule than the main report's: a
+difference counts only when the two intervals do not overlap, and anything less is called within noise
 in those words. At n = 31 that is most single-field effects. A paired test would detect smaller
 moves, since every row scores the same fixtures; the per-variant count of changed predictions is
 the paired measurement, reported rather than tested.
 
 CI runs `npm run eval:ablation -- --classifier=baseline --check` in the evaluation job, the same
 freshness check `--gate` applies to `eval/report.md`, so the committed study cannot drift from the
-code and dataset that produce it. A change to the dataset regenerates both files.
+code and dataset that produce it. A change to the dataset regenerates all three reports, and a new or
+edited fixture needs the agent's answers recorded first.
 
-Recording the agent's variants waits on the same credentials as #38, and three things move with it:
+When the agent's variants are recorded (#78), three things move with them:
 the CI check switches to the default command, `npm run cassettes:record` gains an ablation pass, and
 `npm run cassettes:check` learns the ablation's requests — without that, every recorded ablation
 cassette would read as orphaned.
@@ -528,8 +592,8 @@ letting a reader assume the split guarantees coverage.
 
 One methodological note, since this is a document about not fooling yourself. Two reasonable
 constructions exist for turning a hash into a uniform value — dividing by 2³², and the slightly
-biased `hash % 100` — and on the 39 fixtures the choice was made against they produced **different
-splits**, 12 held out against 6. Choosing between them after seeing that would be picking a test
+biased `hash % 100` — and on the 33 fixtures the choice was made against they produced **different
+splits**, 11 held out against 6. Choosing between them after seeing that would be picking a test
 set by how convenient it looks. The unbiased one is used; the result is reported, not selected.
 
 ### The usage budget

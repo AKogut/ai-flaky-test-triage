@@ -1,12 +1,26 @@
 import { readFileSync } from 'node:fs'
-import { cassetteKey, type Cassette, type ModelRequest, type Transport } from '@sentra/agents'
+import {
+  cassetteKey,
+  resolveMode,
+  type Cassette,
+  type ModelRequest,
+  type Transport,
+} from '@sentra/agents'
 import { describe, expect, it, vi } from 'vitest'
-import { expectations, main as check } from '../../scripts/cassettes.js'
+import { expectations, main as check, withCorrections } from '../../scripts/cassettes.js'
 import { main as record } from '../../scripts/record.js'
 
 const read = (path: string): string => readFileSync(path, 'utf8')
 
-const asCassette = (request: ModelRequest): Cassette => ({
+const VALID = {
+  owner: 'app_code',
+  determinism: 'intermittent',
+  confidence: 0.5,
+  reasoning: 'x',
+  evidence: ['y'],
+}
+
+const asCassette = (request: ModelRequest, raw: unknown = VALID): Cassette => ({
   key: cassetteKey(request),
   promptVersion: request.promptVersion,
   model: request.model,
@@ -22,7 +36,7 @@ const asCassette = (request: ModelRequest): Cassette => ({
   },
   inputTokens: 100,
   response: {
-    raw: {},
+    raw,
     stopReason: 'end_turn',
     model: request.model,
     usage: { inputTokens: 100, outputTokens: 20 },
@@ -89,13 +103,7 @@ describe('what the check expects', () => {
       send: (request) => {
         sent.push(request)
         return Promise.resolve({
-          raw: {
-            owner: 'app_code',
-            determinism: 'intermittent',
-            confidence: 0.5,
-            reasoning: 'x',
-            evidence: ['y'],
-          },
+          raw: VALID,
           stopReason: 'end_turn',
           model: request.model,
           usage: { inputTokens: 10, outputTokens: 5 },
@@ -145,6 +153,62 @@ describe('the check', { timeout: 30_000 }, () => {
     }
     expect(errors.join('')).toContain('Missing')
     expect(errors.join('')).toContain('npm run cassettes:record')
+  })
+
+  /**
+   * An answer the schema rejects makes the agent ask again, so the recording of
+   * the second answer is wanted as much as the first. Run through the agent
+   * itself, so the two cannot disagree about what the second request says.
+   */
+  it('expects the correction behind an answer the schema rejected', async () => {
+    const { triage } = await import('@sentra/agents')
+    const { loadPrompt, CURRENT_PROMPT } = await import('@sentra/prompts')
+    const { loadPayload, listFixtures } = await import('@sentra/eval')
+
+    const sent: ModelRequest[] = []
+    const transport: Transport = {
+      countInputTokens: () => Promise.resolve(10),
+      send: (request) => {
+        sent.push(request)
+        return Promise.resolve({
+          raw: sent.length === 1 ? { ...VALID, confidence: 7 } : VALID,
+          stopReason: 'end_turn',
+          model: request.model,
+          usage: { inputTokens: 10, outputTokens: 5 },
+        })
+      },
+    }
+    const prompt = loadPrompt(CURRENT_PROMPT.triage)
+    await triage(loadPayload(listFixtures()[0] ?? '').payload, {
+      transport,
+      system: prompt.system,
+      promptVersion: prompt.version,
+      sample: 0,
+    })
+    const [first, second] = sent
+    if (first === undefined || second === undefined) throw new Error('expected two requests')
+
+    const rejected = asCassette(first, { ...VALID, confidence: 7 })
+    const others = expectations(read)
+      .filter((row) => cassetteKey(row.request) !== rejected.key)
+      .map((row) => asCassette(row.request))
+
+    expect(
+      check({
+        read,
+        cassettes: () => [...others, rejected, asCassette(second)],
+        log: () => undefined,
+      }),
+    ).toBe(0)
+
+    const chain = withCorrections([{ source: 'eval a #0', request: first }], [rejected])
+    expect(chain.map(({ source }) => source)).toEqual(['eval a #0', 'eval a #0, correction 1'])
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      expect(check({ read, cassettes: () => [...others, rejected], log: () => undefined })).toBe(1)
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   /**
@@ -257,6 +321,30 @@ describe('the recorder', () => {
       log: () => undefined,
     })
     expect(env.SENTRA_RECORD).toBe('1')
+  })
+
+  /**
+   * `SENTRA_LIVE=1` is what the refusal above tells the holder of an
+   * `ant auth login` profile to set. It used to survive into the passes beside
+   * `SENTRA_RECORD`, where the first of them stopped on a mode conflict.
+   */
+  it('records for a sign-in profile, asked for with SENTRA_LIVE=1', async () => {
+    const env: NodeJS.ProcessEnv = { SENTRA_LIVE: '1' }
+    const modes: string[] = []
+    const code = await record({
+      env,
+      runEval: () => {
+        modes.push(resolveMode(env))
+        return Promise.resolve(0)
+      },
+      runDemo: () => {
+        modes.push(resolveMode(env))
+        return Promise.resolve(0)
+      },
+      log: () => undefined,
+    })
+    expect(code).toBe(0)
+    expect(modes).toEqual(['record', 'record'])
   })
 
   it('stops at the first failure rather than reporting a clean run', async () => {

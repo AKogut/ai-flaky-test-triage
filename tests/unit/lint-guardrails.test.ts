@@ -196,3 +196,52 @@ describe('only the transport may construct an SDK client', () => {
     expect(found).toEqual([])
   })
 })
+
+/**
+ * A hostless `listen` is a flake that shows up one run in several, on macOS only,
+ * in a different test each time (#343). Nothing about the line looks wrong, and a
+ * pull request's checks run on Linux, so this is the one that notices it.
+ */
+describe('a server has to say which address it listens on', () => {
+  const refusals = async (call: string): Promise<string[]> => {
+    const [result] = await eslint.lintText(
+      `import { createServer } from 'node:http'\nexport const s = createServer().${call}\n`,
+      { filePath: 'app/server/api.test.ts' },
+    )
+    return (result?.messages ?? [])
+      .filter((message) => message.ruleId === 'no-restricted-syntax')
+      .map((message) => message.message)
+  }
+
+  it.each([
+    'listen()',
+    'listen(0)',
+    'listen(3001)',
+    'listen(0, () => undefined)',
+    'listen({ port: 0 })',
+  ])('refuses %s', async (call) => {
+    const found = await refusals(call)
+    expect(found).toHaveLength(1)
+    expect(found[0]).toContain("Pass '127.0.0.1'")
+  })
+
+  it.each(["listen(0, '127.0.0.1')", "listen(0, '127.0.0.1', () => undefined)"])(
+    'allows %s',
+    async (call) => {
+      expect(await refusals(call)).toEqual([])
+    },
+  )
+
+  /** One entry in the base block covers everything, until a later block sets the rule again. */
+  it.each([
+    'app/server/listen.ts',
+    'agents/spans.test.ts',
+    'tests/e2e/servers.ts',
+    'scripts/dev.ts',
+  ])('covers %s', async (file) => {
+    const config = (await eslint.calculateConfigForFile(file)) as {
+      rules: Record<string, unknown>
+    }
+    expect(JSON.stringify(config.rules['no-restricted-syntax'])).toContain('listen')
+  })
+})

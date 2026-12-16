@@ -436,8 +436,17 @@ const specFiles = execSync('git ls-files "tests/e2e/*.spec.ts"', { cwd: root, en
   .filter((path) => path !== '')
   .map((path) => {
     const raw = readFileSync(join(root, path), 'utf8')
-    return { path, header: /\/\*\*[\s\S]*?\*\//.exec(raw)?.[0] ?? '', source: code(raw) }
+    return { path, source: code(raw) }
   })
+
+/**
+ * What `tests/e2e/README.md` says about one spec: its `##` section, or an empty
+ * string. The explanations are there rather than in the specs because a spec's
+ * source is part of what the classifier is given (`spec-vocabulary.test.ts`).
+ */
+const explanations = readFileSync(join(root, 'tests/e2e/README.md'), 'utf8')
+const sectionOf = (file: string): string =>
+  explanations.split(/^(?=## )/m).find((s) => s.startsWith(`## \`${basename(file)}\`\n`)) ?? ''
 
 /**
  * Whether a spec steps outside the environment the control group runs in, for
@@ -467,8 +476,8 @@ const listed = Object.keys(DELIBERATE_FAILURES)
 
 /**
  * The cause half of the cross-test leak. It leaves a row behind and never reads
- * one, so nothing in it fails, and its header names the spec where the leak
- * shows up instead.
+ * one, so nothing in it fails, and its section in the README names the spec where
+ * the leak shows up instead.
  */
 const CAUSES: Record<string, string> = {
   'tests/e2e/quarterly-pack.spec.ts': 'tests/e2e/visible-tasks.spec.ts',
@@ -489,7 +498,7 @@ describe('the deliberate failures', () => {
 
   /**
    * A listed intermittent spec that runs in the controlled environment cannot
-   * fail some of the time any more. Somebody applied the fix its header
+   * fail some of the time any more. Somebody applied the fix the README
    * describes, and the entry is now a standing exemption for a real regression.
    *
    * The deterministic entries are not held to this, because they fail inside
@@ -502,17 +511,16 @@ describe('the deliberate failures', () => {
   })
 
   it.each(Object.entries(DELIBERATE_FAILURES))(
-    '%s says in its opening comment that it fails, and is %s',
+    '%s is explained in the README, which labels it %s',
     (file, determinism) => {
-      const header = specFiles.find((s) => s.path === file)?.header ?? ''
-      expect(header).toMatch(/\bfails\b/)
-      expect(header).toMatch(new RegExp(`\\b${determinism}\\b`))
+      const section = sectionOf(file)
+      expect(section).toMatch(/\bfails\b/)
+      expect(/^\*\*Label:\*\* `\w+` \+ `(\w+)`/m.exec(section)?.[1]).toBe(determinism)
     },
   )
 
-  it.each(deliberately('deterministic'))('%s says that it fails on every run', (file) => {
-    const header = specFiles.find((s) => s.path === file)?.header ?? ''
-    expect(header).toMatch(/\bfails on every run\b/)
+  it.each(deliberately('deterministic'))('%s is said to fail on every run', (file) => {
+    expect(sectionOf(file)).toMatch(/\bfails\s+on\s+every\s+run\b/)
   })
 
   /** The chaotic server exists for these specs and nothing else (`tests/e2e/harness.ts`). */
@@ -530,9 +538,10 @@ describe('the deliberate failures', () => {
   })
 
   it.each(Object.entries(CAUSES))('%s fails nowhere itself, and names %s', (cause, symptom) => {
-    const header = specFiles.find((s) => s.path === cause)?.header ?? ''
-    expect(header).toContain('Nothing in this file fails.')
-    expect(header).toContain(`\`${basename(symptom)}\``)
+    const section = sectionOf(cause)
+    expect(section).toContain('Nothing in this spec fails.')
+    expect(section).not.toContain('**Label:**')
+    expect(section).toContain(`\`${basename(symptom)}\``)
     expect(DELIBERATE_FAILURES[symptom]).toBe('intermittent')
   })
 })

@@ -7,7 +7,7 @@ import {
   type ClassificationInput,
 } from '@sentra/contracts'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
-import { METRICS_FILE, measuredAccuracy } from './accuracy.js'
+import { measuredAccuracy, metricsFileFor } from './accuracy.js'
 import { CassetteTransport, listCassettes, resolveMode } from './cassettes.js'
 import { classifyWithBaseline } from './baseline.js'
 import { runContextFor } from './context.js'
@@ -164,6 +164,11 @@ export function parseArgs(argv: string[]): RunOptions {
  * credentials and without cassettes every test would fail identically, and forty
  * rows saying "no cassette for triage.v1" tell a reader nothing they could not
  * have been told once, at the top.
+ *
+ * Cassettes count only when replay was asked for. The committed ones answer the
+ * golden dataset and the demo, so a job that is in replay merely for want of a
+ * key would miss on every real failure and report none of them classified. The
+ * baseline answers all of them.
  */
 export function credentialState(
   env: NodeJS.ProcessEnv,
@@ -172,7 +177,7 @@ export function credentialState(
   const mode = resolveMode(env)
   const hasKey = (env.ANTHROPIC_API_KEY ?? '') !== '' || (env.ANTHROPIC_AUTH_TOKEN ?? '') !== ''
 
-  if (mode === 'replay') {
+  if (mode === 'replay' && env.SENTRA_REPLAY === '1') {
     return cassettes > 0
       ? { canRun: true }
       : {
@@ -182,8 +187,10 @@ export function credentialState(
   }
 
   // `ant auth login` leaves no environment variable, so an absent key is not
-  // proof of absent credentials — but in CI it is the only evidence there is.
-  return hasKey
+  // proof of absent credentials. `SENTRA_LIVE=1` is how somebody signed in that
+  // way says so (ADR-0005). Without it an absent key is the only evidence there
+  // is, and in CI it is the right one: no workflow sets the variable.
+  return hasKey || env.SENTRA_LIVE === '1'
     ? { canRun: true }
     : {
         canRun: false,
@@ -248,6 +255,10 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   if (analysis.historySource === 'unreadable') notices.push(DEGRADATIONS.unreadableHistory)
   else if (!analysis.historyAvailable) notices.push(DEGRADATIONS.noHistory)
   if (change.failure !== undefined) notices.push(DEGRADATIONS.noDiff)
+  // Only the model reads the patch text. The baseline reads the paths, and has them all.
+  if (change.cutFrom !== undefined && credentials.canRun) {
+    notices.push(DEGRADATIONS.diffCut(change.cutFrom))
+  }
   if (!credentials.canRun) {
     notices.push(credentials.notice ?? DEGRADATIONS.noKey)
     notices.push(DEGRADATIONS.baselineOnly)
@@ -258,7 +269,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   // Quoted only when the committed metrics describe the classifier about to run;
   // anything else leaves the footer saying it is unscored.
   const accuracy = measuredAccuracy(
-    readOptional(METRICS_FILE),
+    readOptional(metricsFileFor(credentials.canRun ? 'agent' : 'baseline')),
     credentials.canRun
       ? { classifier: 'agent', promptVersion: triagePrompt.version }
       : { classifier: 'baseline' },
@@ -418,6 +429,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
       subject: test,
       historyAvailable: analysis.historyAvailable,
       ...(change.diff === undefined ? {} : { diff: change.diff }),
+      ...(change.changedPaths === undefined ? {} : { changedPaths: change.changedPaths }),
       ...(runContext === null ? {} : { runContext }),
       ...(exists(source) ? { testSource: read(source) } : {}),
     }

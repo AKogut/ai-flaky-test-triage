@@ -49,9 +49,11 @@ import {
  * ## Two studies, one of which can run today
  *
  * The methodology asks this of the agent, and the agent's variants need model
- * calls. With no cassettes recorded (#38), every one of them stops at its first
- * replay miss, and this file reports that per variant rather than estimating
- * anything. A run in which no agent variant could be scored writes nothing.
+ * calls. The full context has cassettes, shared with `npm run eval`; the variants
+ * that withhold something have none yet (#78), so each stops at its first replay
+ * miss, and this file reports that per variant rather than estimating anything. A
+ * run in which no withheld variant could be scored has nothing to compare with
+ * the full context, and writes nothing.
  *
  * `--classifier=baseline` asks the same question of the control, which costs
  * nothing and answers something real: which signals the baseline relies on. It
@@ -188,7 +190,7 @@ export interface AblationDeps {
   transport?: Transport
 }
 
-export const NO_CASSETTES = 'no cassettes, see #38'
+export const NO_CASSETTES = 'no cassettes, see #78'
 
 /**
  * One classifier over every variant.
@@ -319,7 +321,7 @@ function hardQuadrant(evaluation: Evaluation): { correct: number; support: numbe
 // ---------------------------------------------------------------------------
 
 const REPO = 'https://github.com/AKogut/ai-flaky-test-triage'
-const ISSUE_38 = `[#38](${REPO}/issues/38)`
+const ISSUE_78 = `[#78](${REPO}/issues/78)`
 const NONE = '—'
 
 const share = (p: Proportion): string => formatProportion(p, { withN: false })
@@ -437,7 +439,7 @@ function promptVersionOf(study: Study): string {
 }
 
 /** A reason for the report, with the issue it points at made a link. */
-const linked = (reason: string): string => reason.replace('#38', ISSUE_38)
+const linked = (reason: string): string => reason.replace('#78', ISSUE_78)
 
 function renderStudy(study: Study, ablation: Ablation): string {
   const alone = ablation.studies.length === 1
@@ -445,7 +447,7 @@ function renderStudy(study: Study, ablation: Ablation): string {
     study.classifier === 'agent'
       ? '## Agent'
       : alone
-        ? "## Baseline control — the agent's ablation waits on #38"
+        ? "## Baseline control — the agent's ablation waits on #78"
         : '## Baseline control'
 
   const intro =
@@ -459,13 +461,13 @@ function renderStudy(study: Study, ablation: Ablation): string {
       : alone
         ? [
             "The ablation this report exists for is the agent's: which parts of the context bundle the",
-            'model uses. Every one of those variants needs model calls, and none are recorded yet —',
-            `tracked in ${ISSUE_38} — so \`npm run eval:ablation\` on its own reports each`,
-            'of them as not run and writes nothing.',
+            'model uses. Every variant that withholds something needs model calls of its own, and none',
+            `are recorded yet — tracked in ${ISSUE_78} — so \`npm run eval:ablation\` on its own`,
+            'reports each of them as not run and writes nothing.',
             '',
             'This section asks the same question of the control, which can be answered today. The',
             "baseline heuristic runs over the development slice once per variant, with that variant's",
-            'inputs withheld, and each row is scored exactly as `eval/report.md` scores its headline.',
+            'inputs withheld, and each row is scored exactly as `eval/baseline-report.md` scores its headline.',
             'What it measures is which signals the **baseline** relies on — not which ones the agent',
             'does. A field the baseline never responds to may still be the one the agent needs; showing',
             "that is the agent's run, not this one.",
@@ -979,8 +981,8 @@ function renderHowToRead(ablation: Ablation): string {
   return [
     '**Joint accuracy is the number**, as in `eval/report.md`: both axes right on the same fixture.',
     '',
-    '**Beyond the interval means the two intervals do not overlap.** It is the rule the main report',
-    'applies, and it is conservative — every row scores the same fixtures, so a paired test would',
+    '**Beyond the interval means the two intervals do not overlap.** The main report tests the paired',
+    'difference instead, and this rule is more conservative — every row scores the same fixtures, so a paired test would',
     `detect smaller moves. At n = ${String(reference.metrics.n)} the full-context interval alone is ${width.toFixed(1)} points wide,`,
     'so most single-field effects land inside it. "Within noise" is a statement about the size of',
     'the dataset, not evidence that a field does nothing.',
@@ -1038,18 +1040,19 @@ function readCommitted(path: string): string | null {
   }
 }
 
-/** The agent's variants, one line each, for a run that could not score any of them. */
+/** The agent's variants, one line each, for a run that has nothing to compare. */
 function notRunMessage(study: Study, out: string): string {
   const width = Math.max(...study.runs.map((run) => run.variant.name.length))
   return [
     '',
-    "The agent's ablation could not run: no variant has cassettes to replay.",
+    "The agent's ablation could not run: no variant that withholds an input has cassettes to replay.",
     '',
     ...study.runs.map(
-      (run) => `  ${run.variant.name.padEnd(width)}   not run — ${run.notRun ?? ''}`,
+      (run) =>
+        `  ${run.variant.name.padEnd(width)}   ${run.notRun === null ? 'scored' : `not run — ${run.notRun}`}`,
     ),
     '',
-    'Replay never falls through to a live call. Recording needs credentials, and is #38:',
+    'Replay never falls through to a live call. Recording needs credentials, and is #78:',
     '',
     '  SENTRA_RECORD=1 npm run eval:ablation',
     '',
@@ -1057,7 +1060,7 @@ function notRunMessage(study: Study, out: string): string {
     '',
     '  npm run eval:ablation -- --classifier=baseline',
     '',
-    `Nothing was measured, so ${out} was left as it is.`,
+    `There is nothing to compare, so ${out} was left as it is.`,
     '',
   ].join('\n')
 }
@@ -1092,7 +1095,7 @@ export async function main(argv: string[], deps: AblationDeps = {}): Promise<num
   }
 
   const agent = studyOf(ablation, 'agent')
-  if (agent?.runs.every((run) => run.evaluation === null) === true) {
+  if (agent?.runs.slice(1).every((run) => run.evaluation === null) === true) {
     console.error(indent(notRunMessage(agent, options.out)))
     return 1
   }

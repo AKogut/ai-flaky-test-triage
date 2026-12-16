@@ -4,23 +4,15 @@ import { expect, stored, test } from './fixtures.js'
 /**
  * Reordering the list, one move at a time. Part of the control group.
  *
- * Read this file next to `reorder-quick-succession.spec.ts`. They exercise the same feature
- * through the same buttons against the same application, and one of them fails
- * about a third of the time. The difference is not the quality of the test — the
- * rules are identical and both are held to them by
- * `tests/unit/e2e-standards.test.ts`. The difference is that this file makes one
- * move at a time and waits for it, and the other makes two before the first has
- * answered.
- *
- * That is the whole of the demonstration: a reader who can see why this file is
- * stable can see that the other file's failure is the application's.
+ * Each test makes one move and waits for it. `reorder-quick-succession.spec.ts` is
+ * the one that makes two before the first has answered, and `tests/e2e/README.md`
+ * says what comparing the two shows.
  *
  * **The buttons rather than the drag.** "Move up" and "Move down" go through the
  * same `move` in `useTasks.ts` that a drag does. HTML drag-and-drop is
  * notoriously hard to drive from Playwright, and a spec built on synthesised
  * drag events would be fragile for reasons that have nothing to do with the
- * application — which in this repository would be an expensive mistake, because
- * the failure would look exactly like the one #52 is trying to isolate.
+ * application.
  */
 
 test.beforeEach(async ({ page }) => {
@@ -70,9 +62,8 @@ test('cannot move the last task down', async ({ page }) => {
 })
 
 /**
- * One move, waited for, then the next. This is the sequence the race needs and
- * does not get: by the time the second click happens the first response has
- * landed and been applied, so there is nothing in flight to arrive out of order.
+ * One move, waited for, then the next. By the time the second click happens the
+ * first response has landed and been applied.
  */
 test('walks a task up the list, one waited-for move at a time', async ({ page, db }) => {
   // It starts last, at index 5. Each move waits for the list to show it landed

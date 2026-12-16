@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { ClassificationInputSchema } from '@sentra/contracts'
 import { describe, expect, it, vi } from 'vitest'
 import { DIFF_CUT, DIFF_LIMIT, diffRange, fitDiff, readDiff } from './diff.js'
-import { openRepository, type GitReader } from './git.js'
+import { GIT_TRUNCATED, openRepository, type GitReader } from './git.js'
 
 /**
  * Which diff a run reads, and what it does when git cannot answer.
@@ -92,6 +92,57 @@ describe('reading it', () => {
     const huge = `diff --git a/x.ts b/x.ts\n${'+line\n'.repeat(10_000)}`
     const read = await readDiff(() => reader(() => Promise.resolve(huge)), {})
     expect(read.diff?.length).toBeLessThanOrEqual(DIFF_LIMIT)
+    expect(read.cutFrom).toBe(huge.length)
+  })
+
+  it('asks git for every changed path when it had to cut, over the same range', async () => {
+    const asked: unknown[] = []
+    const read = await readDiff(
+      () =>
+        reader((options) => {
+          asked.push(options)
+          return Promise.resolve(
+            options?.namesOnly === true ? 'x.ts\0app/board.ts\0' : '+line\n'.repeat(10_000),
+          )
+        }),
+      { GITHUB_BASE_REF: 'main' },
+    )
+    expect(asked).toEqual([
+      { range: 'origin/main...HEAD' },
+      { range: 'origin/main...HEAD', namesOnly: true },
+    ])
+    expect(read.changedPaths).toEqual(['x.ts', 'app/board.ts'])
+  })
+
+  /** A partial list would bring back the false "no" the list exists to prevent. */
+  it('has no diff at all when even the list of paths was cut', async () => {
+    const read = await readDiff(
+      () =>
+        reader((options) =>
+          Promise.resolve(
+            options?.namesOnly === true ? `x.ts\0app/bo${GIT_TRUNCATED}` : 'x'.repeat(30_000),
+          ),
+        ),
+      {},
+    )
+    expect(read).toEqual({
+      range: 'HEAD~1..HEAD',
+      failure: 'the change touches too many files to list',
+    })
+  })
+
+  it('claims no cut, and asks for no list, when the diff fitted', async () => {
+    let reads = 0
+    const read = await readDiff(
+      () =>
+        reader(() => {
+          reads += 1
+          return Promise.resolve('diff --git a/x b/x\n')
+        }),
+      {},
+    )
+    expect(read).toEqual({ range: 'HEAD~1..HEAD', diff: 'diff --git a/x b/x\n' })
+    expect(reads).toBe(1)
   })
 })
 
@@ -199,6 +250,14 @@ describe('against a real repository', () => {
     expect(read.failure).toBeUndefined()
     expect(read.diff).toContain('diff --git a/app/board.ts b/app/board.ts')
     expect(read.diff).not.toContain('docs/later.md')
+  })
+
+  it('names a file the cut diff no longer shows', async () => {
+    const dir = pullRequest()
+    commit(dir, 'app/a-long-one.ts', 'export const x = 1\n'.repeat(2_000), 'a long file')
+    const read = await readDiff(() => openRepository({ cwd: dir }), { GITHUB_BASE_REF: 'main' })
+    expect(read.diff).not.toContain('app/board.ts')
+    expect(read.changedPaths).toEqual(['app/a-long-one.ts', 'app/board.ts'])
   })
 
   it('fails, rather than reading as empty, when the base was never fetched', async () => {

@@ -27,13 +27,7 @@ const END = '<!-- status:end -->'
  * is the more public surface, and it described unbuilt commands in the present
  * tense until #116. One generator, so the two cannot disagree about what exists.
  */
-const TARGETS: readonly { file: string; variant: Variant }[] = [
-  { file: 'README.md', variant: 'readme' },
-  { file: 'wiki/Home.md', variant: 'wiki' },
-  { file: 'wiki/Getting-Started.md', variant: 'wiki' },
-]
-
-export type Variant = 'readme' | 'wiki'
+const TARGETS: readonly string[] = ['README.md', 'wiki/Home.md', 'wiki/Getting-Started.md']
 
 const REPO = 'https://github.com/AKogut/ai-flaky-test-triage'
 
@@ -107,7 +101,7 @@ export function parseRoadmap(markdown: string): Milestone[] {
   return milestones
 }
 
-export function renderBanner(milestones: Milestone[], variant: Variant = 'readme'): string {
+export function renderBanner(milestones: Milestone[]): string {
   const done = milestones.filter((m) => m.status === 'done')
   const active = milestones.find((m) => m.status === 'in progress')
   const total = milestones.length
@@ -129,12 +123,6 @@ export function renderBanner(milestones: Milestone[], variant: Variant = 'readme
     `> Current exit criterion: ${active.exitCriterion}`,
     `>`,
     `> Progress is tracked as [milestones](${REPO}/milestones), not dates.`,
-    variant === 'readme'
-      ? `> Commands marked 🚧 in the script table are not implemented yet and say so when run.`
-      : `> Commands marked 🚧 below are not implemented yet. Running one names the milestone it`,
-    ...(variant === 'readme'
-      ? []
-      : [`> arrives in rather than failing with a missing-script error.`]),
   ].join('\n')
 }
 
@@ -154,9 +142,9 @@ function main(): void {
   const check = process.argv.includes('--check')
   const stale: string[] = []
 
-  for (const { file, variant } of TARGETS) {
+  for (const file of TARGETS) {
     const current = readFileSync(file, 'utf8')
-    const next = splice(current, renderBanner(milestones, variant))
+    const next = splice(current, renderBanner(milestones))
     if (next === current) continue
     if (check) stale.push(file)
     else writeFileSync(file, next)

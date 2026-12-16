@@ -6,20 +6,18 @@
 
 <!-- status:start -->
 
-> **Project status: M3 — Triage agent & replay mode.**
-> 6 of 11 milestones complete.
-> Current exit criterion: the triage agent beats the baseline on joint accuracy by a margin that survives its confidence interval — or the finding that it does not is documented in the README. Either way, `npm run demo` runs the classifier end to end with no API key.
+> **Project status: M7 — Root-cause & fix-suggestion agents.**
+> 7 of 11 milestones complete.
+> Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
-> Commands marked 🚧 below are not implemented yet. Running one names the milestone it
-> arrives in rather than failing with a missing-script error.
 
 <!-- status:end -->
 
 ## Requirements
 
 Node ≥ 26.0, and for the e2e half of `npm test`, Playwright's Chromium — one command, below.
-Nothing else. No Docker, no database, and no API key for anything that works today. A
+Nothing else. No Docker, no database, and no API key, except to ask the model about failures of your own. A
 [Codespace](https://codespaces.new/AKogut/ai-flaky-test-triage) arrives with Node and the
 dependencies already in place.
 
@@ -32,9 +30,7 @@ npm install
 npm run help
 ```
 
-`npm run help` prints every pipeline command, what it does, and — for the ones that do not exist
-yet — which milestone it arrives in. It is the honest version of `npm run` on a project that is
-still being built.
+`npm run help` prints every pipeline command and what it does.
 
 ### What runs today
 
@@ -46,21 +42,17 @@ npm run typecheck
 ```
 
 `npm run demo` classifies the bundled CI run in `demo/` with no network call, no credentials and no
-configuration, and writes `report.md`. Today it does that with the **baseline heuristic**, and both
-its banner and the report say so: replay needs recorded model responses, and none are recorded
-until the project has an API key to record them with (#38). CI runs it from a clean checkout on
-every build, so a change that breaks it fails the build. The `report.md` it writes is the document
+configuration, and writes `report.md`. The triage agent answers from recorded model responses, and
+both its banner and the report say so. CI runs it from a clean checkout on every build, so a change that breaks it fails the build. The `report.md` it writes is the document
 CI posts on a pull request, from the same report writer, with a notice saying the demo produced it.
 
 That is the claim the Definition of Done rests on, which is why it was written down before it was
 built rather than after.
 
-#### What replay mode will and will not prove
+#### What replay mode does and does not prove
 
-Once cassettes are recorded, the same command replays the triage agent's responses instead of
-running the baseline. That will prove the pipeline works end to end: context assembly, the fences
-around untrusted text, schema validation, report assembly. It will **not** prove what the model
-would say today, because the responses were recorded earlier. The demo says so in its own output
+It proves the pipeline works end to end: context assembly, the fences around untrusted text, schema
+validation, report assembly. It does **not** prove what the model would say today, because the responses were recorded earlier. The demo says so in its own output
 rather than implying a live classification just happened.
 
 Rationale: [ADR-0005](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0005-replay-cassettes-for-credential-free-demo.md).
@@ -68,15 +60,14 @@ Rationale: [ADR-0005](https://github.com/AKogut/ai-flaky-test-triage/blob/main/d
 ## Check the classifier's accuracy yourself
 
 ```bash
-npm run eval        # scores the baseline, writes eval/report.md
-cat eval/report.md
+SENTRA_REPLAY=1 npm run eval -- --classifier=agent   # the agent and the baseline → eval/report.md
+npm run eval                                         # the baseline alone → eval/baseline-report.md
 ```
 
-Today this scores the **non-LLM baseline heuristic** against the hand-labelled golden dataset,
-with confidence intervals on every proportion. The agent column in the report is deliberately
-present and empty: the result this project reports is the delta between the two. The agent itself
-exists — `eval/classifier.ts` runs it with `--classifier=agent` — but scoring it needs an API key,
-or cassettes recorded with one, and the project has neither yet (#38).
+The first command scores the triage agent beside the **non-LLM baseline heuristic** on the
+hand-labelled golden dataset, with confidence intervals on every proportion. The result this project
+reports is the delta between the two. The agent's answers are replayed from the recording, so the run
+is free; `SENTRA_REPLAY=1` keeps it free when you have a key in your environment.
 
 The report is committed to the repository, so you can also just
 [read the current one](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/report.md)
@@ -87,8 +78,7 @@ suspicious outcome.
 ## Running against live models
 
 ```bash
-cp .env.example .env
-# add ANTHROPIC_API_KEY
+export ANTHROPIC_API_KEY=…        # in your shell: no script loads a dotenv file
 npx playwright install chromium   # once: the browser the e2e half of npm test drives
 npm test                     # runs the suite, writes results.json and results-unit.json
 npm run flakemetry:analyze   # test reports + history → analysis.json
@@ -96,9 +86,9 @@ npm run agents:analyze       # analysis.json → report.md
 ```
 
 `npm run analyze` runs the last two in one step; CI runs them as separate jobs, so each can be
-read and retried on its own. With a key, `agents:analyze` calls the triage agent live;
-without one it runs the baseline heuristic and the report says so. Root cause and fix suggestion
-stay off either way until a calibration threshold exists — see
+read and retried on its own. With a key, or with `SENTRA_LIVE=1` after `ant auth login`,
+`agents:analyze` calls the triage agent live; otherwise it runs the baseline heuristic and the report says so. Root cause and fix suggestion
+stay off either way until [#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336) gives them the threshold the evaluation derives — see
 [Architecture Overview](Architecture-Overview#stage-by-stage-and-why-each-exists).
 
 `npm test` deliberately includes tests that fail intermittently. That is the point — they are the
@@ -137,7 +127,8 @@ optimistic-update race is captured for the dataset rather than waited for.
 | `analysis.json`            | `flakemetry:analyze`                                 | no                                                 |
 | `report.md`                | `agents:analyze`, or `npm run demo`                  | no                                                 |
 | `otel-spans.json`          | `agents:analyze`; `--spans <path>` puts it elsewhere | no — CI uploads it in the `triage-report` artifact |
-| `eval/report.md`           | `npm run eval`                                       | **yes** — a regression shows up as a diff          |
+| `eval/report.md`           | `npm run eval -- --classifier=agent`                 | **yes** — a regression shows up as a diff          |
+| `eval/baseline-report.md`  | `npm run eval`                                       | **yes** — the same, for the baseline               |
 | `eval/ablation.md`         | `npm run eval:ablation -- --classifier=baseline`     | **yes** — CI fails when it is stale                |
 | `.flakemetry/history.json` | CI, on `main` only                                   | no — lives in the CI cache                         |
 
