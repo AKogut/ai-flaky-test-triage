@@ -41,7 +41,9 @@ export const SECRET_PATTERNS: readonly RegExp[] = [
   // A JWT: two JSON objects in base64url, then the signature.
   /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
   /\bxox[baprs]-[A-Za-z0-9-]{10,}/g,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+  // To the end of the text when nothing closes it: half a key is still a key. It
+  // also means an opening never fails to match, so a text full of them is read once.
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
 
   /**
    * A quoted value assigned to a suspiciously named key.
@@ -79,6 +81,23 @@ export function redactSecrets(text: string): Redaction {
     text,
   )
   return { text: redacted, count }
+}
+
+/**
+ * Where the first secret that runs across `at` begins, or null when none does.
+ *
+ * For whoever cuts a text before the scrub has seen it. Half a private key no
+ * longer matches its pattern, and would be sent as it is.
+ */
+export function secretAcross(text: string, at: number): number | null {
+  let start: number | null = null
+  for (const pattern of SECRET_PATTERNS) {
+    for (const { index, 0: secret } of text.matchAll(pattern)) {
+      if (index >= at) break
+      if (index + secret.length > at && (start === null || index < start)) start = index
+    }
+  }
+  return start
 }
 
 /**
