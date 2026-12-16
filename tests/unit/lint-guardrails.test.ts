@@ -245,3 +245,28 @@ describe('a server has to say which address it listens on', () => {
     expect(JSON.stringify(config.rules['no-restricted-syntax'])).toContain('listen')
   })
 })
+
+describe('a path made from the module URL', () => {
+  const refusals = async (expression: string): Promise<string[]> => {
+    const [result] = await eslint.lintText(
+      `import { fileURLToPath } from 'node:url'\nexport const root = ${expression}\nexport { fileURLToPath }\n`,
+      { filePath: 'scripts/e2e.ts' },
+    )
+    return (result?.messages ?? [])
+      .filter((message) => message.ruleId === 'no-restricted-syntax')
+      .map((message) => message.message)
+  }
+
+  it('refuses .pathname, which breaks in a folder with a space in its name', async () => {
+    const found = await refusals("new URL('..', import.meta.url).pathname")
+    expect(found).toHaveLength(1)
+    expect(found[0]).toContain('fileURLToPath')
+  })
+
+  it.each([
+    "fileURLToPath(new URL('..', import.meta.url))",
+    "new URL('/api/tasks', 'http://127.0.0.1').pathname",
+  ])('allows %s', async (expression) => {
+    expect(await refusals(expression)).toEqual([])
+  })
+})
