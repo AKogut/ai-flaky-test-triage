@@ -14,6 +14,14 @@ describe('secret patterns', () => {
       '-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----',
       /MIIEow/,
     ],
+    ['the token of the CI job itself', 'ghs_abcdefghijklmnopqrstuvwxyz0123', /ghs_abc/],
+    ['a GitHub OAuth token', 'gho_abcdefghijklmnopqrstuvwxyz0123', /gho_abc/],
+    ['an npm token', 'npm_abcdefghijklmnopqrstuvwxyz0123456789', /npm_abc/],
+    ['a temporary AWS key', 'ASIAIOSFODNN7EXAMPLE', /ASIAIOSF/],
+    ['a JWT', 'sent eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl on', /eyJhbGci/],
+    ['a dotenv line', 'STRIPE_API_KEY=abcd1234efgh5678', /abcd1234/],
+    ['a dotenv line with a suffix', 'DB_PASSWORD_PROD=hunter2hunter2', /hunter2/],
+    ['a password in a connection URL', 'postgres://app:hunter2@db:5432/x', /hunter2/],
     ['a quoted assignment', 'const apiKey = "s3cr3t-value-here"', /s3cr3t-value-here/],
   ])('removes %s', (_case, text, leak) => {
     const { text: redacted, count } = redactSecrets(text)
@@ -29,6 +37,28 @@ describe('secret patterns', () => {
   it('leaves ordinary text alone', () => {
     const text = 'expected 3 to equal 4 at board.spec.ts:42'
     expect(redactSecrets(text)).toEqual({ text, count: 0 })
+  })
+
+  it.each([
+    'GET http://127.0.0.1:3001/api/tasks?token=abcdefghijkl',
+    'git@github.com:AKogut/ai-flaky-test-triage.git',
+    'http://localhost:3000/@fs/app/main.tsx',
+    'SENTRA_TOKEN_BUDGET=200000',
+    'the TOKEN=  was empty',
+  ])('leaves %s alone', (text) => {
+    expect(redactSecrets(text)).toEqual({ text, count: 0 })
+  })
+
+  /** The patterns run over text a contributor wrote, so none may stall on it. */
+  it.each([
+    'A'.repeat(200_000),
+    'TOKEN'.repeat(40_000),
+    'a://b:'.repeat(30_000),
+    'eyJ.'.repeat(50_000),
+  ])('reads a hostile line in linear time', (text) => {
+    const start = performance.now()
+    redactSecrets(text)
+    expect(performance.now() - start).toBeLessThan(1_000)
   })
 
   it('counts every replacement, because the count is what a report shows', () => {

@@ -604,9 +604,11 @@ jobs:
             const body = fs.readFileSync('report.md', 'utf8');
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;
+            // Anyone can post the marker, so the author is checked as well: a
+            // report written into a stranger's comment is theirs to edit.
             const existing = (await github.paginate(
               github.rest.issues.listComments, { owner, repo, issue_number }
-            )).find(c => c.body?.startsWith(MARKER));
+            )).find(c => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(MARKER));
             if (existing) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
             } else {

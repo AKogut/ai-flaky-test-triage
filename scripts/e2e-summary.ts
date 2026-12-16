@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import type { RunMetadata, TestResult, TestRun } from '@sentra/contracts'
 import { unresolvedPaths, validate } from './e2e.js'
@@ -27,7 +28,7 @@ import { metadata } from './run-metadata.js'
  * those two apart, so it cannot trust the exit status to do it.
  */
 
-const REPO_ROOT = new URL('..', import.meta.url).pathname
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const REPORT = 'results.json'
 
 /** Where Playwright collects specs from: `testMatch` in playwright.config.ts, top level only. */

@@ -37,33 +37,58 @@ export const TRUNCATION_NOTICE =
  * Neutralise markdown a model may have carried out of its input.
  *
  * Not an HTML escape and not a code fence — the text has to stay readable prose.
- * What it removes is the ability to *forge structure*: a leading `#` that would
- * open a section, a table pipe that would split a cell, a fence that would end
- * the block it is inside, and any HTML tag, since `<details>` is how this report
- * groups things and a forged one moves everything after it.
+ * Two things are removed, and each escape was checked against GitHub's renderer:
+ *
+ * - the ability to *forge structure*: a leading `#` that would open a section, a
+ *   rule or an underline, a table pipe that would split a cell, a fence of either
+ *   kind that would swallow what follows, and any HTML tag, since `<details>` is
+ *   how this report groups things and a forged one moves everything after it;
+ * - the ability to *reach out of the page*: a link, an image fetched from
+ *   somebody's server, and a mention, which sends that person an email.
+ *
+ * Not for text inside a code span, where an entity is printed as it is written:
+ * see `codeSpan`.
  */
 export function escapeAgentText(text: string): string {
   return text
     .replace(/[<>]/g, (c) => (c === '<' ? '&lt;' : '&gt;'))
     .replace(/`/g, '&#96;')
     .replace(/\|/g, '&#124;')
+    .replace(/\[/g, '&#91;')
+    .replaceAll('://', '&#58;//')
+    .replace(/\bwww\./gi, (www) => `${www.slice(0, 3)}&#46;`)
+    .replace(/@(?=[a-z0-9])/gi, '@&#8203;')
     .replaceAll('\r\n', '\n')
     .split('\n')
-    .map((line) => line.replace(/^(\s*)(#{1,6}\s|>\s|-{3,}\s*$|={3,}\s*$)/, '$1\\$2'))
+    .map((line) =>
+      line.replace(
+        /^(\s*)(#{1,6}\s|>\s|~{3}|-+\s*$|=+\s*$|([-*_])(?:[ \t]*\3){2,}[ \t]*$)/,
+        '$1\\$2',
+      ),
+    )
     .join('\n')
 }
 
-/** Escaped and on one line: what a table cell holds before it is cut to length. */
-const flat = (text: string): string => escapeAgentText(text).replace(/\s+/g, ' ').trim()
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
-/** One cell of a table: escaped, single-line, and short enough to read. */
-const cell = (text: string, max = 120): string => {
-  const line = flat(text)
+/** Escaped and on one line: one item of a list. */
+const flat = (text: string): string => escapeAgentText(oneLine(text))
+
+/** Cut before it is escaped, so that a cut never lands inside an entity. */
+const shortened = (text: string, max: number): string => {
+  const line = oneLine(text)
   return line.length <= max ? line : `${line.slice(0, max - 1)}…`
 }
 
+/** One cell of a table: escaped, single-line, and short enough to read. */
+const cell = (text: string, max = 120): string => escapeAgentText(shortened(text, max))
+
+/** A code span. Nothing inside one is markup except the backtick that ends it. */
+const codeSpan = (text: string, max = 120): string =>
+  `\`${shortened(text, max).replaceAll('`', "'")}\``
+
 /** Whether `cell(text, max)` has to cut, and so loses the end of `text`. */
-const cut = (text: string, max: number): boolean => flat(text).length > max
+const cut = (text: string, max: number): boolean => oneLine(text).length > max
 
 /**
  * How much of a test's id and of its reason a table row shows.
@@ -383,7 +408,7 @@ function section(entry: TriagedTest, open: boolean): string {
   const lines: string[] = [
     `### ${cell(entry.test.result.title, 120)}`,
     '',
-    `\`${cell(entry.test.result.file, 120)}\` — **${quadrantOf(c)}**, confidence ${c.confidence.toFixed(2)}`,
+    `${codeSpan(entry.test.result.file)} — **${quadrantOf(c)}**, confidence ${c.confidence.toFixed(2)}`,
     '',
     escapeAgentText(c.reasoning),
     '',
@@ -406,7 +431,7 @@ function section(entry: TriagedTest, open: boolean): string {
       lines.push(`**Alternative:** ${escapeAgentText(rc.alternativeHypothesis)}`, '')
     }
     if (rc.implicatedFiles.length > 0) {
-      lines.push(`**Files:** ${rc.implicatedFiles.map((f) => `\`${cell(f)}\``).join(', ')}`, '')
+      lines.push(`**Files:** ${rc.implicatedFiles.map((f) => codeSpan(f)).join(', ')}`, '')
     }
     if (entry.droppedFiles !== undefined && entry.droppedFiles.length > 0) {
       lines.push(

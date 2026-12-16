@@ -80,6 +80,20 @@ export interface Chosen {
 }
 
 /**
+ * Replay, unless `SENTRA_LIVE=1` or `SENTRA_RECORD=1` asks for a paid run.
+ *
+ * Everywhere else a key in the environment means a live run. The README promises
+ * that the demo needs no key and no network, and somebody who has one exported
+ * for other work should not be billed for believing it.
+ */
+export const demoMode = (env: NodeJS.ProcessEnv): Mode =>
+  resolveMode({
+    SENTRA_REPLAY: env.SENTRA_REPLAY,
+    SENTRA_RECORD: env.SENTRA_RECORD,
+    SENTRA_LIVE: env.SENTRA_LIVE,
+  })
+
+/**
  * Which classifier the demo can actually run.
  *
  * Replay needs cassettes, and a checkout without them still has to run: failing
@@ -92,7 +106,7 @@ export function pick(mode: Mode, cassettes: number): Chosen {
   if (mode !== 'replay') {
     return {
       classifier: 'agent',
-      why: `credentials are present, so this run is live (${mode}) and costs money`,
+      why: `${mode === 'record' ? 'SENTRA_RECORD' : 'SENTRA_LIVE'}=1 is set, so this run is live (${mode}) and costs money`,
       model: 'the agents, live',
     }
   }
@@ -134,7 +148,7 @@ export function reportInput(
 
   const provenance =
     `Produced by npm run demo with the **${chosen.classifier}** classifier — ${chosen.why}. ` +
-    'This output is advisory; how its accuracy is measured is in [eval/report.md](eval/report.md).'
+    'This output is advisory; how its accuracy is measured is in eval/report.md.'
   const notices = [provenance]
   if (chosen.classifier === 'baseline') notices.push(DEGRADATIONS.baselineOnly)
   if (analysis.historySource === 'unreadable') notices.push(DEGRADATIONS.unreadableHistory)
@@ -278,7 +292,7 @@ export async function main(deps: DemoDeps = {}): Promise<number> {
   const bundle = loadBundle(read)
   const { analysis, diff, checkout } = bundle
 
-  const mode = resolveMode(deps.env ?? process.env)
+  const mode = demoMode(deps.env ?? process.env)
   const chosen = pick(mode, countCassettes())
   const metrics = scores(read, chosen.classifier)
 

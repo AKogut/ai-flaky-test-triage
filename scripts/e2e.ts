@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   normalisePlaywrightReport,
   parseTestRun,
@@ -31,7 +32,7 @@ import { metadata } from './run-metadata.js'
  * never checking it on the runs that produce data.
  */
 
-const REPO_ROOT = new URL('..', import.meta.url).pathname
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const REPORT = 'results.json'
 const BUNDLE = 'app/client/dist-bundle'
 const CLIENT_SOURCES = 'app/client'

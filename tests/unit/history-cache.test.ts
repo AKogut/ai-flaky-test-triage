@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
@@ -21,7 +22,7 @@ import { parse } from 'yaml'
  * asserted to be exactly one job on exactly one branch.
  */
 
-const root = new URL('../..', import.meta.url).pathname
+const root = fileURLToPath(new URL('../..', import.meta.url))
 const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')
 const adr = readFileSync(join(root, 'docs/adr/0004-history-persistence-via-ci-cache.md'), 'utf8')
 
