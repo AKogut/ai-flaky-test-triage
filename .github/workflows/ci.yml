@@ -555,6 +555,7 @@ jobs:
     needs: [hygiene, flakemetry]
     if: always() && needs.hygiene.outputs.has-agents == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # an API that never answers takes about 17 to give up on
     continue-on-error: true
     permissions:
       contents: read

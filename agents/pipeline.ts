@@ -88,6 +88,12 @@ export interface PipelineResult {
   telemetry: CallTelemetry[]
   /** True when at least one test went unclassified, or a verdict unexplained, for any reason. */
   degraded: boolean
+  /**
+   * The first error of a run in which no call was answered: a rejected key, an
+   * API that is down. Absent when there was one reply, or when it was the budget
+   * that refused.
+   */
+  unanswered?: string
 }
 
 export interface PipelineDeps {
@@ -115,6 +121,13 @@ export interface PipelineDeps {
   /** Every model call, however it ended — what the run's spans are built from. */
   onCall?: (call: CallRecord) => void
 }
+
+/** As many as are in flight at once by default, so one bad moment is not the whole sample. */
+const SILENT_AFTER = 4
+
+/** Whether any call of the run got a reply, readable or not. A refusal is one. */
+const answered = (budget: TokenBudget): boolean =>
+  budget.ledger.dispatches.some(({ model }) => model !== undefined)
 
 /** Budget exhaustion mid-run is expected; anything else is a fault worth naming as one. */
 const gap = (error: unknown): Gap =>
@@ -151,14 +164,23 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
    * stop when the allowance landed on exactly zero, which it never does.
    */
   let exhausted = false
+  let failures = 0
   const gapFrom = (error: unknown): Gap => {
     if (error instanceof BudgetExceededError) exhausted = true
+    else failures += 1
     return gap(error)
   }
 
+  /**
+   * Nor is anything gained by asking an API that has not answered once. Each call
+   * has waited through its own retries by then, so a long list of failures would
+   * hold the job for hours to say the same thing on every row.
+   */
+  const silent = (): boolean => failures >= SILENT_AFTER && !answered(deps.budget)
+
   const options: MapOptions = {
     ...(deps.concurrency === undefined ? {} : { concurrency: deps.concurrency }),
-    shouldContinue: () => !exhausted,
+    shouldContinue: () => !exhausted && !silent(),
   }
 
   const verdicts: Verdict[] = []
@@ -190,7 +212,9 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
         test,
         unclassified: {
           reason: 'not-dispatched',
-          detail: 'the run reached its token budget before this test was reached',
+          detail: exhausted
+            ? 'the run reached its token budget before this test was reached'
+            : 'the model answered none of the calls before this one',
         },
       },
   )
@@ -224,9 +248,13 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
     }
   }
 
+  const first = triaged.find((row) => row.unclassified?.reason === 'error')?.unclassified
   return {
     triaged,
     telemetry,
+    ...(first !== undefined && !exhausted && !answered(deps.budget)
+      ? { unanswered: first.detail }
+      : {}),
     degraded: triaged.some(
       (row) => row.unclassified !== undefined || row.unexplained !== undefined,
     ),

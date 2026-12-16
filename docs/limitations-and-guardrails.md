@@ -169,12 +169,12 @@ into a prompt.
   nothing about what the model would answer today. Acknowledged irony.
 - **Rate limits.** A run with many failures serialises behind API rate limits. Concurrency is
   capped at 4, and the budget stops dispatch on a long tail, listing what it never reached.
-- **An API that fails leaves no verdicts.** The baseline replaces the model only when there is no key. With
-  a key that is rejected, or an API that is down, every test is listed as `unclassified` and the baseline
-  is not asked, so a run with a broken key says less than a run with none.
-- **An API that does not answer holds the job.** There is no timeout of the project's own on a request, so the
-  SDK's default of ten minutes applies, and the job has no `timeout-minutes`. With four tries, one call could
-  hang for about 40 minutes. This is arithmetic and has not been seen in CI.
+- **An API that fails part of the way leaves gaps.** When no call of a run is answered, the baseline
+  classifies. When some are, the others are listed as `unclassified` and the baseline is not asked, because
+  a report that mixed two classifiers could quote the accuracy of neither.
+- **An API that does not answer takes time to give up on.** A request has four minutes and a call has four
+  tries, so a run against a silent API ends in about 17 minutes. The job stops at 30. This is arithmetic
+  and has not been seen in CI.
 - **A model fallback is only partly accounted for.** On the PR-comment path a refused call can be
   answered by a second model inside the same request. The call's span carries both the requested
   and the answering model, and its tokens and cost are the answering attempt's. A declined attempt

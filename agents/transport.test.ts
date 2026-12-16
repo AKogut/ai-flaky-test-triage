@@ -404,7 +404,7 @@ describe('AnthropicTransport', () => {
     await expect(transport.countInputTokens(request)).resolves.toBe(4242)
     expect(countTokens).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'claude-opus-5', system: 'classify' }),
-      { maxRetries: 0 },
+      { maxRetries: 0, timeout: 240_000 },
     )
   })
 
@@ -497,7 +497,7 @@ describe('AnthropicTransport with model fallback', () => {
 
     expect(betaCreate).not.toHaveBeenCalled()
     expect(create).toHaveBeenCalledTimes(1)
-    expect(create.mock.calls[0]?.slice(1)).toEqual([{ maxRetries: 0 }])
+    expect(create.mock.calls[0]?.slice(1)).toEqual([{ maxRetries: 0, timeout: 240_000 }])
     const sent = create.mock.calls[0]?.[0]
     // Strict equality catches a key present as `undefined`, which the string
     // comparison would not see.

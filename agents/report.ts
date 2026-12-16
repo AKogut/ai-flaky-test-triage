@@ -121,6 +121,9 @@ export const DEGRADATIONS = {
   noKey:
     'The classifier did not run: no credentials were available to this job. Every failure below ' +
     'is listed with the pipeline’s own signals and no verdict — nothing here has been classified.',
+  noAnswer: (error: string): string =>
+    'The model did not answer any call of this run, so the baseline classified these failures ' +
+    `instead. Run the job again for a model’s verdicts. The first error was: ${error}`,
   noHistory:
     'The run had no history to read, so every test reads as new. The determinism axis rests on this ' +
     'run’s attempts alone, which is much weaker evidence than a sequence of runs.',
