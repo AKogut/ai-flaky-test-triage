@@ -214,13 +214,13 @@ the spans, the report footer, the console line after a run and `eval/report.md` 
 figures from it. The report carries cost per fixture and a 50-failure projection, and the gate's
 cost check is enforced whenever a model ran.
 
-The ablation harness (#78) exists: `npm run eval:ablation` runs every context variant in the
-methodology and writes `eval/ablation.md`. What that file holds today is the baseline control, because
-the agent's variants need model calls of their own and none are recorded yet — so the exit criterion's
-"justified by the numbers" is still the agent's to answer. The command can now estimate, cap and batch
-those calls, and it buys only the answers that are not recorded already. The three experiments built
-on the harness (#79–#81) have no results yet, and each needs those calls. The second triage prompt
-(#335) is done. It took the agent from 21 to 25 of the 31 development fixtures there were then.
+**The ablation is measured (#78, #79).** `eval/ablation.md` holds the agent's study on 39 fixtures, recorded
+for $9.58. History is justified by the numbers, under thresholds set before the run. The diff is the field
+that matters most. The test source changed no answer and is a candidate for removal with the next prompt
+([what was decided](docs/eval-methodology.md#what-the-agents-study-found)).
+
+**What is left is two rows of the table.** Both need a different classifier rather than a different input:
+a multi-step agent (#80) and a smaller model (#81). Neither is built, and the report says so.
 
 ## M10 — Documentation, wiki & v1.0
 

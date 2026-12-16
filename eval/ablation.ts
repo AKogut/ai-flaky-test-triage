@@ -12,7 +12,7 @@ import {
 import { DeterminismSchema, OwnerSchema, type ClassificationInput } from '@sentra/contracts'
 import { CURRENT_PROMPT } from '@sentra/prompts'
 import type { ClassifierDeps } from './classifier.js'
-import { determinismCorrect, pairedDifference } from './comparison.js'
+import { determinismCorrect, jointCorrect, pairedDifference } from './comparison.js'
 import { markdownTable, type Align } from './confusion.js'
 import { DATASET_DIR, listFixtures, loadLabels, loadPayload } from './dataset.js'
 import { formatProportion, type Interval, type Metrics, type Proportion } from './metrics.js'
@@ -58,14 +58,14 @@ import {
  * second harness: the same fixtures, the same consensus over samples, the same
  * intervals.
  *
- * ## Two studies, one of which can run today
+ * ## Two studies
  *
  * The methodology asks this of the agent, and the agent's variants need model
- * calls. The full context has cassettes, shared with `npm run eval`; the variants
- * that withhold something have none yet (#78), so each stops at its first replay
- * miss, and this file reports that per variant rather than estimating anything. A
- * run in which no withheld variant could be scored has nothing to compare with
- * the full context, and writes nothing.
+ * calls. Their answers are cassettes, the full context's shared with `npm run
+ * eval`, so a run without a key replays them. A variant with an answer missing
+ * stops at its first replay miss, and this file reports that per variant rather
+ * than estimating anything. A run in which no withheld variant could be scored has
+ * nothing to compare with the full context, and writes nothing.
  *
  * `--classifier=baseline` asks the same question of the control, which costs
  * nothing and answers something real: which signals the baseline relies on. It
@@ -240,7 +240,7 @@ export function ablationRun(options: AblationOptions): PaidRun {
   }
 }
 
-export const NO_CASSETTES = 'no cassettes, see #78'
+export const NO_CASSETTES = 'answers not recorded'
 
 /**
  * One classifier over every variant.
@@ -433,7 +433,6 @@ export function historyVerdict(
 // ---------------------------------------------------------------------------
 
 const REPO = 'https://github.com/AKogut/ai-flaky-test-triage'
-const ISSUE_78 = `[#78](${REPO}/issues/78)`
 const ISSUE_79 = `[#79](${REPO}/issues/79)`
 const NONE = '—'
 
@@ -551,16 +550,13 @@ function promptVersionOf(study: Study): string {
   )
 }
 
-/** A reason for the report, with the issue it points at made a link. */
-const linked = (reason: string): string => reason.replace('#78', ISSUE_78)
-
 function renderStudy(study: Study, ablation: Ablation): string {
   const alone = ablation.studies.length === 1
   const heading =
     study.classifier === 'agent'
       ? '## Agent'
       : alone
-        ? "## Baseline control — the agent's ablation waits on #78"
+        ? '## Baseline control, on its own'
         : '## Baseline control'
 
   const intro =
@@ -574,12 +570,10 @@ function renderStudy(study: Study, ablation: Ablation): string {
       : alone
         ? [
             "The ablation this report exists for is the agent's: which parts of the context bundle the",
-            'model uses. Every variant that withholds something needs model calls of its own, and none',
-            `are recorded yet — tracked in ${ISSUE_78} — so \`npm run eval:ablation\` on its own`,
-            'reports each of them as not run and writes nothing.',
+            'model uses. `npm run eval:ablation` writes that one, with this section after it.',
             '',
-            'This section asks the same question of the control, which can be answered today. The',
-            "baseline heuristic runs over the development slice once per variant, with that variant's",
+            'This section asks the same question of the control. The baseline heuristic runs over the',
+            "development slice once per variant, with that variant's",
             'inputs withheld, and each row is scored exactly as `eval/baseline-report.md` scores its headline.',
             'What it measures is which signals the **baseline** relies on — not which ones the agent',
             'does. A field the baseline never responds to may still be the one the agent needs; showing',
@@ -666,17 +660,7 @@ function renderComparison(study: Study, extra: Extra | null): string {
     isReference: boolean,
   ): string[] => {
     if (evaluation === null) {
-      return [
-        name,
-        withheld,
-        carried,
-        `not run — ${linked(notRun ?? '')}`,
-        NONE,
-        NONE,
-        NONE,
-        NONE,
-        NONE,
-      ]
+      return [name, withheld, carried, `not run — ${notRun ?? ''}`, NONE, NONE, NONE, NONE, NONE]
     }
     const comparable = reference !== null && !isReference
     const change = comparable ? compareRuns(reference, evaluation) : null
@@ -746,13 +730,30 @@ function renderComparison(study: Study, extra: Extra | null): string {
   ].join('\n')
 }
 
+/** Which changes the paired interval tells apart from none. Nothing to say when no row changed. */
+function pairedSummary(
+  rows: readonly { name: string; excludesZero: boolean }[],
+  list: (names: string[]) => string,
+): string | null {
+  const named = (excludes: boolean): string[] =>
+    rows.filter((row) => row.excludesZero === excludes).map((row) => row.name)
+  const [told, untold] = [named(true), named(false)]
+  if (rows.length === 0) return null
+  if (told.length === 0) return 'Paired fixture by fixture, none of these changes excludes zero.'
+  return (
+    `Paired fixture by fixture, the change in joint accuracy excludes zero for ${list(told)}` +
+    (untold.length === 0 ? '.' : `, and includes it for ${list(untold)}.`)
+  )
+}
+
 /**
  * The prose, written by the generator so it cannot go stale.
  *
- * It refuses to call a difference real when the intervals overlap, which at
- * this dataset size is most of them. "Within noise" is said in those words:
- * it is a statement about the size of the dataset, not evidence that a field
- * does nothing, and a report that let the two blur would be claiming the second.
+ * Two measures stand side by side. Whether the two intervals overlap is the rule
+ * this report had before the agent's study was run. The paired interval is what
+ * the main report uses, and it was added after, because the first rule is blind
+ * to what it should see: eleven answers lost against one gained still overlaps.
+ * Neither replaces the other, and where they disagree the summary says so.
  */
 function renderConclusions(
   study: Study,
@@ -769,7 +770,7 @@ function renderConclusions(
       .map((run) => run.variant.name)
     return [
       `The full-context row did not run, so no variant has anything to be compared against.`,
-      `Not run: ${joinNames(notRun)} — ${linked(NO_CASSETTES)}.`,
+      `Not run: ${joinNames(notRun)} — ${NO_CASSETTES}.`,
     ].join(' ')
   }
 
@@ -780,6 +781,7 @@ function renderConclusions(
   const untestable: string[] = []
   const notRun: string[] = []
   const axisBeyond: Record<Axis, string[]> = { owner: [], determinism: [] }
+  const paired: { name: string; excludesZero: boolean }[] = []
   const bullets: string[] = []
 
   for (const run of rest) {
@@ -828,6 +830,14 @@ function renderConclusions(
         ? `leaves joint accuracy where it was, at ${pct(after.metrics.joint)}`
         : `moves joint accuracy from ${pct(reference.metrics.joint)} to ${pct(after.metrics.joint)} (${signedPoints(delta)})`
 
+    const { interval } = pairedDifference(
+      headline(after).map((f) => f.judgement),
+      headline(reference).map((f) => f.judgement),
+      jointCorrect,
+    )
+    const excludesZero = interval.lower > 0 || interval.upper < 0
+    paired.push({ name, excludesZero })
+
     const axes = AXES.filter((axis) => change[axis] > 0).map(
       (axis) => `\`${axis}\` on ${String(change[axis])}`,
     )
@@ -857,9 +867,9 @@ function renderConclusions(
         `- **${name}** ${movement}. It changes ${String(change.changed)} of ${String(n)} predictions ` +
           `(${axes.join(', ')}): ${String(change.gained)} ${become(change.gained)} right and ` +
           `${String(change.lost)} ${become(change.lost)} wrong.`,
-        real
-          ? `The joint intervals do not overlap — at n = ${String(n)} that is beyond the noise.`
-          : `The joint intervals overlap, so at n = ${String(n)} that is within noise.`,
+        `Paired fixture by fixture, the 95% interval of that change is ${signedPoints(interval.lower)} to ` +
+          `${signedPoints(interval.upper)}, which ${excludesZero ? 'excludes' : 'includes'} zero. ` +
+          `The two joint intervals ${real ? 'do not overlap' : 'overlap'}.`,
         ...axisLines,
         ...hardLine,
       ].join(' '),
@@ -875,8 +885,8 @@ function renderConclusions(
       : `${list(beyond)} ${verb(beyond, 'moves', 'move')} joint accuracy beyond the interval.`,
     within.length === 0
       ? null
-      : `${list(within)} ${verb(within, 'changes', 'change')} predictions without moving it beyond ` +
-        `the interval — within noise at n = ${String(n)}.`,
+      : `${list(within)} ${verb(within, 'changes', 'change')} predictions without moving it beyond the interval.`,
+    pairedSummary(paired, list),
     inert.length === 0
       ? null
       : `${list(inert)} ${verb(inert, 'changes', 'change')} no prediction at all.`,
@@ -889,7 +899,7 @@ function renderConclusions(
         `On \`${axis}\` alone the picture is sharper: ${list(axisBeyond[axis])} ` +
         `${verb(axisBeyond[axis], 'moves', 'move')} it beyond the interval.`,
     ),
-    notRun.length === 0 ? null : `Not run: ${joinNames(notRun)} — ${linked(NO_CASSETTES)}.`,
+    notRun.length === 0 ? null : `Not run: ${joinNames(notRun)} — ${NO_CASSETTES}.`,
   ].filter((line): line is string => line !== null)
 
   const versus =
@@ -1228,11 +1238,15 @@ function renderHowToRead(ablation: Ablation): string {
   return [
     '**Joint accuracy is the number**, as in `eval/report.md`: both axes right on the same fixture.',
     '',
-    '**Beyond the interval means the two intervals do not overlap.** The main report tests the paired',
-    'difference instead, and this rule is more conservative — every row scores the same fixtures, so a paired test would',
-    `detect smaller moves. At n = ${String(reference.metrics.n)} the full-context interval alone is ${width.toFixed(1)} points wide,`,
-    'so most single-field effects land inside it. "Within noise" is a statement about the size of',
-    'the dataset, not evidence that a field does nothing.',
+    '**Beyond the interval means the two intervals do not overlap.** This rule was set before the',
+    `agent's study was run. At n = ${String(reference.metrics.n)} the full-context interval alone is ${width.toFixed(1)} points wide, so`,
+    'most single-field effects land inside it.',
+    '',
+    '**The paired interval is what the main report uses**, and it detects smaller moves, because every',
+    "row scores the same fixtures. It was added here after the agent's study had been read, so where",
+    'it finds an effect and the first rule does not, take it as a strong hint and not as a',
+    'confirmation. An interval that includes zero is a statement about the size of the dataset, not',
+    'evidence that a field does nothing.',
     '',
     '**`changed` is the paired measurement.** It counts fixtures whose answer moved, which the',
     'intervals cannot see: a variant can move several predictions and leave accuracy unchanged.',
@@ -1247,7 +1261,7 @@ function renderHowToRead(ablation: Ablation): string {
     'confirm anything.',
     '',
     `**Regenerate with** \`${regenerateCommand(ablation.options)}\`.`,
-    ...(ablation.options.classifier === 'baseline'
+    ...(regenerateCommand(ablation.options) === regenerateCommand(ABLATION_DEFAULTS)
       ? [
           'CI runs the same command with `--check` on every pull request and fails when this file is',
           'stale.',
@@ -1303,13 +1317,13 @@ function notRunMessage(study: Study, out: string): string {
         }`,
     ),
     '',
-    'Replay never falls through to a live call. Recording needs credentials, costs money and is #78.',
+    'Replay never falls through to a live call. Recording needs credentials and costs money.',
     'The estimate is free, and what is already recorded is not paid for again:',
     '',
     '  SENTRA_RECORD=1 npm run eval:ablation -- --estimate',
     '  SENTRA_RECORD=1 npm run eval:ablation -- --batch --max-usd=<worst case>',
     '',
-    'What runs today is the baseline control, which needs no model:',
+    'The baseline control needs no model:',
     '',
     '  npm run eval:ablation -- --classifier=baseline',
     '',

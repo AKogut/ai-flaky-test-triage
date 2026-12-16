@@ -4,9 +4,9 @@ Recorded model responses, committed so the pipeline runs with no API key and no 
 claim [ADR-0005](../../../docs/adr/0005-replay-cassettes-for-credential-free-demo.md) exists to
 make true, and what makes the integration tests free and deterministic.
 
-They answer the golden dataset, five samples per fixture, for the triage agent, and the bundled demo run
-for all three agents, each under its prompt in use. The [ablation study](../../../docs/eval-methodology.md#ablation-study)
-adds its own once it is recorded. Nothing else: a real failure is a question nobody recorded, which is why
+They answer the golden dataset, five samples per fixture, for the triage agent, its development slice again
+for every variant of the [ablation study](../../../docs/eval-methodology.md#ablation-study), and the bundled
+demo run for all three agents, each under its prompt in use. Nothing else: a real failure is a question nobody recorded, which is why
 `npm run agents:analyze` with no key runs the baseline rather than replaying. The machinery that
 reads and writes these files is `agents/cassettes.ts`.
 

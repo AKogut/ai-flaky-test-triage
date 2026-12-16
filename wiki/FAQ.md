@@ -10,7 +10,7 @@ answers it with numbers instead of assertions.
 A non-LLM heuristic of about ninety lines classifies the same dataset, and every agent number is
 reported next to it. If the heuristic wins, the README says the heuristic wins. That comparison,
 plus an ablation study that measures what each piece of context contributes
-(`npm run eval:ablation`; the agent's rows wait on #78), is the part that is not a wrapper.
+(`npm run eval:ablation`), is the part that is not a wrapper.
 
 The heuristic did not win. On the development slice and on the held-out one the agent is ahead by a
 margin whose confidence interval excludes zero. It is clearly weak in places too, and

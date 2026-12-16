@@ -167,8 +167,8 @@ npm run eval -- --classifier=agent         # development slice, agent and baseli
 npm run eval -- --classifier=agent --gate  # verify the committed report and apply the thresholds
 npm run eval                               # the baseline on its own → eval/baseline-report.md
 npm run eval -- --classifier=agent --slice=holdout  # the held-out slice — see the budget below
-npm run eval:ablation                      # the context ablation, agent — needs cassettes (#78)
-npm run eval:ablation -- --classifier=baseline  # the same variants, baseline → eval/ablation.md
+npm run eval:ablation                      # the context ablation, from the recordings
+npm run eval:ablation -- --classifier=baseline --out=/tmp/ablation.md  # the baseline's rows alone
 ```
 
 `--classifier=agent` scores the triage agent through the same seam as the baseline. With no key it
