@@ -456,9 +456,9 @@ is documented rather than hidden: [`docs/eval-methodology.md`](docs/eval-methodo
   prompts. They are wrapped, escaped, and length-capped, and the agent's output is
   schema-validated so a hostile string cannot change what the pipeline does.
 - **Source leaves the repository once a key is set.** With an API key configured, source snippets
-  and diff hunks from the checkout go to the Anthropic API after a best-effort secret scrub. No key
-  is configured for CI here. Recording sent the golden dataset and the demo run, all of it
-  already public in this repository.
+  and diff hunks from the checkout go to the Anthropic API after a best-effort secret scrub. CI here
+  passes its key to the agents only when asked: the `triage: live` label on a pull request, or the
+  `live_triage` input of a manual run. Every other run gets the baseline's report and sends nothing.
 - **Cost is bounded per run.** One token budget covers the whole run and is checked before each
   call. Once it refuses one, the orchestrator stops dispatching rather than fanning out over a
   300-failure run, and lists every test it never reached as unclassified.

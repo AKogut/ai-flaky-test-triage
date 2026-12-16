@@ -13,6 +13,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      live_triage:
+        description: 'Call the model in Agent triage. This costs money.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -555,9 +560,15 @@ jobs:
         with:
           name: analysis
 
+      # A live run is paid, and this suite carries specs that fail on purpose, so
+      # a key handed to every run would bill every push. It is handed over only
+      # when someone asks: the `triage: live` label on the pull request, or the
+      # `live_triage` input of a manual run. Anything else gets an empty key and
+      # the baseline's report. The label is read from the event, so it counts
+      # from the next push. A fork gets no secret with the label or without it.
       - name: Agent triage
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: "${{ (inputs.live_triage == true || contains(github.event.pull_request.labels.*.name, 'triage: live')) && secrets.ANTHROPIC_API_KEY || '' }}"
         run: npm run agents:analyze
 
       - name: Upload report and spans
