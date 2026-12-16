@@ -31,6 +31,8 @@ on:
       - scripts/site.ts
       - scripts/site.css
       - docs/assets/demo.gif
+      - docs/assets/pr-comment-top-dark.png
+      - docs/assets/pr-comment-top-light.png
       - .github/workflows/pages.yml
   workflow_dispatch:
 

@@ -33,6 +33,14 @@ test that fails if somebody fixes it, and reproducible on demand under `SENTRA_C
 than by a sleep in a spec. The point is that the classifier has to work it out from a trace, not
 that the bug is a secret.
 
+To see it, run `SENTRA_CHAOS=284549 npm run dev` and drag two tasks less than about 198ms apart.
+`SENTRA_CHAOS=<seed>` delays API responses on a seeded schedule, and the same seed always gives the same
+delays. The generator advances once for each delayed request, board loads included, so which delays a pair
+of drags gets depends on how many requests came first. Under `npm run dev`, which loads the board twice,
+this seed delays the first reorder by 199ms and the second by 1ms. A production build loads it once and
+gets 397ms, then 199ms. The seed was measured in a browser, not chosen, and a test pins both sequences. It
+is off by default, and a test asserts that too.
+
 ## What the system genuinely cannot do
 
 - **It cannot reproduce a failure.** It reads a trace after the fact. It cannot rerun a test in
