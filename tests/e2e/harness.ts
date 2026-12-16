@@ -51,7 +51,7 @@ export const originFor = (worker: number): string => `http://127.0.0.1:${String(
  * A second TaskFlow per worker, with seeded latency injection switched on.
  *
  * Two servers rather than one switchable one, because chaos is decided when a
- * server starts and a spec cannot restart it. Only `reorder-quick-succession.spec.ts` asks
+ * server starts and a spec cannot restart it. Only the specs that set `chaos` ask
  * for this one; everything else keeps the calm instance, which is what makes the
  * control group a control group. An idle Express app costs a few megabytes, and
  * the alternative — running the whole suite under injected latency — would make

@@ -16,7 +16,23 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v0.5.0._
+### Features
+
+- **eval:** score the triage agent against the baseline ([#338](https://github.com/AKogut/ai-flaky-test-triage/pull/338))
+- **prompts:** triage.v2, with a rule for stale tests ([#339](https://github.com/AKogut/ai-flaky-test-triage/pull/339))
+
+### Fixes
+
+- **agents:** a signed-in run triages with the agent ([#341](https://github.com/AKogut/ai-flaky-test-triage/pull/341))
+- **agents:** send a response schema the API accepts ([#333](https://github.com/AKogut/ai-flaky-test-triage/pull/333))
+- **eval:** record cassettes for a sign-in profile ([#330](https://github.com/AKogut/ai-flaky-test-triage/pull/330))
+- **server:** bind to 127.0.0.1, so no other program answers ([#344](https://github.com/AKogut/ai-flaky-test-triage/pull/344))
+- **tests:** no unit test can reach the model ([#332](https://github.com/AKogut/ai-flaky-test-triage/pull/332))
+- **tests:** specs no longer tell the agent their answer ([#342](https://github.com/AKogut/ai-flaky-test-triage/pull/342))
+
+### Documentation
+
+- bring the docs in line with the Pages site and flaky debt ([#322](https://github.com/AKogut/ai-flaky-test-triage/pull/322))
 
 ## v0.5.0 — 2026-12-06
 

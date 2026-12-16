@@ -1,3 +1,4 @@
+import { metricsFileFor } from '@sentra/agents'
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { format } from 'prettier'
@@ -13,6 +14,7 @@ import {
   UsageError,
   USAGE,
   DEFAULT_SAMPLES,
+  METRICS_PATHS,
   REPORT_PATHS,
   type EvaluatedFixture,
   type Evaluation,
@@ -120,15 +122,22 @@ describe('slice wiring', () => {
   })
 
   it('sends each slice to its own file', () => {
-    expect(parseArgs([]).out).toBe(REPORT_PATHS.dev)
-    expect(parseArgs(['--slice=holdout']).out).toBe(REPORT_PATHS.holdout)
-    expect(parseArgs(['--slice=all']).out).toBe(REPORT_PATHS.all)
+    expect(parseArgs([]).out).toBe(REPORT_PATHS.baseline.dev)
+    expect(parseArgs(['--slice=holdout']).out).toBe(REPORT_PATHS.baseline.holdout)
+    expect(parseArgs(['--slice=all']).out).toBe(REPORT_PATHS.baseline.all)
+  })
+
+  it('never lets a free baseline run overwrite the agent’s paid-for report', () => {
+    expect(parseArgs(['--classifier=agent']).out).toBe('eval/report.md')
+    expect(parseArgs(['--classifier=agent', '--slice=holdout']).out).toBe('eval/holdout-report.md')
+    expect(parseArgs([]).out).not.toBe(parseArgs(['--classifier=agent']).out)
   })
 
   it('never writes a held-out number into the file the gate checks', () => {
     // One file per slice is what lets `--gate` distinguish an out-of-date report
     // from a differently-sliced one.
-    expect(new Set(Object.values(REPORT_PATHS)).size).toBe(3)
+    const paths = Object.values(REPORT_PATHS).flatMap((slices) => Object.values(slices))
+    expect(new Set(paths).size).toBe(6)
   })
 
   it('lets --out override, in either order', () => {
@@ -275,12 +284,11 @@ describe('the rendered report', () => {
     expect(evaluation.cost.dispatches).toBe(0)
   })
 
-  it('keeps the agent column visible while it is empty', () => {
-    // The project reports a delta over the baseline. Dropping the column would
-    // let the absolute number read as the result.
+  it('points a reader of the control at the result it exists for', () => {
+    // The project reports a delta over the baseline. On its own the absolute
+    // number would read as the result.
     expect(report).toContain('| metric')
-    expect(report).toContain('agent')
-    expect(report).toContain('issues/38')
+    expect(report).toContain('[`eval/report.md`](report.md)')
   })
 
   it('carries every section the methodology promises', () => {
@@ -348,11 +356,21 @@ describe('the committed report', { timeout: 30_000 }, () => {
     expect(tracked).toBe('eval/report.md')
   })
 
-  it('matches what a run produces right now', async () => {
-    // This is what `--gate` checks in CI. Having it as a unit test too means the
-    // failure arrives locally, before the push, with the same message.
-    const committed = readFileSync('eval/report.md', 'utf8')
-    expect(await buildReport(await evaluate(DEFAULTS))).toBe(committed)
+  it.each(['baseline', 'agent'] as const)(
+    'matches what a run of the %s produces right now',
+    async (classifier) => {
+      // This is what `--gate` checks in CI. Having it as a unit test too means the
+      // failure arrives locally, before the push, with the same message.
+      const options = parseArgs([`--classifier=${classifier}`])
+      const committed = readFileSync(options.out, 'utf8')
+      const replayed = await evaluate(options, { env: { SENTRA_REPLAY: '1' } })
+      expect(await buildReport(replayed)).toBe(committed)
+    },
+  )
+
+  it('keeps each classifier’s metrics where the triage report looks for them', () => {
+    expect(METRICS_PATHS.agent.dev).toBe(metricsFileFor('agent'))
+    expect(METRICS_PATHS.baseline.dev).toBe(metricsFileFor('baseline'))
   })
 
   it('is formatted the way Prettier formats it', async () => {

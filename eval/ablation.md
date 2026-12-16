@@ -20,16 +20,16 @@ anything is withheld. No generation timestamp, for the reason that report gives 
 `git log eval/ablation.md` already dates every set of numbers, and a clock reading in the body
 would make every regeneration a diff.
 
-## Baseline control — the agent's ablation waits on #38
+## Baseline control — the agent's ablation waits on #78
 
 The ablation this report exists for is the agent's: which parts of the context bundle the
-model uses. Every one of those variants needs model calls, and none are recorded yet —
-tracked in [#38](https://github.com/AKogut/ai-flaky-test-triage/issues/38) — so `npm run eval:ablation` on its own reports each
-of them as not run and writes nothing.
+model uses. Every variant that withholds something needs model calls of its own, and none
+are recorded yet — tracked in [#78](https://github.com/AKogut/ai-flaky-test-triage/issues/78) — so `npm run eval:ablation` on its own
+reports each of them as not run and writes nothing.
 
 This section asks the same question of the control, which can be answered today. The
 baseline heuristic runs over the development slice once per variant, with that variant's
-inputs withheld, and each row is scored exactly as `eval/report.md` scores its headline.
+inputs withheld, and each row is scored exactly as `eval/baseline-report.md` scores its headline.
 What it measures is which signals the **baseline** relies on — not which ones the agent
 does. A field the baseline never responds to may still be the one the agent needs; showing
 that is the agent's run, not this one.
@@ -156,8 +156,8 @@ from the same list, so neither classifier can be denied something the other stil
 
 **Joint accuracy is the number**, as in `eval/report.md`: both axes right on the same fixture.
 
-**Beyond the interval means the two intervals do not overlap.** It is the rule the main report
-applies, and it is conservative — every row scores the same fixtures, so a paired test would
+**Beyond the interval means the two intervals do not overlap.** The main report tests the paired
+difference instead, and this rule is more conservative — every row scores the same fixtures, so a paired test would
 detect smaller moves. At n = 31 the full-context interval alone is 31.9 points wide,
 so most single-field effects land inside it. "Within noise" is a statement about the size of
 the dataset, not evidence that a field does nothing.

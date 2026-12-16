@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "classifier": "baseline",
+  "promptVersion": null,
+  "slice": "dev",
+  "datasetRevision": "f185ef3b4aa87fd2",
+  "n": 31,
+  "joint": {
+    "point": 0.3548387096774194,
+    "lower": 0.21116659093865403,
+    "upper": 0.5305204593563113
+  },
+  "owner": {
+    "point": 0.4838709677419355,
+    "lower": 0.31970251562417307,
+    "upper": 0.651596045519712,
+    "macroF1": 0.5092592592592592
+  },
+  "determinism": {
+    "point": 0.8387096774193549,
+    "lower": 0.6736564604120674,
+    "upper": 0.9290737555663471,
+    "macroF1": 0.8359788359788359
+  },
+  "hardQuadrant": {
+    "point": 0.2222222222222222,
+    "lower": 0.06322510711784673,
+    "upper": 0.5474110308930111,
+    "support": 9,
+    "correct": 2
+  },
+  "selfConsistency": null,
+  "costPerFixtureUsd": null
+}

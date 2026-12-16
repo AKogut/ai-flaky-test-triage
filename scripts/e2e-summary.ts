@@ -37,11 +37,11 @@ export type Determinism = 'intermittent' | 'deterministic'
 
 /**
  * The specs that fail on purpose, and whether they fail some of the time or on
- * every run. Each one's opening comment says how and why.
+ * every run. `tests/e2e/README.md` says how and why, spec by spec.
  *
  * A list, written down, rather than something read out of the specs at run
  * time. This is the gate that decides whether a red suite fails the job, and a
- * gate that parses prose fails open the day somebody rewords a header. The
+ * gate that parses prose fails open the day somebody rewords a heading. The
  * cost of a list is drift, and the two kinds of entry drift differently, so
  * they are held to different checks.
  *
@@ -54,10 +54,10 @@ export type Determinism = 'intermittent' | 'deterministic'
  * nothing about timing or scheduling is involved — that is what makes it
  * deterministic — so the static check has nothing to hold it to. It is held at
  * run time instead: one that fails nothing is a problem, and the job goes red.
- * The defect its header describes was fixed, and the exemption has to go, along
+ * The defect the README describes was fixed, and the exemption has to go, along
  * with the golden-dataset fixtures it fed, before it forgives a real regression.
  *
- * Per file, not per test, because that is the level the headers describe.
+ * Per file, not per test, because that is the level the README describes.
  * Several files hold one test that should pass every run beside the one that
  * fails, and this forgives those too. A regression that breaks one of them will
  * almost always break a control spec as well, and the control specs are not
@@ -237,7 +237,7 @@ export function judge(input: JudgeInput): Verdict {
     if (ran && !failed) {
       problems.push(
         `${file} is listed as failing on every run, and nothing in it failed. Either the defect ` +
-          `its header describes was fixed or the spec no longer reaches it: take it out of ` +
+          `tests/e2e/README.md describes was fixed or the spec no longer reaches it: take it out of ` +
           `DELIBERATE_FAILURES in scripts/e2e-summary.ts and delete the golden-dataset fixtures ` +
           `it feeds.`,
       )

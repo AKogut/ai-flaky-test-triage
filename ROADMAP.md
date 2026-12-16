@@ -50,18 +50,20 @@ involved.
 The first model call. Structured output, the shared rubric, prompt versioning, cassette
 record/replay, calibration measurement, and self-consistency sampling.
 
-**Status:** in progress
+**Status:** done
 
 **Exit criterion:** the triage agent beats the baseline on joint accuracy by a margin that survives
 its confidence interval — or the finding that it does not is documented in the README. Either way,
 `npm run demo` runs the classifier end to end with no API key.
 
-**Every issue but #38 is closed, and the criterion is not met.** The agent, the prompt, replay,
-calibration and self-consistency sampling are built and tested. What does not exist is the number:
-scoring the agent needs live model calls, and there is no `ANTHROPIC_API_KEY` and no budget for one
-yet, so #38 is deferred until there is. The second half of the criterion holds — `npm run demo`
-runs end to end with no key, on the baseline, and says so. The first half is unmeasured rather than
-failed, and when it is measured the README reports the result whichever way it goes.
+**Met, on both slices (#38, then #335).** On the 31 scored development fixtures the agent gets both
+axes right on 80.6% and the baseline on 35.5%. The paired difference is +45.2pp, with a 95% interval of
++19.0 to +64.0, so the margin survives. On the held-out slice, scored once for each prompt, it is
++58.3pp [+19.7 to +79.0] over 12. `npm run demo` replays the agent's recorded answers with no key.
+
+The criterion is about the baseline, and the project's own floor is stricter. The gate asks for a
+joint lower bound of 65%, which takes 26 of 31, and the agent gets 25: 63.7%. #171 grows the dataset,
+which is what can settle it.
 
 ## M4 — TaskFlow application
 
@@ -110,8 +112,8 @@ Counted strictly, the ten CI fixtures come from ten different tests and nine dif
 reorder reconciliation appears through two tests, as #172 recorded it. The criterion counts
 fixtures, and it holds; the stricter count is stated so nobody has to work it out.
 
-On the development slice captured fixtures score 3.0pp below synthetic ones on joint accuracy, nine
-against 22, with intervals that overlap almost entirely — at four captured the gap read 11.4pp. #171
+On the development slice the baseline scores captured fixtures 3.0pp below synthetic ones on joint
+accuracy, nine against 22, with intervals that overlap almost entirely — at four captured the gap read 11.4pp. #171
 stays open for its own bar, twenty captured fixtures with no near-duplicates, and for the
 reweighting decision, which waits on intervals that separate.
 
@@ -151,24 +153,21 @@ failure isolation, and the report writer.
 **Exit criterion:** `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md`
 whose structure is asserted by an integration test running fully in replay mode.
 
-**All nine issues are closed and the criterion is not met, so the milestone is not done.** The
+**Every issue but #336 is closed and the criterion is not met, so the milestone is not done.** The
 command exists and does its job: on this repository's own CI it reads `analysis.json`, writes
 `report.md`, and posts it as a pull-request comment — the first one the pipeline has ever produced.
 An integration test drives it end to end over six scenarios with no network, no key and no cost;
 the first five ran in 216 ms.
 
-What is missing is the two words "replay mode". Replay serves recorded cassettes; recording them
-needs live model calls; and nothing here has an `ANTHROPIC_API_KEY`. The integration test uses a
-scripted transport instead, which buys everything replay would — determinism, zero cost, a run that
-cannot touch the network — except real model responses.
+What is missing is the two words "replay mode". The triage agent has recorded answers since #38, for
+the golden dataset and the demo run. Root cause and fix suggestion have none, so the integration
+test still uses a scripted transport, which buys everything replay would — determinism, zero cost, a
+run that cannot touch the network — except real model responses.
 
-Three issues carry the same shortfall and no other: #64 and #65 are complete but for their
-cassettes, and #70 for replay. All three become one command each the moment a key exists, which is
-also what #38 needs. Nothing has been spent.
-
-Even then, root cause and fix suggestion stay off in the shipped pipeline: `agents:analyze` passes
-`threshold: null`, which means neither agent runs, until a threshold can be read off the
-calibration curve. `eval/report.md` says why none can be yet.
+Both agents are also off in the shipped pipeline: `agents:analyze` passes `threshold: null`, which
+means neither runs. `eval/report.md` derives a threshold, 0.45 under `triage.v2`, which is also the lowest
+confidence the agent gave, so it would let every `app_code` verdict through. Choosing the threshold,
+switching the agents on and recording their answers is #336.
 
 ## M8 — End-to-end CI & PR comment
 
@@ -180,11 +179,11 @@ path, and the truncation notice.
 **Exit criterion:** a pull request that touches a flaky spec produces exactly one bot comment, and
 pushing again updates that comment rather than adding another.
 
-**Four of five issues are closed, and the criterion is not yet demonstrated.** One
-workflow runs tests, `Flakiness analysis` and `Agent triage` as jobs, and the comment upsert is
-live: a later push edits the comment carrying the `<!-- sentra:report -->` marker instead of adding
-one. `npm run analyze`, the one-command wrapper this milestone planned, was not needed for that;
-it now exists for local runs and chains the same two stages CI runs as separate jobs.
+**It is wired, and the criterion is not yet demonstrated.** What is open is #75, the
+demonstration. One workflow runs tests, `Flakiness analysis` and `Agent triage` as jobs, and the
+comment upsert is live: a later push edits the comment carrying the `<!-- sentra:report -->` marker
+instead of adding one. `npm run analyze`, the one-command wrapper this milestone planned, was not
+needed for that; it now exists for local runs and chains the same two stages CI runs as separate jobs.
 
 The fork path degrades by construction rather than by observation. GitHub gives a fork's
 `pull_request` run no secrets and a read-only `GITHUB_TOKEN`, so the pipeline produces a baseline
@@ -213,9 +212,10 @@ cost check is enforced whenever a model ran.
 
 The ablation harness (#78) exists: `npm run eval:ablation` runs every context variant in the
 methodology and writes `eval/ablation.md`. What that file holds today is the baseline control,
-because the agent's variants need live model calls and none are recorded (#38) — so the exit
+because the agent's variants need model calls of their own and none are recorded yet — so the exit
 criterion's "justified by the numbers" is still the agent's to answer. The three experiments built
-on the harness (#79–#81) are not started, and each needs those calls.
+on the harness (#79–#81) are not started, and each needs those calls. The second triage prompt (#335)
+is done. It took the agent from 21 to 25 of 31 development fixtures.
 
 ## M10 — Documentation, wiki & v1.0
 
@@ -227,14 +227,15 @@ release.
 **Exit criterion:** the Definition of Done in the README holds end to end on a clean clone, and
 `v1.0.0` is tagged with `eval/report.md` headline numbers in the release notes.
 
-**Two of the Definition of Done's five lines hold, so the criterion is not met.**
+**Three of the Definition of Done's five lines hold, so the criterion is not met.**
 [`clean-clone.yml`](.github/workflows/clean-clone.yml) runs lines 1 and 2 on a fresh Linux and
-macOS runner every week (#85); line 3 waits on #75, line 4 on #38, and line 5 is the release itself
-(#87). The releases so far are pre-1.0, v0.1.0 to v0.4.0.
+macOS runner every week (#85); line 4 holds since #38; line 3 waits on #75, and line 5 is the
+release itself (#87). The releases so far are pre-1.0, v0.1.0 to v0.5.0.
 
 The rest has started. CI publishes the wiki from `wiki/` whenever a merge to `main` changes it (#82). The
-README shows a real comment this repository's CI posted, the baseline's — #83 stays open for a
-comment with a model's classification, which needs #38. The optional local Jaeger (#86) is done.
+README shows a report the agent wrote about seven failures of this repository's own CI, run by hand, beside
+the comment CI posted about them, which is the baseline's. #83 stays open for a comment that CI posts with a
+model's classification, which needs an API key in CI. The optional local Jaeger (#86) is done.
 
 ---
 

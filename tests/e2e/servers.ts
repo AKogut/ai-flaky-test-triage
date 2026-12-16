@@ -97,15 +97,17 @@ const start = (worker: number, chaotic: boolean): ReturnType<typeof serve> =>
 /**
  * Two per worker: one calm, one with seeded latency injection.
  *
- * Only `reorder-quick-succession.spec.ts` uses the chaotic one. Running the whole suite
+ * Only the specs that set `chaos` use the chaotic one. Running the whole suite
  * under injected latency would make every spec slower and every failure
  * ambiguous — and a control group that is also being perturbed is not a control
  * group.
  */
-const running = Array.from({ length: WORKERS }, (_unused, worker) => [
-  start(worker, false),
-  start(worker, true),
-]).flat()
+const running = await Promise.all(
+  Array.from({ length: WORKERS }, (_unused, worker) => [
+    start(worker, false),
+    start(worker, true),
+  ]).flat(),
+)
 
 console.log(`  ${String(running.length)} TaskFlow instances ready.`)
 

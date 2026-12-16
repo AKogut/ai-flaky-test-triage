@@ -13,7 +13,7 @@ asserts that. Write the snippet that explains the idea, not the one you would wa
 The hypothesis you are working from rests on a verdict made with this rubric. It is the same file
 the human labeller applied to the dataset the classifier is measured against.
 
-{{rubric}}
+{{rubric.v2}}
 
 ## What you are given
 

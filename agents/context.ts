@@ -42,7 +42,7 @@ import { assembleEvidence, type Evidence, type FieldCaps, type UntrustedInput } 
  * One list rather than "the evidence fields" and "the signal fields", because
  * the ablation question is asked about all of them equally: does the test source
  * earn its tokens, does the status history, does the derived diff signal. The
- * answer comes from #38 with numbers attached, and this list is what it varies.
+ * answer comes from #78 with numbers attached, and this list is what it varies.
  */
 export const CONTEXT_FIELDS = [
   'testTitle',
@@ -259,38 +259,62 @@ export interface DiffSignal {
   /** The diff changes the spec that failed. Evidence the test drifted, not the product. */
   touchesTestFile: boolean
   /**
-   * The diff changes code this test exercises — a file its stack names, or the
-   * implementation its filename implies. The strongest single heuristic in the
-   * bundle, and the reason the assembler exists rather than the prompt being
-   * handed raw JSON.
+   * Whether the diff changes code this test exercises. The strongest single
+   * heuristic in the bundle, and the reason the assembler exists rather than the
+   * prompt being handed raw JSON.
+   *
+   * `yes` when it changes a file the stack names or the implementation the
+   * filename implies. `no` only when that can be known: the diff changes no
+   * product file, or the stack names product files and none of them changed.
+   * Otherwise `unknown`. An API test that fails on an assertion has only its own
+   * file in the stack, and no file is named after it, so nothing here says which
+   * route it calls. This was a boolean, and the `false` in that case read as
+   * evidence for the product: the first scored run cited it in five of its ten
+   * misses (#335).
    */
-  touchesFileUnderTest: boolean
+  touchesFileUnderTest: 'yes' | 'no' | 'unknown'
   /** Product paths changed, so "a big refactor" is visible as dilution rather than signal. */
   changedPaths: number
   changedProductPaths: number
 }
 
-export function diffSignal(subject: AnalysedTest, diff: string): DiffSignal {
+/**
+ * Drops frames inside dependencies: the runner's own say nothing about which
+ * product code ran. By line rather than by path, because `stackPaths` reads
+ * `node_modules/@vitest/runner/x.js` as `vitest/runner/x.js`: `@` is not a path
+ * character there.
+ */
+const withoutDependencies = (stack: string): string =>
+  stack
+    .split('\n')
+    .filter((line) => !/[\\/]node_modules[\\/]/.test(line))
+    .join('\n')
+
+/** `paths` is every path the commit changes. A list from a diff that was cut makes `no` a guess. */
+export function diffSignal(subject: AnalysedTest, paths: readonly string[]): DiffSignal {
   const testFile = subject.result.file
-  const paths = changedPaths(diff)
   const product = paths.filter((path) => !isTestPath(path))
 
-  const covered = [
-    ...stackPaths(subject.result.error?.stack ?? '').filter((path) => !isTestPath(path)),
-    siblingImplementation(testFile) ?? '',
-  ].filter((path) => path !== '')
+  const inStack = stackPaths(withoutDependencies(subject.result.error?.stack ?? '')).filter(
+    (path) => !isTestPath(path),
+  )
+  const covered = [...inStack, siblingImplementation(testFile) ?? ''].filter((path) => path !== '')
+  const touches = product.some((path) => covered.some((c) => samePath(path, c)))
 
   return {
     touchesTestFile: paths.some((path) => samePath(path, testFile)),
-    touchesFileUnderTest: product.some((path) => covered.some((c) => samePath(path, c))),
+    touchesFileUnderTest: touches
+      ? 'yes'
+      : product.length === 0 || inStack.length > 0
+        ? 'no'
+        : 'unknown',
     changedPaths: paths.length,
     changedProductPaths: product.length,
   }
 }
 
 /** `3 files changed: app/board.ts, app/board.spec.ts, ...` — paths, so it is untrusted text. */
-const summariseDiff = (diff: string): string => {
-  const paths = changedPaths(diff)
+const summariseDiff = (paths: readonly string[]): string => {
   if (paths.length === 0) return ''
   return `${String(paths.length)} file(s) changed:\n${paths.map((path) => `- ${path}`).join('\n')}`
 }
@@ -332,7 +356,10 @@ export function assembleContext(
   const diff = input.diff ?? ''
   const has = (field: ContextField): boolean => included(field, options)
 
-  const derived = has('derivedDiffSignal') && diff !== '' ? diffSignal(input.subject, diff) : null
+  // The input carries its own list when the diff was cut, and then the headers are not enough.
+  const paths = input.changedPaths ?? changedPaths(diff)
+
+  const derived = has('derivedDiffSignal') && diff !== '' ? diffSignal(input.subject, paths) : null
 
   const untrusted: UntrustedInput = {
     testTitle: has('testTitle') ? result.title : undefined,
@@ -342,7 +369,7 @@ export function assembleContext(
     errorSnippet: has('errorSnippet') ? result.error?.snippet : undefined,
     testSource: has('testSource') ? input.testSource : undefined,
     runContext: has('runContext') ? renderRunContext(input.runContext) : undefined,
-    diffSummary: has('diffSummary') ? summariseDiff(diff) : undefined,
+    diffSummary: has('diffSummary') ? summariseDiff(paths) : undefined,
     diffHunks: has('diffHunks') ? diff : undefined,
   }
 
@@ -388,11 +415,28 @@ export function assembleContext(
         value: signal.statusHistory === '' ? 'none' : signal.statusHistory,
       },
     )
+    /**
+     * The rubric asks about passes "at the same commit range", and the history
+     * file stores no commit. Left unsaid, the gap reads as an answer: a pass from
+     * before the change counted against a failure the change causes every time.
+     */
+    if (signal.statusHistory !== '') {
+      facts.push({
+        label: 'commit of each run in the history',
+        value: 'not recorded — the last letter is this run, earlier ones may predate the change',
+      })
+    }
   }
   if (derived !== null) {
     facts.push(
       { label: 'diff touches the test file', value: yesNo(derived.touchesTestFile) },
-      { label: 'diff touches the code under test', value: yesNo(derived.touchesFileUnderTest) },
+      {
+        label: 'diff touches the code under test',
+        value:
+          derived.touchesFileUnderTest === 'unknown'
+            ? 'not established — neither the stack nor the test’s file name says which code it runs'
+            : derived.touchesFileUnderTest,
+      },
       {
         label: 'files changed',
         value: `${String(derived.changedPaths)} (${String(derived.changedProductPaths)} outside tests)`,

@@ -38,7 +38,7 @@ flowchart LR
     APP --> TESTS
     TESTS -->|results.json| FM
     FM -->|analysis.json| TRIAGE
-    TRIAGE -.->|"app_code + confident<br/>(off until calibrated)"| RC
+    TRIAGE -.->|"app_code + confident<br/>(off until #336)"| RC
     RC -.-> FIX
     TRIAGE --> REPORT
     RC -.-> REPORT
@@ -287,7 +287,14 @@ it earns its place by carrying the signal in the case the stack cannot, a locato
 application frame at all, which is exactly when the answer matters most. Path comparison is
 suffix-on-a-segment-boundary: reporters emit absolute paths while diff headers are
 repository-relative, so equality would make the strongest signal in the bundle silently always
-false.
+false. The changed paths come from the diff's headers, or from git itself when the diff had to be cut:
+the headers that are left would report every later file as untouched (#347).
+
+When neither source names the code, the signal says **not established** rather than `no`. An API test
+that fails on an assertion is the usual case: its stack holds only the spec and the runner, so a diff
+that rewrites the route it calls used to be reported as not touching the code under test (#335). The
+history gets the same treatment. It stores no commit for a run, and the bundle says so, because a pass
+from before the change is not evidence about the change.
 
 Per [ADR-0006](adr/0006-single-shot-agents-no-loop.md) there is no loop in which a model can go
 and find what it was not given, so the ceiling on classifier accuracy is set here rather than in
@@ -300,9 +307,13 @@ scratchpad, no tool use beyond the structured-output schema. The orchestrator ha
 concurrency limit, token budget, retries, and partial failure.
 
 Today only the first runs. Root cause and fix suggestion are implemented, and `agents:analyze`
-passes them a threshold of `null` — off — until one can be read off the calibration curve. Without
-credentials the triage call is replaced by the baseline heuristic, which is every run so far, and
-the report says which classifier produced it.
+passes them a threshold of `null` — off — until it reads the one `eval/report.md` derives (#336).
+Without credentials the triage call is replaced by the baseline heuristic, which is every CI run so
+far, and the report says which classifier produced it. `SENTRA_LIVE=1` says that credentials exist
+where the environment cannot show them, which is the case after `ant auth login`.
+
+[`docs/assets/agent-report.md`](assets/agent-report.md) is a report the agent wrote, on seven failures
+of one CI run. The README shows it rendered, and says how it was made.
 
 Beside the report, `agents:analyze` writes `otel-spans.json`: one span for the run and one per
 model call, described in [agent-design.md](agent-design.md#spans). `--spans <path>` moves it, as
@@ -331,13 +342,13 @@ fork.
 
 ## State between runs
 
-| What                   | Where                                                             | Why                                                    |
-| ---------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
-| Test-run history       | `actions/cache` keyed on branch, restore-key falls back to `main` | Survives across runs; cache is keyed, unlike artifacts |
-| Golden dataset         | Committed to the repo                                             | It is source, not state                                |
-| Recorded LLM cassettes | Committed under `agents/replay/cassettes/` — none recorded yet    | Makes the demo reproducible                            |
-| Eval baseline scores   | Committed to `eval/report.md`                                     | Regressions become visible in the diff                 |
-| OTel spans             | `otel-spans.json`, in the `triage-report` job artifact            | Diagnostic only, disposable                            |
+| What                   | Where                                                                                              | Why                                                    |
+| ---------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Test-run history       | `actions/cache` keyed on branch, restore-key falls back to `main`                                  | Survives across runs; cache is keyed, unlike artifacts |
+| Golden dataset         | Committed to the repo                                                                              | It is source, not state                                |
+| Recorded LLM cassettes | Committed under `agents/replay/cassettes/`: the golden dataset and the demo run                    | Makes the demo reproducible                            |
+| Eval scores            | Committed to `eval/report.md` and `eval/metrics.json`, the baseline's to `eval/baseline-report.md` | Regressions become visible in the diff                 |
+| OTel spans             | `otel-spans.json`, in the `triage-report` job artifact                                             | Diagnostic only, disposable                            |
 
 **Concurrency hazard:** two PR runs finishing at once both read the same history and both write.
 The loser's update is lost. Mitigations, in order of preference: (a) only the `main` branch job
@@ -348,33 +359,34 @@ document it. Option (a) is what ships — see ADR-0004.
 
 The pipeline never fails the build because of its own problems. It degrades:
 
-| Failure                | Behaviour                                                                                                                   |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| No API key             | Baseline heuristic only, and the report states it — every run so far; on a fork PR the report is an artifact, not a comment |
-| API error / rate limit | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                     |
-| Token budget exceeded  | Stop fanning out, report what was classified, note the truncation                                                           |
-| No history file        | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                  |
-| Malformed test report  | Zod error, pipeline step fails loudly — this one _should_ be noisy                                                          |
-| Zero failures          | Skip the agent stage entirely, post nothing                                                                                 |
+| Failure                     | Behaviour                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| No credentials              | Baseline heuristic only, and the report states it — every CI run so far; on a fork PR the report is an artifact, not a comment |
+| API error / rate limit      | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                        |
+| Token budget exceeded       | Stop fanning out, report what was classified, note the truncation                                                              |
+| Diff over 20,000 characters | Cut for the model; the measured signals still count every changed file, and the report states the original length              |
+| No history file             | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                     |
+| Malformed test report       | Zod error, pipeline step fails loudly — this one _should_ be noisy                                                             |
+| Zero failures               | Skip the agent stage entirely, post nothing                                                                                    |
 
 ### What the pipeline costs, in wall-clock
 
-Measured on run
-[32126433354](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/32126433354), a full
+Measured on 2026-12-15 on run
+[49547898107](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49547898107), a full
 green pass on `main`:
 
 | Job                   | Duration  |
 | --------------------- | --------- |
-| Repository hygiene    | 18 s      |
-| Static analysis       | 48 s      |
-| Unit & contract tests | 37 s      |
-| E2E tests             | 65 s      |
-| Evaluation gate       | 18 s      |
-| Flakiness analysis    | 20 s      |
-| Agent triage          | 25 s      |
-| **Wall clock**        | **138 s** |
+| Repository hygiene    | 23 s      |
+| Static analysis       | 53 s      |
+| Unit & contract tests | 47 s      |
+| E2E tests             | 102 s     |
+| Evaluation gate       | 19 s      |
+| Flakiness analysis    | 24 s      |
+| Agent triage          | 22 s      |
+| **Wall clock**        | **180 s** |
 
-The two analysis stages add 45 seconds of machine time and nothing to the critical path — they run
+The two analysis stages add 46 seconds of machine time and nothing to the critical path — they run
 after the suites, and nothing waits on them. That is the number to watch: the moment triage is on
 the path to a merge, somebody will want it switched off.
 

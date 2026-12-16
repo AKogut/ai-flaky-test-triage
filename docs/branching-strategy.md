@@ -230,5 +230,6 @@ Backlog → Ready → In progress → In review → Done
 
 Non-obvious or reversible-at-cost decisions are recorded in `docs/adr/` using the
 [MADR](https://adr.github.io/madr/) format. An ADR is required when a change alters the agent
-architecture, the classification schema, the persistence approach, or a guardrail. ADRs are never
-edited after acceptance — they are superseded by a new ADR that links back.
+architecture, the classification schema, the persistence approach, or a guardrail. The decision in an
+accepted ADR is never edited — it is superseded by a new ADR that links back. A correction of fact is added
+in place and marked as one.

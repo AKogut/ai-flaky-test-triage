@@ -27,27 +27,27 @@ with real captured runs rather than to bootstrap it.
 Eleven milestones, M0 to M10, run from the foundations and the golden dataset, through the triage
 agent, the application and its test suite, to the CI wiring, observability and the release. Each
 has one exit criterion. A milestone is not done because its issues are closed; it is done when the
-criterion holds. M7 is the proof: every issue in it is closed, and it is not done. M5 was the same
-until its tenth fixture captured from CI landed.
+criterion holds. M7 showed why: every issue in it was closed and it was not done, so
+[#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336) was opened for what is missing. M5 was the
+same until its tenth fixture captured from CI landed.
 
 Every milestone's theme, status and exit criterion, and what each one in progress is waiting on,
 are in [`ROADMAP.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/ROADMAP.md); the
 current one is in the status banner on [Home](Home). They are not copied here, because a second copy
 of a status is the one that goes stale.
 
-M3 and M7 are short of their criteria for the same reason: nothing here has an `ANTHROPIC_API_KEY`.
-The agent, its prompt and the harness exist, and `npm run demo` works with no key — but scoring the
-agent and recording the cassettes replay needs both cost money, and nothing has been spent.
+M3 met its criterion when the agent was scored against the baseline. M7 is still short of its own:
+root cause and fix suggestion have no recorded answers, so its integration test cannot run in replay
+mode yet ([#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336)).
 
 ## The milestone that decides the project
 
-**M3.** It is where the first honest comparison against the baseline gets published, and it is the
-point of maximum temptation to tune until the number looks good. That comparison (#38) is deferred
-until an API key exists; until then the only published numbers are the baseline's.
+**M3.** It is where the first honest comparison against the baseline was published, and it was the
+point of maximum temptation to tune until the number looked good. The commitment was made in advance
+and in writing: if the baseline won, the README would say so.
 
-The commitment, made in advance and in writing, stands: if the baseline wins, the README says the
-baseline wins. A project that publishes a negative result about its own centrepiece demonstrates something
-considerably rarer than a working classifier.
+The agent won. It also missed the project's own accuracy floor, and the README says that too. There have
+been two prompts, and each was scored on the held-out slice once, after it was final.
 
 ## Deliberately out of scope for v1
 

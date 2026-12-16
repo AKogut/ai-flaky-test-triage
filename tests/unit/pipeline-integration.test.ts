@@ -19,9 +19,8 @@ import { MetricsSnapshotSchema } from '../../eval/gate.js'
  * test hands in one that throws on *every* call, so a code path that reached out
  * would fail rather than quietly work on somebody's machine and not in CI.
  *
- * It is not cassette replay. #70 asks for replay mode, and replay needs recorded
- * cassettes, which need live model calls that this environment cannot make —
- * see the note at the end of the pull request. Everything replay would buy here
+ * It is not cassette replay. Replay needs recorded answers, and root cause and fix
+ * suggestion have none until #336. Everything replay would buy here
  * except the recorded responses themselves is bought by a scripted transport:
  * determinism, zero cost, and a run that cannot touch the network.
  */

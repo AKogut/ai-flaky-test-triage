@@ -109,6 +109,13 @@ describe('withhold', () => {
     expect(blanked).not.toHaveProperty('runContext')
   })
 
+  /** The paths are the diff's own information. Left behind, the baseline would still see the change. */
+  it('removes the list of changed paths with the diff', () => {
+    const cut = { ...withEverything, changedPaths: ['app/server/routes/tasks.ts'] }
+    expect(withhold(cut, ['diff'])).not.toHaveProperty('changedPaths')
+    expect(withhold(cut, ['testSource'])).toHaveProperty('changedPaths')
+  })
+
   it('blanks the error a piece at a time', () => {
     const error = (names: InputName[]) => withhold(withEverything, names).subject.result.error
     expect(error(['errorStack'])).not.toHaveProperty('stack')

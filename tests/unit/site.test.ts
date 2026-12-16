@@ -107,8 +107,8 @@ describe('a link', () => {
 
   it('to a heading stays on the page, unless the page is an excerpt', () => {
     expect(resolveLink('#headline', full, here)).toBe('#headline')
-    expect(resolveLink('#what-it-posts-today', excerpt, here)).toBe(
-      `${REPOSITORY}/blob/main/README.md#what-it-posts-today`,
+    expect(resolveLink('#what-a-report-looks-like', excerpt, here)).toBe(
+      `${REPOSITORY}/blob/main/README.md#what-a-report-looks-like`,
     )
   })
 
@@ -140,8 +140,8 @@ describe('rendering', () => {
 
   it.each([
     [
-      "Baseline control — the agent's ablation waits on #38",
-      'baseline-control--the-agents-ablation-waits-on-38',
+      "Baseline control — the agent's ablation waits on #78",
+      'baseline-control--the-agents-ablation-waits-on-78',
     ],
     ['By difficulty bucket', 'by-difficulty-bucket'],
     ['`owner`', 'owner'],
@@ -192,10 +192,10 @@ describe('rendering', () => {
 
 describe('the example page', () => {
   it('is labelled from the line in which the demo names its classifier', async () => {
-    expect(demoClassifier(await demoReport())).toBe('baseline')
-    expect(demoClassifier('> Produced by `npm run demo` with the **agent** classifier — x')).toBe(
-      'agent',
-    )
+    expect(demoClassifier(await demoReport())).toBe('agent')
+    expect(
+      demoClassifier('> Produced by `npm run demo` with the **baseline** classifier — x'),
+    ).toBe('baseline')
   })
 
   it('cannot be built from a report that does not say which classifier wrote it', () => {
@@ -257,7 +257,7 @@ describe('the site, built from this checkout', () => {
       readFileSync(join(root, 'docs/assets/demo.gif')),
     )
     expect(existsSync(join(out, 'stale.html'))).toBe(false)
-    expect(logged.join('\n')).toContain('with the baseline classifier')
+    expect(logged.join('\n')).toContain('with the agent classifier')
   })
 
   /** No script, no font, no tracker: the policy forbids them, and the markup does not try. */
@@ -337,9 +337,9 @@ describe('the site, built from this checkout', () => {
     const example = html.get('example.html') ?? ''
     expect(example).toContain(render(report, { base: 'report.md' }, { kind: () => 'file' }).html)
     expect(example).toContain('<h1 id="example-triage-report">Example triage report</h1>')
-    expect(example).toContain('with the <strong>baseline</strong> classifier — ')
+    expect(example).toContain('with the <strong>agent</strong> classifier — ')
     expect(example).toMatch(
-      /<div class="notice" role="note">\n<p><strong>An example, not a live classification\.<\/strong>[\s\S]*with the <strong>baseline<\/strong> classifier, a heuristic that calls no model\./,
+      /<div class="notice" role="note">\n<p><strong>An example, not a live classification\.<\/strong>[\s\S]*with the <strong>agent<\/strong>, replaying recorded model responses rather than calling the model\./,
     )
   })
 

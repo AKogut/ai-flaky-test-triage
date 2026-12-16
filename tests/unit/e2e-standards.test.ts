@@ -100,10 +100,10 @@ describe('the end-to-end specs', () => {
   })
 
   /**
-   * Every spec file opens with a comment explaining what it covers and why it is
-   * written the way it is. For #52–#55 that comment is the ground truth a reader
-   * checks the dataset label against, so the habit is worth having everywhere
-   * rather than being remembered in the four files where it carries weight.
+   * Every spec file opens with a comment saying what it covers. For a spec that
+   * fails on purpose the comment stops there: why it fails, and the label a reader
+   * checks the dataset against, are in `tests/e2e/README.md`, because the comment
+   * is part of what the classifier is given (`spec-vocabulary.test.ts`).
    */
   it.each(specs)('$path says what it is for', ({ raw }) => {
     expect(raw.slice(0, 2000)).toContain('/**')

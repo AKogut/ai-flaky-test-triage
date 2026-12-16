@@ -1,5 +1,7 @@
 import { quadrantOf } from '@sentra/contracts'
 import { flakyDebt, type FlakyDebt } from './debt.js'
+import { DIFF_LIMIT } from './diff.js'
+import { GIT_OUTPUT_CAP } from './git.js'
 import { formatSpend, type Spend } from './ledger.js'
 import type { TriagedTest } from './pipeline.js'
 
@@ -104,6 +106,10 @@ export const DEGRADATIONS = {
     'The diff could not be read from git, so every verdict below was reached without knowing ' +
     'what this change touched. A product change is unproven here, not ruled out. The job log ' +
     'names the git error.',
+  diffCut: (chars: number): string =>
+    `The diff is ${chars > GIT_OUTPUT_CAP ? `more than ${String(GIT_OUTPUT_CAP)}` : String(chars)} ` +
+    `characters long and was cut to ${String(DIFF_LIMIT)} before any verdict was made. The ` +
+    'measured signals count every changed file, but the model did not see what changed past the cut.',
   budget:
     'The run reached its token budget. Tests it never reached are listed as unclassified rather ' +
     'than omitted — a missing row would read as "nothing was wrong with this test".',
@@ -120,7 +126,7 @@ export const DEGRADATIONS = {
 } as const
 
 /**
- * A figure from `eval/metrics.json`, quoted only for the classifier it describes.
+ * A figure `npm run eval` recorded, quoted only for the classifier it describes.
  *
  * Carries what was scored as well as the score. "62% joint" from the model's
  * prompt and "35% joint" from the baseline are different claims, and a footer
@@ -346,6 +352,7 @@ function row(entry: TriagedTest): string {
  * - a root-cause hypothesis, with its mechanism and confidence, any alternative,
  *   the files it implicates and a count of the paths it named that do not exist;
  * - a fix suggestion: summary, approach, illustrative patch, risks, test gap;
+ * - what was cut or redacted from the evidence the verdict was made on;
  * - the whole reason, when the row had to cut it;
  * - the title and the file in full, when the row had to cut the test's id.
  *
@@ -357,6 +364,7 @@ function addsToRow(entry: TriagedTest): boolean {
   return (
     entry.rootCause !== undefined ||
     entry.fixSuggestion !== undefined ||
+    (entry.evidenceNotes ?? []).length > 0 ||
     cut(c.reasoning, ROW_REASON) ||
     cut(entry.test.result.testId, ROW_NAME)
   )
@@ -373,6 +381,13 @@ function section(entry: TriagedTest, open: boolean): string {
     escapeAgentText(c.reasoning),
     '',
   ]
+
+  if (entry.evidenceNotes !== undefined && entry.evidenceNotes.length > 0) {
+    lines.push(
+      `> **Evidence changed before the model read it** — ${escapeAgentText(entry.evidenceNotes.join('; '))}.`,
+      '',
+    )
+  }
 
   if (entry.rootCause !== undefined) {
     const rc = entry.rootCause

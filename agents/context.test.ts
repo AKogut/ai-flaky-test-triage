@@ -223,8 +223,8 @@ describe('inferring the implementation a spec covers', () => {
 
 describe('the derived diff signal', () => {
   it('sees the diff touching a file the stack names', () => {
-    const signal = diffSignal(input().subject, gitDiff('app/board.ts'))
-    expect(signal.touchesFileUnderTest).toBe(true)
+    const signal = diffSignal(input().subject, changedPaths(gitDiff('app/board.ts')))
+    expect(signal.touchesFileUnderTest).toBe('yes')
     expect(signal.touchesTestFile).toBe(false)
   })
 
@@ -238,24 +238,63 @@ describe('the derived diff signal', () => {
       ...subject,
       result: { ...subject.result, error: { message: 'Timeout 5000ms exceeded' } },
     }
-    expect(diffSignal(noFrames, gitDiff('app/board.ts')).touchesFileUnderTest).toBe(true)
+    expect(diffSignal(noFrames, changedPaths(gitDiff('app/board.ts'))).touchesFileUnderTest).toBe(
+      'yes',
+    )
   })
 
   it('does not count a change to the spec as a change to the code under test', () => {
-    const signal = diffSignal(input().subject, gitDiff('app/board.spec.ts'))
+    const signal = diffSignal(input().subject, changedPaths(gitDiff('app/board.spec.ts')))
     expect(signal.touchesTestFile).toBe(true)
-    expect(signal.touchesFileUnderTest).toBe(false)
+    expect(signal.touchesFileUnderTest).toBe('no')
   })
 
-  it('is false when the commit went nowhere near this test', () => {
-    const signal = diffSignal(input().subject, gitDiff('docs/readme.md', 'app/other.ts'))
-    expect(signal.touchesFileUnderTest).toBe(false)
+  it('is no when the stack names product files and the commit changed none of them', () => {
+    const signal = diffSignal(
+      input().subject,
+      changedPaths(gitDiff('docs/readme.md', 'app/other.ts')),
+    )
+    expect(signal.touchesFileUnderTest).toBe('no')
     expect(signal.touchesTestFile).toBe(false)
+  })
+
+  /**
+   * The case the boolean got wrong. An API test fails on an assertion, so the
+   * stack holds only the spec and the runner, and no file is named after it.
+   * The diff may well rewrite the route it calls; nothing here can tell.
+   */
+  it('is unknown when nothing says which code the test runs', () => {
+    const subject = input().subject
+    const apiTest = {
+      ...subject,
+      result: {
+        ...subject.result,
+        file: 'tests/unit/tasks.api.test.ts',
+        error: {
+          message: 'expected 404 to be 200',
+          stack:
+            '    at tests/unit/tasks.api.test.ts:14:29\n' +
+            '    at file:///repo/node_modules/@vitest/runner/dist/index.js:146:14',
+        },
+      },
+    }
+    expect(
+      diffSignal(apiTest, changedPaths(gitDiff('app/server/index.ts'))).touchesFileUnderTest,
+    ).toBe('unknown')
+    expect(
+      diffSignal(apiTest, changedPaths(gitDiff('tests/unit/other.test.ts'))).touchesFileUnderTest,
+    ).toBe('no')
+
+    const fact = assembleContext({
+      ...input({ diff: gitDiff('app/server/index.ts') }),
+      subject: apiTest,
+    }).facts.find(({ label }) => label === 'diff touches the code under test')
+    expect(fact?.value).toMatch(/^not established/)
   })
 
   /** A 40-file refactor makes the signal nearly always true; the count is what says so. */
   it('counts what changed, so a large diff reads as dilution', () => {
-    const signal = diffSignal(input().subject, gitDiff('a.ts', 'b.spec.ts', 'c.ts'))
+    const signal = diffSignal(input().subject, changedPaths(gitDiff('a.ts', 'b.spec.ts', 'c.ts')))
     expect(signal.changedPaths).toBe(3)
     expect(signal.changedProductPaths).toBe(2)
   })
@@ -266,17 +305,19 @@ describe('the derived diff signal', () => {
       ...subject,
       result: { ...subject.result, file: 'tests/e2e/checkout-flow.ts', error: { message: 'boom' } },
     }
-    expect(diffSignal(oddlyNamed, gitDiff('app/board.ts')).touchesFileUnderTest).toBe(false)
+    expect(diffSignal(oddlyNamed, changedPaths(gitDiff('app/board.ts'))).touchesFileUnderTest).toBe(
+      'unknown',
+    )
   })
 
   it('reads the real fixture the way a human would', () => {
     const signal = diffSignal(
       fixture('board-render-throws-on-empty-description').subject,
-      fixture('board-render-throws-on-empty-description').diff ?? '',
+      changedPaths(fixture('board-render-throws-on-empty-description').diff ?? ''),
     )
     expect(signal).toEqual({
       touchesTestFile: false,
-      touchesFileUnderTest: true,
+      touchesFileUnderTest: 'yes',
       changedPaths: 1,
       changedProductPaths: 1,
     })
@@ -304,10 +345,31 @@ describe('assembling', () => {
       'first run in which this test appears',
       'history available',
       'status history, oldest first',
+      'commit of each run in the history',
       'diff touches the test file',
       'diff touches the code under test',
       'files changed',
     ])
+  })
+
+  /**
+   * The file under test is past the cut, so the headers that are left say the
+   * commit never touched it. The model is told these lines are measured.
+   */
+  it('measures a diff that was cut by the list of paths, not by what is left of it', () => {
+    const cut = gitDiff('app/a.ts')
+    const facts = (over: Partial<ClassificationInput>): Record<string, string> =>
+      Object.fromEntries(assembleContext(input(over)).facts.map((f) => [f.label, f.value]))
+
+    expect(facts({ diff: cut })['diff touches the code under test']).toBe('no')
+
+    const whole = { diff: cut, changedPaths: ['app/a.ts', 'app/board.spec.ts', 'app/board.ts'] }
+    expect(facts(whole)).toMatchObject({
+      'diff touches the code under test': 'yes',
+      'diff touches the test file': 'yes',
+      'files changed': '3 (2 outside tests)',
+    })
+    expect(assembleContext(input(whole)).evidence.text).toContain('3 file(s) changed:')
   })
 
   it('fences every string that came out of the repository', () => {
