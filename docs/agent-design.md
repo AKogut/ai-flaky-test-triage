@@ -528,6 +528,12 @@ escape, cap** — and the order is the design:
    the truncation notice is budgeted _inside_ the cap. Truncation keeps both ends, because a stack
    names its origin at the top and an assertion puts expected-versus-actual at the bottom.
 
+**What one agent writes, the next one reads.** The root-cause agent gets the verdict's reasoning, and the
+fix-suggestion agent gets the hypothesis. Both come after the fences, labelled as what they are. A
+contributor did not write them, but the model that did has read what a contributor wrote and can repeat it.
+So they go through the first three steps and are put on one line, and cannot close a block or open one. They
+are not inside a fence of their own. That would change both prompts, and the recorded answers with them.
+
 Then the guarantees that hold whatever the model does with the text:
 
 5. **The model is told what was cut.** `[... truncated N characters ...]` appears in the prompt, so the
