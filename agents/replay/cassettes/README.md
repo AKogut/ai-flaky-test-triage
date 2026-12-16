@@ -66,6 +66,9 @@ npm run eval:model-tier -- --estimate                                      # fre
 SENTRA_RECORD=1 npm run eval:model-tier -- --model=<id> --batch --max-usd=<worst case>
 ```
 
+With `--slice=holdout` the same command buys the held-out answers of the model chosen there. It scores them too,
+and that is logged: [read the rule first](../../../docs/eval-methodology.md#confirming-the-choice-on-held-out-fixtures).
+
 ## Checking
 
 ```bash

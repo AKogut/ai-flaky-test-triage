@@ -21,27 +21,36 @@ import { listFixtures } from './dataset.js'
 import {
   buildModelTier,
   CANDIDATE_MODELS,
+  CHOSEN_MODEL,
+  confirmationOf,
+  consultationIn,
   difference,
   GROUPS,
   main,
   MODEL_TIER_DEFAULTS,
   MODEL_TIER_PATH,
+  netLoss,
   parseArgs,
   priceBound,
   readingOf,
+  renderConfirmation,
   renderModelTier,
   runTiers,
+  SWITCH_RULE,
   TIER_RULE,
   TIER_SAMPLES,
   tierRun,
   tierStatePath,
   tierVerdict,
+  type ConfirmationFiles,
   type Group,
+  type TierDeps,
   type TierStudy,
 } from './model-tier.js'
+import { pairedInterval } from './comparison.js'
 import { planRun } from './paid-run.js'
 import { DEFAULTS, evaluate } from './run-eval.js'
-import { sliceOf } from './slices.js'
+import { readHoldoutLog, sliceOf, type HoldoutRun } from './slices.js'
 
 /**
  * The model tier study, without a model.
@@ -284,8 +293,15 @@ describe('parseArgs', () => {
     expect(parseArgs(argv)).toMatchObject(expected)
   })
 
-  it.each(['--slice=holdout', '--slice=all', '--slice=dev'])('refuses %s and says why', (arg) => {
-    expect(() => parseArgs([arg])).toThrow(/development slice only/)
+  /** All of it at once would confirm a choice on the fixtures it was made on. */
+  it.each(['--slice=all', '--slice', '--slice=held-out'])('refuses %s and says why', (arg) => {
+    expect(() => parseArgs([arg])).toThrow(/chosen on the development slice and confirmed on/)
+  })
+
+  it('scores the development slice unless it is told to confirm', () => {
+    expect(parseArgs([]).slice).toBe('dev')
+    expect(parseArgs(['--slice=dev'])).toEqual(MODEL_TIER_DEFAULTS)
+    expect(parseArgs(['--slice=holdout'])).toMatchObject({ slice: 'holdout', model: null })
   })
 
   it.each([
@@ -303,6 +319,10 @@ describe('parseArgs', () => {
     [['--check', '--batch'], /cannot be combined with --check/],
     [['--check', `--model=${HAIKU}`], /replays and spends nothing/],
     [[`--model=${HAIKU}`, '--wait=5'], /means nothing without it/],
+    // Only a choice can be confirmed, and no trial run of it goes unlogged.
+    [['--slice=holdout', `--model=${SONNET}`], /no choice of claude-sonnet-5-5 to confirm/],
+    [['--slice=holdout', '--out=/tmp/x.md'], /no trial run of it/],
+    [['--slice=holdout', '--batch'], new RegExp(`name it with --model=${HAIKU}$`)],
   ])('rejects %j', (argv, message) => {
     expect(() => parseArgs(argv)).toThrow(message)
   })
@@ -353,7 +373,9 @@ describe('what a candidate is asked', () => {
     const runs = CANDIDATE_MODELS.map((model) => tierRun(model))
     expect(runs.map(({ reuse }) => reuse)).toEqual([true, true])
     expect(runs.map(({ model }) => model)).toEqual([...CANDIDATE_MODELS])
-    expect(new Set(CANDIDATE_MODELS.map(tierStatePath)).size).toBe(CANDIDATE_MODELS.length)
+    expect(new Set(CANDIDATE_MODELS.map((model) => tierStatePath(model))).size).toBe(
+      CANDIDATE_MODELS.length,
+    )
     expect(runs[0]?.statePath).toBe(tierStatePath(SONNET))
   })
 })
@@ -536,8 +558,8 @@ describe('the CLI', { timeout: 60_000 }, () => {
 
   it('exits 2 on a usage error', async () => {
     const captured = quiet()
-    expect(await main(['--slice=holdout'])).toBe(2)
-    expect(captured.error.join('\n')).toContain('development slice only')
+    expect(await main(['--slice=all'])).toBe(2)
+    expect(captured.error.join('\n')).toContain('--slice must be dev | holdout')
   })
 
   it('leaves the main report, its metrics and every held-out file alone', async () => {
@@ -552,6 +574,346 @@ describe('the CLI', { timeout: 60_000 }, () => {
     quiet()
     await main([`--out=${join(scratch(), 'model-tier.md')}`], { env: REPLAY })
     expect(guarded.map((path) => readFileSync(path, 'utf8'))).toEqual(before)
+  })
+})
+
+// ---------------------------------------------------------------------------
+
+/** Every way the chosen model can come out against the one in use over `n` fixtures. */
+function* tables(n: number) {
+  for (let lost = 0; lost <= n; lost++) {
+    for (let gained = 0; lost + gained <= n; gained++) {
+      for (let both = 0; both + lost + gained <= n; both++) {
+        const interval = pairedInterval(both, gained, lost, n - both - gained - lost)
+        yield { n, onlyAgent: gained, onlyBaseline: lost, interval }
+      }
+    }
+  }
+}
+
+/** The size of the held-out slice the rule was set for. */
+const HELD_OUT = listFixtures().filter((name) => sliceOf(name) === 'holdout').length
+
+describe('the rule for the switch, as it was written before the run', () => {
+  it('is one held-out fixture, net', () => {
+    expect(SWITCH_RULE).toEqual({ maxNetLoss: 1 })
+    expect(netLoss({ onlyBaseline: 3, onlyAgent: 1 })).toBe(2)
+    expect(netLoss({ onlyBaseline: 0, onlyAgent: 2 })).toBe(-2)
+  })
+
+  it.each([
+    ['nothing lost', 14, 0, 0, 'confirmed'],
+    ['some gained', 12, 3, 0, 'confirmed'],
+    ['one lost, the limit', 13, 0, 1, 'confirmed'],
+    ['three lost and two gained', 10, 2, 3, 'confirmed'],
+    ['two lost', 12, 0, 2, 'undecided'],
+    ['four lost, and an interval that still reaches zero', 10, 0, 4, 'undecided'],
+    ['five lost, and an interval that does not', 9, 0, 5, 'refuted'],
+  ])('%s: %d both, %d gained, %d lost is %s', (_, both, gained, lost, expected) => {
+    const neither = HELD_OUT - both - gained - lost
+    const interval = pairedInterval(both, gained, lost, neither)
+    expect(confirmationOf({ n: HELD_OUT, onlyAgent: gained, onlyBaseline: lost, interval })).toBe(
+      expected,
+    )
+  })
+
+  it('never confirms a loss that chance does not explain, at this size', () => {
+    for (const table of tables(HELD_OUT)) {
+      const outcome = confirmationOf(table)
+      expect(outcome === 'confirmed').toBe(netLoss(table) <= 1)
+      expect(outcome === 'refuted').toBe(table.interval.upper < 0)
+    }
+  })
+
+  it('refuses to read itself on no fixtures', () => {
+    expect(() =>
+      confirmationOf({ n: 0, onlyAgent: 0, onlyBaseline: 0, interval: { lower: -1, upper: 1 } }),
+    ).toThrow(/there are none/)
+  })
+
+  /** Exact, over every split of `n` fixtures into lost, gained and the rest. */
+  const chance = (n: number, lose: number, gain: number, ok: (net: number) => boolean): number => {
+    const choose = (of: number, k: number): number =>
+      Array.from({ length: k }, (_, i) => (of - i) / (i + 1)).reduce((a, b) => a * b, 1)
+    let total = 0
+    for (let lost = 0; lost <= n; lost++) {
+      for (let gained = 0; lost + gained <= n; gained++) {
+        if (!ok(lost - gained)) continue
+        total +=
+          choose(n, lost) *
+          choose(n - lost, gained) *
+          lose ** lost *
+          gain ** gained *
+          (1 - lose - gain) ** (n - lost - gained)
+      }
+    }
+    return total
+  }
+
+  /** The table the methodology argues the limit from. It has to be true of the code. */
+  it.each([
+    ['as good', 0.05, 0.05],
+    ['10 points worse', 0.125, 0.025],
+    ['20 points worse', 0.225, 0.025],
+    ['30 points worse', 0.325, 0.025],
+  ])('has the error rates the methodology gives for a model that is %s', (name, lose, gain) => {
+    const percent = (limit: number): string =>
+      `${(chance(HELD_OUT, lose, gain, (net) => net <= limit) * 100).toFixed(0)}%`
+    const row = new RegExp(
+      `\\| ${name} +\\| +${percent(0)} +\\| +\\*\\*${percent(SWITCH_RULE.maxNetLoss)}\\*\\* +\\| +${percent(2)} +\\|`,
+    )
+    expect(readFileSync('docs/eval-methodology.md', 'utf8')).toMatch(row)
+  })
+
+  it('leans on the development result, which a much worse model would hardly ever give', () => {
+    const scored = headline(reference).length
+    const asGood = chance(scored, 0.125, 0.025, (net) => net <= -3)
+    expect(asGood).toBeGreaterThan(0.001)
+    expect(asGood).toBeLessThan(0.002)
+  })
+})
+
+describe('what a switch is already known to change', () => {
+  /** The methodology says so, and it is a reason to look at root cause before switching. */
+  it('is the threshold: the chosen model gets its lowest confidence, which holds nothing back', async () => {
+    const { candidates } = await runTiers(() => recorded)
+    const chosen = candidates.find(({ model }) => model === CHOSEN_MODEL)?.evaluation
+    if (chosen == null) throw new Error('the development answers of the chosen model are recorded')
+    const stated = headline(chosen).flatMap(({ samples }) => samples.map((s) => s.confidence))
+    expect(chosen.threshold.value).toBe(Math.min(...stated))
+    expect(readFileSync('docs/eval-methodology.md', 'utf8')).toContain(
+      `is ${chosen.threshold.value?.toFixed(2) ?? 'none'}, the lowest confidence it stated`,
+    )
+    expect(reference.threshold.value).toBe(0.55)
+  })
+})
+
+describe('what the chosen model is asked to confirm', () => {
+  const asked = tierRun(CHOSEN_MODEL, undefined, 'holdout')
+  const requests = asked.parts.flatMap((part) => part.requests)
+
+  it('is what the model in use was asked about the held-out slice, and nothing else', () => {
+    const inUse = planRun({ slice: 'holdout', samples: TIER_SAMPLES })
+    expect(requests.map(({ request }) => request)).toEqual(
+      inUse.map(({ request }) => ({ ...request, model: CHOSEN_MODEL })),
+    )
+    const names = new Set(requests.map(({ label }) => label.replace(/ #\d+$/, '')))
+    expect([...names].filter((name) => sliceOf(name) !== 'holdout')).toEqual([])
+    expect(names.size).toBe(HELD_OUT)
+  })
+
+  it('is a candidate, and its batch is not the one it was chosen with', () => {
+    expect(CANDIDATE_MODELS).toContain(CHOSEN_MODEL)
+    expect(asked.statePath).not.toBe(tierStatePath(CHOSEN_MODEL))
+    expect(asked.name).toContain('the holdout slice')
+  })
+})
+
+describe('the report of a confirmation', () => {
+  const consultation = {
+    date: '2026-12-16',
+    usage: { within: 3, limit: 3, windowDays: 30, overused: false },
+  }
+  /** The development slice stands in for the held-out one, which no test may score. */
+  const reported = async (wrong: readonly string[]): Promise<string> => {
+    const { reference: inUse, candidates } = await study({ [HAIKU]: echo({ wrong }) })
+    const candidate = candidates[1]?.evaluation
+    if (candidate == null) throw new Error('expected an evaluation')
+    const pair = { reference: inUse, candidate }
+    return renderConfirmation({ model: HAIKU, heldOut: pair, development: pair }, consultation)
+  }
+
+  it.each([
+    [0, 'Confirmed', `Triage can move to \`${HAIKU}\``],
+    [1, 'Confirmed', `Triage can move to \`${HAIKU}\``],
+    [2, 'Undecided', `Triage stays on \`${MODEL_CONFIG.model}\``],
+    [12, 'Refuted', `Triage stays on \`${MODEL_CONFIG.model}\``],
+  ])('says of %d lost that it is %s', async (lost, label, consequence) => {
+    const report = await reported(won('all').slice(0, lost))
+    expect(report).toContain(
+      `**${label}.** Of the 39 fixtures, the model in use alone gets ${String(lost)} right`,
+    )
+    expect(report).toContain(
+      `${lost === 0 ? 'no net loss' : `a net loss of ${String(lost)}`}.\nThe rule allows a net loss of 1.`,
+    )
+    expect(report).toContain(consequence)
+  })
+
+  it('pools the two slices in a row of its own, and says that row decides nothing', async () => {
+    const report = await reported(won('all').slice(0, 1))
+    expect(report).toMatch(/\| \*\*held out\*\*, which decides +\| +39 \| +32 \| +1 \| +0 \| +6 \|/)
+    expect(report).toMatch(/\| both slices +\| +78 \| +64 \| +2 \| +0 \| +12 \|/)
+    expect(report).toContain('decides nothing')
+  })
+
+  it('says when the slice was consulted, and how often by then', async () => {
+    expect(await reported([])).toMatch(/2026-12-16, evaluation 3 in 30 days, where the limit is 3/)
+  })
+
+  it('names no fixture', async () => {
+    const report = await reported(won('all').slice(0, 3))
+    expect(listFixtures().filter((name) => report.includes(name))).toEqual([])
+  })
+})
+
+describe('the consultation a report is about', () => {
+  const entry = (over: Partial<HoldoutRun> = {}): HoldoutRun => ({
+    date: '2026-12-15',
+    datasetRevision: 'x',
+    slice: 'holdout',
+    n: 15,
+    jointAccuracy: 0.9,
+    ...over,
+  })
+  const scored = { model: CHOSEN_MODEL, jointAccuracy: 0.9 }
+
+  it('is the last one that scored the chosen model, or none', () => {
+    expect(consultationIn([])).toBeNull()
+    expect(consultationIn([entry(), entry({ candidate: { ...scored, model: SONNET } })])).toBeNull()
+    expect(
+      consultationIn([
+        entry({ date: '2026-11-01', candidate: scored }),
+        entry({ date: '2026-12-16', candidate: scored }),
+      ])?.date,
+    ).toBe('2026-12-16')
+  })
+
+  /** Otherwise the committed report would go stale by waiting. */
+  it('counts the usage of that day, and not what came later', () => {
+    const runs = [
+      entry({ date: '2026-08-11' }),
+      entry(),
+      entry({ date: '2026-12-16', candidate: scored }),
+      entry({ date: '2026-12-20' }),
+    ]
+    expect(consultationIn(runs)?.usage).toMatchObject({ within: 2, overused: false })
+  })
+})
+
+/**
+ * The command end to end, on the development slice in place of the held-out one and
+ * with its files somewhere else. No test scores a held-out fixture with a model's
+ * answers: that would be a consultation on every push.
+ */
+describe('the confirmation, as a command', { timeout: 120_000 }, () => {
+  const quiet = (): { log: string[]; error: string[] } => {
+    const captured = { log: [] as string[], error: [] as string[] }
+    vi.spyOn(console, 'log').mockImplementation((m: unknown) => {
+      captured.log.push(String(m))
+    })
+    vi.spyOn(console, 'error').mockImplementation((m: unknown) => {
+      captured.error.push(String(m))
+    })
+    return captured
+  }
+  const elsewhere = (): ConfirmationFiles => {
+    const dir = scratch()
+    return {
+      report: join(dir, 'model-tier-holdout.md'),
+      log: join(dir, 'holdout-log.json'),
+      inUse: { report: join(dir, 'holdout-report.md'), metrics: join(dir, 'holdout-metrics.json') },
+    }
+  }
+  const on = (files: ConfirmationFiles, over: TierDeps = {}): TierDeps => ({
+    env: REPLAY,
+    consult: { slice: 'dev', files },
+    ...over,
+  })
+  const confirm = ['--slice=holdout']
+
+  it('scores both models in one entry of the log, and writes every report of that look', async () => {
+    quiet()
+    const files = elsewhere()
+    expect(await main(confirm, on(files))).toBe(0)
+
+    const runs = readHoldoutLog(files.log)
+    expect(runs).toHaveLength(1)
+    expect(runs[0]).toMatchObject({
+      slice: 'holdout',
+      n: 39,
+      jointAccuracy: reference.metrics.joint.point,
+      classifier: 'agent',
+      candidate: { model: CHOSEN_MODEL },
+    })
+
+    // The report of the model in use is the one `npm run eval` would have written.
+    const metrics = JSON.parse(readFileSync(files.inUse.metrics, 'utf8')) as { n: number }
+    expect(metrics).toEqual(JSON.parse(readFileSync('eval/metrics.json', 'utf8')))
+    expect(readFileSync(files.inUse.report, 'utf8')).toContain('1 evaluation(s) in the last 30')
+
+    // What the development slice is already known to say.
+    const report = readFileSync(files.report, 'utf8')
+    expect(report).toContain(
+      '**Confirmed.** Of the 39 fixtures, the model in use alone gets 0 right',
+    )
+    expect(report).toContain('the smaller one alone gets 3: a net gain of 3.')
+    expect(await format(report, { parser: 'markdown' })).toBe(report)
+  })
+
+  it('passes its own check, which is not logged, until somebody edits the report', async () => {
+    const captured = quiet()
+    const files = elsewhere()
+    await main(confirm, on(files))
+    const logged = readFileSync(files.log, 'utf8')
+
+    expect(await main([...confirm, '--check'], on(files))).toBe(0)
+    writeFileSync(files.report, `${readFileSync(files.report, 'utf8')}\nedited by hand\n`)
+    expect(await main([...confirm, '--check'], on(files))).toBe(1)
+    expect(captured.error.join('\n')).toContain('is another consultation')
+    expect(readFileSync(files.log, 'utf8')).toBe(logged)
+  })
+
+  it('counts a second run as a second look, because it cannot tell that it is not', async () => {
+    quiet()
+    const files = elsewhere()
+    await main(confirm, on(files))
+    await main(confirm, on(files))
+    expect(readHoldoutLog(files.log)).toHaveLength(2)
+  })
+
+  it('checks nothing that was never logged, which would be a look nobody counted', async () => {
+    const captured = quiet()
+    const files = elsewhere()
+    expect(await main([...confirm, '--check'], on(files))).toBe(1)
+    expect(captured.error.join('\n')).toContain('there is no report to check')
+    expect(existsSync(files.report)).toBe(false)
+  })
+
+  it('stops on a log it cannot read, before anything is bought or scored', async () => {
+    const captured = quiet()
+    const files = elsewhere()
+    writeFileSync(files.log, '<<<<<<< HEAD')
+    const live = api()
+    const argv = [...confirm, `--model=${CHOSEN_MODEL}`, '--batch']
+    const deps = on(files, { env: { SENTRA_RECORD: '1' }, connect: () => live })
+    expect(await main(argv, deps)).toBe(1)
+    expect(captured.error.join('\n')).toContain('not a valid held-out log')
+    expect(live.submitBatch).not.toHaveBeenCalled()
+    expect(existsSync(files.report)).toBe(false)
+  })
+
+  it.each([REPLAY, {}, { SENTRA_LIVE: '1' }])('refuses to buy under %j', async (env) => {
+    const captured = quiet()
+    const files = elsewhere()
+    const live = api()
+    const argv = [...confirm, `--model=${CHOSEN_MODEL}`, '--batch', '--max-usd=1']
+    expect(await main(argv, on(files, { env, connect: () => live }))).toBe(1)
+    expect(live.sent).toEqual([])
+    expect(live.submitBatch).not.toHaveBeenCalled()
+    expect(existsSync(files.log)).toBe(false)
+    expect(captured.error.join('\n')).toContain(
+      `eval:model-tier -- --slice=holdout --model=${CHOSEN_MODEL} --estimate`,
+    )
+  })
+
+  it('scores and logs nothing when an answer is missing', async () => {
+    const captured = quiet()
+    const files = elsewhere()
+    expect(await main(confirm, on(files, { cassetteDir: scratch() }))).toBe(1)
+    expect(captured.error.join('\n')).toContain('was not a consultation and is not logged')
+    expect(
+      [files.log, files.report, files.inUse.report].filter((path) => existsSync(path)),
+    ).toEqual([])
   })
 })
 

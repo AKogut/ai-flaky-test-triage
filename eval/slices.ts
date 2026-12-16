@@ -166,6 +166,15 @@ const HoldoutRunSchema = z
      */
     classifier: z.enum(['baseline', 'agent']).optional(),
     promptVersion: z.string().nullable().optional(),
+    /**
+     * A second model scored in the same look (#397). `jointAccuracy` above stays
+     * the one of the model in use. One entry and not two, because what the log
+     * counts is how often the slice was consulted, and this was once.
+     */
+    candidate: z
+      .object({ model: z.string(), jointAccuracy: z.number().min(0).max(1) })
+      .strict()
+      .optional(),
   })
   .strict()
 export type HoldoutRun = z.infer<typeof HoldoutRunSchema>

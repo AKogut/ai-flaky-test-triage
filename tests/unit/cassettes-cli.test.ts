@@ -12,6 +12,8 @@ import {
   ABLATION_DEFAULTS,
   ablationRun,
   CANDIDATE_MODELS,
+  CHOSEN_MODEL,
+  listFixtures,
   tierRun,
   type CandidateModel,
 } from '@sentra/eval'
@@ -382,6 +384,7 @@ describe('the check', { timeout: 30_000 }, () => {
     const [mid, small] = CANDIDATE_MODELS
     const answers = (model: CandidateModel): Cassette[] =>
       tierExpectations(model).map((row) => asCassette(row.request))
+    const held = tierExpectations(CHOSEN_MODEL, 'holdout')
 
     const passing = async (cassettes: Cassette[]): Promise<string> => {
       const lines: string[] = []
@@ -410,9 +413,30 @@ describe('the check', { timeout: 30_000 }, () => {
       const text = await passing([...complete(), ...recorded])
       expect(text).toContain(`All ${String(complete().length + recorded.length)} expected`)
       expect(text).toContain(`no answer of ${mid} here`)
-      expect(await passing([...complete(), ...recorded, ...answers(mid)])).not.toContain(
-        'model tier study',
+      const confirmed = held.map((row) => asCassette(row.request))
+      expect(
+        await passing([...complete(), ...recorded, ...answers(mid), ...confirmed]),
+      ).not.toContain('model tier study')
+    })
+
+    /** The same model, bought by another command (#397). */
+    it('takes the held-out answers of the chosen model for a purchase of its own', async () => {
+      const { requests = [] } = tierRun(CHOSEN_MODEL, undefined, 'holdout').parts[0] ?? {}
+      expect(keysOf(held)).toEqual(requests.map(({ request }) => cassetteKey(request)))
+      expect(held.length).toBeGreaterThan(0)
+      expect(held.length).toBeLessThan(listFixtures().length * 5)
+
+      const before = await passing([...complete(), ...answers(CHOSEN_MODEL)])
+      expect(before).toContain(`has not asked ${CHOSEN_MODEL} about the held-out fixtures`)
+      expect(before).toContain('npm run eval:model-tier -- --slice=holdout --estimate')
+
+      const some = held.slice(1).map((row) => asCassette(row.request))
+      const text = await failure([...complete(), ...answers(CHOSEN_MODEL), ...some])
+      expect(text).toContain('Missing — replay fails on these (1)')
+      expect(text).toContain(
+        `SENTRA_RECORD=1 npm run eval:model-tier -- --model=${CHOSEN_MODEL} --slice=holdout --batch`,
       )
+      expect(text).not.toContain(`--model=${CHOSEN_MODEL} --batch`)
     })
 
     it('fails when a model is recorded in part, and asks for that model alone', async () => {

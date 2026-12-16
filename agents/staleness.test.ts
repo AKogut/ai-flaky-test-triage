@@ -211,6 +211,14 @@ describe('the message', () => {
     )
   })
 
+  /** The same model on another slice is another purchase, by another command. */
+  it('names the slice when it is the held-out answers of a model that are missing', () => {
+    const held = expect_({}, modelTierSource('claude-small --slice=holdout', 'a #0'))
+    const text = render(compare([held], [], CURRENT))
+    expect(text).toContain('--model=claude-small --slice=holdout --batch')
+    expect(text).not.toContain(RECORD_COMMAND)
+  })
+
   it('reports the three kinds separately', () => {
     const report = compare(
       [expect_({ prompt: 'wanted' })],

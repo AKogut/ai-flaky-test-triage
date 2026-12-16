@@ -57,13 +57,15 @@ import {
 import {
   buildModelTier,
   CANDIDATE_MODELS,
+  CHOSEN_MODEL,
   compareModels,
   main as tierMain,
   parseArgs as parseTierArgs,
   tierRun,
   tierStatePath,
+  type ConfirmationFiles,
 } from './model-tier.js'
-import { inSlice } from './slices.js'
+import { inSlice, readHoldoutLog } from './slices.js'
 import { carries, VARIANTS } from './variants.js'
 
 /**
@@ -1193,7 +1195,10 @@ describe('the model tier study, paid for the same way', { timeout: 120_000 }, ()
 
   it('keeps the batch of each model apart, and apart from every other run', () => {
     const others = [batchStatePath('dev'), batchStatePath('all'), ABLATION_STATE]
-    const own = CANDIDATE_MODELS.map(tierStatePath)
+    const own = [
+      ...CANDIDATE_MODELS.map((model) => tierStatePath(model)),
+      tierStatePath(CHOSEN_MODEL, 'holdout'),
+    ]
     expect(new Set([...own, ...others]).size).toBe(own.length + others.length)
   })
 
@@ -1231,6 +1236,89 @@ describe('the model tier study, paid for the same way', { timeout: 120_000 }, ()
       const { api, code } = await estimated([], { env: REPLAY })
       expect(code).toBe(1)
       expect(api.counts).toBe(0)
+    })
+
+    /** Counting a question is not scoring an answer, so this one may name the held-out slice. */
+    it('counts the held-out questions of the chosen model alone', async () => {
+      const { text, api, code } = await estimated(['--slice=holdout'])
+      const held = tierRun(CHOSEN_MODEL, undefined, 'holdout').parts.flatMap((p) => p.requests)
+      expect(code).toBe(0)
+      expect(api.counts).toBe(held.length)
+      expect([...api.sent, ...submitted(api)]).toEqual([])
+      expect(text).toContain(`the model tier study, ${CHOSEN_MODEL}, --n=5, the holdout slice`)
+    })
+  })
+
+  /**
+   * The confirmation on held-out fixtures, with the development slice in their
+   * place: what it buys, and that a look which did not happen is not logged.
+   */
+  describe('confirming the choice', () => {
+    const argv = ['--slice=holdout', `--model=${CHOSEN_MODEL}`, '--batch', '--max-usd=1']
+    const elsewhere = (): ConfirmationFiles => {
+      const dir = scratch()
+      const inUse = { report: join(dir, 'in-use.md'), metrics: join(dir, 'in-use.json') }
+      return { report: join(dir, 'report.md'), log: join(dir, 'log.json'), inUse }
+    }
+    const asked = tierRun(CHOSEN_MODEL).parts.flatMap(({ requests }) => requests)
+
+    it('buys the answers of the chosen model in one batch, and logs one look at two models', async () => {
+      const files = elsewhere()
+      const consult = { slice: 'dev' as const, files }
+      const dir = await recordedReference()
+      const api = fakeApi()
+      const store = memoryStore()
+      expect(
+        await tierMain(argv, {
+          ...deps(api, { env: ENOUGH, cassetteDir: dir, store }),
+          consult,
+        }),
+      ).toBe(0)
+
+      expect(api.submitted).toHaveLength(1)
+      expect(keys(submitted(api))).toEqual(keys(asked.map(({ request }) => request)))
+      expect(api.sent).toEqual([])
+      expect(store.state).toBeNull()
+      expect(readHoldoutLog(files.log)).toHaveLength(1)
+      expect(readFileSync(files.report, 'utf8')).not.toMatch(/batch rate|Billed/)
+
+      // A checkout with no credentials finds the same report in what was recorded.
+      const replayed = { env: REPLAY, cassetteDir: dir, consult }
+      expect(await tierMain(['--slice=holdout', '--check'], replayed)).toBe(0)
+      expect(readHoldoutLog(files.log)).toHaveLength(1)
+    })
+
+    it.each([
+      ['the worst case does not fit', [...argv.slice(0, 3), '--max-usd=0.05'], false],
+      ['the batch is still running', [...argv, '--wait=1'], true],
+    ])('logs nothing when %s', async (_, flags, running) => {
+      const files = elsewhere()
+      const api = fakeApi()
+      api.running = running
+      let clock = 0
+      const code = await tierMain(flags, {
+        ...deps(api, {
+          env: ENOUGH,
+          cassetteDir: await recordedReference(),
+          now: () => (clock += 30_000),
+        }),
+        consult: { slice: 'dev', files },
+      })
+      expect(code).toBe(1)
+      expect(api.submitted).toHaveLength(running ? 1 : 0)
+      expect([files.log, files.report].filter((path) => existsSync(path))).toEqual([])
+    })
+
+    it('buys nothing when there would be nothing to compare it with', async () => {
+      const files = elsewhere()
+      const api = fakeApi()
+      const code = await tierMain(argv, {
+        ...deps(api, { env: ENOUGH }),
+        consult: { slice: 'dev', files },
+      })
+      expect(code).toBe(1)
+      expect(api.submitted).toEqual([])
+      expect(existsSync(files.log)).toBe(false)
     })
   })
 })
