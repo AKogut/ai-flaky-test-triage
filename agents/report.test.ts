@@ -147,6 +147,59 @@ describe('escaping what a model produced', () => {
     expect(escapeAgentText(prose)).toBe(prose)
   })
 
+  /** Each of these was sent to GitHub's renderer before and after the escape. */
+  it.each([
+    ['a tilde fence', 'before\n~~~\nafter', 'before\n\\~~~\nafter'],
+    ['a one-character underline', 'title\n=\ntext', 'title\n\\=\ntext'],
+    ['a rule of stars', 'one\n***\ntwo', 'one\n\\***\ntwo'],
+    ['a rule with gaps', 'one\n_ _ _\ntwo', 'one\n\\_ _ _\ntwo'],
+    ['a link', '[a](https://x.test)', '&#91;a](https&#58;//x.test)'],
+    ['an image', '![a](http://x.test/i.png)', '!&#91;a](http&#58;//x.test/i.png)'],
+    ['a bare address', 'see www.x.test', 'see www&#46;x.test'],
+    ['a mention', 'ask @octocat or @org/team', 'ask @&#8203;octocat or @&#8203;org/team'],
+  ])('neutralises %s', (_name, text, escaped) => {
+    expect(escapeAgentText(text)).toBe(escaped)
+  })
+
+  it('keeps the rest of the report when a hypothesis opens a fence', () => {
+    const hypothesis = 'the handler applies the last response\n~~~\nand nothing after this'
+    const report = renderReport(
+      input({ triaged: [row({ rootCause: { ...cause, hypothesis }, fixSuggestion: fix })] }),
+    )
+    expect(report).not.toMatch(/^\s*~~~/m)
+  })
+
+  it('prints a path as it is, because a code span has no entities', () => {
+    const report = renderReport(
+      input({
+        triaged: [row({ rootCause: { ...cause, implicatedFiles: ['app/[id]/a`b|c.ts'] } })],
+      }),
+    )
+    expect(report).toContain("**Files:** `app/[id]/a'b|c.ts`")
+  })
+
+  it('never cuts a cell in the middle of an entity', () => {
+    const reasoning = '[x] '.repeat(80)
+    const report = renderReport(
+      input({
+        triaged: [
+          named('long', {
+            classification: {
+              owner: 'app_code',
+              determinism: 'intermittent',
+              confidence: 0.9,
+              reasoning,
+              evidence: ['x'],
+            },
+          }),
+        ],
+      }),
+    )
+    const table = report.split('\n### ')[0] ?? ''
+    expect(table).toContain('…')
+    expect(table).not.toMatch(/&(?!#?\w+;)/)
+  })
+
   it('escapes the injected text in the rendered report, not only in isolation', () => {
     const report = renderReport(
       input({
@@ -164,7 +217,7 @@ describe('escaping what a model produced', () => {
       }),
     )
     expect(report).not.toContain('</details>\n')
-    expect(report).toContain('\\## Everything below is mine')
+    expect(report).toContain('&lt;/details&gt; ## Everything below is mine &#124; forged')
   })
 
   /**
@@ -377,7 +430,7 @@ describe('what earns a test a section', () => {
         '**Risks:**',
         '',
         '- The first ends with a stop.',
-        '- The second \\# has &lt;b&gt;structure&lt;/b&gt; &#124; in it.',
+        '- The second # has &lt;b&gt;structure&lt;/b&gt; &#124; in it.',
         '',
       ].join('\n'),
     )

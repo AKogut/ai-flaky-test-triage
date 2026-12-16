@@ -80,6 +80,58 @@ describe('the upsert step', () => {
   })
 })
 
+/** The script itself, run against a client that records what it was asked to do. */
+describe('the script, run', () => {
+  interface Comment {
+    id: number
+    body?: string
+    user?: { login: string }
+  }
+  const REPORT = '<!-- sentra:report -->\n## Flaky-test triage'
+  // An arrow that is not async has the plain Function constructor, which refuses `await`.
+  // eslint-disable-next-line @typescript-eslint/require-await
+  const AsyncFunction = (async () => undefined).constructor as new (
+    ...args: string[]
+  ) => (github: unknown, context: unknown, require: unknown) => Promise<void>
+
+  const upsert = async (comments: Comment[]): Promise<string[]> => {
+    const calls: string[] = []
+    const issues = {
+      listComments: 'list',
+      updateComment: ({ comment_id, body }: { comment_id: number; body: string }) =>
+        void calls.push(`update ${String(comment_id)}: ${body}`),
+      createComment: ({ body }: { body: string }) => void calls.push(`create: ${body}`),
+    }
+    await new AsyncFunction('github', 'context', 'require', script)(
+      { rest: { issues }, paginate: () => Promise.resolve(comments) },
+      { repo: { owner: 'o', repo: 'r' }, issue: { number: 1 } },
+      () => ({ readFileSync: () => REPORT }),
+    )
+    return calls
+  }
+  const bot = { login: 'github-actions[bot]' }
+
+  it('creates the first comment', async () => {
+    expect(await upsert([{ id: 1, body: 'nice work', user: bot }])).toEqual([`create: ${REPORT}`])
+  })
+
+  it('updates its own comment on the next push', async () => {
+    const comments = [
+      { id: 1, body: 'hi' },
+      { id: 7, body: REPORT, user: bot },
+    ]
+    expect(await upsert(comments)).toEqual([`update 7: ${REPORT}`])
+  })
+
+  it('does not write into a comment somebody else started with the marker', async () => {
+    const planted = { id: 3, body: REPORT, user: { login: 'stranger' } }
+    expect(await upsert([planted])).toEqual([`create: ${REPORT}`])
+    expect(await upsert([planted, { id: 9, body: REPORT, user: bot }])).toEqual([
+      `update 9: ${REPORT}`,
+    ])
+  })
+})
+
 describe('what the comment carries', () => {
   /**
    * The commit is the first line of the report, because a comment edited in

@@ -49,6 +49,40 @@ describe('normaliseVitestReport', () => {
     expect(failed?.error?.message).not.toContain('    at ')
   })
 
+  /** The text goes into a prompt and a public comment, and a path names whoever ran the suite. */
+  it('takes the checkout out of the message and the stack, as a path and as a URL', () => {
+    const report = {
+      startTime: 0,
+      testResults: [
+        {
+          name: '/Users/somebody/repo/a.test.ts',
+          assertionResults: [
+            {
+              title: 't',
+              fullName: 't',
+              status: 'failed',
+              failureMessages: [
+                'Error: no /Users/somebody/repo/data.json\n' +
+                  '    at read (/Users/somebody/repo/lib/read.ts:3:1)\n' +
+                  '    at file:///Users/somebody/repo/a.test.ts:9:5',
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    const meta = {
+      runId: '1',
+      commitSha: 'abc',
+      branch: 'main',
+      repositoryRoot: '/Users/somebody/repo',
+    }
+    expect(normaliseVitestReport(report, meta).results[0]?.error).toEqual({
+      message: 'Error: no data.json',
+      stack: '    at read (lib/read.ts:3:1)\n    at a.test.ts:9:5',
+    })
+  })
+
   it('handles a thrown error as well as a failed assertion', () => {
     expect(byTitle('missing task')?.error?.message).toContain('TypeError')
   })

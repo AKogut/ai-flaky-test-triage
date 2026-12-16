@@ -134,7 +134,7 @@ export function reportInput(
 
   const provenance =
     `Produced by npm run demo with the **${chosen.classifier}** classifier — ${chosen.why}. ` +
-    'This output is advisory; how its accuracy is measured is in [eval/report.md](eval/report.md).'
+    'This output is advisory; how its accuracy is measured is in eval/report.md.'
   const notices = [provenance]
   if (chosen.classifier === 'baseline') notices.push(DEGRADATIONS.baselineOnly)
   if (analysis.historySource === 'unreadable') notices.push(DEGRADATIONS.unreadableHistory)
