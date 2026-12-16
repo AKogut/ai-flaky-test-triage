@@ -1,6 +1,6 @@
 # ADR-0003: Dataset-first milestone ordering
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0011](0011-a-milestone-that-measures-ends-with-the-number.md)
 - **Date:** 2026-07-28
 - **Deciders:** @AKogut
 

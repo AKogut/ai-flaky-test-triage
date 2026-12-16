@@ -92,3 +92,6 @@ decision about what information the bundle carries, not a claim about accuracy.
 **Updated after acceptance.** #38 scored the agent and did not answer this: no fixture in the scored slice
 carries run context, so the ablation (#78) had nothing to withhold when it was recorded on 2026-12-16. Its
 "No run context" row is the full context under another name.
+
+Nor can the next capture answer it. None of the 55 fixtures carries the field, the captured ones included,
+because `npm run capture` does not write it. Measuring it starts there.
