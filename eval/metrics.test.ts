@@ -365,45 +365,45 @@ describe('the baseline scored against the committed dataset', () => {
    * moved and whether the movement was intended.
    */
   it('records joint accuracy, the headline metric', () => {
-    expect(metrics.n).toBe(44)
-    expect(metrics.joint.successes).toBe(15)
-    expect(metrics.joint.point).toBeCloseTo(0.3409, 4)
+    expect(metrics.n).toBe(55)
+    expect(metrics.joint.successes).toBe(20)
+    expect(metrics.joint.point).toBeCloseTo(0.3636, 4)
   })
 
   it('shows joint accuracy well below either axis', () => {
-    // 52.3% and 77.3% look like a classifier that half works. 34.1% is how often
+    // 50.9% and 78.2% look like a classifier that half works. 36.4% is how often
     // it produces an answer a developer could act on, and it is the only one of
     // the three that says so.
-    expect(metrics.owner.accuracy.successes).toBe(23)
-    expect(metrics.determinism.accuracy.successes).toBe(34)
-    expect(metrics.joint.point).toBeLessThan(metrics.owner.accuracy.point - 0.15)
+    expect(metrics.owner.accuracy.successes).toBe(28)
+    expect(metrics.determinism.accuracy.successes).toBe(43)
+    expect(metrics.joint.point).toBeLessThan(metrics.owner.accuracy.point - 0.14)
   })
 
   it('reports an interval wide enough to forbid reading small movements', () => {
-    // ±13.5pp at n=44. Any comparison of two runs that differ by less than a
+    // ±12.3pp at n=55. Any comparison of two runs that differ by less than a
     // quarter of the dataset is noise, and the interval is what says so out loud.
-    expect(marginOfError(metrics.joint)).toBeGreaterThan(13)
-    expect(metrics.joint.interval.lower).toBeCloseTo(0.2188, 3)
-    expect(metrics.joint.interval.upper).toBeCloseTo(0.4886, 3)
+    expect(marginOfError(metrics.joint)).toBeGreaterThan(12)
+    expect(metrics.joint.interval.lower).toBeCloseTo(0.2493, 3)
+    expect(metrics.joint.interval.upper).toBeCloseTo(0.4958, 3)
   })
 
-  it('finds three test_code fixtures in thirteen, which accuracy alone hides', () => {
+  it('finds five test_code fixtures in seventeen, which accuracy alone hides', () => {
     // The stale-test fixtures that carry a real product diff are all called
     // app_code — documented in docs/eval-methodology.md and left deliberately
-    // unfixed. The three it gets right are captured fixtures, which have no diff
-    // for that rule to fire on. A class with recall 3 in 13 is what the headline
+    // unfixed. The five it gets right are captured fixtures, which have no diff
+    // for that rule to fire on. A class with recall 5 in 17 is what the headline
     // accuracy hides.
     const testCode = metrics.owner.classes.find((c) => c.label === 'test_code')
-    expect(testCode).toMatchObject({ support: 13, predictedCount: 11, truePositives: 3 })
-    expect(testCode?.f1).toBeCloseTo(0.25, 5)
+    expect(testCode).toMatchObject({ support: 17, predictedCount: 16, truePositives: 5 })
+    expect(testCode?.f1).toBeCloseTo(10 / 33, 5)
   })
 
   it('is beaten on owner accuracy by answering "app_code" every time', () => {
-    // 25 of 44 fixtures are app_code, so the constant classifier scores 56.8%
-    // against the baseline's 52.3%. This is not a defect in the baseline — it is
+    // 30 of 55 fixtures are app_code, so the constant classifier scores 54.5%
+    // against the baseline's 50.9%. This is not a defect in the baseline — it is
     // the adversarial dataset working as intended, and it is the clearest
     // argument for why macro-F1 is reported next to accuracy: the constant
-    // classifier's macro-F1 is 0.24 against the baseline's 0.51.
+    // classifier's macro-F1 is 0.24 against the baseline's 0.52.
     const alwaysAppCode = score(
       loadAllPayloads().map(({ name }) => {
         const labels = loadLabels(name)
@@ -419,9 +419,9 @@ describe('the baseline scored against the committed dataset', () => {
   })
 
   it('has overlapping intervals against that constant classifier, so neither wins', () => {
-    // The honest reading of the previous test. 52.3% [37.9–66.2] against
-    // 56.8% [42.2–70.3] is not evidence of a difference at n=44, and reporting
+    // The honest reading of the previous test. 50.9% [38.1–63.6] against
+    // 54.5% [41.5–67.0] is not evidence of a difference at n=55, and reporting
     // the point estimates alone would invite exactly that claim.
-    expect(metrics.owner.accuracy.interval.upper).toBeGreaterThan(0.568)
+    expect(metrics.owner.accuracy.interval.upper).toBeGreaterThan(0.545)
   })
 })

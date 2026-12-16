@@ -1,0 +1,35 @@
+{
+  "name": "task-stamped-with-yesterdays-date",
+  "scenario": "A new task's creation date is compared with today's date in Auckland, and it is one day behind.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/day-added.spec.ts›stamps a new task with the day it was added",
+      "title": "stamps a new task with the day it was added",
+      "file": "tests/e2e/day-added.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 7,
+      "startedAt": "2026-12-16T11:11:40.562Z",
+      "flakyWithinRun": false,
+      "durationMs": 363,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"2026-12-1\u001b[7m7\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"2026-12-1\u001b[7m6\u001b[27m\"\u001b[39m",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"2026-12-1\u001b[7m7\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"2026-12-1\u001b[7m6\u001b[27m\"\u001b[39m\n    at tests/e2e/day-added.spec.ts:24:53",
+        "snippet": "  22 |   await expect(titles(page).last()).toHaveText(ADDED)\n  23 |\n> 24 |   expect(stored(db).at(-1)?.createdAt.slice(0, 10)).toBe(today)\n     |                                                     ^\n  25 | })\n  26 |"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/day-added.spec.ts›stamps a new task with the day it was added",
+      "flakinessScore": 0.12,
+      "consecutiveFailures": 3,
+      "totalRuns": 11,
+      "statusHistory": "PPPPPPPPFFF",
+      "firstSeenAt": "2026-12-16T08:54:43.652Z",
+      "lastPassedAt": "2026-12-16T09:24:41.698Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "testSource": "test.use({ timezoneId: 'Pacific/Auckland' })\n\nconst ADDED = 'Book the retrospective room'\n\ntest.beforeEach(async ({ page }) => {\n  await open(page)\n})\n\ntest('stamps a new task with the day it was added', async ({ page, db }) => {\n  const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'))\n\n  await add(page, ADDED)\n  await expect(titles(page).last()).toHaveText(ADDED)\n\n  expect(stored(db).at(-1)?.createdAt.slice(0, 10)).toBe(today)\n})"
+}

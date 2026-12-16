@@ -1,0 +1,10 @@
+{
+  "name": "refused-title-is-gone-from-the-field",
+  "owner": "app_code",
+  "determinism": "deterministic",
+  "justification": "The tempting reading is test_code: the message is a timeout on a locator, the title is longer than anybody types, and an empty field after a submit is what a create form normally shows. It is normal after a success. Here the write was refused: the spec waits for the banner that says so and checks that the stored rows do not hold the title, and only then looks at the field. The text existed in one place and the product deleted it, because the form clears the field when the create is over without asking how it ended. Rule 1 does not fire, since three assertions had already passed. Rule 2 does not either: the spec waits for each effect and assumes no order. Rule 3 decides, and the product is wrong. Deterministic: the limit and the title are constants. It failed on all eight captured runs.",
+  "ruleApplied": "rule-3-reproduces-against-unchanged-product",
+  "provenance": "captured",
+  "bucket": "straightforward",
+  "lowConfidenceGroundTruth": false
+}

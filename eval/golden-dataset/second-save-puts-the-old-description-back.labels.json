@@ -1,0 +1,10 @@
+{
+  "name": "second-save-puts-the-old-description-back",
+  "owner": "app_code",
+  "determinism": "deterministic",
+  "justification": "The tempting reading is that the last write wins, so the spec asks for something nobody promised and the fault is in the test. That rule settles two people writing the same field. Here the second person changed the title only, and their form sent the description back as well, with the value it had when it was opened, so the first person lost a change to somebody who never made one. The server accepts a title on its own; the form does not send it that way. The other tempting reading is a collision in time, and there is none: each save has landed and its form has closed before the next begins. Rule 2 does not fire, because the spec waits for each effect and depends on no other test. Rule 3 decides, and the product is wrong. Deterministic: the same two saves in the same order on every run. It failed on all eight captured runs.",
+  "ruleApplied": "rule-3-reproduces-against-unchanged-product",
+  "provenance": "captured",
+  "bucket": "straightforward",
+  "lowConfidenceGroundTruth": false
+}

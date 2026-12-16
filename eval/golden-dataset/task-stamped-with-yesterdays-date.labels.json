@@ -1,0 +1,10 @@
+{
+  "name": "task-stamped-with-yesterdays-date",
+  "owner": "test_code",
+  "determinism": "intermittent",
+  "justification": "The tempting reading is app_code: the server stamped a new task with the wrong day. The stamp is right. It is a timestamp in UTC, marked as one, and names the moment exactly. The spec cuts its first ten characters, which is the date in Greenwich, and compares that with the date on a clock in Auckland, which is twelve or thirteen hours ahead. The two agree for part of the day and differ for the rest. Rule 2 fires: assuming that two calendars agree is unsafe, and a test whose answer depends on the hour is not evidence about the product. Intermittent, although the failures come in a block: the cause is the time of day, which comes and goes on an unchanged commit, so the passes before the block count, and the last five runs hold some. It failed on three of eleven captured runs.",
+  "ruleApplied": "rule-2-unsafe-test-assumption",
+  "provenance": "captured",
+  "bucket": "unsynchronised-test",
+  "lowConfidenceGroundTruth": false
+}
