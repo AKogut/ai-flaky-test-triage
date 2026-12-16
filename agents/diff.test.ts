@@ -21,9 +21,6 @@ vi.setConfig({ testTimeout: 30_000 })
 
 const reader = (diff: GitReader['diff']): GitReader => ({
   diff,
-  log: () => Promise.resolve([]),
-  show: () => Promise.resolve(''),
-  fileAtRef: () => Promise.resolve(null),
 })
 
 describe('the range', () => {

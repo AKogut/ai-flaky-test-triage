@@ -2,13 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   ALTERNATIVE_REQUIRED_BELOW,
   ClassificationSchema,
-  FIX_SUGGESTION_TOOL,
   FixSuggestionSchema,
   isHardQuadrant,
   quadrantOf,
-  ROOT_CAUSE_TOOL,
   RootCauseSchema,
-  TRIAGE_TOOL,
+  toolSchema,
 } from './agent-output.js'
 
 const classification = {
@@ -126,22 +124,12 @@ describe('FixSuggestionSchema', () => {
   })
 })
 
-describe('tool definitions', () => {
-  it.each([
-    ['triage', TRIAGE_TOOL],
-    ['root cause', ROOT_CAUSE_TOOL],
-    ['fix suggestion', FIX_SUGGESTION_TOOL],
-  ])('%s tool has a name, description and object schema', (_label, tool) => {
-    expect(tool.name).toMatch(/^[a-z_]+$/)
-    expect(tool.description.length).toBeGreaterThan(30)
-    expect(tool.input_schema.type).toBe('object')
-  })
-
-  it('derives the tool schema from the Zod schema, so the two cannot disagree', () => {
+describe('the schema the model is given', () => {
+  it('is derived from the Zod schema, so the two cannot disagree', () => {
     // Two hand-written copies would drift, and the symptom is a model dutifully
     // returning a shape the validator rejects — read as "the model is
-    // unreliable" rather than "our tool definition is stale".
-    const properties = TRIAGE_TOOL.input_schema.properties ?? {}
+    // unreliable" rather than "our schema is stale".
+    const properties = toolSchema(ClassificationSchema).properties ?? {}
     expect(Object.keys(properties).sort()).toEqual([
       'confidence',
       'determinism',
@@ -149,13 +137,13 @@ describe('tool definitions', () => {
       'owner',
       'reasoning',
     ])
-    expect(TRIAGE_TOOL.input_schema.required).toEqual(
+    expect(toolSchema(ClassificationSchema).required).toEqual(
       expect.arrayContaining(['owner', 'determinism', 'confidence', 'reasoning', 'evidence']),
     )
   })
 
-  it('carries the enum values into the tool schema', () => {
-    const properties = TRIAGE_TOOL.input_schema.properties ?? {}
+  it('carries the enum values', () => {
+    const properties = toolSchema(ClassificationSchema).properties ?? {}
     expect(properties.owner?.enum).toEqual(['app_code', 'test_code', 'environment'])
   })
 
@@ -165,10 +153,10 @@ describe('tool definitions', () => {
    * notice: the first request to the real API did (#38).
    */
   it.each([
-    ['triage', TRIAGE_TOOL],
-    ['root cause', ROOT_CAUSE_TOOL],
-    ['fix suggestion', FIX_SUGGESTION_TOOL],
-  ])('%s schema carries no keyword the API refuses', (_label, tool) => {
+    ['triage', ClassificationSchema],
+    ['root cause', RootCauseSchema],
+    ['fix suggestion', FixSuggestionSchema],
+  ])('carries no keyword the API refuses: %s', (label, schema) => {
     const refused = new Set([
       '$schema',
       'minimum',
@@ -190,12 +178,12 @@ describe('tool definitions', () => {
         walk(value, `${path}.${key}`)
       }
     }
-    walk(tool.input_schema, tool.name)
+    walk(toolSchema(schema), label)
     expect(found).toEqual([])
   })
 
   it('tells the model each limit it moved out of the schema', () => {
-    const properties = TRIAGE_TOOL.input_schema.properties ?? {}
+    const properties = toolSchema(ClassificationSchema).properties ?? {}
     expect(properties.confidence?.description).toBe('Limits: at least 0, at most 1.')
     expect(properties.reasoning?.description).toBe(
       'Limits: at least 1 character, at most 400 characters.',

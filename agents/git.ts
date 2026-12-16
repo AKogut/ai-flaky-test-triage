@@ -11,13 +11,13 @@ import { simpleGit, type SimpleGit } from 'simple-git'
  * So the guarantee is made structural: agents are handed an object that has no
  * write methods on it. Not a client with the dangerous parts documented as
  * off-limits, and not a wrapper holding a public field somebody could reach
- * through — four closures over a private client, and nothing else in scope. The
+ * through — one closure over a private client, and nothing else in scope. The
  * capability is absent rather than forbidden, and #69 asserts that the lint rule
  * enforcing this file's monopoly is itself working.
  *
- * Everything here is read-only in the strongest sense available: `diff`, `log`,
- * `show`, `fileAtRef`. There is no branch, no checkout, no fetch. A caller that
- * wants one has to change this file, in a diff a reviewer will see.
+ * And it is one read, `diff`, because that is the one the pipeline makes. There is
+ * no branch, no checkout, no fetch. A caller that wants another has to change
+ * this file, in a diff a reviewer will see.
  */
 
 /**
@@ -39,19 +39,9 @@ export const GIT_OUTPUT_CAP = 1_000_000
 /** Marked rather than silent: a diff that stops mid-hunk must not read as a diff that ended. */
 export const GIT_TRUNCATED = '\n[... truncated: git output exceeded the read ceiling]'
 
-export interface Commit {
-  hash: string
-  subject: string
-  authorDate: string
-}
-
-export interface DiffOptions {
+interface DiffOptions {
   /** Defaults to the commit under test against its first parent. */
   range?: string
-  /** Limit to these paths. Passed after `--`, so a path that looks like a flag stays a path. */
-  paths?: string[]
-  /** `--stat` instead of the patch text. */
-  summaryOnly?: boolean
   /**
    * The changed paths instead of the patch text, each ended by a NUL, so a path
    * with a space or a newline in it stays one path. A rename gives both names.
@@ -60,7 +50,7 @@ export interface DiffOptions {
 }
 
 /**
- * Four reads. No writes, and no way to reach one.
+ * One read. No writes, and no way to reach one.
  *
  * Deliberately not extending `SimpleGit`, and deliberately not holding it on a
  * field. The client exists only in the closure `openRepository` creates, so
@@ -70,12 +60,6 @@ export interface DiffOptions {
 export interface GitReader {
   /** Patch text for a range, capped and marked. */
   diff(options?: DiffOptions): Promise<string>
-  /** Recent commits, newest first. */
-  log(options?: { maxCount?: number; range?: string }): Promise<Commit[]>
-  /** A commit, as `git show` renders it. Capped and marked. */
-  show(ref: string): Promise<string>
-  /** One file's contents at a ref, or `null` when the path did not exist there. */
-  fileAtRef(ref: string, path: string): Promise<string | null>
 }
 
 /**
@@ -156,53 +140,10 @@ export function openRepository(options: OpenOptions = {}): GitReader {
   return {
     async diff(diffOptions: DiffOptions = {}): Promise<string> {
       const args = [
-        ...(diffOptions.summaryOnly === true ? ['--stat'] : []),
         ...(diffOptions.namesOnly === true ? ['--name-only', '--no-renames', '-z'] : []),
         diffOptions.range ?? 'HEAD~1..HEAD',
-        // `--` first, so a path that begins with a dash is still a path.
-        ...(diffOptions.paths === undefined ? [] : ['--', ...diffOptions.paths]),
       ]
       return capped(await read(`git diff ${args.join(' ')}`, () => git.diff(args)))
-    },
-
-    async log(logOptions: { maxCount?: number; range?: string } = {}): Promise<Commit[]> {
-      const result = await read('git log', () =>
-        git.log({
-          maxCount: logOptions.maxCount ?? 20,
-          ...(logOptions.range === undefined ? {} : { from: logOptions.range }),
-          format: { hash: '%H', subject: '%s', authorDate: '%aI' },
-        }),
-      )
-      return result.all.map((entry) => ({
-        hash: entry.hash,
-        subject: entry.subject,
-        authorDate: entry.authorDate,
-      }))
-    },
-
-    async show(ref: string): Promise<string> {
-      return capped(await read(`git show ${ref}`, () => git.show([ref])))
-    },
-
-    /**
-     * `null` rather than a throw when the path is absent at that ref.
-     *
-     * A file that did not exist yet is the ordinary case when the diff added it,
-     * and making the caller distinguish that from a real failure by parsing an
-     * error message is how a missing file becomes a crashed run.
-     */
-    async fileAtRef(ref: string, path: string): Promise<string | null> {
-      try {
-        return capped(await read(`git show ${ref}:${path}`, () => git.show([`${ref}:${path}`])))
-      } catch (error) {
-        if (error instanceof ShallowCheckoutError) throw error
-        if (
-          /exists on disk, but not in|does not exist|bad object/i.test((error as Error).message)
-        ) {
-          return null
-        }
-        throw error
-      }
     },
   }
 }

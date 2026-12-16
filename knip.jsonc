@@ -1,0 +1,13 @@
+// `npx knip` lists files, exports and dependencies that nothing uses. It is not a
+// step in CI. What is ignored here is used in a way it cannot see.
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "ignore": [
+    // Read as text: the source the demo shows the agents.
+    "demo/sources/**",
+    // The configs the reporter fixtures were recorded with.
+    "tests/fixtures/reporters/source/**",
+  ],
+  // They come with @commitlint/cli and must be the versions it runs.
+  "ignoreDependencies": ["@commitlint/load", "@commitlint/lint", "@commitlint/types"],
+}

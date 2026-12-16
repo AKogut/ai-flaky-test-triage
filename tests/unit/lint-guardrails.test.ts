@@ -112,7 +112,7 @@ describe('agents cannot touch the filesystem', () => {
 
 describe('only the git facade may reach the git client', () => {
   /**
-   * `agents/git.ts` hands out four reads and holds the client in a closure, so
+   * `agents/git.ts` hands out one read and holds the client in a closure, so
    * there is no field to reach through. That only means anything while it is the
    * sole importer: one `import { simpleGit }` elsewhere and an agent has push,
    * tag and commit, with nothing anywhere to notice.

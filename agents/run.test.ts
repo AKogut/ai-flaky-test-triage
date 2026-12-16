@@ -104,9 +104,6 @@ const fakeGit = (
       if (answer instanceof Error) return Promise.reject(answer)
       return Promise.resolve(options?.namesOnly === true ? paths.join('\0') : answer)
     },
-    log: () => Promise.resolve([]),
-    show: () => Promise.resolve(''),
-    fileAtRef: () => Promise.resolve(null),
   }
   return {
     open: () => {

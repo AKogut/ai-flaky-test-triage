@@ -197,13 +197,6 @@ function describeLimits(node: Record<string, unknown>): void {
   node.description = `${described}Limits: ${limits.join(', ')}.`
 }
 
-/** The Anthropic tool-definition shape. `input_schema` is JSON Schema. */
-export interface ToolDefinition {
-  name: string
-  description: string
-  input_schema: JsonSchemaObject
-}
-
 export interface JsonSchemaObject {
   type: string
   properties?: Record<string, JsonSchemaProperty>
@@ -216,25 +209,4 @@ export interface JsonSchemaProperty {
   type?: string | string[]
   enum?: string[]
   [key: string]: unknown
-}
-
-export const TRIAGE_TOOL: ToolDefinition = {
-  name: 'record_classification',
-  description:
-    'Record the classification of one test failure on both axes, with the evidence it rests on.',
-  input_schema: toolSchema(ClassificationSchema),
-}
-
-export const ROOT_CAUSE_TOOL: ToolDefinition = {
-  name: 'record_root_cause',
-  description:
-    'Record a hypothesis for why the product failed, the files and symbols implicated, and — when confidence is low — a stated alternative.',
-  input_schema: toolSchema(RootCauseSchema),
-}
-
-export const FIX_SUGGESTION_TOOL: ToolDefinition = {
-  name: 'record_fix_suggestion',
-  description:
-    'Record a text-only fix suggestion, the risks it carries, and the test that would have caught the failure earlier.',
-  input_schema: toolSchema(FixSuggestionSchema),
 }

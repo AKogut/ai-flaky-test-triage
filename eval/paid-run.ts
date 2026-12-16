@@ -62,9 +62,10 @@ import { contextFor, withheldFrom, type InputName } from './variants.js'
  *   everything recorded from it replays byte for byte like a synchronous
  *   recording.
  *
- * None of this exists in replay, which spends nothing. Each one refuses to run
- * there rather than pretending to, because a free run that claims to have
- * estimated or capped something has measured nothing.
+ * None of this exists in replay, which spends nothing. `--estimate` and `--batch`
+ * refuse to run there rather than pretending to, because a free run that claims to
+ * have estimated something has measured nothing. `--max-usd` is ignored: a run that
+ * costs nothing is under every ceiling.
  *
  * Three commands pay this way: `npm run eval`, `npm run eval:ablation` and `npm
  * run eval:model-tier`. Each describes what it would send as a `PaidRun`, and
@@ -120,7 +121,7 @@ export function planRun(
 }
 
 /** One named share of a run: the whole of an evaluation, or one ablation variant. */
-export interface RunPart {
+interface RunPart {
   name: string
   requests: readonly PlannedRequest[]
 }
@@ -178,7 +179,7 @@ export function evalRun(options: Options): PaidRun {
 }
 
 /** Where the requests of one part get their answers. The three add up to `requests`. */
-export interface PartCount {
+interface PartCount {
   name: string
   requests: number
   /** Answered by a committed recording. */
@@ -238,7 +239,7 @@ export function splitRun(run: Pick<PaidRun, 'parts' | 'reuse'>, dir = CASSETTE_D
 }
 
 /** What each part of a run still has to buy, as a person reads it. */
-export function renderParts(parts: readonly PartCount[]): string {
+function renderParts(parts: readonly PartCount[]): string {
   const total = parts.reduce<PartCount>(
     (sum, part) => ({
       name: 'total',
@@ -696,10 +697,7 @@ export async function prepareRun(run: PaidRun, deps: PaidRunDeps = {}): Promise<
  *
  * Null in replay, which spends nothing and has nothing to cap.
  */
-export async function prepareSynchronous(
-  run: PaidRun,
-  deps: PaidRunDeps = {},
-): Promise<Prepared | null> {
+async function prepareSynchronous(run: PaidRun, deps: PaidRunDeps = {}): Promise<Prepared | null> {
   const env = deps.env ?? process.env
   const mode = resolveMode(env)
   if (mode === 'replay' || (run.maxUsd === null && !run.reuse)) return null

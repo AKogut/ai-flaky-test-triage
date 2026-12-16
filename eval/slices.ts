@@ -24,8 +24,8 @@ import { z } from 'zod'
  *
  * That construction was fixed before its result was known, and it is worth
  * saying why in a file about not fooling yourself. Two plausible variants exist
- * — this one, and the slightly biased `hash % 100 < 20` — and on the current 33
- * fixtures they give **different splits**: 11 held out here, 6 there. Picking
+ * — this one, and the slightly biased `hash % 100 < 20` — and on the 33
+ * fixtures there were then they gave **different splits**: 11 held out here, 6 there. Picking
  * between them after seeing that would be choosing a test set by how flattering
  * it looks. This one is used because dividing by 2^32 is unbiased and `% 100` is
  * not; the outcome is reported, not selected.
@@ -138,7 +138,7 @@ export function emptyHoldoutBuckets(composition: readonly SliceComposition[]): s
  * tight enough that habitual use becomes visible.
  */
 export const OVERUSE_LIMIT = 3
-export const OVERUSE_WINDOW_DAYS = 30
+const OVERUSE_WINDOW_DAYS = 30
 
 /**
  * The log counts runs, not insights, and over-counts on purpose.

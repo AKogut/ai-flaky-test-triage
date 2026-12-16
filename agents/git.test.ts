@@ -76,8 +76,8 @@ describe('what the object exposes', () => {
    * promises agents never push, tag or commit; this is what makes that a
    * property of the object instead of a habit.
    */
-  it('is four reads and nothing else', () => {
-    expect(Object.keys(reader).sort()).toEqual(['diff', 'fileAtRef', 'log', 'show'])
+  it('is one read and nothing else', () => {
+    expect(Object.keys(reader)).toEqual(['diff'])
   })
 
   it.each(['push', 'commit', 'add', 'checkout', 'tag', 'raw', 'fetch', 'reset', 'clean'])(
@@ -93,7 +93,7 @@ describe('what the object exposes', () => {
     for (const value of Object.values(reader)) {
       expect(typeof value).toBe('function')
     }
-    expect(Object.getOwnPropertyNames(reader).sort()).toEqual(['diff', 'fileAtRef', 'log', 'show'])
+    expect(Object.getOwnPropertyNames(reader)).toEqual(['diff'])
   })
 })
 
@@ -111,41 +111,6 @@ describe('reading a diff', () => {
     expect(diff).not.toContain('src/later.ts')
   })
 
-  it('limits to paths, with the separator so a leading dash stays a path', async () => {
-    const diff = await reader.diff({ paths: ['src/later.ts'] })
-    expect(diff).toContain('src/later.ts')
-    expect(diff).not.toContain('+export const cols = 3')
-  })
-
-  /**
-   * The reason `--` is there. Without it git reads a leading dash as an option
-   * and fails, or worse, matches something else — and a filename beginning with
-   * a dash is exactly the sort of thing a contributor adds once and nobody tests
-   * against.
-   */
-  it('treats a path that looks like a flag as a path', async () => {
-    const odd = mkdtempSync(join(tmpdir(), 'sentra-git-odd-'))
-    git(odd, ['init', '--quiet', '--initial-branch=main'])
-    writeFileSync(join(odd, 'ordinary.ts'), 'export const a = 1\n')
-    git(odd, ['add', '--', 'ordinary.ts'])
-    git(odd, ['commit', '--quiet', '-m', 'first'])
-
-    writeFileSync(join(odd, '-dashed.ts'), 'export const dashed = true\n')
-    writeFileSync(join(odd, 'ordinary.ts'), 'export const a = 2\n')
-    git(odd, ['add', '--', '-dashed.ts', 'ordinary.ts'])
-    git(odd, ['commit', '--quiet', '-m', 'second'])
-
-    const diff = await openRepository({ cwd: odd }).diff({ paths: ['-dashed.ts'] })
-    expect(diff).toContain('-dashed.ts')
-    expect(diff).not.toContain('export const a = 2')
-  })
-
-  it('can report the shape instead of the text', async () => {
-    const stat = await reader.diff({ summaryOnly: true })
-    expect(stat).toContain('src/board.ts')
-    expect(stat).not.toContain('+export const cols')
-  })
-
   /** NUL-separated, because git quotes an unusual path in any other form, and both names of a rename. */
   it('can list the paths instead of the text', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sentra-git-names-'))
@@ -160,54 +125,6 @@ describe('reading a diff', () => {
 
     const names = await openRepository({ cwd: dir }).diff({ namesOnly: true })
     expect(names).toBe('after.ts\0before.ts\0with a space.ts\0')
-  })
-})
-
-describe('reading history', () => {
-  it('returns commits newest first', async () => {
-    const log = await reader.log()
-    expect(log.map((c) => c.subject)).toEqual([
-      'third: change one, add one',
-      'second: a module',
-      'first: the readme',
-    ])
-  })
-
-  it('carries a full hash and an ISO date', async () => {
-    const [head] = await reader.log({ maxCount: 1 })
-    expect(head?.hash).toMatch(/^[0-9a-f]{40}$/)
-    expect(head?.authorDate).toMatch(/^\d{4}-\d{2}-\d{2}T/)
-  })
-
-  it('honours a count', async () => {
-    expect(await reader.log({ maxCount: 2 })).toHaveLength(2)
-  })
-
-  it('shows a commit', async () => {
-    const shown = await reader.show('HEAD')
-    expect(shown).toContain('third: change one, add one')
-    expect(shown).toContain('src/later.ts')
-  })
-})
-
-describe('reading a file at a ref', () => {
-  it('returns the contents as they were then', async () => {
-    expect(await reader.fileAtRef('HEAD~1', 'src/board.ts')).toBe('export const rows = 1\n')
-    expect(await reader.fileAtRef('HEAD', 'src/board.ts')).toContain('cols = 3')
-  })
-
-  /**
-   * `null` rather than a throw. A file that did not exist yet is the ordinary
-   * case when the diff added it, and making the caller tell that apart from a
-   * real failure by parsing an error message is how a missing file becomes a
-   * crashed run.
-   */
-  it('is null for a path that did not exist at that ref', async () => {
-    expect(await reader.fileAtRef('HEAD~2', 'src/later.ts')).toBeNull()
-  })
-
-  it('is null for a path that never existed at all', async () => {
-    expect(await reader.fileAtRef('HEAD', 'src/imaginary.ts')).toBeNull()
   })
 })
 

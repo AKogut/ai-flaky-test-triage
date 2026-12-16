@@ -32,7 +32,7 @@ import { chaosDatabaseFor, chaosOriginFor, databaseFor, originFor } from './harn
  * which is the journal mode `open()` sets and the unit suite now asserts.
  */
 
-export interface TaskFlow {
+interface TaskFlow {
   /** `parallelIndex`, not `workerIndex`: stable across a worker restart, so the port is too. */
   worker: number
   origin: string

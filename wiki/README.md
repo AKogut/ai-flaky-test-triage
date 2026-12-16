@@ -9,9 +9,7 @@ happens to be logged in.
 
 `Home.md` and `Getting-Started.md` carry a status banner generated from `ROADMAP.md` by
 `npm run docs:status`, the same generator the README uses. Do not hand-edit the block between the
-`<!-- status:start -->` markers; CI checks it. A command that is not implemented yet is marked
-🚧 with the milestone and issue it arrives in — the wiki is the more public surface of the two,
-so it gets the stricter convention, not an exemption from it.
+`<!-- status:start -->` markers; CI checks it.
 
 ## Publishing
 
