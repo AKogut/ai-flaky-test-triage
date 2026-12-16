@@ -86,25 +86,20 @@ export const THRESHOLDS = {
 /**
  * Checks the scored agent does not pass yet, each with the issue that closes the gap.
  *
- * The first scored run (#38) cleared every agent check but one, and the second
- * prompt (#335) came within one fixture of it: 25 of 31 right, where the floor
- * needs 26. Lowering that floor to fit would turn a target into a description
- * of the result, and enforcing it would block every merge on a fact already
- * known. So it is printed as a miss on every run, with the distance, and does
- * not block.
- *
- * The issue named is the one that grows the dataset. A third prompt written
- * against the same 31 fixtures would be fitted to them, while at 40 fixtures
- * the accuracy measured now is enough to clear the floor.
+ * Empty: the agent passes every check. The one entry there has been was the
+ * joint floor. The second prompt (#335) came within one fixture of it, 25 of 31
+ * right where the floor needed 26. Lowering the floor to fit would have turned a
+ * target into a description of the result, and enforcing it would have blocked
+ * every merge on a fact already known. So it was printed as a miss on every run,
+ * with the distance, and named the issue that grows the dataset (#171). At 39
+ * fixtures the agent gets 33, the floor needs 32, and the entry was removed.
  *
  * Two things keep the list honest. The regression check still holds the line at
  * what `main` records, so a known miss cannot quietly grow. And an entry whose
  * check passes fails the gate until it is removed, so a floor starts blocking
  * the moment it is reached.
  */
-export const KNOWN_MISSES: Readonly<Record<string, number>> = {
-  'joint-accuracy-floor': 171,
-}
+export const KNOWN_MISSES: Readonly<Record<string, number>> = {}
 
 // ---------------------------------------------------------------------------
 // The snapshot the gate compares

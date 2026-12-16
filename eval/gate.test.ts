@@ -194,7 +194,7 @@ describe('a known miss', () => {
   })
 
   it('never excuses falling behind main or losing to the baseline', () => {
-    expect(Object.keys(KNOWN_MISSES)).toEqual(['joint-accuracy-floor'])
+    expect(Object.keys(KNOWN_MISSES)).toEqual([])
   })
 })
 

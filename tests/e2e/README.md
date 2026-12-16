@@ -31,9 +31,9 @@ edited lines in it. Do not read a live verdict from such a pull request as a res
 The one that cannot get a port.
 
 Two tests that each start a TaskFlow of their own, on the same fixed port, in a file that lets them
-run at the same time. On every run they start together, one of them gets the port, and the other
-fails before it has asserted anything. Which one fails changes from run to run, so each of them
-fails some of the time and passes the rest.
+run at the same time. On every run they start together, one of them normally gets the port, and the
+other fails before it has asserted anything. Which one fails changes from run to run, so each of
+them fails some of the time and passes the rest.
 
 ### Why these tests start their own server
 
@@ -88,7 +88,8 @@ response. The tests are correct, the application is correct, and the loser is wh
 for a resource they share.
 
 Measured over twenty full runs of the suite: exactly one of the two failed on every run — the first
-test **9 times in 20**, the second 11.
+test **9 times in 20**, the second 11. The CI runner adds a rarer ending. In one of 16 runs both
+tests failed with that error, in the same two milliseconds, and neither got the port.
 
 ### The correct fix, deliberately not applied
 
@@ -385,9 +386,9 @@ product is what is wrong.
 ### Why `intermittent`
 
 The second copy appears only when the answer to the create is slower than the list's by more than
-the gap between the two clicks. The chaotic instance draws the two delays, up to 150 ms and up to
-60 ms, and the seed changes every run. Measured: **8 failures in 20 full runs**,
-and 13 in 30 when the spec runs alone.
+the gap between the two clicks. The chaotic instance draws the two delays, up to 150 ms and up to 60
+ms, and the seed changes every run. Measured: **8 failures in 20 full runs** on a laptop and 9 in 16
+on the CI runner.
 
 ### Do not fix this by editing the spec
 
@@ -550,8 +551,8 @@ the state of the two tasks, which the spec already does two lines earlier, and t
 
 ### Why `intermittent`
 
-Which answer is quicker is drawn anew on every run. Measured: **1 failure in 20 full
-runs**, and 15 in 30 when the spec runs alone.
+Which answer is quicker is drawn anew on every run. Measured: **1 failure in 20 full runs** on a
+laptop, 4 in 16 on the CI runner, and 15 in 30 when the spec runs alone.
 
 ### Do not fix this by waiting for the first answer
 
@@ -651,9 +652,9 @@ evidence about the product.
 ### Why `intermittent`
 
 The same commit passes at nine and fails at noon. A run of failures in the afternoon looks like a
-streak, but the cause goes away at midnight UTC and comes back the next day. Measured:
-**no
-failures in 28 full runs before 11:00 UTC**, 20 on a laptop and 8 on the CI runner.
+streak, but the cause goes away at midnight UTC and comes back the next day. Measured on 16
+December: **no failures in 28 full runs before 11:00 UTC**, 20 on a laptop and 8 on the CI runner,
+and after it 3 in 3 on the CI runner and 20 in 20 with the spec running alone.
 
 ### The correct fix, deliberately not applied
 
@@ -829,11 +830,10 @@ own list.
 
 ### Why `intermittent`
 
-Each test, taken alone, passes on the runs where it has the profile to itself. Measured:
-on a laptop
-the second test failed in 18 of 20 full runs and the first in none, because the second starts while the
-first still has the browser open. On the CI runner the workers reach this file at other moments: in three
-runs the first test failed once, the second never, and in two runs both passed.
+Each test, taken alone, passes on the runs where it has the profile to itself. Measured: on a laptop
+the second test failed in 18 of 20 full runs and the first in none, because the second starts while
+the first still has the browser open. On the CI runner the workers reach this file at other moments.
+In 16 runs the first test failed once and the second twice, and in the other 13 both passed.
 
 ### The correct fix, deliberately not applied
 
@@ -1005,9 +1005,9 @@ fire, so rule 3 decides, and the product is what is wrong.
 
 ### Why `intermittent`
 
-It fails when the answer is slower than what the person does before it: two clicks on the filter, and
-the typing. The chaotic instance draws that delay, up to 150 ms, and the seed changes every run.
-Measured with the spec running alone: **24 failures in 60 runs**.
+It fails when the answer is slower than what the person does before it: two clicks on the filter,
+and the typing. The chaotic instance draws that delay, up to 150 ms, and the seed changes every run.
+Measured: **3 failures in 8 full runs** on the CI runner, and 24 in 60 when the spec runs alone.
 
 The clicks decide the rate, not the mechanism. With one click it failed in 18 of 20 full runs, and with
 none 30 times out of 30: typing takes a few milliseconds, and the answer almost never beats it.

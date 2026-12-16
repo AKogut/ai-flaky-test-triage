@@ -152,7 +152,7 @@ project with a different set of problems.
 
 In CI it is not: the gate replays recorded answers, and the baseline is a pure function. The model behind
 the recording is. Asked the same question five times, it gave a few fixtures more than one answer, because
-model output is non-deterministic and this model exposes no sampling controls to pretend otherwise. A small dataset adds wide intervals on top — 44 fixtures today, 60
+model output is non-deterministic and this model exposes no sampling controls to pretend otherwise. A small dataset adds wide intervals on top — 55 fixtures today, 60
 at target, and even at 60 the lower bound of a 95% interval around 90% accuracy sits ten points
 below it. Rather than pretending otherwise, the harness samples each fixture five times when a
 model is classifying, reports variance and label stability, and gates CI on interval lower bounds.

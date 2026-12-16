@@ -59,40 +59,40 @@ the project demonstrates something rarer than a working classifier: a willingnes
 ### What it scores today
 
 This is the baseline on its own; [the agent beside it](#what-the-agent-scores) comes next. Against all
-44 committed fixtures — both slices, and the one arguable fixture included — with 95% Wilson
+55 committed fixtures — both slices, and the one arguable fixture included — with 95% Wilson
 intervals:
 
 | Metric                | Baseline              | Macro-F1 |
 | --------------------- | --------------------- | -------- |
-| **Joint** (both axes) | **34.1% [21.9–48.9]** | —        |
-| `owner`               | 52.3% [37.9–66.2]     | 0.51     |
-| `determinism`         | 77.3% [63.0–87.2]     | 0.77     |
+| **Joint** (both axes) | **36.4% [24.9–49.6]** | —        |
+| `owner`               | 50.9% [38.1–63.6]     | 0.52     |
+| `determinism`         | 78.2% [65.6–87.1]     | 0.78     |
 
 Three things in that table are worth reading carefully, because they are the reason the metrics are
 shaped this way.
 
-**Joint accuracy is 18pp below the `owner` axis and 43pp below `determinism`.** Reporting either
-axis alone would describe a classifier that half works; 34.1% is how often it produces an answer a
+**Joint accuracy is 15pp below the `owner` axis and 42pp below `determinism`.** Reporting either
+axis alone would describe a classifier that half works; 36.4% is how often it produces an answer a
 developer could act on without checking.
 
-**`test_code` has an F1 of 0.25.** The baseline identifies three test-code failures out of thirteen
-— support 13, eleven predictions, three correct — and all three are captured fixtures with no
+**`test_code` has an F1 of 0.30.** The baseline identifies five test-code failures out of seventeen
+— support 17, sixteen predictions, five correct — and all five are captured fixtures with no
 commit under test, where there is no product diff for the ownership rule to fire on. It was exactly 0
 until captured fixtures arrived. Accuracy hides this completely; macro-F1 is what makes it visible,
 which is the argument for reporting both.
 
-**A classifier that answers `app_code` unconditionally beats it on `owner` accuracy**, 56.8%
-against 52.3%, because 25 of 44 fixtures are `app_code`. That is not a defect in the baseline — it
+**A classifier that answers `app_code` unconditionally beats it on `owner` accuracy**, 54.5%
+against 50.9%, because 30 of 55 fixtures are `app_code`. That is not a defect in the baseline — it
 is the adversarial dataset doing its job. The constant classifier's macro-F1 is 0.24 against the
-baseline's 0.51, so the baseline is genuinely better; accuracy alone simply cannot say so. And the
-two intervals overlap heavily, so at n=44 neither result is evidence of a difference at all. That
+baseline's 0.52, so the baseline is genuinely better; accuracy alone simply cannot say so. And the
+two intervals overlap heavily, so at n=55 neither result is evidence of a difference at all. That
 is the honest reading, and it is also the argument for growing the dataset to 60.
 
 Every number above is pinned in `eval/metrics.test.ts`. A change to the rules or to the dataset
 fails the suite with the old and new values side by side.
 
 `eval/baseline-report.md` scores the development slice instead, the one `npm run eval` reads by
-default: 35.5% joint [21.1–53.1] over the 31 fixtures it scores. That is the figure the README
+default: 35.9% joint [22.7–51.6] over the 39 fixtures it scores. That is the figure the README
 quotes.
 
 ### What the agent scores
@@ -101,8 +101,14 @@ quotes.
 
 | Slice       |   n | Baseline, joint   | Agent, joint      | Difference             | Right by the agent alone | By the baseline alone |
 | ----------- | --: | ----------------- | ----------------- | ---------------------- | -----------------------: | --------------------: |
-| Development |  31 | 35.5% [21.1–53.1] | 80.6% [63.7–90.8] | +45.2pp [+19.0, +64.0] |                       17 |                     3 |
+| Development |  39 | 35.9% [22.7–51.6] | 84.6% [70.3–92.8] | +48.7pp [+26.2, +65.0] |                       22 |                     3 |
 | Held out    |  12 | 33.3% [13.8–60.9] | 91.7% [64.6–98.5] | +58.3pp [+19.7, +79.0] |                        7 |                     0 |
+
+**Eight of the 39 came later.** #171 added them after the prompt was final, and nothing about the prompt
+changed. The agent gets all eight right and the baseline three. On the other 31 both score as they did:
+25 and 11. The comparison of the two prompts below is on those 31, because the first prompt was never
+asked about the new ones. The held-out row is from before #171 too. Three of its fixtures landed in that
+slice, and they have not been scored.
 
 **The difference has an interval of its own, and it is a paired one.** Both classifiers answer the
 same fixtures, so the evidence is in the ones where exactly one of them is right. Newcombe's hybrid
@@ -112,8 +118,8 @@ did, by three points, and the difference still excluded zero. "Beats the baselin
 bound of the difference is above zero. That rule was written into `eval/comparison.ts` before the
 first scored run finished.
 
-**The gain is in `owner`.** It rises by 35.5pp [+10.8 to +55.0]. On `determinism` the agent is 12.9pp
-ahead with an interval that spans zero [−3.5 to +29.8], so nothing is shown there: a failure streak is
+**The gain is in `owner`.** It rises by 41.0pp [+19.3 to +58.0]. On `determinism` the agent is 12.8pp
+ahead with an interval that spans zero [−1.0 to +27.5], so nothing is shown there: a failure streak is
 a good heuristic, and the agent reads the same history.
 
 **What the second prompt changed.** `triage.v1` scored 67.7% and 83.3% (#38). Nine of its ten
@@ -142,12 +148,12 @@ arguments with the label rather than with the evidence: a concurrent setup in th
 copy of a control on the page.
 
 **The quotations are real.** The schema requires evidence, and each fragment is checked against the
-text the model was shown. Over the development slice, 890 were quoted in 160 answers and none were
+text the model was shown. Over the development slice, 1,117 were quoted in 200 answers and none were
 invented. `eval/evidence.test.ts` pins that.
 
 ## 2. An adversarial dataset
 
-`eval/golden-dataset/` targets **≥60 fixtures**, hand-labelled — it holds 44 today — with this
+`eval/golden-dataset/` targets **≥60 fixtures**, hand-labelled — it holds 55 today — with this
 composition:
 
 | Bucket                                                        | Share | Purpose                                                                  |
@@ -170,12 +176,46 @@ a prose justification for the label, and the rules from
 `mutated` (a captured run with an injected defect). Metrics are broken down by provenance —
 if the agent only performs on synthetic fixtures, that is visible.
 
-Eleven fixtures are `captured` today, ten of them from CI runs and one from local runs, and they
-cover all six quadrants. On the development slice the baseline scores 33.3% [12.1–64.6] joint over
-nine captured fixtures against 36.4% [19.7–57.0] over 22 synthetic ones: 3.0pp apart, with
-intervals that overlap almost entirely. At n=4 captured the gap was 11.4pp. Neither number says
-anything yet about whether the hand-authored fixtures are easier than real ones, and #171 keeps the
-question open until there are twenty captured fixtures to read it against.
+Twenty-two fixtures are `captured` today, 21 of them from CI runs and one from local runs, and they
+cover all six quadrants. The eleven that #171 added last come from eleven tests. The two nearest to each
+other, `long-titles` and `next-task`, lose text through the same line of the create form, in two
+situations that need two different fixes.
+
+### Synthetic against captured, and the decision not to reweight
+
+Every fixture written by hand comes from the person who also wrote the rubric and the prompt. If those
+fixtures were easier than real failures, the headline would be too high. #56 set a trigger for acting on
+it, a gap of 10 points, and #171 said to read the gap again at about twenty captured fixtures. On the
+development slice:
+
+| Classifier |  Captured, n = 17 | Synthetic, n = 22 | Difference            |
+| ---------- | ----------------: | ----------------: | --------------------- |
+| Baseline   | 35.3% [17.3–58.7] | 36.4% [19.7–57.0] | −1.1pp [−28.5, +27.6] |
+| Agent      | 94.1% [73.0–99.0] | 77.3% [56.6–89.9] | +16.8pp [−7.7, +38.1] |
+
+The two groups hold different fixtures, so this difference is not a paired one: it is Newcombe's interval
+for independent samples (1998, method 10).
+
+**The decision is not to reweight.** The baseline's gap has closed, from 11.4pp at four captured fixtures
+to 3.0pp at nine and 1.1pp at seventeen. The agent's is past the 10-point trigger, and three things argue
+against acting on it:
+
+- **The interval spans zero.** A gap of this size is not evidence that the two groups differ. The trigger
+  was set on a point estimate, and the first reading showed what that is worth: 11.4pp was noise.
+- **The buckets explain it.** `misleading-history` and `environment-as-regression` have only synthetic
+  fixtures in this slice, because both need a change under test, and a captured run here carries no
+  diff. The agent gets 2 of those 6. In the three buckets both sources fill it gets 13 of 14
+  captured and 15 of 16 synthetic, 92.9% against 93.8%. The other three captured fixtures are in
+  `unsynchronised-test`, which no synthetic fixture is in, and it gets those right.
+- **It runs the other way.** The worry was that the synthetic fixtures flatter the agent, and they are the
+  harder ones. More weight on captured fixtures would raise the headline from 84.6% towards 94.1% by
+  taking weight off the two buckets where the agent is weakest. A change that improves the result needs
+  better evidence than one that does not.
+
+So every fixture still counts once, and [ADR-0003](adr/0003-dataset-first-milestone-ordering.md), which
+asked for a new decision if the two diverged sharply, stands. What the reading does show is a hole: no
+captured failure has a misleading diff or a misleading history. Filling it takes a run on a pull request
+whose change is recorded with it, and more captures of the present kind would not.
 
 ### Evidence the buckets do what they claim
 
@@ -184,25 +224,26 @@ measured against it. Scoring the baseline per bucket is that measurement:
 
 | Bucket                      |   n | Joint | `owner` | `determinism` |
 | --------------------------- | --: | ----- | ------- | ------------- |
-| `straightforward`           |  11 | 81.8% | 90.9%   | 90.9%         |
-| `hard-quadrant`             |  13 | 23.1% | 46.2%   | 76.9%         |
-| `stale-test`                |   8 | 12.5% | 12.5%   | 100.0%        |
-| `unsynchronised-test`       |   3 | 33.3% | 66.7%   | 66.7%         |
+| `straightforward`           |  17 | 76.5% | 82.4%   | 94.1%         |
+| `hard-quadrant`             |  15 | 20.0% | 40.0%   | 73.3%         |
+| `stale-test`                |   9 | 22.2% | 22.2%   | 100.0%        |
+| `unsynchronised-test`       |   5 | 20.0% | 40.0%   | 60.0%         |
 | `misleading-history`        |   4 | 0.0%  | 75.0%   | 0.0%          |
 | `environment-as-regression` |   4 | 25.0% | 25.0%   | 100.0%        |
 | `cross-file-state-leak`     |   1 | 0.0%  | 0.0%    | 0.0%          |
 
-Each adversarial bucket defeats the baseline **on the axis it was built to attack, and only that
-axis**:
+The three buckets built to attack one axis defeat the baseline **on that axis, and only that axis**,
+wherever the fixture carries what the attack needs. `unsynchronised-test` does not divide so cleanly:
 
 - `stale-test` targets diff-only reasoning about ownership. Owner drops to 0% on its seven
   synthetic fixtures, every one of which carries a product diff; determinism stays at 100%. The
-  one captured stale test has no diff to mislead the rule, names a locator, and is called
+  two captured stale tests have no diff to mislead the rule, name a locator, and are called
   `test_code` — right for a reason that is not the reason.
-- `unsynchronised-test` is the mirror image, and the baseline is barely defeated by it on ownership:
-  two of its three fixtures name a locator in their message, its crude rule reads that and answers
-  `test_code`, and it is right for a reason that is not the reason. It loses the third, and two of
-  three on determinism.
+- `unsynchronised-test` defeats it on both axes. Two of its five fixtures name a locator in their
+  message, its crude rule reads that and answers `test_code`, and it is right for a reason that is not
+  the reason. The other three compare plain values, and it calls them `app_code`. It also loses two of
+  the five on determinism, where the history ends on a run of failures. At three fixtures this
+  bucket looked like an attack on determinism alone, and two more were enough to change that.
 - `misleading-history` targets flakiness-score-only reasoning about stability. Determinism drops
   to 0%; owner stays at a respectable 75%.
 - `environment-as-regression` targets diff-only reasoning again, from the other direction, and
@@ -214,10 +255,11 @@ distinguishes an adversarial dataset from a difficult one.
 
 `straightforward` is the control on the control: at 100% on its eight synthetic fixtures it says the
 baseline is a working classifier rather than a broken one, so the failures above are properties of
-the fixtures rather than of the code being measured. Its three captured fixtures score one of three,
+the fixtures rather than of the code being measured. Its nine captured fixtures score five of nine,
 and that is a finding about provenance rather than a broken control. The synthetic ones all carry
-the product diff the ownership rule keys on; the captured regression carries none and names a
-timeout, so it is called `test_code`, and the captured port collision ended its history on two
+the product diff the ownership rule keys on. Two captured regressions carry none and name a locator
+or a timeout, so they are called `test_code`. A DNS error is not in the rule's list of infrastructure
+messages, so that one is called `app_code`. And the captured port collision ended its history on two
 failures, so it is called deterministic. A captured run gives the baseline fewer clean signals than
 a hand-authored one, which is the reason captured fixtures exist.
 
@@ -228,8 +270,8 @@ The baseline's confusion matrices and quadrant table for the development slice a
 
 Two independent sources of noise, both measured.
 
-**Sampling noise from a small dataset.** The baseline's joint accuracy on the 31 scored
-development fixtures is 35.5% with a 95% Wilson interval of 21.1–53.1 — 32 points wide, enough to
+**Sampling noise from a small dataset.** The baseline's joint accuracy on the 39 scored
+development fixtures is 35.9% with a 95% Wilson interval of 22.7–51.6 — 29 points wide, enough to
 hide a real regression. At 60 fixtures the same accuracy would still carry an interval about 23
 points wide. Every reported metric carries its interval, and the dataset size is a tracked project
 metric.
@@ -331,6 +373,10 @@ well as the report, because an edit there would change behaviour without changin
 `eval/holdout-report.md` still shows the value the earlier rule read: writing it again would spend a
 consultation, and nothing reads a threshold from it.
 
+So a bigger dataset can move it without anybody choosing to. It was 0.60 over 31 fixtures. The eight that
+#171 added brought the answers at 0.55 to 73.9% right, over the target, and the threshold is 0.55 today.
+Root cause now runs on a few more verdicts in a live run, and each of them costs a request or two.
+
 When no threshold qualifies, the report says which of the two problems it hit. "No threshold
 reaches 70%" printed next to a row showing 100% is a message a reader stops trusting; short support
 and low accuracy are different problems with different fixes — more fixtures, or a better
@@ -372,29 +418,37 @@ nothing. The values live in `eval/gate.ts`, one file, each with the reason it ha
 | Condition                                                           | Threshold      | Held against | Agent today            |
 | ------------------------------------------------------------------- | -------------- | ------------ | ---------------------- |
 | Joint accuracy lower bound drops below the value recorded on `main` | −5pp           | both         | passes                 |
-| Joint accuracy lower bound below absolute floor                     | 0.65           | the agent    | 0.637, a known miss    |
-| Agent's lower bound below the baseline's                            | any regression | the agent    | passes, 0.637 to 0.211 |
-| Self-consistency below floor                                        | 0.80           | the agent    | passes, 0.968          |
-| Hard-quadrant accuracy lower bound below floor                      | 0.50           | the agent    | passes, 0.565          |
-| Cost per fixture rises sharply                                      | +50%           | the agent    | passes, $0.165         |
+| Joint accuracy lower bound below absolute floor                     | 0.65           | the agent    | passes, 0.703          |
+| Agent's lower bound below the baseline's                            | any regression | the agent    | passes, 0.703 to 0.227 |
+| Self-consistency below floor                                        | 0.80           | the agent    | passes, 0.974          |
+| Hard-quadrant accuracy lower bound below floor                      | 0.50           | the agent    | passes, 0.623          |
+| Cost per fixture rises sharply                                      | +50%           | the agent    | passes, $0.163         |
 
-**Comparisons use interval lower bounds, never point estimates.** At n=31 a point estimate moves
+**Comparisons use interval lower bounds, never point estimates.** At n=39 a point estimate moves
 several percentage points between two classifiers that are indistinguishable, so gating on it
 would fire on the dice. The lower bound fires when the evidence supports a regression.
 
-**The absolute floors are the agent's.** The baseline's joint lower bound is 0.211 and its
-hard-quadrant lower bound 0.063. Holding the control to a target it exists to be compared with would
+**The absolute floors are the agent's.** The baseline's joint lower bound is 0.227 and its
+hard-quadrant lower bound 0.051. Holding the control to a target it exists to be compared with would
 keep `main` red for good, and a permanently red gate is one people learn to merge past. Its run
 prints those checks with the distance and skips them.
 
-**A floor the agent misses is a known miss, not a lower floor.** The agent clears every check but the
-joint floor, which needs 26 of 31 fixtures. The first prompt got 21 and the second 25. Lowering the
-floor to fit would turn a target into a description of the result, and a third prompt written against
-the same 31 fixtures would be fitted to them. More fixtures are what can settle it: at 40, the accuracy
-measured now is enough. So `KNOWN_MISSES` in `eval/gate.ts` names the check and the issue that grows the
-dataset (#171), and every run prints it as `MISS` without blocking. The
-regression check still holds the line at what `main` records, and an entry whose check starts to pass
-fails the gate until it is removed, so the floor blocks from the moment it is reached.
+**A floor the agent misses is a known miss, not a lower floor.** `KNOWN_MISSES` in `eval/gate.ts` is for a
+check the scored agent does not pass yet. It names the check and the issue that closes the gap, and every
+run prints it as `MISS` without blocking. The regression check still holds the line at what `main`
+records, and an entry whose check starts to pass fails the gate until it is removed, so a floor blocks
+from the moment it is reached.
+
+The list is empty today. Its one entry was the joint floor. At 31 fixtures it needed 26 right, the first
+prompt got 21 and the second 25. Lowering the floor to fit would have turned a target into a description
+of the result, and a third prompt written against the same 31 fixtures would have been fitted to them. So
+the entry named #171, which grows the dataset. At 39 fixtures the floor takes 32, the agent gets 33, and
+the entry is gone.
+
+More fixtures settled it, and which fixtures matters as much as how many. The agent got all eight new ones,
+and four of those are straightforward. Without the four it would be 29 of 35, 82.9% [67.3–91.9], and the
+floor would still pass. At the 80.6% it scored before, 39 fixtures would not have been enough: that is 31
+right, and a lower bound of 64.5%.
 
 **The cost check is active whenever a model answered**, replayed or live. Its figure is cost per fixture at the run's sample count, from the usage ledger, so a prompt
 that makes the model retry pays for the retries here as it would on a pull request. It compares
@@ -564,8 +618,8 @@ rule was written before the agent's study was paid for:
   its interval. They move by different amounts, so a result near a threshold could be read either
   way afterwards. Both at 10 points or more is "justified", both under 3 is "does not pay", and
   anything else is **undecided**.
-- **At this size "does not pay" needs almost no change at all.** One fixture of 31 is 3.2 points, so
-  a single net loss is already past the lower threshold. An undecided result is a statement about
+- **At this size "does not pay" needs almost no change at all.** One fixture of 39 is 2.6 points, so
+  a single net loss is still under the lower threshold and a second one is past it. An undecided result is a statement about
   the dataset, not a soft yes.
 - **The paired interval is printed beside the verdict**, because both rows score the same fixtures.
   It says whether the change can be told apart from none, which the thresholds do not.
@@ -619,7 +673,7 @@ source or the run context, so any accuracy those fields buy is accuracy the cont
 
 The conclusions in the report are written by the generator, under a blunter rule than the main report's: a
 difference counts only when the two intervals do not overlap, and anything less is called within noise
-in those words. At n = 31 that is most single-field effects. A paired comparison detects smaller
+in those words. At n = 39 that is most single-field effects. A paired comparison detects smaller
 moves, since every row scores the same fixtures: every variant has its count of changed predictions,
 and the one question with a threshold set in advance, history, has a paired interval as well.
 
@@ -659,15 +713,15 @@ So the per-bucket balance is **best-effort and measured**, not guaranteed:
 | --------------------------- | ----: | --: | -------: |
 | `cross-file-state-leak`     |     1 |   1 |        0 |
 | `environment-as-regression` |     4 |   3 |        1 |
-| `hard-quadrant`             |    13 |   9 |        4 |
+| `hard-quadrant`             |    15 |  11 |        4 |
 | `misleading-history`        |     4 |   3 |        1 |
-| `stale-test`                |     8 |   6 |        2 |
-| `straightforward`           |    11 |   8 |        3 |
-| `unsynchronised-test`       |     3 |   2 |        1 |
-| **Total**                   |    44 |  32 |   **12** |
+| `stale-test`                |     9 |   7 |        2 |
+| `straightforward`           |    17 |  12 |        5 |
+| `unsynchronised-test`       |     5 |   3 |        2 |
+| **Total**                   |    55 |  40 |   **15** |
 
-12 of 44 is 27%, not 20%. That is ordinary binomial variance at this size — the expected count is
-8.8 with a standard deviation of 2.7 — and it narrows as the dataset grows towards 60. A bucket of
+15 of 55 is 27%, not 20%. That is ordinary binomial variance at this size — the expected count is
+11 with a standard deviation of 3.0 — and it narrows as the dataset grows towards 60. A bucket of
 four has a 41% chance of receiving no held-out fixture at all, and the newest bucket — one fixture,
 from #54 — has none. The report states which buckets the held-out slice is silent about rather than
 letting a reader assume the split guarantees coverage.

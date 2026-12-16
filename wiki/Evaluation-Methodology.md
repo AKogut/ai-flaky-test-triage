@@ -78,7 +78,7 @@ the dataset cannot move a number without the build saying so.
 
 ## 2. An adversarial dataset
 
-A target of 60 fixtures — 44 today, 32 in the development slice and 12 held out — weighted towards
+A target of 60 fixtures — 55 today, 40 in the development slice and 15 held out — weighted towards
 the cases that defeat obvious shortcuts: the hard quadrant, misleading history, environment failures
 dressed as regressions, stale tests, unsynchronised tests and cross-file state leaks. Straightforward
 cases are the sanity floor, and genuinely ambiguous ones are excluded from the headline. Each
@@ -96,8 +96,8 @@ flattered.
 Scoring the baseline per bucket is that measurement, and the table is in
 [`eval/baseline-report.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/baseline-report.md#by-difficulty-bucket).
 
-What it shows, without the figures: each adversarial bucket defeats the baseline **on the axis it
-was built to attack, and only that axis**. `stale-test` defeats `owner` and leaves `determinism`
+What it shows, without the figures: a bucket built to attack one axis defeats the baseline **on that
+axis, and only that axis**. `stale-test` defeats `owner` and leaves `determinism`
 untouched. `misleading-history` is the mirror image — `determinism` defeated, `owner` largely
 intact.
 
@@ -106,8 +106,8 @@ merely hard, or badly written. Failing on precisely the intended axis is what se
 adversarial dataset from a difficult one.
 
 `straightforward` is the control on the control: the baseline gets every synthetic one right, so the
-failures above are properties of the fixtures rather than of the code being measured. The captured
-ones it mostly misses, for want of the product diff its ownership rule keys on — a finding about
+failures above are properties of the fixtures rather than of the code being measured. It gets
+about half of the captured ones, for want of the product diff its ownership rule keys on — a finding about
 provenance, not a broken control.
 
 ### Development and held-out slices
@@ -243,7 +243,7 @@ Stated plainly, because a methodology page claiming none is not credible.
 
 - **Author bias.** The fixtures, the rubric, and the prompt share an author. Mitigated by captured
   fixtures from real runs and by labelling rules mechanical enough for someone else to reproduce.
-- **Small n.** Forty-four fixtures — sixty at target — is not a benchmark. Hence the intervals.
+- **Small n.** Fifty-five fixtures — sixty at target — is not a benchmark. Hence the intervals.
 - **Distribution shift.** TaskFlow's failure modes are not every codebase's. Nothing here claims to
   generalise beyond this repository.
 - **Prompt overfitting.** Iterating against the same fixtures fits them. Mitigated by a held-out
