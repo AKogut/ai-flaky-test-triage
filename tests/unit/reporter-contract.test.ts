@@ -60,7 +60,7 @@ describe('pinned reporter versions', () => {
 })
 
 const runs: [label: string, run: TestRun][] = [
-  ['playwright', normalisePlaywrightReport(read('playwright-1.65.1.json'), meta)],
+  ['playwright', normalisePlaywrightReport(read('playwright-1.65.2.json'), meta)],
   [
     'vitest',
     normaliseVitestReport(read('vitest-5.1.2.json'), { ...meta, repositoryRoot: '/repo' }),
@@ -135,7 +135,7 @@ describe.each(runs)('%s normalisation', (_label, run) => {
  * captured fixture specific to whoever captured it.
  */
 describe('absolute paths from the runner', () => {
-  const raw = read('playwright-1.65.1.json')
+  const raw = read('playwright-1.65.2.json')
   const stacks = (run: TestRun): string =>
     run.results
       .map((result) => `${result.error?.stack ?? ''}${result.error?.snippet ?? ''}`)
