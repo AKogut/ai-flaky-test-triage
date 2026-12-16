@@ -56,14 +56,14 @@ record/replay, calibration measurement, and self-consistency sampling.
 its confidence interval — or the finding that it does not is documented in the README. Either way,
 `npm run demo` runs the classifier end to end with no API key.
 
-**Met, on both slices (#38, then #335).** On the 31 scored development fixtures the agent gets both
-axes right on 80.6% and the baseline on 35.5%. The paired difference is +45.2pp, with a 95% interval of
-+19.0 to +64.0, so the margin survives. On the held-out slice, scored once for each prompt, it is
+**Met, on both slices (#38, then #335).** On the 39 scored development fixtures the agent gets both
+axes right on 84.6% and the baseline on 35.9%. The paired difference is +48.7pp, with a 95% interval of
++26.2 to +65.0, so the margin survives. On the held-out slice, scored once for each prompt, it is
 +58.3pp [+19.7 to +79.0] over 12. `npm run demo` replays the agent's recorded answers with no key.
 
 The criterion is about the baseline, and the project's own floor is stricter. The gate asks for a
-joint lower bound of 65%, which takes 26 of 31, and the agent gets 25: 63.7%. #171 grows the dataset,
-which is what can settle it.
+joint lower bound of 65%. At 31 fixtures the agent missed it by one. #171 grew the slice to 39, the agent
+gets 33 of them, and its lower bound is 70.3%, so the floor now blocks a merge like every other check.
 
 ## M4 — TaskFlow application
 
@@ -90,9 +90,9 @@ golden dataset.
 **Exit criterion:** ≥10 `captured` fixtures from real CI runs are in the dataset, and eval metrics
 are reported broken down by provenance.
 
-**Met.** Eleven `captured` fixtures are in the dataset, ten of them from real CI runs, and the
+**Met.** Twenty-two `captured` fixtures are in the dataset, 21 of them from real CI runs, and the
 report breaks every metric down by provenance and states the synthetic-versus-captured gap in
-words.
+words. The milestone closed at ten from CI; the rest came later, with #171.
 
 The first six arrived with #172, five of them from CI. At that point the suite had six specs that
 could fail and CI had run it nine times, so reaching ten meant capturing the same test's failure on
@@ -100,22 +100,27 @@ several commits — narrower intervals and no new information, the specific dish
 exists to prevent. The count was left short, and the milestone, once marked done by mistake, was
 corrected during an audit.
 
-The other five came from new failures rather than more runs (#171): five specs that fail through
+The next five came from new failures rather than more runs (#286): five specs that fail through
 real mechanisms in quadrants the captured set had nothing in — a WebKit build CI never installs, an
 expectation copied from the seed before it grew a row, midpoint positions that run out of
 floating-point precision, two tests' servers racing for one port, and an arrival-order defect in the
 completion path that nothing documented. Their failures were captured from seven runs of the E2E
 job in [run 46000694160](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/46000694160).
-Captured fixtures now cover all six quadrants, and three of them are `deterministic`.
+With them, captured fixtures covered all six quadrants.
 
-Counted strictly, the ten CI fixtures come from ten different tests and nine different defects: the
+Counted strictly, those ten CI fixtures come from ten different tests and nine different defects: the
 reorder reconciliation appears through two tests, as #172 recorded it. The criterion counts
 fixtures, and it holds; the stricter count is stated so nobody has to work it out.
 
-On the development slice the baseline scores captured fixtures 3.0pp below synthetic ones on joint
-accuracy, nine against 22, with intervals that overlap almost entirely — at four captured the gap read 11.4pp. #171
-stays open for its own bar, twenty captured fixtures with no near-duplicates, and for the
-reweighting decision, which waits on intervals that separate.
+**Eleven more finished #171.** Each comes from a test of its own: five product defects, four tests that
+are wrong, and two runs that broke before any test began. They were captured from two CI runs of the E2E
+job, [49757924077](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49757924077) and
+[49765532684](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49765532684).
+
+With seventeen captured fixtures against 22 synthetic ones on the development slice, the baseline scores
+them 1.1pp apart, and the agent does 16.8pp better on the captured ones. That interval spans zero, and two
+buckets that only synthetic fixtures fill explain the gap, so
+[the decision is not to reweight](docs/eval-methodology.md#synthetic-against-captured-and-the-decision-not-to-reweight).
 
 ## M6 — flakemetry-lib integration
 
@@ -210,12 +215,12 @@ figures from it. The report carries cost per fixture and a 50-failure projection
 cost check is enforced whenever a model ran.
 
 The ablation harness (#78) exists: `npm run eval:ablation` runs every context variant in the
-methodology and writes `eval/ablation.md`. What that file holds today is the baseline control,
-because the agent's variants need model calls of their own and none are recorded yet — so the exit
-criterion's "justified by the numbers" is still the agent's to answer. The command can now estimate,
-cap and batch those calls, and it buys only the answers that are not recorded already. The three
-experiments built on the harness (#79–#81) have no results yet, and each needs those calls. The second
-triage prompt (#335) is done. It took the agent from 21 to 25 of 31 development fixtures.
+methodology and writes `eval/ablation.md`. What that file holds today is the baseline control, because
+the agent's variants need model calls of their own and none are recorded yet — so the exit criterion's
+"justified by the numbers" is still the agent's to answer. The command can now estimate, cap and batch
+those calls, and it buys only the answers that are not recorded already. The three experiments built
+on the harness (#79–#81) have no results yet, and each needs those calls. The second triage prompt
+(#335) is done. It took the agent from 21 to 25 of the 31 development fixtures there were then.
 
 ## M10 — Documentation, wiki & v1.0
 

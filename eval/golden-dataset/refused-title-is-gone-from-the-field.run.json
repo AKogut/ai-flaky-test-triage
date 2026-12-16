@@ -1,0 +1,35 @@
+{
+  "name": "refused-title-is-gone-from-the-field",
+  "scenario": "A task title the server refuses is no longer in the field it was typed into.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/long-titles.spec.ts›keeps what was typed when the server refuses the title",
+      "title": "keeps what was typed when the server refuses the title",
+      "file": "tests/e2e/long-titles.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 10,
+      "startedAt": "2026-12-16T09:25:23.513Z",
+      "flakyWithinRun": false,
+      "durationMs": 10327,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveValue\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByPlaceholder('What needs doing?')\nExpected: \u001b[32m\"Agree the agenda for the planning week Agree the agenda for the planning week Agree the agenda for the planning week Agree the agenda for the planning week Agree the agenda for the planning week Agree the agenda for the planning week\"\u001b[39m\nReceived: \u001b[31m\"\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveValue\" getByPlaceholder('What needs doing?') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByPlaceholder('What needs doing?')\u001b[22m\n\u001b[2m    24 × locator resolved to <input value=\"\" id=\"new-task-title\" placeholder=\"What needs doing?\"/>\u001b[22m\n\u001b[2m       - unexpected value \"\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveValue\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByPlaceholder('What needs doing?')\nExpected: \u001b[32m\"Agree the agenda for the planning week Agree the agenda for the planning week Agree the agenda for the planning week Agree the agenda for the planning week Agree the agenda for the planning week Agree the agenda for the planning week\"\u001b[39m\nReceived: \u001b[31m\"\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveValue\" getByPlaceholder('What needs doing?') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByPlaceholder('What needs doing?')\u001b[22m\n\u001b[2m    24 × locator resolved to <input value=\"\" id=\"new-task-title\" placeholder=\"What needs doing?\"/>\u001b[22m\n\u001b[2m       - unexpected value \"\"\u001b[22m\n\n    at tests/e2e/long-titles.spec.ts:23:60",
+        "snippet": "  21 |   expect(stored(db).map((task) => task.title)).not.toContain(LONG)\n  22 |\n> 23 |   await expect(page.getByPlaceholder('What needs doing?')).toHaveValue(LONG)\n     |                                                            ^\n  24 | })\n  25 |\n  26 | test('accepts a title of exactly the longest length', async ({ page, db }) => {"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/long-titles.spec.ts›keeps what was typed when the server refuses the title",
+      "flakinessScore": 0,
+      "consecutiveFailures": 8,
+      "totalRuns": 8,
+      "statusHistory": "FFFFFFFF",
+      "firstSeenAt": "2026-12-16T08:54:43.652Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "testSource": "const LONG = 'Agree the agenda for the planning week '.repeat(6).trim()\n\ntest.beforeEach(async ({ page }) => {\n  await open(page)\n})\n\ntest('keeps what was typed when the server refuses the title', async ({ page, db }) => {\n  await add(page, LONG)\n\n  await expect(writeError(page)).toContainText('the request body is not valid')\n  expect(stored(db).map((task) => task.title)).not.toContain(LONG)\n\n  await expect(page.getByPlaceholder('What needs doing?')).toHaveValue(LONG)\n})"
+}

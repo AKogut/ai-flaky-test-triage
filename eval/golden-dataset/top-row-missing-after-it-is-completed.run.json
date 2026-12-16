@@ -1,0 +1,35 @@
+{
+  "name": "top-row-missing-after-it-is-completed",
+  "scenario": "The task at the top of the board is completed, and its row is no longer on the screen.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/complete-the-first.spec.ts›marks the first task done",
+      "title": "marks the first task done",
+      "file": "tests/e2e/complete-the-first.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 6,
+      "startedAt": "2026-12-16T09:25:07.278Z",
+      "flakyWithinRun": false,
+      "durationMs": 10207,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"Done\"\u001b[39m\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"Done\"\u001b[39m\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')\u001b[22m\n\n    at tests/e2e/complete-the-first.spec.ts:20:61",
+        "snippet": "  18 |   await page.getByRole('button', { name: 'Complete' }).first().click()\n  19 |\n> 20 |   await expect(row(page, FIRST).getByTestId('task-status')).toHaveText('Done')\n     |                                                             ^\n  21 | })\n  22 |\n  23 | test('marks the first task done from its own row', async ({ page }) => {"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/complete-the-first.spec.ts›marks the first task done",
+      "flakinessScore": 0,
+      "consecutiveFailures": 8,
+      "totalRuns": 8,
+      "statusHistory": "FFFFFFFF",
+      "firstSeenAt": "2026-12-16T08:54:43.652Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "testSource": "const FIRST = SEED[0]?.title ?? ''\n\ntest.beforeEach(async ({ page }) => {\n  await open(page)\n})\n\ntest('marks the first task done', async ({ page }) => {\n  await page.getByRole('button', { name: 'Complete' }).first().click()\n\n  await expect(row(page, FIRST).getByTestId('task-status')).toHaveText('Done')\n})"
+}

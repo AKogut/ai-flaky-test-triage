@@ -212,12 +212,12 @@ describe('scored against the committed dataset', () => {
 
   /**
    * The floor was only ever measured on synthetic fixtures, each of which
-   * carries a product diff. The one captured regression carries none, and its
+   * carries a product diff. A captured regression carries none, and this one's
    * message names a timeout — the wait that expired is a poll of the stored rows
    * — so the locator rule fires and calls it `test_code`. Recorded rather than
    * patched, for the reason the next test gives.
    */
-  it('calls the captured regression test_code, for want of a diff', () => {
+  it('calls a captured regression test_code, for want of a diff', () => {
     const swap = scored.find((s) => s.name === 'fifty-fifth-swap-does-not-take')
     expect(swap?.labels.owner).toBe('app_code')
     expect(swap?.predicted.owner).toBe('test_code')
@@ -235,9 +235,9 @@ describe('scored against the committed dataset', () => {
     // and the bucket list never did — and both fixtures moved there, which is
     // what restored the absolute claim rather than any change to the rules.
     //
-    // #171 then captured a stale test that really is one, and the qualifier is
+    // #171 then captured stale tests that really are ones, and the qualifier is
     // back for a better reason: the claim is about fixtures with a product diff,
-    // and a captured run has none. That one is asserted below.
+    // and a captured run has none. Those are asserted below.
     const stale = scored.filter(
       (s) => s.labels.bucket === 'stale-test' && s.labels.provenance === 'synthetic',
     )
@@ -245,11 +245,14 @@ describe('scored against the committed dataset', () => {
     for (const s of stale) expect(s.predicted.owner, s.name).toBe('app_code')
   })
 
-  it('gets the captured stale test right, because there is no diff to mislead it', () => {
+  it('gets the captured stale tests right, because there is no diff to mislead it', () => {
     const captured = scored.filter(
       (s) => s.labels.bucket === 'stale-test' && s.labels.provenance === 'captured',
     )
-    expect(captured.map((s) => s.name)).toEqual(['board-opens-with-a-row-the-list-leaves-out'])
+    expect(captured.map((s) => s.name)).toEqual([
+      'board-opens-with-a-row-the-list-leaves-out',
+      'top-row-missing-after-it-is-completed',
+    ])
     for (const s of captured) expect(s.predicted.owner, s.name).toBe('test_code')
   })
 
@@ -262,8 +265,8 @@ describe('scored against the committed dataset', () => {
       (s) =>
         s.predicted.owner !== s.labels.owner || s.predicted.determinism !== s.labels.determinism,
     )
-    expect(hard.length).toBe(13)
-    expect(missed.length).toBe(10)
+    expect(hard.length).toBe(15)
+    expect(missed.length).toBe(12)
   })
 
   it('does not read a documentation-only commit as a product change (#112)', () => {
@@ -304,12 +307,12 @@ describe('scored against the committed dataset', () => {
   })
 
   it('records the current owner-axis accuracy so a change to the rules is visible', () => {
-    expect(accuracy((s) => s.predicted.owner === s.labels.owner)).toBeCloseTo(23 / 44, 5)
+    expect(accuracy((s) => s.predicted.owner === s.labels.owner)).toBeCloseTo(28 / 55, 5)
   })
 
   it('records the current determinism-axis accuracy', () => {
     expect(accuracy((s) => s.predicted.determinism === s.labels.determinism)).toBeCloseTo(
-      34 / 44,
+      43 / 55,
       5,
     )
   })

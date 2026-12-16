@@ -1,9 +1,9 @@
 # The end-to-end specs, and the ones that fail on purpose
 
 Most specs in this directory are the control group: they pass on every run, and
-`tests/unit/e2e-standards.test.ts` holds them to the habits that keep it that way. Nine fail by
-design, because the pipeline needs real failures to classify. A tenth, `quarterly-pack.spec.ts`,
-passes and makes one of the nine fail. `scripts/e2e-summary.ts` lists the nine, and the E2E job
+`tests/unit/e2e-standards.test.ts` holds them to the habits that keep it that way. Twenty fail
+by design, because the pipeline needs real failures to classify. One more, `quarterly-pack.spec.ts`,
+passes and makes one of the twenty fail. `scripts/e2e-summary.ts` lists the twenty, and the E2E job
 forgives their failures and no others.
 
 **Read a spec's section here before you change it.** The obvious fix is usually the correct one, and
@@ -17,7 +17,7 @@ and the reasoning behind it. A verdict made from that proves nothing (#340).
 
 So a spec here says what it covers, as a spec in anybody's suite would, and points to this page. It
 does not say that it fails, why, or whose fault that is. `tests/unit/spec-vocabulary.test.ts` fails
-if a label word comes back into a spec, or if one of these ten starts explaining its failure again.
+if a label word comes back into a spec, or if one of these twenty-one starts explaining its failure again.
 A word list cannot recognise an argument in other words, so that part is up to whoever edits the
 file.
 
@@ -31,9 +31,9 @@ edited lines in it. Do not read a live verdict from such a pull request as a res
 The one that cannot get a port.
 
 Two tests that each start a TaskFlow of their own, on the same fixed port, in a file that lets them
-run at the same time. On every run they start together, one of them gets the port, and the other
-fails before it has asserted anything. Which one fails changes from run to run, so each of them
-fails some of the time and passes the rest.
+run at the same time. On every run they start together, one of them normally gets the port, and the
+other fails before it has asserted anything. Which one fails changes from run to run, so each of
+them fails some of the time and passes the rest.
 
 ### Why these tests start their own server
 
@@ -88,7 +88,8 @@ response. The tests are correct, the application is correct, and the loser is wh
 for a resource they share.
 
 Measured over twenty full runs of the suite: exactly one of the two failed on every run — the first
-test **9 times in 20**, the second 11.
+test **9 times in 20**, the second 11. The CI runner adds a rarer ending. In one of 16 runs both
+tests failed with that error, in the same two milliseconds, and neither got the port.
 
 ### The correct fix, deliberately not applied
 
@@ -174,6 +175,58 @@ feeds.
 
 The same move a handful of times, to show the behaviour is right until the gap runs out. It passes
 on every run.
+
+## `board-by-name.spec.ts`
+
+**Label:** `environment` + `deterministic`
+
+The one whose address nobody knows.
+
+A spec that opens the board by the host name a team would give it. It fails on every run, before the
+page exists, because the machine cannot turn the name into an address.
+
+### The mechanism
+
+The spec takes the worker's own origin and swaps the address for a name:
+
+```ts
+await use(taskflow.origin.replace('127.0.0.1', HOST))
+```
+
+TaskFlow answers to any name that leads to it. What leads to it is one line in the machine's hosts
+file:
+
+```
+127.0.0.1 board.taskflow.test
+```
+
+A developer adds that line once and forgets it. The CI runner never had it, and `.test` is a
+reserved domain that no public DNS server answers for, so the browser stops at the lookup:
+
+```
+page.goto: net::ERR_NAME_NOT_RESOLVED at http://board.taskflow.test:4310/
+```
+
+### Why `environment`, and why not `test_code`
+
+Rule 1 in `docs/taxonomy.md` is first, and it fires: no page loaded, so no assertion ran, and a DNS
+error is on the rubric's own list. The tempting alternative is `test_code`, because the name is
+written in the spec. But the request is a fair one, and the fix is a step in the workflow that adds
+the line.
+
+It is not the WebKit failure again. There a program was missing and Playwright said so. Here every
+program is present, and what is missing is a fact about the network.
+
+### Why `deterministic`
+
+A name that is not in the file is not in the file on the next attempt either. Measured:
+**20 failures in 20 full runs**. With the name mapped to 127.0.0.1 by a Chromium flag it passed five times
+out of five, which is why it reads as somebody else's problem.
+
+### Do not fix this by using the address
+
+That would remove what the spec covers. The fix is in CI, and applying it means deleting the
+golden-dataset fixture this spec feeds.
 
 ## `board-in-webkit.spec.ts`
 
@@ -289,6 +342,58 @@ in 20 runs**, all with the same one-row difference.
 Updating it is the correct fix and it would delete the golden-dataset fixture this spec feeds.
 `scripts/e2e-summary.ts` lists the file as failing on every run and fails the job on the day it
 passes.
+
+## `board-refresh.spec.ts`
+
+**Label:** `app_code` + `intermittent`, the hard quadrant
+
+The one that counts a task twice.
+
+A task is added, the board is refreshed straight away, and on some runs the new task is on the list
+twice. The database holds it once. This spec fails intermittently, and the test is not at fault.
+
+### Where it comes from
+
+`create` in `app/client/useTasks.ts` appends what the server sends back:
+
+```ts
+return (tasks) => [...tasks, created]
+```
+
+That is right as long as the list does not already hold the row, and nothing checks. So:
+
+1. "Add task" is clicked. `POST /api/tasks` goes out, and the server stores the row.
+2. "Refresh" is clicked before the answer is back. `GET /api/tasks` goes out, and its answer already
+   holds the new row.
+3. The list arrives first and replaces the one on screen.
+4. The answer to the create arrives and is appended. The task is there twice, with one id.
+
+Nobody planned it. Writing a correct spec for an ordinary pair of clicks found it.
+
+It is not the defect in `reorder-quick-succession.spec.ts` or `complete-and-reopen.spec.ts`. In those
+an old answer overwrites a newer state, and a sequence number is the fix. Here no answer is old and
+nothing is overwritten: both are right, and the client adds up two descriptions of one row. The fix
+is to replace a row that is already in the list instead of appending.
+
+### Why `app_code`, and why not `test_code`
+
+The tempting reading is that the spec refreshed too early, or looked too early. It waits for both. The
+field is emptied only after the create has been applied, and the loading state goes away only when
+the list has been. Then it reads the stored rows, finds one, and only after that counts what is on
+screen. Waiting longer does not remove the second row. Rule 2 does not fire, so rule 3 decides: the
+product is what is wrong.
+
+### Why `intermittent`
+
+The second copy appears only when the answer to the create is slower than the list's by more than
+the gap between the two clicks. The chaotic instance draws the two delays, up to 150 ms and up to 60
+ms, and the seed changes every run. Measured: **8 failures in 20 full runs** on a laptop and 9 in 16
+on the CI runner.
+
+### Do not fix this by editing the spec
+
+Waiting for the row before refreshing would hide the defect. The fix is in `create`, and applying it
+means deleting the golden-dataset fixture this spec feeds.
 
 ## `board-updates.spec.ts`
 
@@ -411,6 +516,193 @@ stop doing what a person clicking twice does. The fix is in `toggle`: ignore a r
 the newest request for that task. Applying it means deleting the golden-dataset fixture this spec
 feeds.
 
+## `complete-several.spec.ts`
+
+**Label:** `test_code` + `intermittent`
+
+The one that counts the wrong thing.
+
+Two tasks are completed one after the other, and the spec checks the order. It fails on some runs,
+and on those runs both tasks are done, on the screen and in the database.
+
+### The mechanism
+
+The order it checks is the order in which the **answers** came back. A listener on `response` writes
+down each completed task, and the last line compares the list with the order of the clicks:
+
+```ts
+expect(completed).toEqual(TASKS)
+```
+
+The clicks were in order, the requests were in order, and the server handled them in order. But two
+requests that are in flight together can be answered in either order, and nothing promises
+otherwise. The chaotic instance delays each answer by up to 250 ms, so the second one is often the
+quicker one.
+
+### Why `test_code`, and why not `app_code`
+
+This is the mirror image of `complete-and-reopen.spec.ts`, and the two are worth reading together.
+The cause is the same: two answers that cross. There they are about **one** task, the older one wins,
+and the user sees the wrong state. Here they are about two different tasks, neither touches the
+other's row, and the result is right whichever comes first. The spec is the only thing that minds.
+
+Rule 2 decides, because the test depends on an order that is not guaranteed. The fix is to assert on
+the state of the two tasks, which the spec already does two lines earlier, and to drop the list.
+
+### Why `intermittent`
+
+Which answer is quicker is drawn anew on every run. Measured: **1 failure in 20 full runs** on a
+laptop, 4 in 16 on the CI runner, and 15 in 30 when the spec runs alone.
+
+### Do not fix this by waiting for the first answer
+
+Waiting between the clicks would make it pass and would hide the assumption. Dropping the assertion is
+the correct fix, and it would delete the golden-dataset fixture this spec feeds.
+
+## `complete-the-first.spec.ts`
+
+**Label:** `test_code` + `deterministic`
+
+The one that presses the wrong button.
+
+A spec that completes the task at the top of the board, and then cannot find it. It fails on every
+run, and the application did what it was told.
+
+### The mechanism
+
+```ts
+await page.getByRole('button', { name: 'Complete' }).first().click()
+```
+
+A role locator matches a name by substring unless it is told not to. The first button on the page
+whose name contains "Complete" is not in a row. It is the **Completed** filter above the list. The
+click lands there, the board shows completed tasks only, and the task the spec is about, still
+open, is no longer on the screen:
+
+```
+Expected: "Done"
+Error: element(s) not found
+```
+
+`.first()` is what makes it quiet. Without it Playwright would refuse to choose between several
+buttons and would name them all.
+
+### It was right once
+
+#157 gave each row a "Complete" button, and until #158 put the filter bar above the list this
+locator named the first row's. A spec written between the two would hold this line and would have
+passed. This is that spec, written now so that its failure comes from a real run. It drifted the way
+`board-on-open.spec.ts` did, through something added to the page rather than something renamed, but
+there the expectation is out of date, and here it is the action.
+
+### Why `test_code`, and why not `app_code`
+
+The tempting reading is that completing a task makes it disappear. The second test completes the same
+task through its own row and passes on every run, so it does not. Rule 1 does not fire: the page
+loaded and the assertion ran. Rule 2 does not either, because no change under test replaced anything
+the spec uses. Rule 3 decides: the failure reproduces against an unchanged product, and the side that
+is wrong is the spec.
+
+### Why `deterministic`
+
+The filter bar is always above the list. Measured: **20 failures in 20 full runs**.
+
+### Do not fix this by adding `exact: true`
+
+That is the correct fix, as is scoping the locator to the row, and it would delete the golden-dataset
+fixture this spec feeds.
+
+## `day-added.spec.ts`
+
+**Label:** `test_code` + `intermittent`
+
+The one that depends on the hour.
+
+A task is added, and the spec checks that it carries today's date. The browser is in Auckland. It
+passes in the European morning and fails from noon on.
+
+### The mechanism
+
+The spec compares two dates that come from two calendars:
+
+```ts
+const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'))
+```
+
+```ts
+expect(stored(db).at(-1)?.createdAt.slice(0, 10)).toBe(today)
+```
+
+`today` is the date on the user's clock. `createdAt` is an ISO timestamp in UTC, and its first ten
+characters are the date in Greenwich. Auckland is thirteen hours ahead in its summer and twelve in its
+winter. So from 11:00 UTC, or 12:00, until midnight UTC it is already tomorrow there, and the spec
+says that the task was stamped with yesterday's date.
+
+Nothing is injected here. The instance is the calm one, and the only thing that varies is the time
+of day at which the suite runs.
+
+### Why `test_code`, and why not `app_code`
+
+The tempting reading is that the server stamped the task with the wrong day. The stamp is right: it
+names the moment exactly, with its `Z`, and turning it into a day is up to whoever shows it. The spec
+does that by cutting the string, which is correct only for a reader in Greenwich. Rule 2 fires: the
+assumption that the two calendars agree is unsafe, and a test that passes or fails by the hour is not
+evidence about the product.
+
+### Why `intermittent`
+
+The same commit passes at nine and fails at noon. A run of failures in the afternoon looks like a
+streak, but the cause goes away at midnight UTC and comes back the next day. Measured on 16
+December: **no failures in 28 full runs before 11:00 UTC**, 20 on a laptop and 8 on the CI runner,
+and after it 3 in 3 on the CI runner and 20 in 20 with the spec running alone.
+
+### The correct fix, deliberately not applied
+
+Compare like with like: format the stored timestamp in the user's zone, or compare both in UTC.
+Either one deletes the golden-dataset fixture this spec feeds.
+
+## `editing-together.spec.ts`
+
+**Label:** `app_code` + `deterministic`
+
+The one where a colleague undoes your work.
+
+Two people open the same task. One changes the description and saves. The other changes the title and
+saves. The description goes back to what it was. It fails on every run, and nothing in it is a matter
+of timing: each save has landed before the next one starts.
+
+### The mechanism
+
+The edit form in `app/client/App.tsx` copies both fields when it opens, and sends both when it saves:
+
+```ts
+void onSave({ title: title.trim(), description })
+```
+
+The second person never touched the description. Their form still holds the one it opened with, and
+saving the title sends it back with the new title. The server does what it is asked. It would also
+have been happy with the title alone, because `PATCH` takes any subset of the fields.
+
+Nobody planned it, and no test with one page can see it.
+
+### Why `app_code`, and why not `test_code`
+
+The tempting reading is that the last write wins, so the test asks for something nobody promised.
+That rule is about two people who write the same thing. Here they wrote different fields, and one
+of them lost a change to a person who never made one. Rule 2 does not fire: the spec waits for each
+save and depends on nothing another test did. Rule 3 decides, and the product is wrong. The fix
+is to send only the fields that changed.
+
+### Why `deterministic`
+
+The two saves are strictly one after the other, on the calm instance and a fresh database. Measured:
+**20 failures in 20 full runs**.
+
+### Do not fix this by reloading the second page
+
+That would give the second form the new description and hide the loss. The fix is in the form, and
+applying it means deleting the golden-dataset fixture this spec feeds.
+
 ## `find-by-name.spec.ts`
 
 **Label:** `test_code` + `intermittent`
@@ -492,6 +784,238 @@ hard to spot in review.
 
 The third states the count the ambiguity comes from as data, rather than leaving it to be inferred
 from a failure. Two rows begin with the prefix; the filter decides how many of them are on screen.
+
+## `known-browser.spec.ts`
+
+**Label:** `environment` + `intermittent`
+
+The one whose browser is already in use.
+
+Two tests that open the board in a browser with a saved profile, as a returning user has. Chromium
+lets one process at a time use a profile. When the two tests overlap, the second browser does not
+start, and that test fails before it has asserted anything.
+
+### The mechanism
+
+Both tests launch Chromium on the same directory, and the file lets them run at the same time:
+
+```ts
+test.describe.configure({ mode: 'parallel' })
+```
+
+The first browser takes a lock in the profile. The second one finds it, refuses and exits:
+
+```
+browserType.launchPersistentContext: Failed to create a ProcessSingleton for your profile
+directory. This usually means that the profile is already in use by another instance of Chromium.
+```
+
+Whether they overlap depends on when the two workers get to them, and so on how long every file
+before them took. `channel: 'chromium'` asks for the full browser, which CI installs. The headless
+shell the rest of the suite runs on does not lock its profile.
+
+### How it differs from `after-a-restart.spec.ts`
+
+Both are two tests that need one thing only one of them can have. There it is a port, the server does
+not start, and the two always collide, because they are the first two jobs of the run. Here it is a
+browser profile, the browser does not start, and on some runs the tests miss each other and both
+pass. A classifier reads a different failure from a different program.
+
+### Why `environment`, and why not `test_code`
+
+The tempting alternative is `test_code`: the directory is a constant in the spec, and so is the fix.
+But rule 1 in `docs/taxonomy.md` comes first, and it fires "regardless of anything else". The browser
+never launched, so no page existed and no assertion ran. A browser launch failure is on the rubric's
+own list.
+
+### Why `intermittent`
+
+Each test, taken alone, passes on the runs where it has the profile to itself. Measured: on a laptop
+the second test failed in 18 of 20 full runs and the first in none, because the second starts while
+the first still has the browser open. On the CI runner the workers reach this file at other moments.
+In 16 runs the first test failed once and the second twice, and in the other 13 both passed.
+
+### The correct fix, deliberately not applied
+
+A profile directory per worker. It makes the collision impossible and deletes the golden-dataset
+fixture this spec feeds.
+
+## `large-descriptions.spec.ts`
+
+**Label:** `app_code` + `deterministic`
+
+The one the server blames on itself.
+
+A description far over the limit is sent to the API. The server refuses it, as it should, and says
+that the mistake was its own. It fails on every run.
+
+### The mechanism
+
+Two limits stand in the way of a long description. A schema allows 2,000 characters and answers 400.
+In front of it, `express.json({ limit: '64kb' })` stops a body that is too large to read, with an error
+that carries the right status, 413. The error handler in `app/server/app.ts` then keeps one status
+and replaces all the others:
+
+```ts
+.status(status === 400 ? 400 : 500)
+```
+
+So a pasted log file gets "500, something went wrong", and a description one character over the limit
+gets "400, the request body is not valid". Nobody planned the difference. The handler was written for
+malformed JSON, and the size limit came in with the same line of middleware.
+
+### Why `app_code`, and why not `environment`
+
+A 500 from a server is easy to read as a server that broke. This one did not: it answered at once, the
+stored rows are untouched, and it gives the same answer every time. Rule 1 does not fire, because the
+request was answered and the assertion ran. Rule 2 does not, because there is nothing to wait for.
+Rule 3 decides: the failure reproduces against an unchanged product, and a client that is told "500"
+will retry a request that can never succeed. The spec does not insist on 413. Any client error would
+pass.
+
+### Why `deterministic`
+
+One request, one answer, the calm instance. Measured: **20 failures in 20 full
+runs**.
+
+### The first test
+
+The same claim for a description that is only a little too long. It passes on every run, and it is
+what shows that the two limits disagree.
+
+## `list-labels.spec.ts`
+
+**Label:** `test_code` + `deterministic`
+
+The one that reads the stylesheet.
+
+A spec that checks the label of each task, and finds the right words in capital letters. It fails on
+every run, against an application that is doing what its stylesheet says.
+
+### The mechanism
+
+```ts
+await expect(page.getByTestId('task-status')).toHaveText(LABELS, { useInnerText: true })
+```
+
+`innerText` is the text as it is rendered, with CSS applied, and `.task-status` in
+`app/client/styles.css` has `text-transform: uppercase`. So the page says "To do", the browser draws
+"TO DO", and this option asks for what is drawn. The option is there for a fair reason, to check what
+a reader sees, and the expected text was then copied from the markup.
+
+### Why `test_code`, and why not `app_code`
+
+The tempting reading is that the labels changed: six values expected, six received, all different.
+They differ only in case, and the capitals are a decision about typography that has been in the
+stylesheet since the board was first drawn (#155). Rule 1 does not fire, and rule 2 does not either:
+the spec waits, and no change under test replaced anything it uses. Rule 3 decides: the failure
+reproduces against an unchanged product, and the expectation is what is wrong.
+
+It differs from `board-on-open.spec.ts`, where the list was right until the seed grew. This
+expectation never held.
+
+### Why `deterministic`
+
+A stylesheet does not change between runs. Measured: **20 failures in 20 full runs**.
+
+### The second test
+
+The same assertion without the option. It reads the markup and passes on every run. Dropping the
+option from the first test is the correct fix, and it would delete the golden-dataset fixture this
+spec feeds.
+
+## `long-titles.spec.ts`
+
+**Label:** `app_code` + `deterministic`
+
+The one that throws away what you typed.
+
+A title longer than the server accepts is refused, the board says so, and the field is empty. The user
+can read that the title was not valid and cannot see or shorten it. It fails on every run.
+
+### The mechanism
+
+`CreateForm` in `app/client/App.tsx` empties the field when the create is over:
+
+```ts
+await onCreate(title.trim())
+setBusy(false)
+setTitle('')
+```
+
+`onCreate` never rejects. `useTasks` catches the failure, puts it in the banner and returns, so to the
+form a refused create looks like one that worked. Nobody planned it: the banner was tested with a
+failed write, and the list was checked afterwards, but nobody looked at the field.
+
+### Why `app_code`, and why not `test_code`
+
+The tempting reading is that the spec types something no user would, and that an empty field after a
+submit is normal. It is normal after a success. Here the write was refused, the banner is on the screen
+and the stored rows do not hold the title. The text existed in one place, and the product deleted it.
+Rule 2 does not fire: the spec waits for the banner and then for the field. Rule 3 decides, and the
+product is wrong. The fix is for `create` to say whether it worked.
+
+### Why `deterministic`
+
+The limit is a constant, and so is the title. Measured: **20 failures in 20 full runs**.
+
+### The second test
+
+A title of exactly the longest length is accepted, and then the empty field is right. It passes on
+every run.
+
+### What to compare it with
+
+`next-task.spec.ts` loses text from the same field through the same line of code. There the create
+worked, and what is lost is a title typed while it was on its way. Reporting the outcome would fix
+this spec and not that one.
+
+## `next-task.spec.ts`
+
+**Label:** `app_code` + `intermittent`, the hard quadrant
+
+The one that erases the next thing you type.
+
+A person adds a task, looks at the completed list, comes back and types the next title. On many runs
+the field goes blank under their hands. This spec fails intermittently, and the test is not at fault.
+
+### Where it comes from
+
+The create form disables its button while a create is on its way, and leaves the field open. That is
+what lets somebody type the next title without waiting. When the answer arrives, `CreateForm` runs
+
+```ts
+setTitle('')
+```
+
+which is meant for the title that was just saved, and clears whatever the field holds by then. If the
+answer comes before the typing, the field was already empty and all is well. If it comes after, the new
+title is gone.
+
+Nobody planned it. `create.spec.ts` checks that the field is cleared "so the next task can just be
+typed", and it waits for that before it types.
+
+### Why `app_code`, and why not `test_code`
+
+The tempting reading is that the spec typed too early, and should have waited for the field to be
+cleared. That wait would be a way around the defect: a person does not know there is anything to wait
+for, and the application shows an enabled field. The assertion itself is careful. It runs after the
+first task is on the list, so the answer has been applied and nothing is in flight. Rule 2 does not
+fire, so rule 3 decides, and the product is what is wrong.
+
+### Why `intermittent`
+
+It fails when the answer is slower than what the person does before it: two clicks on the filter,
+and the typing. The chaotic instance draws that delay, up to 150 ms, and the seed changes every run.
+Measured: **3 failures in 8 full runs** on the CI runner, and 24 in 60 when the spec runs alone.
+
+The clicks decide the rate, not the mechanism. With one click it failed in 18 of 20 full runs, and with
+none 30 times out of 30: typing takes a few milliseconds, and the answer almost never beats it.
+
+### Do not fix this by editing the spec
+
+The fix is in the form: clear the field when it is submitted, or only if it still holds the title that
+was saved. Applying it means deleting the golden-dataset fixture this spec feeds.
 
 ## `quarterly-pack.spec.ts`
 

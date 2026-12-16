@@ -3,33 +3,33 @@
   "classifier": "agent",
   "promptVersion": "triage.v2",
   "slice": "dev",
-  "datasetRevision": "f185ef3b4aa87fd2",
-  "n": 31,
+  "datasetRevision": "de84f76903ae9b5f",
+  "n": 39,
   "joint": {
-    "point": 0.8064516129032258,
-    "lower": 0.6371974218820453,
-    "upper": 0.908129916384139
+    "point": 0.8461538461538461,
+    "lower": 0.7027053635107331,
+    "upper": 0.927525276230179
   },
   "owner": {
-    "point": 0.8387096774193549,
-    "lower": 0.6736564604120674,
-    "upper": 0.9290737555663471,
-    "macroF1": 0.8412698412698413
+    "point": 0.8717948717948718,
+    "lower": 0.7329425662025455,
+    "upper": 0.9439718246302862,
+    "macroF1": 0.8720538720538721
   },
   "determinism": {
-    "point": 0.967741935483871,
-    "lower": 0.838058948352751,
-    "upper": 0.9942827784745831,
-    "macroF1": 0.9671957671957672
+    "point": 0.9743589743589743,
+    "lower": 0.8681900983014993,
+    "upper": 0.99545929689901,
+    "macroF1": 0.9737373737373738
   },
   "hardQuadrant": {
-    "point": 0.8888888888888888,
-    "lower": 0.565000294423344,
-    "upper": 0.980109112361455,
-    "support": 9,
-    "correct": 8
+    "point": 0.9090909090909091,
+    "lower": 0.6226415635484043,
+    "upper": 0.9837678271141151,
+    "support": 11,
+    "correct": 10
   },
-  "selfConsistency": 0.9677419354838711,
-  "costPerFixtureUsd": 0.16500449999999997,
-  "rootCauseThreshold": 0.6
+  "selfConsistency": 0.9743589743589743,
+  "costPerFixtureUsd": 0.16322859999999992,
+  "rootCauseThreshold": 0.55
 }

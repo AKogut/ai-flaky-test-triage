@@ -1,0 +1,10 @@
+{
+  "name": "second-completion-answered-before-the-first",
+  "owner": "test_code",
+  "determinism": "intermittent",
+  "justification": "The tempting reading is app_code, and it is the reading that fits this dataset's hardest cases: two requests in quick succession, answered in the wrong order. In those the older answer overwrites a newer state of one row and the user sees it. Here the two requests are about two different tasks, neither answer touches the other's row, and the spec itself has just checked that both tasks are shown as done. The only thing out of order is a list the spec keeps of when answers arrived, and nothing promises that two requests in flight together are answered in the order they were sent. Rule 2 fires: the test depends on an order that is not guaranteed, so it cannot be evidence about the product, and it fires before rule 3 is reached. Intermittent: which answer is quicker changes from run to run. It failed on two of six captured runs, and it passed again between failures.",
+  "ruleApplied": "rule-2-unsafe-test-assumption",
+  "provenance": "captured",
+  "bucket": "unsynchronised-test",
+  "lowConfidenceGroundTruth": false
+}

@@ -1,0 +1,35 @@
+{
+  "name": "board-host-name-does-not-resolve",
+  "scenario": "The board is opened by the host name the team uses, and the browser cannot find that host.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/board-by-name.spec.ts›opens the board by its host name",
+      "title": "opens the board by its host name",
+      "file": "tests/e2e/board-by-name.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 1,
+      "startedAt": "2026-12-16T09:24:43.976Z",
+      "flakyWithinRun": false,
+      "durationMs": 316,
+      "annotations": [],
+      "error": {
+        "message": "Error: page.goto: net::ERR_NAME_NOT_RESOLVED at http://board.taskflow.test:4311/\nCall log:\n\u001b[2m  - navigating to \"http://board.taskflow.test:4311/\", waiting until \"load\"\u001b[22m\n",
+        "stack": "Error: page.goto: net::ERR_NAME_NOT_RESOLVED at http://board.taskflow.test:4311/\nCall log:\n\u001b[2m  - navigating to \"http://board.taskflow.test:4311/\", waiting until \"load\"\u001b[22m\n\n    at open (tests/e2e/board.ts:54:14)\n    at tests/e2e/board-by-name.spec.ts:20:9",
+        "snippet": "   at tests/e2e/board.ts:54\n\n  52 |  */\n  53 | export async function open(page: Page, query = ''): Promise<void> {\n> 54 |   await page.goto(`/${query}`)\n     |              ^\n  55 |   await expect(page.getByTestId('loading-state')).toBeHidden()\n  56 | }\n  57 |"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/board-by-name.spec.ts›opens the board by its host name",
+      "flakinessScore": 0,
+      "consecutiveFailures": 8,
+      "totalRuns": 8,
+      "statusHistory": "FFFFFFFF",
+      "firstSeenAt": "2026-12-16T08:54:43.652Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "testSource": "const HOST = 'board.taskflow.test'\n\ntest.use({\n  baseURL: async ({ taskflow }, use) => {\n    await use(taskflow.origin.replace('127.0.0.1', HOST))\n  },\n})\n\ntest('opens the board by its host name', async ({ page }) => {\n  await open(page)\n\n  await expect(items(page)).toHaveCount(SEED.length)\n})"
+}

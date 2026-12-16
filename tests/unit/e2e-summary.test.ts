@@ -136,14 +136,14 @@ describe('a red suite made only of the deliberate failures', () => {
 
   it('says so with exactly one notice, carrying the counts, and no error or warning', () => {
     expect(result.notices).toHaveLength(1)
-    expect(result.notices[0]).toContain('8 tests: 6 passed, 2 failed, 0 flaky, 0 skipped')
+    expect(result.notices[0]).toContain('13 tests: 11 passed, 2 failed, 0 flaky, 0 skipped')
     expect(result.errors).toEqual([])
     expect(result.printed.filter((line) => line.startsWith('::warning'))).toEqual([])
   })
 
   it('writes the counts and each failing test, with its file, to the job summary', () => {
     expect(result.summary).toContain('| Passed | Failed | Flaky | Skipped |')
-    expect(result.summary).toContain('| 6 | 2 | 0 | 0 |')
+    expect(result.summary).toContain('| 11 | 2 | 0 | 0 |')
     expect(result.summary).toContain('| finds a new task | `tests/e2e/find-by-name.spec.ts` |')
     expect(result.summary).toContain(
       '| keeps both moves | `tests/e2e/reorder-quick-succession.spec.ts` | timed out, expected |',
@@ -450,12 +450,13 @@ const sectionOf = (file: string): string =>
 
 /**
  * Whether a spec steps outside the environment the control group runs in, for
- * the whole file. There are three ways to, each one visible line: the chaotic
+ * the whole file. There are four ways to, each one visible line: the chaotic
  * server and a database that is not reset between tests (see
- * `tests/e2e/fixtures.ts`), and tests that run in parallel inside one file,
- * which `playwright.config.ts` otherwise rules out. Indented calls inside a
- * `describe` are a block, not the file, and `harness.spec.ts` uses one to prove
- * the reset opt-out works.
+ * `tests/e2e/fixtures.ts`), tests that run in parallel inside one file, which
+ * `playwright.config.ts` otherwise rules out, and a browser in another time zone
+ * than the server, where the answer depends on the hour of the run. Indented
+ * calls inside a `describe` are a block, not the file, and `harness.spec.ts` uses
+ * one to prove the reset opt-out works.
  */
 interface Opt {
   call: string
@@ -465,6 +466,8 @@ interface Opt {
 const CHAOS: Opt = { call: 'test.use', option: /chaos:\s*true/ }
 const NO_RESET: Opt = { call: 'test.use', option: /resetDatabase:\s*false/ }
 const PARALLEL: Opt = { call: 'test.describe.configure', option: /mode:\s*'parallel'/ }
+const TIME_ZONE: Opt = { call: 'test.use', option: /timezoneId:\s*'/ }
+const OPTS = [CHAOS, NO_RESET, PARALLEL, TIME_ZONE]
 
 const stepsOut = (source: string, { call, option }: Opt): boolean =>
   new RegExp(`^${call.replaceAll('.', '\\.')}\\(\\{[^}]*\\b${option.source}`, 'm').test(source)
@@ -488,7 +491,7 @@ describe('the deliberate failures', () => {
     expect(specFiles.length).toBeGreaterThan(listed.length)
     expect(deliberately('intermittent').length).toBeGreaterThan(0)
     expect(deliberately('deterministic').length).toBeGreaterThan(0)
-    for (const opt of [CHAOS, NO_RESET, PARALLEL]) expect(optedIn(opt).length).toBeGreaterThan(0)
+    for (const opt of OPTS) expect(optedIn(opt).length).toBeGreaterThan(0)
   })
 
   it('name only spec files git tracks', () => {
@@ -507,7 +510,7 @@ describe('the deliberate failures', () => {
    */
   it.each(deliberately('intermittent'))('%s steps outside the controlled environment', (file) => {
     const source = specFiles.find((s) => s.path === file)?.source ?? ''
-    expect([CHAOS, NO_RESET, PARALLEL].some((opt) => stepsOut(source, opt))).toBe(true)
+    expect(OPTS.some((opt) => stepsOut(source, opt))).toBe(true)
   })
 
   it.each(Object.entries(DELIBERATE_FAILURES))(
@@ -530,6 +533,10 @@ describe('the deliberate failures', () => {
 
   it('include every spec whose tests run in parallel with each other', () => {
     expect(deliberately('intermittent')).toEqual(expect.arrayContaining(optedIn(PARALLEL)))
+  })
+
+  it('include every spec whose browser keeps another time zone than the server', () => {
+    expect(deliberately('intermittent')).toEqual(expect.arrayContaining(optedIn(TIME_ZONE)))
   })
 
   it('include every spec that keeps rows another file left, except where the rows come from', () => {

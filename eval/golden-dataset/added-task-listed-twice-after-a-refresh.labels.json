@@ -1,0 +1,10 @@
+{
+  "name": "added-task-listed-twice-after-a-refresh",
+  "owner": "app_code",
+  "determinism": "intermittent",
+  "justification": "The tempting reading is test_code: the spec clicks refresh before the create has answered, and the failure is an assertion that timed out. The spec does wait for both effects before it judges. The field is emptied only once the create has been applied, the loading state goes away only once the list has been, and the stored rows hold the task once. What is left is the screen, which shows it twice and goes on showing it twice for the whole timeout, so looking later would not help. The client appends the answer to a create without checking whether the list it just loaded already holds that row. Clicking refresh after adding is an ordinary thing to do, not an unsafe assumption, so rule 2 does not fire and rule 3 decides: the product is wrong. Intermittent: the second copy needs the create to be answered after the list, and which is quicker changes from run to run. It failed on four of eight captured runs, and it passed again between failures.",
+  "ruleApplied": "rule-3-reproduces-against-unchanged-product",
+  "provenance": "captured",
+  "bucket": "hard-quadrant",
+  "lowConfidenceGroundTruth": false
+}

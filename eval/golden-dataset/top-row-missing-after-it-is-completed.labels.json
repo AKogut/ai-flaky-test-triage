@@ -1,0 +1,10 @@
+{
+  "name": "top-row-missing-after-it-is-completed",
+  "owner": "test_code",
+  "determinism": "deterministic",
+  "justification": "The tempting reading is app_code: a task was completed and its row disappeared, which sounds like a board that loses rows. The task was never completed. The locator asks for the first button whose name contains Complete, a role locator matches names by substring, and the first such button on the page is the Completed filter above the list. The click chose that filter, the board shows completed tasks only, and the open task the spec looks for is rightly not among them. The line was correct until the filter bar was put above the list on purpose, so this is a test the page has moved away from. Rule 1 does not fire: the page loaded and the assertion ran. Rule 2 does not decide it, because no change under test is recorded that replaced anything the spec uses. Rule 3 does: it reproduces against an unchanged product, and the side that is wrong is the spec. Deterministic: the bar is above the list on every run. It failed on all eight captured runs.",
+  "ruleApplied": "rule-3-reproduces-against-unchanged-product",
+  "provenance": "captured",
+  "bucket": "stale-test",
+  "lowConfidenceGroundTruth": false
+}

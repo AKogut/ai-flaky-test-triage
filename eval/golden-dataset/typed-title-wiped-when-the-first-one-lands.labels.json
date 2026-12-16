@@ -1,0 +1,10 @@
+{
+  "name": "typed-title-wiped-when-the-first-one-lands",
+  "owner": "app_code",
+  "determinism": "intermittent",
+  "justification": "The tempting reading is test_code: the spec types before the form has finished with the previous title, and should have waited for the field to be cleared. That wait would be a way around the defect. The field is enabled, nothing tells a person to wait, and typing the next title while the first is on its way is what an open field invites. The assertion is not early either. It runs once the first task is on the list, so the answer has been applied and nothing is in flight, and the field stays empty for the whole timeout. The form clears the field when the create is over, whatever the field holds by then. Rule 2 does not fire, because the spec assumes nothing a user could not assume, so rule 3 decides and the product is wrong. Intermittent: the title survives when the answer comes before the typing and is lost when it comes after. It failed on three of five captured runs, and it passed again between failures.",
+  "ruleApplied": "rule-3-reproduces-against-unchanged-product",
+  "provenance": "captured",
+  "bucket": "hard-quadrant",
+  "lowConfidenceGroundTruth": false
+}
