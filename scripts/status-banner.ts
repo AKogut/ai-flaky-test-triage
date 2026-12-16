@@ -101,6 +101,15 @@ export function parseRoadmap(markdown: string): Milestone[] {
   return milestones
 }
 
+/**
+ * A link relative to the repository root, made absolute.
+ *
+ * ROADMAP.md links as a file at the root does, and the banner goes to pages
+ * that are not there: `docs/…` means nothing in the published wiki.
+ */
+const absoluteLinks = (markdown: string): string =>
+  markdown.replace(/\]\((?!https?:|#)([^)]+)\)/g, `](${REPO}/blob/main/$1)`)
+
 export function renderBanner(milestones: Milestone[]): string {
   const done = milestones.filter((m) => m.status === 'done')
   const active = milestones.find((m) => m.status === 'in progress')
@@ -110,7 +119,7 @@ export function renderBanner(milestones: Milestone[]): string {
     if (done.length === total && total > 0) {
       return [
         `> **All ${String(total)} milestones complete.** The Definition of Done below holds end to`,
-        `> end on a clean clone. See [\`eval/report.md\`](eval/report.md) for how well the classifier`,
+        `> end on a clean clone. See [\`eval/report.md\`](${REPO}/blob/main/eval/report.md) for how well the classifier`,
         `> actually performs.`,
       ].join('\n')
     }
@@ -120,7 +129,7 @@ export function renderBanner(milestones: Milestone[]): string {
   return [
     `> **Project status: ${active.id} — ${active.theme}.**`,
     `> ${String(done.length)} of ${String(total)} milestones complete.`,
-    `> Current exit criterion: ${active.exitCriterion}`,
+    `> Current exit criterion: ${absoluteLinks(active.exitCriterion)}`,
     `>`,
     `> Progress is tracked as [milestones](${REPO}/milestones), not dates.`,
   ].join('\n')
