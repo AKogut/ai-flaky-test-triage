@@ -17,7 +17,8 @@ Four mechanisms keep the numbers honest.
 ```
 owner:
 if the failure names an infrastructure error (bind / connect /  → environment
-    missing module / browser launch / OOM), so no assertion ran
+    Node's DNS errors / missing module or binary / browser launch /
+    OOM / disk full / too many open files), so no assertion ran
 else if the commit changes any non-test source file             → app_code
 else if the failure names a selector or a wait, not a value     → test_code
 else                                                            → app_code
@@ -49,8 +50,9 @@ answers.
 Per-bucket outcomes are asserted by tests, so a future change to the rules surfaces as a failure
 with a number in it rather than being absorbed silently.
 
-About ninety lines of code. Every agent number is reported **alongside** the baseline on the same
-fixtures, and the headline metric is the _delta_, not the absolute.
+About ninety lines of code. Every headline number of the agent is reported **alongside** the baseline on
+the same fixtures, and the headline metric is the _delta_, not the absolute. The breakdowns below the headline
+in `eval/report.md` show the agent alone; the baseline has the same ones in `eval/baseline-report.md`.
 
 This has two good outcomes and no bad one. If the agent wins, there is evidence the LLM earns its
 cost. If the baseline wins, that is a genuinely interesting finding that goes in the README, and
@@ -88,8 +90,9 @@ baseline's 0.52, so the baseline is genuinely better; accuracy alone simply cann
 two intervals overlap heavily, so at n=55 neither result is evidence of a difference at all. That
 is the honest reading, and it is also the argument for growing the dataset to 60.
 
-Every number above is pinned in `eval/metrics.test.ts`. A change to the rules or to the dataset
-fails the suite with the old and new values side by side.
+The counts behind this table, and the joint interval, are pinned in `eval/metrics.test.ts`: a change to the
+rules or to the dataset fails the suite with the old and new values side by side. The other intervals and the
+macro-F1 figures are not pinned one by one.
 
 `eval/baseline-report.md` scores the development slice instead, the one `npm run eval` reads by
 default: 35.9% joint [22.7–51.6] over the 39 fixtures it scores. That is the figure the README
@@ -155,7 +158,9 @@ invented. `eval/evidence.test.ts` pins that.
 ## 2. An adversarial dataset
 
 `eval/golden-dataset/` targets **≥60 fixtures**, hand-labelled — it holds 55 today — with this
-composition:
+composition as the aim. [Where it stands](#development-and-held-out-slices) is a different mix: the hard
+quadrant is 27% of it, misleading history and environment failures 7% each, and there is one cross-file state
+leak and one fixture with low-confidence ground truth:
 
 | Bucket                                                        | Share | Purpose                                                                  |
 | ------------------------------------------------------------- | ----- | ------------------------------------------------------------------------ |
@@ -169,12 +174,12 @@ composition:
 | `lowConfidenceGroundTruth`                                    | ~10%  | Genuinely ambiguous; excluded from headline metrics, reported separately |
 
 Each fixture is a JSON file holding the input a classifier gets, plus a sibling `.labels.json` carrying ground truth,
-a prose justification for the label, and the rules from
-[taxonomy.md](taxonomy.md#labelling-rules) that were applied.
+a prose justification for the label, and the rule from
+[taxonomy.md](taxonomy.md#labelling-rules) that decided it.
 
-**Provenance matters.** Fixtures come from three sources, tracked per fixture:
-`synthetic` (hand-authored), `captured` (a real TaskFlow CI run, labelled after the fact), and
-`mutated` (a captured run with an injected defect). Metrics are broken down by provenance —
+**Provenance matters.** Where a fixture came from is tracked per fixture:
+`synthetic` (hand-authored, 33 today), `captured` (a real TaskFlow run, labelled after the fact, 22), or
+`mutated` (a captured run with an injected defect, none so far). Metrics are broken down by provenance —
 if the agent only performs on synthetic fixtures, that is visible.
 
 Twenty-two fixtures are `captured` today, 21 of them from CI runs and one from local runs, and they
@@ -213,8 +218,9 @@ against acting on it:
   taking weight off the two buckets where the agent is weakest. A change that improves the result needs
   better evidence than one that does not.
 
-So every fixture still counts once, and [ADR-0003](adr/0003-dataset-first-milestone-ordering.md), which
-asked for a new decision if the two diverged sharply, stands. What the reading does show is a hole: no
+So every fixture still counts once. [ADR-0003](adr/0003-dataset-first-milestone-ordering.md) asked for a new
+decision if the two diverged sharply, and [ADR-0011](adr/0011-a-milestone-that-measures-ends-with-the-number.md),
+which supersedes it for another reason, keeps that trigger and asks for an interval that excludes zero. What the reading does show is a hole: no
 captured failure has a misleading diff or a misleading history. Filling it takes a run on a pull request
 whose change is recorded with it, and more captures of the present kind would not.
 
@@ -233,8 +239,8 @@ measured against it. Scoring the baseline per bucket is that measurement:
 | `environment-as-regression` |   4 | 25.0% | 25.0%   | 100.0%        |
 | `cross-file-state-leak`     |   1 | 0.0%  | 0.0%    | 0.0%          |
 
-The three buckets built to attack one axis defeat the baseline **on that axis, and only that axis**,
-wherever the fixture carries what the attack needs. `unsynchronised-test` does not divide so cleanly:
+The three buckets built to attack one axis defeat the baseline **on that axis, and almost only on that
+axis**, wherever the fixture carries what the attack needs. (`misleading-history` also loses one owner of four.) `unsynchronised-test` does not divide so cleanly:
 
 - `stale-test` targets diff-only reasoning about ownership. Owner drops to 0% on its seven
   synthetic fixtures, every one of which carries a product diff; determinism stays at 100%. The
@@ -243,8 +249,8 @@ wherever the fixture carries what the attack needs. `unsynchronised-test` does n
 - `unsynchronised-test` defeats it on both axes. Two of its five fixtures name a locator in their
   message, its crude rule reads that and answers `test_code`, and it is right for a reason that is not
   the reason. The other three compare plain values, and it calls them `app_code`. It also loses two of
-  the five on determinism, where the history ends on a run of failures. At three fixtures this
-  bucket looked like an attack on determinism alone, and two more were enough to change that.
+  the five on determinism, where the history ends on a run of failures. At two fixtures this
+  bucket looked like an attack on determinism alone, and the third was enough to change that.
 - `misleading-history` targets flakiness-score-only reasoning about stability. Determinism drops
   to 0%; owner stays at a respectable 75%.
 - `environment-as-regression` targets diff-only reasoning again, from the other direction, and
@@ -259,13 +265,13 @@ baseline is a working classifier rather than a broken one, so the failures above
 the fixtures rather than of the code being measured. Its nine captured fixtures score five of nine,
 and that is a finding about provenance rather than a broken control. The synthetic ones all carry
 the product diff the ownership rule keys on. Two captured regressions carry none and name a locator
-or a timeout, so they are called `test_code`. A DNS error is not in the rule's list of infrastructure
-messages, so that one is called `app_code`. And the captured port collision ended its history on two
+or a timeout, so they are called `test_code`. The rule knows Node's DNS errors and not the
+browser's, `net::ERR_NAME_NOT_RESOLVED`, so that one is called `app_code`. And the captured port collision ended its history on two
 failures, so it is called deterministic. A captured run gives the baseline fewer clean signals than
 a hand-authored one, which is the reason captured fixtures exist.
 
 The baseline's confusion matrices and quadrant table for the development slice are regenerated into
-`eval/baseline-report.md`; the numbers here are pinned in `eval/confusion.test.ts`.
+`eval/baseline-report.md`; most of the numbers here are pinned in `eval/confusion.test.ts`.
 
 ## 3. Reported uncertainty
 
@@ -273,7 +279,7 @@ Two independent sources of noise, both measured.
 
 **Sampling noise from a small dataset.** The baseline's joint accuracy on the 39 scored
 development fixtures is 35.9% with a 95% Wilson interval of 22.7–51.6 — 29 points wide, enough to
-hide a real regression. At 60 fixtures the same accuracy would still carry an interval about 23
+hide a real regression. At 60 fixtures the same accuracy would still carry an interval about 24
 points wide. Every reported metric carries its interval, and the dataset size is a tracked project
 metric.
 
@@ -473,8 +479,9 @@ can afford to: both classifiers are scored from what is committed, with no model
 ## Paying for an agent run
 
 Scoring the agent is the one run here that costs money, so three flags decide what it costs before
-any of it is spent. None of them does anything in replay, and each refuses to run there rather than
-print a figure nobody measured. They only apply to `--classifier=agent`. `npm run eval:ablation` takes
+any of it is spent. None of them does anything in replay. `--estimate` and `--batch` refuse to run there
+rather than print a figure nobody measured. `--max-usd` is ignored without a word, because a replay spends
+nothing that could reach it. They only apply to `--classifier=agent`. `npm run eval:ablation` takes
 the same three, and [what differs there](#paying-for-the-agents-study) is below.
 
 **`--estimate` comes first.** It builds every request the run would send, with the agent's own
@@ -546,7 +553,7 @@ SENTRA_RECORD=1 npm run eval -- --classifier=agent --slice=holdout --batch --max
 ```
 
 The second run cost $2.66 for the development slice and $1.01 for the held-out one. The estimate's
-worst case for the first was $14.25, because it prices every answer at `max_tokens`, 8,000, and the mean
+worst case for that development slice was $14.25, because it prices every answer at `max_tokens`, 8,000, and the mean
 answer is under 900 tokens. Both passes need `SENTRA_TOKEN_BUDGET` raised above its default.
 
 The report step sets `SENTRA_REPLAY=1` because, with a key in the environment, the default mode is
@@ -619,9 +626,10 @@ rule was written before the agent's study was paid for:
   its interval. They move by different amounts, so a result near a threshold could be read either
   way afterwards. Both at 10 points or more is "justified", both under 3 is "does not pay", and
   anything else is **undecided**.
-- **At this size "does not pay" needs almost no change at all.** One fixture of 39 is 2.6 points, so a
-  single net loss is still under the lower threshold and a second one is past it. An undecided result
-  is a statement about the dataset, not a soft yes.
+- **At this size "does not pay" needs no change at all.** One fixture of 39 is 2.6 points of accuracy, which is
+  under the lower threshold. At an accuracy this high the same fixture moves the lower bound by 3.7 points,
+  which is over it. So a single net loss is already undecided. An undecided result is a statement about the
+  dataset, not a soft yes.
 - **The paired interval is printed beside the verdict**, because both rows score the same fixtures.
   It says whether the change can be told apart from none, which the thresholds do not.
 - **The hard quadrant and the misleading-history bucket have their own columns.** The issue expects
@@ -740,8 +748,8 @@ So the per-bucket balance is **best-effort and measured**, not guaranteed:
 
 15 of 55 is 27%, not 20%. That is ordinary binomial variance at this size — the expected count is
 11 with a standard deviation of 3.0 — and it narrows as the dataset grows towards 60. A bucket of
-four has a 41% chance of receiving no held-out fixture at all, and the newest bucket — one fixture,
-from #54 — has none. The report states which buckets the held-out slice is silent about rather than
+four has a 41% chance of receiving no held-out fixture at all, and the smallest bucket, the one state-leak
+fixture from #54, has none. The report states which buckets the held-out slice is silent about rather than
 letting a reader assume the split guarantees coverage.
 
 One methodological note, since this is a document about not fooling yourself. Two reasonable
@@ -754,7 +762,8 @@ set by how convenient it looks. The unbiased one is used; the result is reported
 
 A held-out set consulted freely is a development set with extra steps. `eval/holdout-log.json`
 records every evaluation and is committed, so the record cannot be quietly reset by deleting a file
-nobody reviews. Past **three evaluations in 30 days** the harness warns, in the terminal and in the
+nobody reviews. The exception is a run with `--gate`: it repeats an evaluation that is already in the log, over
+recorded answers, and is not logged again. Past **three evaluations in 30 days** the harness warns, in the terminal and in the
 report itself.
 
 `--slice=all` counts as a consultation. It reads the held-out fixtures just as surely as asking for
@@ -770,7 +779,7 @@ early warning; erring the other way costs the mechanism.
 **Recording is not scoring, and it has happened once.** On 2026-12-16 the answers for three held-out
 fixtures from #171 were recorded without being scored: `saved-browser-profile-already-in-use`,
 `status-labels-read-in-capitals` and `task-stamped-with-yesterdays-date`. `npm run cassettes:check`
-wants a recording for every fixture, held out or not, and CI runs it before anything else, so without
+wants a recording for every fixture, held out or not, and CI runs it in a required job, so without
 them no change could have merged. Their labels were already committed. No answer was compared with a
 label and no verdict was read, so the log has no entry for it, and the next consultation will score
 these answers rather than ask again. It was done by a script that is not in the repository.
@@ -783,10 +792,10 @@ Stated plainly, because a methodology doc that claims none is not credible:
 - **Author bias.** The person who wrote the fixtures also wrote the rubric and the prompt.
   Mitigation: `captured` fixtures from real runs, labelled before the agent sees them; the
   labelling rules are ordered and mechanical enough for a second person to reproduce.
-- **Small n.** 60 fixtures is not a benchmark. Intervals are reported for exactly this reason.
+- **Small n.** 55 fixtures is not a benchmark, and neither are the 60 it aims for. Intervals are reported for exactly this reason.
 - **Distribution shift.** TaskFlow's failure modes are not every codebase's failure modes. Nothing
   here claims to generalise beyond the repository it ships in.
-- **Prompt overfitting.** Iterating prompts against the same 60 fixtures fits them. Mitigation: a
+- **Prompt overfitting.** Iterating prompts against the same 40 development fixtures fits them. Mitigation: a
   held-out slice, scored separately and budgeted — see above. Partial, not complete: the budget
   limits how often the slice is consulted, not how much each consultation leaks.
 - **Label leakage.** Fixture filenames and annotations must not encode the answer. A lint step

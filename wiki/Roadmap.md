@@ -20,6 +20,11 @@ So the evaluation harness and a measurable classifier land first. Fixtures are h
 and need no application to exist. The app arrives at M4 and its job is then to _extend_ the dataset
 with real captured runs rather than to bootstrap it.
 
+That was the plan. The order was kept, and the question was still answered last: the agent was ready in August
+and scored in December, because scoring it needs paid calls and there was no key. It won, and the plan gets no
+credit for that. A milestone that measures something now closes with the number.
+
+[ADR-0011](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0011-a-milestone-that-measures-ends-with-the-number.md), which supersedes
 [ADR-0003](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0003-dataset-first-milestone-ordering.md)
 
 ## Milestones

@@ -2,7 +2,7 @@
 
 > Repository: [AKogut/ai-flaky-test-triage](https://github.com/AKogut/ai-flaky-test-triage).
 
-Eight decisions that were not obvious, cost something to reverse, or would otherwise have to be
+Eleven decisions that were not obvious, cost something to reverse, or would otherwise have to be
 reconstructed from the code. Full text in
 [`docs/adr/`](https://github.com/AKogut/ai-flaky-test-triage/tree/main/docs/adr).
 
@@ -30,12 +30,14 @@ built on it would have inherited the noise. Replaced by two orthogonal axes.
 
 ### [ADR-0003](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0003-dataset-first-milestone-ordering.md) — Dataset-first milestone ordering
 
+**Superseded by ADR-0011.** The order was kept, and its reason did not hold.
+
 App-first ordering follows the data flow and feels natural, but it defers the only question that can
 invalidate the project — can a model beat a simple heuristic? — until after a week of React
 work. The eval harness and a measurable classifier land first; the app arrives later and extends the
 dataset with captured runs.
 
-**Revisit if** synthetic and captured accuracy diverge sharply once real runs land.
+**Revisit if** synthetic and captured accuracy diverge sharply once real runs land. ADR-0011 keeps this trigger.
 
 ### [ADR-0004](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0004-history-persistence-via-ci-cache.md) — History via CI cache, `main`-only writes
 
@@ -59,8 +61,8 @@ The triage agent's answers to the golden dataset and the demo run are recorded a
 
 Triage is a single decision over a fixed, complete input. There is nothing to discover, so a loop
 would add latency, cost, and non-determinism in exchange for re-reading text the model already has.
-Stated as a testable claim, not an axiom — the ablation study will run a multi-step variant
-(🚧 M9, #80).
+Stated as a testable claim, not an axiom — the ablation study is to include a multi-step variant
+(#80), which is not built.
 
 **Revisit if** the loop beats single-shot on the hard quadrant by a margin that survives its
 interval.
@@ -84,7 +86,29 @@ wrong file. The bundle now carries the tests that shared a worker before it, in 
 contract change, and would not have helped — the culprit in a state leak has usually _passed_, which
 is why it left something behind rather than dying.
 
-Whether it improves accuracy is a measurement, not a claim, and it needs live model calls.
+Whether it improves accuracy is a measurement, and it has not been made: no fixture carries the field yet.
+
+### [ADR-0009](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0009-the-rubric-names-a-stale-test.md) — The rubric names a stale test
+
+The first rubric never said what a stale test is, or which earlier passes count as evidence. The labels already
+followed both rules, and the model was scored against them without being told. The second rubric says them, and
+no label changed.
+
+**Revisit if** two labellers disagree on a fixture while both following the rule.
+
+### [ADR-0010](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0010-the-model-runs-in-ci-only-when-asked.md) — The model runs in CI only when asked
+
+Every run here has planted failures to classify, so a key on every run would pay for the same answers on every
+push. The job gets the key on a pull request labelled `triage: live`, or in a manual run that asks for it.
+
+**Accepted cost:** most comments come from the baseline, the weaker classifier, and say so.
+
+### [ADR-0011](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0011-a-milestone-that-measures-ends-with-the-number.md) — A milestone that measures is finished by the number
+
+ADR-0003 promised an answer about the premise before the expensive work. The code came in that order, and the
+answer came last, four months later, because scoring the agent needs paid calls and nobody had planned for
+their cost. The order stays. A milestone whose criterion is a measurement now closes with the number, and work
+that depends on it waits or says that its premise is untested.
 
 ---
 
@@ -94,6 +118,6 @@ Whether it improves accuracy is a measurement, not a claim, and it needs live mo
 - Changing the classification schema or the labelling rules
 - Changing how state persists between runs
 - Removing, weakening, or adding a guardrail
-- Adopting or rejecting an experiment
+- An experiment whose result changes a decision
 
 Use the [architecture decision issue template](https://github.com/AKogut/ai-flaky-test-triage/issues/new/choose).

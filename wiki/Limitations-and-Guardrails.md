@@ -37,6 +37,8 @@ guarantee that is not yet enforced says so.
   the evidence is not in the report, the diff, or the source, it does not exist.
 - **Detect flakiness from a single run.** Flakiness is a property of a distribution. One run with one
   failure carries almost no intermittency signal.
+- **Work around an API that is down.** The baseline steps in when there is no key, not when the key is rejected
+  or the API fails. Then every test is listed as unclassified.
 - **Work well without history.** A CI cache miss means every test looks new and the `determinism`
   axis falls back to within-run retries.
 - **Generalise beyond this repository.** Prompts, heuristics, and the dataset are tuned to one app's
@@ -59,8 +61,11 @@ Measured and published in `eval/report.md`, not hypothetical:
   deterministic reason. This bucket and the infrastructure one are the agent's weakest two.
 - **Large diffs dilute the signal.** In a 40-file refactor, "the diff touches the file under test" is
   almost always true, and the strongest heuristic feature goes flat.
-- **A very long diff is cut.** Past 20,000 characters the measured signals still count every changed
-  file, but the model does not see what changed in the later ones. The report says when that happened.
+- **A long diff is cut.** The model reads at most 12,000 characters of it. The measured signals still count
+  every changed file, and the report says how much was cut, but not what the missing part said.
+- **Without the diff or the history it is a weaker classifier.** The ablation took each away: without the
+  diff it loses most on stale tests and plain regressions, without the history on product races. Nothing lowers the stated confidence when
+  one is missing.
 
 ## Security posture
 
@@ -83,6 +88,13 @@ achievable outcome is a wrong label and a misleading comment.
 **One real egress path.** Source snippets and diff hunks are sent to the model API whenever the
 agent stage runs live, with a key or with `SENTRA_LIVE=1` after a sign-in. A best-effort secret scrub runs first, but it is not a guarantee. Anyone adding an API key to
 a private fork should understand that before doing so.
+
+## What we got wrong
+
+The docs keep a list of what this project believed until something was measured: that the premise would be
+tested first, that the rubric was complete, that the test's own source matters, that the failure modes behaved
+as written. It is in
+[What we got wrong](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/limitations-and-guardrails.md#what-we-got-wrong).
 
 ## The risk nobody puts in a README
 

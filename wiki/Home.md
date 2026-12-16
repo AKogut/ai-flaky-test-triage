@@ -98,8 +98,8 @@ moment a model is in it. It is documented rather than hidden.
 
 ## Project status
 
-Tracked as eleven milestones, ordered **dataset-first** — the evaluation harness lands before the
-demo app, so the project's central claim is tested before time goes into UI work.
+Tracked as eleven milestones, ordered **dataset-first** — the evaluation harness was built before the
+demo app. What that order did and did not buy is on the [Roadmap](Roadmap).
 
 - [Milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones)
 - [Open issues](https://github.com/AKogut/ai-flaky-test-triage/issues)
