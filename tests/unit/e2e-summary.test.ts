@@ -136,14 +136,14 @@ describe('a red suite made only of the deliberate failures', () => {
 
   it('says so with exactly one notice, carrying the counts, and no error or warning', () => {
     expect(result.notices).toHaveLength(1)
-    expect(result.notices[0]).toContain('8 tests: 6 passed, 2 failed, 0 flaky, 0 skipped')
+    expect(result.notices[0]).toContain('13 tests: 11 passed, 2 failed, 0 flaky, 0 skipped')
     expect(result.errors).toEqual([])
     expect(result.printed.filter((line) => line.startsWith('::warning'))).toEqual([])
   })
 
   it('writes the counts and each failing test, with its file, to the job summary', () => {
     expect(result.summary).toContain('| Passed | Failed | Flaky | Skipped |')
-    expect(result.summary).toContain('| 6 | 2 | 0 | 0 |')
+    expect(result.summary).toContain('| 11 | 2 | 0 | 0 |')
     expect(result.summary).toContain('| finds a new task | `tests/e2e/find-by-name.spec.ts` |')
     expect(result.summary).toContain(
       '| keeps both moves | `tests/e2e/reorder-quick-succession.spec.ts` | timed out, expected |',
