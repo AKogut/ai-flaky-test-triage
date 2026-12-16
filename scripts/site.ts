@@ -116,7 +116,7 @@ export function pages(inputs: Inputs): Page[] {
       file: 'ablation.html',
       title: 'Ablation study',
       summary:
-        'What each part of the context is worth to the baseline, measured by withholding it, as `npm run eval:ablation -- --classifier=baseline` wrote it. The same study of the agent has not been run.',
+        'What each part of the context is worth to the agent, and to the baseline, measured by withholding it, as `npm run eval:ablation` wrote it.',
       sources: ['eval/ablation.md'],
       markdown: inputs.ablation,
       base: 'eval/ablation.md',

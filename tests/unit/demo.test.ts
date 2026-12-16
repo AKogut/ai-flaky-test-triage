@@ -113,7 +113,7 @@ describe('running the demo', () => {
     expect(report).toContain(DEGRADATIONS.baselineOnly)
 
     for (const either of [replayed, report]) {
-      expect(either).toContain('[eval/report.md](eval/report.md)')
+      expect(either).toContain('its accuracy is measured is in eval/report.md.')
       expect(either).toContain('advisory')
       expect(either).toContain('Measured accuracy of this classifier')
     }

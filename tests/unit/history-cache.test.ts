@@ -300,8 +300,20 @@ describe('a quiet week', () => {
   })
 
   /** GitHub switches a scheduled workflow off after 60 idle days, and all of its triggers with it. */
-  it('never switches off the checks a pull request needs', () => {
-    const { on } = parse(workflow) as { on: Record<string, unknown> }
-    expect(Object.keys(on)).not.toContain('schedule')
+  it.each(['ci.yml', 'codeql.yml'])(
+    'never switches off what %s checks on a pull request',
+    (file) => {
+      const { on } = parse(readFileSync(join(root, '.github/workflows', file), 'utf8')) as {
+        on: object
+      }
+      expect(Object.keys(on)).toContain('pull_request')
+      expect(Object.keys(on)).not.toContain('schedule')
+    },
+  )
+
+  /** `main` is the only writer, so a run cancelled there takes its results with it. */
+  it('is never lost to the next push to main', () => {
+    const { concurrency } = parse(workflow) as { concurrency: { 'cancel-in-progress': string } }
+    expect(concurrency['cancel-in-progress']).toBe("${{ github.ref != 'refs/heads/main' }}")
   })
 })
