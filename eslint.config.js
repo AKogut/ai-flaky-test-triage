@@ -53,6 +53,17 @@ const HOSTLESS_LISTEN = {
     "Pass '127.0.0.1' to listen() as the second argument. Without a host another program on the same port can answer instead — see app/server/listen.ts.",
 }
 
+/**
+ * A URL's path stays percent-encoded, so a checkout in a folder with a space in
+ * its name looks for `my%20work` and finds nothing.
+ */
+const MODULE_URL_PATHNAME = {
+  selector:
+    "MemberExpression[property.name='pathname'] > NewExpression[callee.name='URL'][arguments.1.object.type='MetaProperty']",
+  message:
+    'Use fileURLToPath(new URL(…, import.meta.url)). `.pathname` stays percent-encoded, so it breaks in a folder with a space in its name.',
+}
+
 export default tseslint.config(
   {
     ignores: [
@@ -109,7 +120,7 @@ export default tseslint.config(
       'no-console': 'off',
 
       eqeqeq: ['error', 'always', { null: 'ignore' }],
-      'no-restricted-syntax': ['error', HOSTLESS_LISTEN],
+      'no-restricted-syntax': ['error', HOSTLESS_LISTEN, MODULE_URL_PATHNAME],
       'no-param-reassign': 'error',
       'prefer-const': ['error', { destructuring: 'all' }],
     },

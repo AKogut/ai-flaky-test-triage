@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { DELIBERATE_FAILURES, deliberately, linker, main } from '../../scripts/e2e-summary.js'
 
@@ -20,7 +21,7 @@ import { DELIBERATE_FAILURES, deliberately, linker, main } from '../../scripts/e
  * and have cases of their own.
  */
 
-const root = new URL('../..', import.meta.url).pathname
+const root = fileURLToPath(new URL('../..', import.meta.url))
 const REPORT_PATH = join(root, 'results.json')
 
 const CONTROL = 'tests/e2e/create.spec.ts'

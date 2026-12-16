@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 // Imported here rather than awaited inside the one test that uses it. Loading
@@ -23,7 +24,7 @@ import { renderReport } from '../../agents/report.js'
  * guarantees the feature is muted within a week.
  */
 
-const root = new URL('../..', import.meta.url).pathname
+const root = fileURLToPath(new URL('../..', import.meta.url))
 const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')
 const parsed = parse(workflow) as {
   jobs: Record<string, { steps?: { name?: string; if?: string; with?: { script?: string } }[] }>

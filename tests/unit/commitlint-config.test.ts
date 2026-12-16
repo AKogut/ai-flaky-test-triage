@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import load from '@commitlint/load'
 import lint from '@commitlint/lint'
 import { RuleConfigSeverity, type LintOptions, type QualifiedRules } from '@commitlint/types'
@@ -22,7 +23,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
  * the CI job and the commit-msg hook do, so the two cannot quietly part.
  */
 
-const root = new URL('../..', import.meta.url).pathname
+const root = fileURLToPath(new URL('../..', import.meta.url))
 
 let rules: QualifiedRules
 const options: LintOptions = {}
