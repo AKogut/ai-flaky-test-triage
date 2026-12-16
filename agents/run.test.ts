@@ -286,6 +286,38 @@ describe('a run with nothing to triage', () => {
   })
 })
 
+describe('a run with more failures than a comment holds', () => {
+  const failing = (count: number): string => {
+    const document = JSON.parse(analysis()) as { tests: { result: Record<string, unknown> }[] }
+    const [first] = document.tests
+    const tests = Array.from({ length: count }, (_, i) => ({
+      ...first,
+      result: {
+        ...first?.result,
+        testId: `a.test.ts›case ${String(i)}`,
+        title: `case ${String(i)}`,
+      },
+    }))
+    return JSON.stringify({ ...document, tests })
+  }
+
+  /** The notice used to promise a full copy that nothing wrote. */
+  it('writes the whole report beside the cut one, under the name the notice gives', async () => {
+    const { written } = await run([], { env: {}, files: { 'analysis.json': failing(900) } })
+    const [cut = '', full = ''] = [written['report.md'], written['report-full.md']]
+    expect(cut.length).toBeLessThanOrEqual(65_536)
+    expect(cut).toContain('`report-full.md` in the `triage-report` artifact')
+    expect(full).toContain('case 899')
+    expect(full).not.toContain('truncated')
+    expect(full.length).toBeGreaterThan(cut.length)
+  })
+
+  it('writes one file when nothing was cut', async () => {
+    const { written } = await run([], { env: {}, files: { 'analysis.json': failing(5) } })
+    expect(Object.keys(written)).toEqual(['report.md', 'otel-spans.json'])
+  })
+})
+
 describe('a run with no model', () => {
   it('still writes a report and its spans, and still exits 0', async () => {
     const result = await run([], { env: {} })
@@ -1161,7 +1193,7 @@ describe('the diff', () => {
     it('says in the finding how much of the diff the model did not read', async () => {
       const report = await reportOn(long(1_000), PR)
       expect(report).toMatch(/\*\*Evidence changed before the model read it\*\* — diff: \d+ of \d+/)
-      expect(report).not.toContain('characters long and was cut')
+      expect(report).not.toContain('characters long, and the model read')
     })
 
     /**
@@ -1171,7 +1203,7 @@ describe('the diff', () => {
     it('says how long the whole diff was when the model classified', async () => {
       const diff = long(10_000)
       expect(await reportOn(diff, PR)).toContain(
-        `The diff is ${String(diff.length)} characters long and was cut to 20000`,
+        `The diff is ${String(diff.length)} characters long, and the model read at most 12000 of them`,
       )
     })
 
@@ -1183,7 +1215,7 @@ describe('the diff', () => {
     /** The baseline reads the changed paths and nothing else of the diff, and has them all. */
     it('does not warn about a cut that cost the verdicts nothing', async () => {
       expect(await reportOn(long(10_000), { GITHUB_BASE_REF: 'main' })).not.toContain(
-        'characters long and was cut',
+        'characters long, and the model read',
       )
     })
 
@@ -1218,7 +1250,7 @@ describe('the diff', () => {
     it('says nothing about evidence that fits', async () => {
       const report = await reportOn(DIFF, PR)
       expect(report).not.toContain('Evidence changed')
-      expect(report).not.toContain('characters long and was cut')
+      expect(report).not.toContain('characters long, and the model read')
     })
   })
 

@@ -1,9 +1,9 @@
 import { quadrantOf } from '@sentra/contracts'
 import { flakyDebt, type FlakyDebt } from './debt.js'
-import { DIFF_LIMIT } from './diff.js'
 import { GIT_OUTPUT_CAP } from './git.js'
 import { formatSpend, type Spend } from './ledger.js'
 import type { Gap, TriagedTest } from './pipeline.js'
+import { FIELD_CAPS } from './sanitise.js'
 
 /**
  * The one document this pipeline writes, and the only thing most people read.
@@ -31,7 +31,7 @@ const RESERVE = 2_000
 
 export const TRUNCATION_NOTICE =
   '\n\n> **This report was truncated** to fit GitHub’s comment limit. ' +
-  'The full document is attached to the workflow run as an artifact.\n'
+  'The full version is `report-full.md` in the `triage-report` artifact of the workflow run.\n'
 
 /**
  * Neutralise markdown a model may have carried out of its input.
@@ -133,8 +133,8 @@ export const DEGRADATIONS = {
     'names the git error.',
   diffCut: (chars: number): string =>
     `The diff is ${chars > GIT_OUTPUT_CAP ? `more than ${String(GIT_OUTPUT_CAP)}` : String(chars)} ` +
-    `characters long and was cut to ${String(DIFF_LIMIT)} before any verdict was made. The ` +
-    'measured signals count every changed file, but the model did not see what changed past the cut.',
+    `characters long, and the model read at most ${String(FIELD_CAPS.diffHunks)} of them. The ` +
+    'measured signals count every changed file, but a verdict may have missed what was cut.',
   budget:
     'The run reached its token budget. Tests it never reached are listed as unclassified rather ' +
     'than omitted — a missing row would read as "nothing was wrong with this test".',
@@ -149,8 +149,8 @@ export const DEGRADATIONS = {
     'diff and the flakiness signal. It is the control the model is measured against, not the ' +
     'model. Expect it to be right about the obvious cases and wrong about the interesting ones.',
   truncated:
-    'This report was truncated to fit GitHub’s comment limit. The full document is attached to ' +
-    'the workflow run as an artifact.',
+    'This report was truncated to fit GitHub’s comment limit. The full version is report-full.md, ' +
+    'in the triage-report artifact of the workflow run.',
 } as const
 
 /**

@@ -316,7 +316,8 @@ export async function ablate(options: AblationOptions, deps: AblationDeps = {}):
 // Comparing two runs
 // ---------------------------------------------------------------------------
 
-const headline = (evaluation: Evaluation): EvaluatedFixture[] =>
+/** The fixtures a headline counts: arguable ground truth left out. */
+export const headline = (evaluation: Evaluation): EvaluatedFixture[] =>
   evaluation.fixtures.filter((f) => !f.labels.lowConfidenceGroundTruth)
 
 const jointlyRight = (f: EvaluatedFixture): boolean =>
@@ -634,7 +635,7 @@ interface Extra {
  * every token at one rate is what makes the rows comparable, and what makes the
  * report a replay writes the same as the one the paid run wrote.
  */
-function costPerFixture(evaluation: Evaluation): string {
+export function costPerFixture(evaluation: Evaluation): string {
   const { cost } = evaluation
   if (cost.inputTokens + cost.outputTokens === 0) return 'none — no model call'
   return formatUsd(cost.atStandardRate / Math.max(1, evaluation.fixtures.length))
@@ -1333,7 +1334,7 @@ function notRunMessage(study: Study, out: string): string {
 }
 
 /** What this run was billed. Not what its answers cost: the recorded ones were free. */
-function billedLine(billed: Spend): string {
+export function billedLine(billed: Spend): string {
   if (billed.dispatches === 0) return 'Billed for this run: nothing. Every answer was recorded.'
   const unpriced =
     billed.unpricedModels.length === 0
