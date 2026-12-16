@@ -38,7 +38,13 @@ import {
   type ScoredFixture,
 } from './confusion.js'
 import { DATASET_DIR, listFixtures, loadLabels, loadPayload } from './dataset.js'
-import { readReferenceSnapshot, renderGateReport, runGate, snapshot } from './gate.js'
+import {
+  readReferenceSnapshot,
+  renderGateReport,
+  runGate,
+  snapshot,
+  type MetricsSnapshot,
+} from './gate.js'
 import { formatProportion, score, type Judgement, type Metrics } from './metrics.js'
 import { evalRun, prepareRun, runEstimate, type PaidRunDeps } from './paid-run.js'
 import {
@@ -1289,8 +1295,14 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
     }
   }
 
+  const metricsPath = metricsPathFor(options)
   let evaluation: Evaluation
+  let reference: MetricsSnapshot | null = null
   try {
+    // Read before anything is scored. After a paid run it is too late to learn
+    // that the log it belongs in is broken, or that the gate has no reference.
+    if (consultsHoldout(options.slice)) readHoldoutLog()
+    if (options.gate) reference = readReferenceSnapshot(metricsPath, options.reference)
     evaluation = await evaluatePaid(options, deps)
   } catch (error) {
     // A run that could not finish is not a threshold failure and not a usage
@@ -1359,7 +1371,6 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
     },
   )
   const metrics = `${JSON.stringify(current, null, 2)}\n`
-  const metricsPath = metricsPathFor(options)
 
   if (options.gate) {
     const committed = readCommitted(options.out)
@@ -1380,7 +1391,7 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
         current,
         baseline:
           evaluation.control === null ? null : controlSnapshot(evaluation, evaluation.control),
-        reference: readReferenceSnapshot(metricsPath, options.reference),
+        reference,
         unpricedModels: evaluation.cost.unpricedModels,
       })
       console.log(`  Thresholds against \`${options.reference}\`:\n`)

@@ -187,16 +187,23 @@ describe('the eval CLI', { timeout: 30_000 }, () => {
     expect(errors.join('\n')).toContain('SENTRA_RECORD=1')
   })
 
+  /**
+   * Against `HEAD`, because CI runs these tests on a shallow checkout that never
+   * fetched `origin/main`. The gate refuses a reference it cannot read.
+   */
+  const gate = (argv: string[] = []): Promise<number> =>
+    evalMain(['--gate', '--reference=HEAD', ...argv])
+
   it('exits 1 when the report it is gating on is missing', async () => {
     const out = join(scratch(), 'nothing-here.md')
-    expect(await evalMain(['--gate', `--out=${out}`])).toBe(1)
+    expect(await gate([`--out=${out}`])).toBe(1)
   })
 
   it('exits 1 when the committed report is stale', async () => {
     const out = join(scratch(), 'report.md')
     await evalMain([`--out=${out}`])
     writeFileSync(out, `${readFileSync(out, 'utf8')}\nedited by hand\n`)
-    expect(await evalMain(['--gate', `--out=${out}`])).toBe(1)
+    expect(await gate([`--out=${out}`])).toBe(1)
   })
 
   /**
@@ -215,7 +222,7 @@ describe('the eval CLI', { timeout: 30_000 }, () => {
 
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     try {
-      expect(await evalMain(['--gate', `--out=${out}`])).toBe(1)
+      expect(await gate([`--out=${out}`])).toBe(1)
       expect(errors.mock.calls.flat().join('\n')).toContain(metrics)
     } finally {
       errors.mockRestore()
@@ -225,16 +232,13 @@ describe('the eval CLI', { timeout: 30_000 }, () => {
   it('exits 0 when the committed report is current', async () => {
     const out = join(scratch(), 'report.md')
     await evalMain([`--out=${out}`])
-    expect(await evalMain(['--gate', `--out=${out}`])).toBe(0)
+    expect(await gate([`--out=${out}`])).toBe(0)
   })
 
-  it.each([[['--gate']], [['--classifier=agent', '--gate']]])(
-    'gates on the report committed for it: %j',
-    async (argv) => {
-      // The checks CI runs, run here so the failure arrives before the push.
-      expect(await evalMain(argv)).toBe(0)
-    },
-  )
+  it.each(['baseline', 'agent'])('gates on the report committed for the %s', async (name) => {
+    // The checks CI runs, run here so the failure arrives before the push.
+    expect(await gate([`--classifier=${name}`])).toBe(0)
+  })
 
   it('notes that sampling the baseline more than once is wasted', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
@@ -246,7 +250,7 @@ describe('the eval CLI', { timeout: 30_000 }, () => {
     // A verification is not a consultation. If `--gate` logged, CI would spend
     // the budget on work nobody chose to do.
     const before = readFileSync('eval/holdout-log.json', 'utf8')
-    await evalMain(['--gate'])
+    await gate()
     expect(readFileSync('eval/holdout-log.json', 'utf8')).toBe(before)
   })
 })

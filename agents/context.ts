@@ -1,5 +1,6 @@
 import type { AnalysedTest, ClassificationInput, RunContext } from '@sentra/contracts'
 import { isTestPath } from './baseline.js'
+import { diffHeaders } from './diff-headers.js'
 import { assembleEvidence, type Evidence, type FieldCaps, type UntrustedInput } from './sanitise.js'
 
 /**
@@ -165,11 +166,7 @@ function renderRunContext(context: RunContext | undefined): string | undefined {
 
 /** Paths a unified diff changes, from its `diff --git` headers. */
 export function changedPaths(diff: string): string[] {
-  return [...diff.matchAll(/^diff --git a\/(\S+) b\/(\S+)$/gm)]
-    .flatMap((match) => [match[1], match[2]])
-    .filter((path): path is string => path !== undefined && path !== '')
-    .filter((path, index, all) => all.indexOf(path) === index)
-    .sort()
+  return [...new Set(diffHeaders(diff).flatMap(({ from, to }) => [from, to]))].sort()
 }
 
 /** A run of the characters a path is made of. */
