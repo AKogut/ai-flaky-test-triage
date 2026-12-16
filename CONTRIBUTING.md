@@ -85,6 +85,10 @@ You can still open a pull request from a fork, and it is welcome. Two things to 
    reasoning, including why `pull_request_target` is not used, is in
    [ADR-0007](docs/adr/0007-no-github-app-no-pull-request-target.md).
 
+The same holds for a pull request from a branch of this repository, until a maintainer labels it
+`triage: live`. A live run is paid, and this suite fails on purpose, so the key is passed only on
+request. The label counts from the next push.
+
 Neither is a judgement about the contribution. Approving a workflow run means reading a diff before
 it executes, which is the only point at which reading it helps.
 
