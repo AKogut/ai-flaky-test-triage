@@ -169,6 +169,7 @@ npm run eval                               # the baseline on its own → eval/ba
 npm run eval -- --classifier=agent --slice=holdout  # the held-out slice — see the budget below
 npm run eval:ablation                      # the context ablation, from the recordings
 npm run eval:ablation -- --classifier=baseline --out=/tmp/ablation.md  # the baseline's rows alone
+npm run eval:model-tier                    # smaller models against the one in use, from the recordings
 ```
 
 `--classifier=agent` scores the triage agent through the same seam as the baseline. With no key it

@@ -474,8 +474,9 @@ can afford to: both classifiers are scored from what is committed, with no model
 
 Scoring the agent is the one run here that costs money, so three flags decide what it costs before
 any of it is spent. None of them does anything in replay, and each refuses to run there rather than
-print a figure nobody measured. They only apply to `--classifier=agent`. `npm run eval:ablation` takes
-the same three, and [what differs there](#paying-for-the-agents-study) is below.
+print a figure nobody measured. They only apply to `--classifier=agent`. `npm run eval:ablation` and
+`npm run eval:model-tier` take the same three, and what differs there is below, for
+[the ablation](#paying-for-the-agents-study) and for [the model tier](#paying-for-a-model).
 
 **`--estimate` comes first.** It builds every request the run would send, with the agent's own
 request builder, and counts each one with `count_tokens`. Counting is free, but it is still an API
@@ -569,7 +570,7 @@ context bundle gets pruned, since a field that contributes nothing is cost with 
 | Error message only       | How far does the trivial input get?                   | everything but the error message        |
 | Baseline heuristic       | Is the LLM needed at all?                             | — a different classifier                |
 | Multi-step agent variant | Does a loop beat one call? (#80, see agent-design.md) | — not built: a different agent          |
-| Smaller model            | What does the capability tier buy? (#81)              | — not built: a different model          |
+| Smaller model            | What does the capability tier buy? (#81)              | — [its own study](#the-model-tier)      |
 
 `eval/variants.ts` holds the variants and `eval/variants.test.ts` reads this table, so a row added
 here without a variant behind it fails the suite. "No run context" was added with the harness: the
@@ -706,6 +707,100 @@ command buys only the ones that are missing, and replay never falls through to a
 report carries them as well, under "Baseline control". They say which signals the **control** relies on: it
 never reads the test source or the run context, so any accuracy those fields buy is accuracy it cannot
 have.
+
+## The model tier
+
+`npm run eval:model-tier` scores the agent again with a smaller model in place of the one in use, and
+writes [`eval/model-tier.md`](../eval/model-tier.md). The question is #81: if a cheaper model loses
+little on the easy fixtures and a lot in the hard quadrant, then capability buys the handling of
+ambiguity, and a cheap first pass that escalates is worth designing. If it loses little anywhere, the
+task does not need the larger model.
+
+**Nothing has been bought yet.** The report has the model in use, and says of each candidate that it was
+not run. The rule below was written first, so that no answer could choose the test it is held to.
+
+**The model is the only variable.** A candidate is sent the requests the main evaluation sends, with
+another `model` in them, and a test compares the two request by request. The prompt, the context, the
+effort, the output limit, the fixtures, the five samples and the scoring stay the same. The model in use
+is not asked again: its row is read from the recordings behind `eval/report.md`. The candidates are
+`claude-sonnet-5-5` and `claude-haiku-5-5`, and both take the request unchanged (checked against the
+Models API and the API documentation on 2026-12-16). Three things follow from that:
+
+- **No temperature is held fixed, because none is sent.** #81 lists it, and these models reject sampling
+  parameters. Five samples measure the variance instead.
+- **The same effort is not the same amount of thinking.** What `high` means is set per model. A candidate
+  might do better at another level, and that would be a second variable and another run.
+- **The development slice only.** #81 asks for the full dataset. Choosing a model is iteration, so
+  `--slice` is refused here for the reason the ablation refuses it.
+
+### The rule for a second tier
+
+#81 sets it: a two-tier design is worth pursuing if the smaller model is within 5 points of joint
+accuracy on straightforward fixtures, at a cost at least 5 times lower. `tierVerdict` in
+`eval/model-tier.ts` applies it.
+
+- **Both halves have to hold**, and a threshold hit exactly counts as met. Accuracy is the consensus of
+  the five samples and cost is per fixture at the standard rate, as in every other figure here, so a
+  batched run and a synchronous one get the same verdict.
+- **At this size "within 5 points" means no net loss at all.** The slice has 12 straightforward fixtures,
+  and one is 8.3 points. Even two models that got all 12 right would have a paired interval that reaches
+  24 points down. A yes says that no larger loss was seen. It cannot show that the loss is under 5 points.
+- **The prices decide one candidate before it is asked anything.** Both candidates count the same input
+  tokens for these prompts as the model in use, so the price of the input is a floor. For
+  `claude-sonnet-5-5` that floor alone makes a fixture at most 3.5 times cheaper, so it cannot pass,
+  whatever it answers. Running it would still show what it loses and where. The report derives this from
+  `agents/pricing.ts`.
+
+The rule does not say whether the hypothesis holds, so what each result would mean was fixed with it, in
+`readingOf`:
+
+| Result                                                                    | Reading                                           |
+| ------------------------------------------------------------------------- | ------------------------------------------------- |
+| more than 5 points lost on straightforward fixtures                       | the larger model buys general accuracy too        |
+| within 5 points there, in the hard quadrant and overall                   | the task does not need the larger model           |
+| within 5 points there, and a loss in the hard quadrant that excludes zero | the larger model buys the handling of ambiguity   |
+| anything else                                                             | undecided, which is a statement about the dataset |
+
+#81 says "substantially more" for the hard quadrant and gives no figure. The third row is the figure: the
+paired interval of the difference has to lie wholly below zero.
+
+### Paying for a model
+
+```bash
+npm run eval:model-tier -- --estimate                                       # free; needs a key
+SENTRA_RECORD=1 npm run eval:model-tier -- --model=claude-haiku-5-5 --batch --max-usd=<worst case>
+SENTRA_REPLAY=1 npm run eval:model-tier                                     # the report that is committed
+```
+
+The flags mean what they mean [for the ablation](#paying-for-the-agents-study), a recorded answer is never
+bought again, and there are three differences:
+
+- **Only a named model is paid for.** Without `--model` the command reads recordings, whatever
+  credentials are in the environment.
+- **It refuses a live run that records nothing**, because the answers could not be in the report.
+- **Each model has its own batch file**, `.sentra/batch-model-tier-<model>.json`, so both can be waited
+  for at once.
+
+The estimate of 2026-12-16, for 200 requests and 915,600 input tokens a model:
+
+| Model               | Expected, batched | Worst case, batched | Expected, synchronous | Worst case, synchronous |
+| ------------------- | ----------------: | ------------------: | --------------------: | ----------------------: |
+| `claude-haiku-5-5`  |             $0.08 |               $0.45 |                 $0.16 |                   $0.89 |
+| `claude-sonnet-5-5` |             $1.62 |               $8.92 |                 $3.25 |                  $17.83 |
+
+The expected case assumes an answer as long as the model in use gave to the same question, 708 tokens on
+average, and the estimate says so. Both runs need `SENTRA_TOKEN_BUDGET` raised above its default, to
+1,200,000 for room to correct an answer.
+
+A model that thinks past the output limit leaves a reply that cannot be parsed. The run sends that request
+again, up to three times, and then stops. What it recorded by then is kept, and the model stays "not run"
+until every request has an answer.
+
+### Keeping the comparison current
+
+CI runs `npm run eval:model-tier -- --check` in replay. `npm run cassettes:check` expects all the answers of
+a model once one of them is recorded, and names the command that buys the rest. So a new development
+fixture will need an answer from each recorded model too.
 
 ## Development and held-out slices
 

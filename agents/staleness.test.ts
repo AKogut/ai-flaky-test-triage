@@ -4,6 +4,8 @@ import {
   ABLATION_RECORD_COMMAND,
   compare,
   isStale,
+  modelTierRecordCommand,
+  modelTierSource,
   RECORD_COMMAND,
   render,
   type Expectation,
@@ -12,10 +14,10 @@ import type { ModelRequest } from './transport.js'
 
 /** One of the prompts in use, and the one these requests are made under. */
 const TRIAGE = 'triage.v1'
-const CURRENT = { promptVersions: [TRIAGE, 'root-cause.v1'], model: 'claude-opus-5' }
+const CURRENT = { promptVersions: [TRIAGE, 'root-cause.v1'], models: ['claude-opus-5'] }
 
 const request = (over: Partial<ModelRequest> = {}): ModelRequest => ({
-  model: CURRENT.model,
+  model: 'claude-opus-5',
   maxTokens: 8000,
   effort: 'high',
   system: 'you classify failures',
@@ -78,6 +80,13 @@ describe('comparing what is asked for against what is recorded', () => {
     const report = compare([expect_()], [recorded({ promptVersion: 'triage.v0' })], CURRENT)
     expect(report.stale.map((row) => row.promptVersion)).toEqual(['triage.v0'])
     expect(report.orphaned).toEqual([])
+  })
+
+  it('takes a recording from any model in use as current', () => {
+    const studied = { ...CURRENT, models: [...CURRENT.models, 'claude-small'] }
+    const unasked = recorded({ model: 'claude-small', prompt: 'a question nobody asks' })
+    expect(compare([], [unasked], studied).orphaned).toHaveLength(1)
+    expect(compare([], [unasked], CURRENT).stale).toHaveLength(1)
   })
 
   it('calls a recording from another model stale too', () => {
@@ -183,6 +192,22 @@ describe('the message', () => {
     // The dataset first: the ablation reuses its answers rather than buying them.
     expect(render(compare([ablation, demo, dataset], [], CURRENT))).toContain(
       `    ${RECORD_COMMAND}\n    ${ABLATION_RECORD_COMMAND}\n`,
+    )
+  })
+
+  it('asks the model tier study for the model that is missing, and for no other', () => {
+    const tier = (model: string) =>
+      expect_({ model, prompt: 'a fixture' }, modelTierSource(model, 'a #0'))
+
+    const one = render(compare([tier('claude-small')], [], CURRENT))
+    expect(one).toContain(`    ${modelTierRecordCommand('claude-small')}\n`)
+    expect(one).toContain('--model=claude-small ')
+    expect(one).not.toContain(RECORD_COMMAND)
+    expect(one).not.toContain(ABLATION_RECORD_COMMAND)
+
+    const both = render(compare([tier('claude-small'), tier('claude-mid')], [], CURRENT))
+    expect(both).toContain(
+      `    ${modelTierRecordCommand('claude-mid')}\n    ${modelTierRecordCommand('claude-small')}\n`,
     )
   })
 

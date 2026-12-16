@@ -242,9 +242,12 @@ On 39 fixtures the agent scores:
 - **The worker run context could not be measured**, because no fixture carries one.
 
 [The methodology](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-agents-study-found)
-says how sure each of these is. Two rows vary the classifier rather than its input, and are not built:
-[a multi-step agent](https://github.com/AKogut/ai-flaky-test-triage/issues/80) and
-[a smaller model](https://github.com/AKogut/ai-flaky-test-triage/issues/81).
+says how sure each of these is. Two rows vary the classifier rather than its input.
+[A multi-step agent](https://github.com/AKogut/ai-flaky-test-triage/issues/80) is not built.
+[A smaller model](https://github.com/AKogut/ai-flaky-test-triage/issues/81) has a study of its own,
+`npm run eval:model-tier`, whose
+[rule](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#the-model-tier) is
+set and whose answers are not recorded yet.
 
 ## Threats to validity
 

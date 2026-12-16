@@ -8,7 +8,13 @@ import {
   type ModelRequest,
   type Transport,
 } from '@sentra/agents'
-import { ABLATION_DEFAULTS, ablationRun } from '@sentra/eval'
+import {
+  ABLATION_DEFAULTS,
+  ablationRun,
+  CANDIDATE_MODELS,
+  tierRun,
+  type CandidateModel,
+} from '@sentra/eval'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -16,6 +22,7 @@ import {
   datasetExpectations,
   demoExpectations,
   main as check,
+  tierExpectations,
   withCorrections,
 } from '../../scripts/cassettes.js'
 import { main as record, type DemoRecording } from '../../scripts/record.js'
@@ -367,6 +374,68 @@ describe('the check', { timeout: 30_000 }, () => {
       expect(text).toContain('Delete these files')
       expect(text).toContain("The agent's ablation is not recorded yet")
       expect(text).not.toContain('cassettes:record')
+    })
+  })
+
+  /** A purchase per model, so one of them can be recorded while the other is not. */
+  describe('and the model tier study', () => {
+    const [mid, small] = CANDIDATE_MODELS
+    const answers = (model: CandidateModel): Cassette[] =>
+      tierExpectations(model).map((row) => asCassette(row.request))
+
+    const passing = async (cassettes: Cassette[]): Promise<string> => {
+      const lines: string[] = []
+      const code = await check({ read, cassettes: () => cassettes, log: (m) => lines.push(m) })
+      expect(code).toBe(0)
+      return lines.join('')
+    }
+
+    it('expects of a model the run that study buys, the model in use left out', () => {
+      const planned = tierRun(small).parts.flatMap(({ requests }) => requests)
+      const expected = tierExpectations(small)
+      expect(keysOf(expected)).toEqual(planned.map(({ request }) => cassetteKey(request)))
+      expect(new Set(expected.map(({ request }) => request.model))).toEqual(new Set([small]))
+      const own = new Set(keysOf(expected))
+      expect(keysOf([...dataset, ...demo, ...ablation]).filter((key) => own.has(key))).toEqual([])
+    })
+
+    it('passes while no model is recorded, and says which', async () => {
+      const text = await passing(complete())
+      expect(text).toContain(`no answer of ${mid} or ${small} here`)
+      expect(text).toContain('npm run eval:model-tier -- --estimate')
+    })
+
+    it('counts the answers of a model once all of them are recorded', async () => {
+      const recorded = answers(small)
+      const text = await passing([...complete(), ...recorded])
+      expect(text).toContain(`All ${String(complete().length + recorded.length)} expected`)
+      expect(text).toContain(`no answer of ${mid} here`)
+      expect(await passing([...complete(), ...recorded, ...answers(mid)])).not.toContain(
+        'model tier study',
+      )
+    })
+
+    it('fails when a model is recorded in part, and asks for that model alone', async () => {
+      const recorded = answers(small)
+      const text = await failure([...complete(), ...recorded.slice(1)])
+      expect(text).toContain('Missing — replay fails on these (1)')
+      expect(text).toMatch(new RegExp(`model-tier ${small}: \\S+ #0`))
+      expect(text).toContain(`SENTRA_RECORD=1 npm run eval:model-tier -- --model=${small} --batch`)
+      expect(text).not.toContain(`--model=${mid}`)
+      expect(text).not.toContain('cassettes:record')
+    })
+
+    it('expects the correction behind an answer of it the schema rejected', async () => {
+      const [first, ...rest] = tierExpectations(small)
+      if (first === undefined) throw new Error('the study is empty')
+      const others = rest.map((row) => asCassette(row.request))
+      const rejected = asCassette(first.request, { ...VALID, confidence: 7 })
+      expect(await failure([...complete(), ...others, rejected])).toContain('#0, correction 1')
+
+      const second = withCorrections([first], [rejected])[1]?.request
+      if (second === undefined) throw new Error('expected a correction')
+      expect(second.model).toBe(small)
+      await passing([...complete(), ...others, rejected, asCassette(second)])
     })
   })
 

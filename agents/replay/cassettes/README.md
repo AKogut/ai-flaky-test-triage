@@ -58,6 +58,14 @@ npm run eval:ablation -- --estimate                                        # fre
 SENTRA_RECORD=1 npm run eval:ablation -- --batch --max-usd=<worst case>
 ```
 
+So is each smaller model of the [model tier study](../../../docs/eval-methodology.md#the-model-tier), one
+model at a time:
+
+```bash
+npm run eval:model-tier -- --estimate                                      # free, every candidate
+SENTRA_RECORD=1 npm run eval:model-tier -- --model=<id> --batch --max-usd=<worst case>
+```
+
 ## Checking
 
 ```bash
@@ -77,7 +85,8 @@ reports three things separately:
   version describes text that no longer exists.
 
 The ablation's requests are expected as soon as one of them is recorded. Before that the check passes
-and says the study is not recorded. Each failure ends with the command that records what is missing and
+and says the study is not recorded. The model tier study follows the same rule, model by model, and no
+model of it is recorded yet. Each failure ends with the command that records what is missing and
 nothing else. When nothing is missing, what is left is to delete the files nobody asks for.
 
 ## Reading a diff
