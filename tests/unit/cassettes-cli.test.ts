@@ -11,19 +11,21 @@ import {
 import {
   ABLATION_DEFAULTS,
   ablationRun,
-  CANDIDATE_MODELS,
   CHOSEN_MODEL,
   listFixtures,
+  REFERENCE_MODEL,
   tierRun,
-  type CandidateModel,
+  type TierModel,
 } from '@sentra/eval'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { describe, expect, it, vi } from 'vitest'
 import {
   ablationExpectations,
+  CONFIRMATION_PURCHASES,
   datasetExpectations,
   demoExpectations,
   main as check,
+  TIER_PURCHASES,
   tierExpectations,
   withCorrections,
 } from '../../scripts/cassettes.js'
@@ -163,7 +165,10 @@ describe('what the check expects of the demo', () => {
       return raw?.owner === 'app_code'
     })
     expect(application.length).toBeGreaterThan(0)
-    const asked = agentsAsked(demo)
+    // A correction is the second half of a question that was already counted.
+    const asked = agentsAsked(
+      demo.filter(({ request }) => !request.prompt.includes('did not match the required schema')),
+    )
     expect(asked.filter((name) => name === 'root_cause')).toHaveLength(application.length)
     expect(asked.filter((name) => name === 'fix_suggestion')).toHaveLength(application.length)
   })
@@ -379,12 +384,16 @@ describe('the check', { timeout: 30_000 }, () => {
     })
   })
 
-  /** A purchase per model, so one of them can be recorded while the other is not. */
+  /**
+   * A purchase per model, so one of them can be recorded while the other is not.
+   * The model triage runs on is not one of them: its answers are the dataset's.
+   */
   describe('and the model tier study', () => {
-    const [mid, small] = CANDIDATE_MODELS
-    const answers = (model: CandidateModel): Cassette[] =>
+    const kept = REFERENCE_MODEL
+    const mid = 'claude-sonnet-5-5'
+    const answers = (model: TierModel): Cassette[] =>
       tierExpectations(model).map((row) => asCassette(row.request))
-    const held = tierExpectations(CHOSEN_MODEL, 'holdout')
+    const held = tierExpectations(kept, 'holdout')
 
     const passing = async (cassettes: Cassette[]): Promise<string> => {
       const lines: string[] = []
@@ -394,22 +403,32 @@ describe('the check', { timeout: 30_000 }, () => {
     }
 
     it('expects of a model the run that study buys, the model in use left out', () => {
-      const planned = tierRun(small).parts.flatMap(({ requests }) => requests)
-      const expected = tierExpectations(small)
+      const planned = tierRun(kept).parts.flatMap(({ requests }) => requests)
+      const expected = tierExpectations(kept)
       expect(keysOf(expected)).toEqual(planned.map(({ request }) => cassetteKey(request)))
-      expect(new Set(expected.map(({ request }) => request.model))).toEqual(new Set([small]))
+      expect(new Set(expected.map(({ request }) => request.model))).toEqual(new Set([kept]))
       const own = new Set(keysOf(expected))
       expect(keysOf([...dataset, ...demo, ...ablation]).filter((key) => own.has(key))).toEqual([])
     })
 
+    it('leaves out the chosen model, whose answers are the dataset’s since triage runs on it', () => {
+      expect(TIER_PURCHASES).toEqual([kept, mid])
+      expect(CONFIRMATION_PURCHASES).toEqual([kept])
+      const asked = new Set(keysOf(dataset))
+      const chosen = (['dev', 'holdout'] as const).flatMap((slice) =>
+        keysOf(tierExpectations(CHOSEN_MODEL, slice)),
+      )
+      expect(new Set(chosen)).toEqual(asked)
+    })
+
     it('passes while no model is recorded, and says which', async () => {
       const text = await passing(complete())
-      expect(text).toContain(`no answer of ${mid} or ${small} here`)
+      expect(text).toContain(`no answer of ${kept} or ${mid} here`)
       expect(text).toContain('npm run eval:model-tier -- --estimate')
     })
 
     it('counts the answers of a model once all of them are recorded', async () => {
-      const recorded = answers(small)
+      const recorded = answers(kept)
       const text = await passing([...complete(), ...recorded])
       expect(text).toContain(`All ${String(complete().length + recorded.length)} expected`)
       expect(text).toContain(`no answer of ${mid} here`)
@@ -420,37 +439,39 @@ describe('the check', { timeout: 30_000 }, () => {
     })
 
     /** The same model, bought by another command (#397). */
-    it('takes the held-out answers of the chosen model for a purchase of its own', async () => {
-      const { requests = [] } = tierRun(CHOSEN_MODEL, undefined, 'holdout').parts[0] ?? {}
+    it('takes the held-out answers of the larger model for a purchase of its own', async () => {
+      const { requests = [] } = tierRun(kept, undefined, 'holdout').parts[0] ?? {}
       expect(keysOf(held)).toEqual(requests.map(({ request }) => cassetteKey(request)))
       expect(held.length).toBeGreaterThan(0)
       expect(held.length).toBeLessThan(listFixtures().length * 5)
 
-      const before = await passing([...complete(), ...answers(CHOSEN_MODEL)])
-      expect(before).toContain(`has not asked ${CHOSEN_MODEL} about the held-out fixtures`)
-      expect(before).toContain('npm run eval:model-tier -- --slice=holdout --estimate')
+      const before = await passing([...complete(), ...answers(kept)])
+      expect(before).toContain(`has not asked ${kept} about the held-out fixtures`)
+      expect(before).toContain(
+        `npm run eval:model-tier -- --slice=holdout --model=${kept} --estimate`,
+      )
 
       const some = held.slice(1).map((row) => asCassette(row.request))
-      const text = await failure([...complete(), ...answers(CHOSEN_MODEL), ...some])
+      const text = await failure([...complete(), ...answers(kept), ...some])
       expect(text).toContain('Missing — replay fails on these (1)')
       expect(text).toContain(
-        `SENTRA_RECORD=1 npm run eval:model-tier -- --model=${CHOSEN_MODEL} --slice=holdout --batch`,
+        `SENTRA_RECORD=1 npm run eval:model-tier -- --model=${kept} --slice=holdout --batch`,
       )
-      expect(text).not.toContain(`--model=${CHOSEN_MODEL} --batch`)
+      expect(text).not.toContain(`--model=${kept} --batch`)
     })
 
     it('fails when a model is recorded in part, and asks for that model alone', async () => {
-      const recorded = answers(small)
+      const recorded = answers(kept)
       const text = await failure([...complete(), ...recorded.slice(1)])
       expect(text).toContain('Missing — replay fails on these (1)')
-      expect(text).toMatch(new RegExp(`model-tier ${small}: \\S+ #0`))
-      expect(text).toContain(`SENTRA_RECORD=1 npm run eval:model-tier -- --model=${small} --batch`)
+      expect(text).toMatch(new RegExp(`model-tier ${kept}: \\S+ #0`))
+      expect(text).toContain(`SENTRA_RECORD=1 npm run eval:model-tier -- --model=${kept} --batch`)
       expect(text).not.toContain(`--model=${mid}`)
       expect(text).not.toContain('cassettes:record')
     })
 
     it('expects the correction behind an answer of it the schema rejected', async () => {
-      const [first, ...rest] = tierExpectations(small)
+      const [first, ...rest] = tierExpectations(kept)
       if (first === undefined) throw new Error('the study is empty')
       const others = rest.map((row) => asCassette(row.request))
       const rejected = asCassette(first.request, { ...VALID, confidence: 7 })
@@ -458,7 +479,7 @@ describe('the check', { timeout: 30_000 }, () => {
 
       const second = withCorrections([first], [rejected])[1]?.request
       if (second === undefined) throw new Error('expected a correction')
-      expect(second.model).toBe(small)
+      expect(second.model).toBe(kept)
       await passing([...complete(), ...others, rejected, asCassette(second)])
     })
   })

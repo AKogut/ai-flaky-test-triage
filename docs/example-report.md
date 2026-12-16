@@ -4,6 +4,10 @@ This is the comment CI posted on [#353](https://github.com/AKogut/ai-flaky-test-
 where six end-to-end tests failed. All three agents wrote it. Triage got all six verdicts right. The
 baseline heuristic, which needs no model, got three on the same analysis.
 
+**All three agents ran on `claude-opus-5-5` then.** Triage has moved to `claude-haiku-5-5` since
+([why](adr/0012-triage-runs-on-the-smaller-model.md)), and no live comment has been posted with it yet. The
+verdicts, the confidence and the cost below are of the larger model.
+
 | Failure                                                     | What it is                  | Baseline                    | Agent |
 | ----------------------------------------------------------- | --------------------------- | --------------------------- | ----- |
 | Two quick moves of two tasks, and the second one is undone  | `app_code+intermittent`     | `test_code+deterministic`   | right |
@@ -31,7 +35,7 @@ baseline column comes from `agents:analyze` run by hand, without a key, on the a
 
 Six failures are an example, not a measurement, and six out of six is a good
 run, not the rate to expect. All six defects are also in the golden dataset, captured from earlier runs,
-and there the agent gets two of them wrong on one axis: the old list of tasks and the text locator. Both
+and there the model that wrote this comment gets two of them wrong on one axis: the old list of tasks and the text locator. Both
 hypotheses name the real cause here, but nobody scores hypotheses, so these are two good cases and no
 more. They are also guesses by construction: an end-to-end failure does not name the application's
 files, so the agent was not shown the code it explains, and it says so. The measurement is

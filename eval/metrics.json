@@ -6,30 +6,30 @@
   "datasetRevision": "de84f76903ae9b5f",
   "n": 39,
   "joint": {
-    "point": 0.8461538461538461,
-    "lower": 0.7027053635107331,
-    "upper": 0.927525276230179
+    "point": 0.9230769230769231,
+    "lower": 0.7967892883204503,
+    "upper": 0.9734926046962203
   },
   "owner": {
-    "point": 0.8717948717948718,
-    "lower": 0.7329425662025455,
-    "upper": 0.9439718246302862,
-    "macroF1": 0.8720538720538721
-  },
-  "determinism": {
     "point": 0.9743589743589743,
     "lower": 0.8681900983014993,
     "upper": 0.99545929689901,
-    "macroF1": 0.9737373737373738
+    "macroF1": 0.9777553083923155
+  },
+  "determinism": {
+    "point": 0.9487179487179487,
+    "lower": 0.8311435995238639,
+    "upper": 0.9858220445847259,
+    "macroF1": 0.9478609625668448
   },
   "hardQuadrant": {
-    "point": 0.9090909090909091,
-    "lower": 0.6226415635484043,
-    "upper": 0.9837678271141151,
+    "point": 1,
+    "lower": 0.7411670330319684,
+    "upper": 1,
     "support": 11,
-    "correct": 10
+    "correct": 11
   },
-  "selfConsistency": 0.9743589743589743,
-  "costPerFixtureUsd": 0.16322859999999992,
-  "rootCauseThreshold": 0.55
+  "selfConsistency": 0.9692307692307691,
+  "costPerFixtureUsd": 0.0061293575000000025,
+  "rootCauseThreshold": 0.4
 }

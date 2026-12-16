@@ -391,7 +391,7 @@ describe('the usage ledger', () => {
     })
     expect(ledger.dispatches.map((d) => d.result)).toEqual(['rejected', 'answered'])
     expect(telemetry).toMatchObject({ inputTokens: 200, outputTokens: 80 })
-    expect(records[0]).toMatchObject({ inputTokens: 200, outputTokens: 80, costUsd: 0.0024 })
+    expect(records[0]).toMatchObject({ inputTokens: 200, outputTokens: 80, costUsd: 0.00006 })
   })
 
   /** A refusal is a 200 the API bills. Before the ledger, no figure anywhere counted it. */
@@ -488,7 +488,7 @@ describe('the usage ledger', () => {
   it('prices a call that was given no budget the same way', async () => {
     const records: CallRecord[] = []
     await call({ transport: scripted([ok()]), onCall: (record) => records.push(record) })
-    expect(records[0]).toMatchObject({ inputTokens: 100, outputTokens: 40, costUsd: 0.0012 })
+    expect(records[0]).toMatchObject({ inputTokens: 100, outputTokens: 40, costUsd: 0.00003 })
   })
 
   it('leaves the cost off a call whose model has no price', async () => {
@@ -535,8 +535,8 @@ describe('the record every call leaves, however it ends', () => {
       transientFailures: 0,
       inputTokens: 100,
       outputTokens: 40,
-      // 100 in at $4/M and 40 out at $20/M, priced from the ledger entry.
-      costUsd: 0.0012,
+      // 100 in at $0.10/M and 40 out at $0.50/M, priced from the ledger entry.
+      costUsd: 0.00003,
       startedAt: 1_250,
       // Read twice after the start: once for CallTelemetry, once here.
       durationMs: 500,
@@ -608,7 +608,7 @@ describe('MODEL_CONFIG', () => {
     // A model change moves every number in eval/report.md, so it happens in a
     // reviewable commit with an eval run attached — never via a dependency bump.
     expect(MODEL_CONFIG.models).toEqual({
-      triage: 'claude-opus-5-5',
+      triage: 'claude-haiku-5-5',
       'root-cause': 'claude-opus-5-5',
       'fix-suggestion': 'claude-opus-5-5',
     })

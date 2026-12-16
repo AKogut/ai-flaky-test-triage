@@ -205,10 +205,9 @@ Nothing may make either classifier measurably worse than what is recorded on `ma
 floors are held against the **agent** only: the baseline sits far below them, and a permanently red
 gate is one people learn to merge past.
 
-The agent clears every check but one. It misses the floor on joint accuracy by one fixture, and the
-floor was not lowered to fit. The gate prints it as a known miss on every run, names the issue that
-grows the dataset ([#171](https://github.com/AKogut/ai-flaky-test-triage/issues/171)), and starts to
-block as soon as the floor is reached.
+The agent clears every check. It missed the floor on joint accuracy by one fixture while there were 31. The
+floor was not lowered to fit, and the agent has cleared it since
+[the dataset grew](https://github.com/AKogut/ai-flaky-test-triage/issues/171).
 
 Comparisons use interval **lower bounds**, never point estimates: at this dataset size a point
 estimate moves several percentage points between two classifiers that are indistinguishable, so
@@ -225,20 +224,21 @@ withheld, and writes
 agent's answers are recorded, so it runs without a key, and CI checks the committed report against a
 fresh run.
 
-On 39 fixtures the agent scores:
+On 39 fixtures the agent, on `claude-haiku-5-5`, scores:
 
-| Withheld                         | Joint accuracy |  Change |
-| -------------------------------- | -------------: | ------: |
-| nothing                          |          84.6% |         |
-| the history                      |          76.9% |  −7.7pp |
-| the diff                         |          59.0% | −25.6pp |
-| the test source                  |          84.6% |   0.0pp |
-| everything but the error message |          56.4% | −28.2pp |
+| Withheld                         | Joint accuracy    | Change, paired         |
+| -------------------------------- | ----------------- | ---------------------- |
+| nothing                          | 92.3% [79.7–97.3] |                        |
+| the history                      | 79.5% [64.5–89.2] | −12.8pp [−27.6, +1.4]  |
+| the diff                         | 64.1% [48.4–77.3] | −28.2pp [−43.2, −12.8] |
+| the test source                  | 87.2% [73.3–94.4] | −5.1pp [−16.7, +4.9]   |
+| everything but the error message | 38.5% [24.9–54.1] | −53.8pp [−68.3, −33.7] |
 
-- **History earns its place**, by thresholds set before the run: without it `determinism` accuracy falls by
-  12.8 points, almost all of it in the hard quadrant.
 - **The diff matters most.**
-- **The test source changed no answer.** It is a candidate for removal with the next prompt.
+- **Whether history earns its place is undecided**, by thresholds set in advance: without it `determinism`
+  accuracy falls by 7.7 points, and 10 were asked for. On the larger model, which triage ran on before, it fell by
+  12.8 and passed. The loss is in the hard quadrant on both.
+- **The test source moved two answers.** On the larger model it moved none.
 - **The worker run context could not be measured**, because no fixture carries one.
 
 [The methodology](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-agents-study-found)
@@ -249,8 +249,9 @@ says how sure each of these is. Two rows vary the classifier rather than its inp
 least as well on these fixtures at 1/27 of the cost. On the 15 held-out fixtures it lost two and gained one:
 73.3% [48.0–89.1] against 80.0% [54.8–93.0]. That
 [confirms the choice](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-held-out-slice-said)
-by a rule set in advance, with nothing to spare. The pipeline
-[has not moved to it yet](https://github.com/AKogut/ai-flaky-test-triage/issues/397).
+by a rule set in advance, with nothing to spare. So
+[triage runs on it](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0012-triage-runs-on-the-smaller-model.md),
+and root cause and fix suggestion stay on the larger one.
 
 ## Threats to validity
 

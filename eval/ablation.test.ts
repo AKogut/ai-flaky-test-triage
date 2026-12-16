@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   CassetteMissError,
+  MODEL_CONFIG,
   TransportError,
   type ModelRequest,
   type ModelResponse,
@@ -403,7 +404,7 @@ describe('the agent through a transport', { timeout: 60_000 }, () => {
     expect(report).toContain('| Baseline heuristic')
     expect(report).toContain('**Is the LLM needed at all?**')
     expect(report).toContain('| input tokens')
-    expect(report).toContain('`claude-opus-5-5`')
+    expect(report).toContain(`\`${MODEL_CONFIG.models.triage}\``)
     expect(report).toContain('Regenerate with** `npm run eval:ablation -- --n=1`')
   })
 

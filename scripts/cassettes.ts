@@ -27,7 +27,7 @@ import {
   loadPayload,
   REFERENCE_MODEL,
   tierRun,
-  type CandidateModel,
+  type TierModel,
 } from '@sentra/eval'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { RECORD_THRESHOLD, demoPipeline, loadBundle } from './demo.js'
@@ -174,16 +174,25 @@ export function ablationExpectations(elsewhere: readonly Expectation[]): Expecta
 }
 
 /**
+ * The models the study compares whose answers nothing else asks for. Triage runs
+ * on one of the study's models, and the answers of that one are the dataset's.
+ */
+const notInUse = <T extends TierModel>(models: readonly T[]): T[] =>
+  models.filter((model) => model !== MODEL_CONFIG.models.triage)
+export const TIER_PURCHASES = notInUse([REFERENCE_MODEL, ...CANDIDATE_MODELS])
+/** The same for the held-out slice, where the larger model meets the chosen one (#397). */
+export const CONFIRMATION_PURCHASES = notInUse([REFERENCE_MODEL, CHOSEN_MODEL])
+
+/**
  * What the model tier study asks one model, from the run `npm run eval:model-tier`
  * buys.
  *
  * Each model is a purchase of its own and is expected on the same terms as the
- * ablation: once any answer of it is on disk, all of them are. The model in use
- * is not here, because its answers are the dataset's. The held-out answers of the
- * chosen model are one more purchase (#397), on the same terms.
+ * ablation: once any answer of it is on disk, all of them are. Its held-out
+ * answers are one more purchase, on the same terms.
  */
 export const tierExpectations = (
-  model: CandidateModel,
+  model: TierModel,
   slice: 'dev' | 'holdout' = 'dev',
 ): Expectation[] => {
   const purchase = slice === 'dev' ? model : `${model} --slice=${slice}`
@@ -192,7 +201,7 @@ export const tierExpectations = (
     .map(({ label, request }) => ({ source: modelTierSource(purchase, label), request }))
 }
 
-const tierNotRecorded = (models: readonly CandidateModel[]): string =>
+const tierNotRecorded = (models: readonly TierModel[]): string =>
   [
     `The model tier study has no answer of ${models.join(' or ')} here. That is`,
     'allowed, model by model. Once one answer of a model is recorded, this check fails until all of',
@@ -201,12 +210,13 @@ const tierNotRecorded = (models: readonly CandidateModel[]): string =>
     '    npm run eval:model-tier -- --estimate',
   ].join('\n')
 
-const confirmationNotRecorded = [
-  `The model tier study has not asked ${CHOSEN_MODEL} about the held-out fixtures. That is`,
-  'allowed, on the same terms. What recording its answers costs is free to ask:',
-  '',
-  '    npm run eval:model-tier -- --slice=holdout --estimate',
-].join('\n')
+const confirmationNotRecorded = (model: TierModel): string =>
+  [
+    `The model tier study has not asked ${model} about the held-out fixtures. That is`,
+    'allowed, on the same terms. What recording its answers costs is free to ask:',
+    '',
+    `    npm run eval:model-tier -- --slice=holdout --model=${model} --estimate`,
+  ].join('\n')
 
 const notRecorded = (requests: number): string =>
   [
@@ -241,13 +251,16 @@ export async function main(deps: CheckDeps = {}): Promise<number> {
     asked.some(({ request }) => keys.has(cassetteKey(request)))
   const ablationRecorded = recorded(ablation)
 
-  const tiers = CANDIDATE_MODELS.map((model) => ({ model, asked: tierExpectations(model) }))
+  const tiers = TIER_PURCHASES.map((model) => ({ model, asked: tierExpectations(model) }))
   const unrecordedTiers = tiers.filter(({ asked }) => !recorded(asked)).map(({ model }) => model)
-  const confirmation = tierExpectations(CHOSEN_MODEL, 'holdout')
+  const confirmations = CONFIRMATION_PURCHASES.map((model) => ({
+    model,
+    asked: tierExpectations(model, 'holdout'),
+  }))
 
   const wanted = [
     ...committed,
-    ...[ablation, ...tiers.map(({ asked }) => asked), confirmation]
+    ...[ablation, ...[...tiers, ...confirmations].map(({ asked }) => asked)]
       .filter(recorded)
       .flatMap((asked) => withCorrections(asked, onDisk)),
   ]
@@ -260,7 +273,9 @@ export async function main(deps: CheckDeps = {}): Promise<number> {
     render(report),
     ...(ablationRecorded ? [] : ['', notRecorded(ablation.length)]),
     ...(unrecordedTiers.length === 0 ? [] : ['', tierNotRecorded(unrecordedTiers)]),
-    ...(recorded(confirmation) ? [] : ['', confirmationNotRecorded]),
+    ...confirmations.flatMap(({ model, asked }) =>
+      recorded(asked) ? [] : ['', confirmationNotRecorded(model)],
+    ),
   ]
     .join('\n')
     .split('\n')

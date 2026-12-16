@@ -54,7 +54,7 @@ which says which classifier wrote it.
 ### Negative / accepted costs
 
 - Most comments here come from a classifier that gets 35.9% right on the development slice, where the agent
-  gets 84.6%. The footer quotes the figure of the one that ran.
+  got 84.6% when this was decided. The footer quotes the figure of the one that ran.
 - The label is read from the event that started the run, so it takes effect on the next push.
 - A reader who sees only a default comment sees the project at its weakest. The README shows a live one.
 
@@ -62,3 +62,7 @@ which says which classifier wrote it.
 
 A suite whose failures are news rather than planted, where a wrong verdict costs more than $0.06. Then the
 key belongs on every pull request, and the label becomes the way to switch it off.
+
+**Updated after acceptance.** The prices here are of `claude-opus-5-5`. Since #397 triage runs on a model that costs 1/27,
+and root cause and the fix do not ([what a failure costs](../agent-design.md#what-a-failure-costs)). The decision stands: a
+run here still pays for the same planted failures again, and it would still send source out on every push.

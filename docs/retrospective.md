@@ -2,8 +2,9 @@
 
 The project began on 2026-07-28 with a design and a list of things it took for granted. The agent was first
 scored on 2026-12-15. This page puts each bet next to what was measured. The figures are from
-[`eval/report.md`](../eval/report.md) and [`eval/ablation.md`](../eval/ablation.md), on 39 development
-fixtures unless it says otherwise, with 95% intervals.
+the reports at [`v1.0.0`](https://github.com/AKogut/ai-flaky-test-triage/tree/v1.0.0/eval), when every agent ran on
+`claude-opus-5-5`, on 39 development fixtures unless it says otherwise, with 95% intervals.
+[Triage has moved to a smaller model since](#after-v100-the-switch).
 
 ## Did the model beat the simple rules?
 
@@ -52,6 +53,20 @@ two the agent has never been tried on the real thing.
 **The page about failure modes was the least true.** It was written before the pipeline, and checked by
 triggering each failure only before v1.0. Rejected keys, silent APIs and cut reports did not behave as it
 said.
+
+## After v1.0.0: the switch
+
+Triage moved to `claude-haiku-5-5` on 2026-12-16 ([ADR-0012](adr/0012-triage-runs-on-the-smaller-model.md)), and the figures
+that describe the agent were measured again. On the development slice it gets 92.3% [79.7–97.3]. Two of the bets above
+read differently on it:
+
+- **The history did not pass its test again.** Without it `determinism` falls by 7.7 points, short of the 10 set in advance,
+  so the answer is "undecided". The hard quadrant still goes from 11 right to 6.
+- **The test's own source is not useless.** Two fixtures are lost without it, one of them a product race. The interval
+  includes zero.
+
+So a finding about what a prompt needs is a finding about one model. Both of these had been written here as facts about
+the failures.
 
 ## What we would do differently
 

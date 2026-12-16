@@ -448,7 +448,8 @@ the path to a merge, somebody will want it switched off.
 
 **With the agents.** That run called no model. On
 [#353](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49764393359), measured on 2026-12-16,
-the agents made eleven requests about six failures in 55 seconds. `Agent triage` took 76 seconds instead of
+the agents made eleven requests about six failures in 55 seconds, all of them to the larger model that triage has
+left since (#397). `Agent triage` took 76 seconds instead of
 22, the comment was updated 3 min 57 s after the push, and the whole run ended at 4 min.
 
 **What spans add.** Medians of interleaved runs with and without them, measured for #235: the bare

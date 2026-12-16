@@ -50,15 +50,15 @@ Measured and published in `eval/report.md`, not hypothetical:
 
 - **Intent that only the diff can show.** A stale test and a regression differ in whether the product
   changed on purpose. Where the diff does not say, the agent guesses.
-- **Infrastructure failures next to a suspicious diff.** When the commit touched the line that met the
-  broken host, the agent may blame the commit.
+- **Infrastructure failures that look like something else.** A port that the previous job still holds is called
+  intermittent, though a rerun would fail the same way.
 - **The hard quadrant is the most consequential.** A missed product race gets rerun until green and
   ships. The agent is strong there and the baseline is weak, so a fork pull request, which only has
   the baseline, is where it bites.
 - **Confidence is a hint, not a probability.** It orders answers better than chance, but a stated 0.7
   does not mean seven right in ten. Sort by it; do not rely on it.
 - **Misleading history is a known trap** — a test flaky for 200 runs that today fails for a new,
-  deterministic reason. This bucket and the infrastructure one are the agent's weakest two.
+  deterministic reason. This bucket is the agent's weakest, and the infrastructure one is next.
 - **Large diffs dilute the signal.** In a 40-file refactor, "the diff touches the file under test" is
   almost always true, and the strongest heuristic feature goes flat.
 - **A long diff is cut.** The model reads at most 12,000 characters of it. The measured signals still count

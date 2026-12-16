@@ -291,14 +291,15 @@ describe('what a run would send', () => {
 // The estimate
 // ---------------------------------------------------------------------------
 
-const two: ModelRequest[] = planRun(agent())
+/** Asked of one model by name, so the prices below stay true whichever one triage runs on. */
+const two: ModelRequest[] = planRun(agent(), [], REFERENCE_MODEL)
   .slice(0, 2)
   .map((p) => p.request)
 
 const recorded = (outputTokens: number): Cassette =>
   ({
     promptVersion: two[0]?.promptVersion ?? '',
-    model: MODEL_CONFIG.models.triage,
+    model: REFERENCE_MODEL,
     response: { usage: { inputTokens: 1, outputTokens } },
   }) as unknown as Cassette
 
@@ -337,7 +338,7 @@ describe('the estimate', () => {
 
   describe('for a model nobody has recorded', () => {
     const small = two.map((r) => ({ ...r, model: 'claude-haiku-5-5' }))
-    /** What the model in use wrote when asked the first question, and something else. */
+    /** What the larger model wrote when asked the first question, and something else. */
     const answered = [
       ...two.slice(0, 1).map((r) => ({ ...recorded(700), key: cassetteKey(r) })),
       { ...recorded(9_999), key: 'another question' },
@@ -644,7 +645,7 @@ describe('--max-usd', { timeout: 60_000 }, () => {
     const out = join(scratch(), 'report.md')
 
     const code = await main(
-      ['--classifier=agent', '--batch', '--n=1', '--max-usd=0.5', `--out=${out}`],
+      ['--classifier=agent', '--batch', '--n=1', '--max-usd=0.01', `--out=${out}`],
       deps(api, { store }),
     )
 
@@ -671,7 +672,7 @@ describe('--max-usd', { timeout: 60_000 }, () => {
     const api = fakeApi()
     const out = join(scratch(), 'report.md')
     const code = await main(
-      ['--classifier=agent', '--n=1', '--max-usd=0.5', `--out=${out}`],
+      ['--classifier=agent', '--n=1', '--max-usd=0.01', `--out=${out}`],
       deps(api, { env: LIVE }),
     )
     expect(code).toBe(1)
@@ -1065,12 +1066,13 @@ describe('the model tier study, paid for the same way', { timeout: 120_000 }, ()
   const planned = tierRun(small).parts.flatMap(({ requests }) => requests)
   const ENOUGH = { ...RECORD, SENTRA_TOKEN_BUDGET: '10000000' }
 
-  /** The model in use, recorded the way `npm run eval` records it. */
+  /** The larger model, which the study compares the others with. */
   async function recordedReference(): Promise<string> {
     const dir = scratch()
     await evaluate(agent({ samples: 5 }), {
       env: ENOUGH,
       transport: new CassetteTransport(fakeApi(), { mode: 'record', dir }),
+      model: REFERENCE_MODEL,
     })
     return dir
   }
@@ -1100,7 +1102,7 @@ describe('the model tier study, paid for the same way', { timeout: 120_000 }, ()
       [small, true],
     ])
 
-    // The recordings of the model in use are read and left alone.
+    // The recordings of the larger model are read and left alone.
     const after = cassetteFiles(dir)
     expect(after).toMatchObject(before)
     expect(Object.keys(after)).toHaveLength(Object.keys(before).length + planned.length)

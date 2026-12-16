@@ -37,5 +37,5 @@ export {
   CHOSEN_MODEL,
   REFERENCE_MODEL,
   tierRun,
-  type CandidateModel,
+  type TierModel,
 } from './model-tier.js'

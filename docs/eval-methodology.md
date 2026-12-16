@@ -100,23 +100,32 @@ quotes.
 
 ### What the agent scores
 
-`claude-opus-5-5` under `triage.v2`, five samples per fixture, scored on the consensus label (#335).
+Triage runs on `claude-haiku-5-5` since #397, under `triage.v2`, with five samples per fixture, scored on the
+consensus label. Before that it ran on `claude-opus-5-5`, so there are two of every figure, and each says which
+model it is of. "The agent" without a model name is the one in use.
 
-| Slice       |   n | Baseline, joint   | Agent, joint      | Difference             | Right by the agent alone | By the baseline alone |
-| ----------- | --: | ----------------- | ----------------- | ---------------------- | -----------------------: | --------------------: |
-| Development |  39 | 35.9% [22.7–51.6] | 84.6% [70.3–92.8] | +48.7pp [+26.2, +65.0] |                       22 |                     3 |
-| Held out    |  15 | 40.0% [19.8–64.3] | 80.0% [54.8–93.0] | +40.0pp [+5.0, +64.0]  |                        7 |                     1 |
+| Slice       | Model                         |   n | Baseline, joint   | Agent, joint      | Difference             | Right by the agent alone | By the baseline alone |
+| ----------- | ----------------------------- | --: | ----------------- | ----------------- | ---------------------- | -----------------------: | --------------------: |
+| Development | `claude-haiku-5-5`, in use    |  39 | 35.9% [22.7–51.6] | 92.3% [79.7–97.3] | +56.4pp [+36.3, +70.5] |                       23 |                     1 |
+| Development | `claude-opus-5-5`, up to #397 |  39 | 35.9% [22.7–51.6] | 84.6% [70.3–92.8] | +48.7pp [+26.2, +65.0] |                       22 |                     3 |
+| Held out    | `claude-haiku-5-5`, in use    |  15 | 40.0% [19.8–64.3] | 73.3% [48.0–89.1] | not compared           |                        — |                     — |
+| Held out    | `claude-opus-5-5`, up to #397 |  15 | 40.0% [19.8–64.3] | 80.0% [54.8–93.0] | +40.0pp [+5.0, +64.0]  |                        7 |                     1 |
+
+**The model in use has no held-out difference.** The one look that scored it there compared it with the larger
+model, and the rule for that was fixed in advance. Comparing the same answers with something else would be a
+second look. So `eval/holdout-report.md` and `eval/holdout-metrics.json` still describe `claude-opus-5-5`. The next
+consultation replaces them, and that is not before 2027-01-15.
 
 **Eight of the 39 came later.** #171 added them after the prompt was final, and nothing about the prompt
-changed. The agent gets all eight right and the baseline three. On the other 31 both score as they did:
-25 and 11. The comparison of the two prompts below is on those 31, because the first prompt was never
-asked about the new ones.
+changed. The agent gets all eight right, on either model, and the baseline three. On the other 31 the agent gets 28,
+the larger model 25 and the baseline 11. The comparison of the two prompts below is on those 31, because the first
+prompt was never asked about the new ones.
 
-**The held-out figure fell when the slice grew.** Three of the fixtures from #171 landed there, and they were
-first scored on 2026-12-16, [together with the smaller model](#what-the-held-out-slice-said). Until then the row
-covered 12 fixtures and said 91.7% [64.6–98.5]. The same 12 still give the same 11 right. Of the three new ones the
-agent gets one and the baseline two. Nothing about the agent changed, and the new figure is well inside the old
-interval. The agent is still ahead of the baseline there, by a margin that only just excludes zero.
+**The held-out figure of `claude-opus-5-5` fell when the slice grew.** Three of the fixtures from #171 landed there,
+and they were first scored on 2026-12-16, [together with the smaller model](#what-the-held-out-slice-said). Until then
+the row covered 12 fixtures and said 91.7% [64.6–98.5]. The same 12 still give the same 11 right. Of the three new ones
+it gets one and the baseline two. Nothing about the agent had changed, and the new figure is well inside the old
+interval. It is still ahead of the baseline there, by a margin that only just excludes zero.
 
 **The difference has an interval of its own, and it is a paired one.** Both classifiers answer the
 same fixtures, so the evidence is in the ones where exactly one of them is right. Newcombe's hybrid
@@ -126,9 +135,17 @@ did, by three points, and the difference still excluded zero. "Beats the baselin
 bound of the difference is above zero. That rule was written into `eval/comparison.ts` before the
 first scored run finished.
 
-**The gain is in `owner`.** It rises by 41.0pp [+19.3 to +58.0]. On `determinism` the agent is 12.8pp
-ahead with an interval that spans zero [−1.0 to +27.5], so nothing is shown there: a failure streak is
+**The gain is in `owner`.** It rises by 51.3pp [+31.2 to +66.4]. On `determinism` the agent is 10.3pp
+ahead with an interval that spans zero [−3.6 to +24.8], so nothing is shown there: a failure streak is
 a good heuristic, and the agent reads the same history.
+
+**What it gets wrong** is three fixtures, and the larger model got the same three wrong. It calls a regression in
+input validation a stale test, in all five samples. It reads a taken port as a cause that comes and goes. And it
+calls a second copy of a control on the page intermittent. The last one is the only `determinism` the larger
+model had right and this one does not: 94.9% [83.1–98.6] against 97.4% [86.8–99.5].
+
+**The two prompts were compared on `claude-opus-5-5`**, so the next three paragraphs are about that model.
+`triage.v1` was never asked of the one in use.
 
 **What the second prompt changed.** `triage.v1` scored 67.7% and 83.3% (#38). Nine of its ten
 development misses came from three causes outside the model, and `triage.v2` addresses each:
@@ -156,8 +173,8 @@ arguments with the label rather than with the evidence: a concurrent setup in th
 copy of a control on the page.
 
 **The quotations are real.** The schema requires evidence, and each fragment is checked against the
-text the model was shown. Over the development slice, 1,117 were quoted in 200 answers and none were
-invented. `eval/evidence.test.ts` pins that.
+text the model was shown. Over the development slice, 923 were quoted in 200 answers and none were
+invented. `eval/evidence.test.ts` pins that. The larger model quoted 1,117, and none of those were invented either.
 
 ## 2. An adversarial dataset
 
@@ -198,10 +215,11 @@ fixtures were easier than real failures, the headline would be too high. #56 set
 it, a gap of 10 points, and #171 said to read the gap again at about twenty captured fixtures. On the
 development slice:
 
-| Classifier |  Captured, n = 17 | Synthetic, n = 22 | Difference            |
-| ---------- | ----------------: | ----------------: | --------------------- |
-| Baseline   | 35.3% [17.3–58.7] | 36.4% [19.7–57.0] | −1.1pp [−28.5, +27.6] |
-| Agent      | 94.1% [73.0–99.0] | 77.3% [56.6–89.9] | +16.8pp [−7.7, +38.1] |
+| Classifier                     |    Captured, n = 17 | Synthetic, n = 22 | Difference            |
+| ------------------------------ | ------------------: | ----------------: | --------------------- |
+| Baseline                       |   35.3% [17.3–58.7] | 36.4% [19.7–57.0] | −1.1pp [−28.5, +27.6] |
+| Agent, `claude-haiku-5-5`      | 100.0% [81.6–100.0] | 86.4% [66.7–95.3] | +13.6pp [−6.8, +33.3] |
+| `claude-opus-5-5`, before #397 |   94.1% [73.0–99.0] | 77.3% [56.6–89.9] | +16.8pp [−7.7, +38.1] |
 
 The two groups hold different fixtures, so this difference is not a paired one: it is Newcombe's interval
 for independent samples (1998, method 10).
@@ -214,11 +232,11 @@ against acting on it:
   was set on a point estimate, and the first reading showed what that is worth: 11.4pp was noise.
 - **The buckets explain it.** `misleading-history` and `environment-as-regression` have only synthetic
   fixtures in this slice, because both need a change under test, and a captured run here carries no
-  diff. The agent gets 2 of those 6. In the three buckets both sources fill it gets 13 of 14
-  captured and 15 of 16 synthetic, 92.9% against 93.8%. The other three captured fixtures are in
+  diff. The agent gets 3 of those 6. In the three buckets both sources fill it gets all 14 captured and all
+  16 synthetic. (The larger model got 2 of the 6, then 13 of 14 and 15 of 16.) The other three captured fixtures are in
   `unsynchronised-test`, which no synthetic fixture is in, and it gets those right.
 - **It runs the other way.** The worry was that the synthetic fixtures flatter the agent, and they are the
-  harder ones. More weight on captured fixtures would raise the headline from 84.6% towards 94.1% by
+  harder ones. More weight on captured fixtures would raise the headline from 92.3% towards 100% by
   taking weight off the two buckets where the agent is weakest. A change that improves the result needs
   better evidence than one that does not.
 
@@ -365,9 +383,9 @@ them and looks more considered than it is. A value qualifies when all three hold
 The **lowest** qualifying value wins. The point is to run the root-cause agent on everything it can be
 right about, and a higher bar buys accuracy by answering less often.
 
-The third condition was added in #336, because of what the first two chose without it. Under `triage.v2`
-every answer above 0.60 was right, and they carried the answers at 0.45, right one time in three, over
-the target. The rule picked 0.45, the lowest confidence the agent ever stated, which is no threshold at
+The third condition was added in #336, because of what the first two chose without it. Under `triage.v2` on
+`claude-opus-5-5`, every answer above 0.60 was right, and they carried the answers at 0.45, right one time in three,
+over the target. The rule picked 0.45, the lowest confidence the agent ever stated, which is no threshold at
 all. Lowering a threshold adds the verdicts at the new value and no others, so those are what it has to
 be judged on. The target did not move, and it was not what decided the result: on those numbers any
 target from 65% to 83% picks the same value.
@@ -381,11 +399,25 @@ accuracy, which having a threshold assumes already.
 `agents:analyze` switches root cause and fix suggestion on with it — see
 [agent-design.md](agent-design.md#2-root-cause-agent). The gate checks that file against a fresh run as
 well as the report, because an edit there would change behaviour without changing a word anybody reads.
-`eval/holdout-report.md` shows 0.62, derived from its own 15 fixtures. Nothing reads that one.
+`eval/holdout-report.md` shows 0.62, derived from 15 fixtures and the answers of `claude-opus-5-5`. Nothing reads
+that one.
 
-So a bigger dataset can move it without anybody choosing to. It was 0.60 over 31 fixtures. The eight that
-#171 added brought the answers at 0.55 to 73.9% right, over the target, and the threshold is 0.55 today.
-Root cause now runs on a few more verdicts in a live run, and each of them costs a request or two.
+So a bigger dataset can move it without anybody choosing to, and so can another model. On `claude-opus-5-5` it was
+0.60 over 31 fixtures, and the eight that #171 added brought it to 0.55.
+
+**For `claude-haiku-5-5`, the model in use, it is 0.40, the lowest confidence it stated.** This is not the case that
+#336 closed. The answers at 0.40 are right often enough by themselves: five of the seven, 71.4%. But seven is few. With
+one more of them wrong the rule would have said 0.45. The rule was not changed and the number was not chosen. What it
+does is another matter:
+
+- **Root cause runs on every `app_code` verdict the development slice has**: 108 answers of 195, and 4 of the 108 are
+  wrong. At 0.55 the larger model's threshold let 97 of its 115 through, and 5 of those were wrong.
+- **So for now the number holds nothing back**, and what decides whether a failure is explained is its owner. A live
+  verdict can still state less than 0.40 and be left alone.
+- **It ranks less well than it did.** AUROC is 0.739 and was 0.887. The calibration error is 0.284 and was 0.219, and in
+  every bin it is right more often than it says. A threshold is only as good as that ranking.
+- **It moves the cost of a run**, because root cause and the fix are now almost all of it
+  ([what a failure costs](agent-design.md#what-a-failure-costs)).
 
 When no threshold qualifies, the report says which of the two problems it hit. "No threshold
 reaches 70%" printed next to a row showing 100% is a message a reader stops trusting; short support
@@ -428,11 +460,11 @@ nothing. The values live in `eval/gate.ts`, one file, each with the reason it ha
 | Condition                                                           | Threshold      | Held against | Agent today            |
 | ------------------------------------------------------------------- | -------------- | ------------ | ---------------------- |
 | Joint accuracy lower bound drops below the value recorded on `main` | −5pp           | both         | passes                 |
-| Joint accuracy lower bound below absolute floor                     | 0.65           | the agent    | passes, 0.703          |
-| Agent's lower bound below the baseline's                            | any regression | the agent    | passes, 0.703 to 0.227 |
-| Self-consistency below floor                                        | 0.80           | the agent    | passes, 0.974          |
-| Hard-quadrant accuracy lower bound below floor                      | 0.50           | the agent    | passes, 0.623          |
-| Cost per fixture rises sharply                                      | +50%           | the agent    | passes, $0.163         |
+| Joint accuracy lower bound below absolute floor                     | 0.65           | the agent    | passes, 0.797          |
+| Agent's lower bound below the baseline's                            | any regression | the agent    | passes, 0.797 to 0.227 |
+| Self-consistency below floor                                        | 0.80           | the agent    | passes, 0.969          |
+| Hard-quadrant accuracy lower bound below floor                      | 0.50           | the agent    | passes, 0.741          |
+| Cost per fixture rises sharply                                      | +50%           | the agent    | passes, $0.006         |
 
 **Comparisons use interval lower bounds, never point estimates.** At n=39 a point estimate moves
 several percentage points between two classifiers that are indistinguishable, so gating on it
@@ -452,12 +484,12 @@ from the moment it is reached.
 The list is empty today. Its one entry was the joint floor. At 31 fixtures it needed 26 right, the first
 prompt got 21 and the second 25. Lowering the floor to fit would have turned a target into a description
 of the result, and a third prompt written against the same 31 fixtures would have been fitted to them. So
-the entry named #171, which grows the dataset. At 39 fixtures the floor takes 32, the agent gets 33, and
-the entry is gone.
+the entry named #171, which grows the dataset. At 39 fixtures the floor takes 32, the agent got 33, and
+the entry is gone. On the model in use it gets 36.
 
-More fixtures settled it, and which fixtures matters as much as how many. The agent got all eight new ones,
-and four of those are straightforward. Without the four it would be 29 of 35, 82.9% [67.3–91.9], and the
-floor would still pass. At the 80.6% it scored before, 39 fixtures would not have been enough: that is 31
+More fixtures settled it, and which fixtures matters as much as how many. On `claude-opus-5-5` the agent got all eight new ones,
+and four of those are straightforward. Without the four it would have been 29 of 35, 82.9% [67.3–91.9], and the
+floor would still have passed. At the 80.6% it scored before, 39 fixtures would not have been enough: that is 31
 right, and a lower bound of 64.5%.
 
 **The cost check is active whenever a model answered**, replayed or live. Its figure is cost per fixture at the run's sample count, from the usage ledger, so a prompt
@@ -465,6 +497,10 @@ that makes the model retry pays for the retries here as it would on a pull reque
 with the figure recorded on `main` and skips only when there is nothing to compare: no model call,
 or no cost on `main` yet. A run on a model `agents/pricing.ts` has no price for fails it, because a
 cost with a missing share is a floor, and a floor held to a ceiling passes for the wrong reason.
+
+Moving triage to the smaller model lowered the recorded cost to 1/27, and the check holds that line from now on.
+Moving back would raise it 27 times and fail, so it takes an edit to the gate in the same pull request, with the
+reason beside it.
 
 The 50-failure projection in the report is per classification rather than per fixture: a pull
 request with fifty failures gets one triage call each, not one per evaluation sample.
@@ -556,9 +592,10 @@ SENTRA_REPLAY=1 npm run eval -- --classifier=agent          # the report that is
 SENTRA_RECORD=1 npm run eval -- --classifier=agent --slice=holdout --batch --max-usd=<worst case>
 ```
 
-The second run cost $2.66 for the development slice and $1.01 for the held-out one. The estimate's
-worst case for that development slice was $14.25, because it prices every answer at `max_tokens`, 8,000, and the mean
-answer is under 900 tokens. Both passes need `SENTRA_TOKEN_BUDGET` raised above its default.
+The second run was on `claude-opus-5-5` and cost $2.66 for the development slice, 32 fixtures then, and $1.01 for the
+held-out one. The estimate's worst case for that development slice was $14.25, because it prices every answer at
+`max_tokens`, 8,000, and the mean answer was under 900 tokens. The slice has 40 fixtures now. As a batch they cost
+$0.13 on `claude-haiku-5-5`, and would cost about $3.30 on the larger model. Both passes need `SENTRA_TOKEN_BUDGET` raised above its default.
 
 The report step sets `SENTRA_REPLAY=1` because, with a key in the environment, the default mode is
 live, and a live run would pay again for answers that are already recorded.
@@ -671,41 +708,79 @@ calls ran in and CI regenerates it in replay.
 
 ### What the agent's study found
 
-Recorded on 2026-12-16 as one Message Batch: 630 requests and one schema correction, $9.58 against an
-estimate of $9.95. The numbers are in [`eval/ablation.md`](../eval/ablation.md), which is generated. What
-follows is what was decided from them.
+The study has been bought twice, once for each model triage has run on. [`eval/ablation.md`](../eval/ablation.md),
+which is generated, has the model in use. The same 630 questions were asked both times, so the columns compare:
 
-- **History stays.** Without it `determinism` accuracy falls from 97.4% to 84.6%, and the lower bound by
-  16.5 points. Both pass the 10 points #79 set in advance. Most of it is in the hard quadrant, where
-  `determinism` goes from 11 of 11 to 7. The paired interval, −27.5pp to +1.0pp, still includes zero, so
-  this is a decision by the rule and not a proof.
-- **A misleading history did not mislead it about `determinism`**, which is right on 3 of 3 with the history
-  and without. With both axes counted it is 1 of 3 with the history and 2 of 3 without, because one owner
-  comes out right. One fixture is too few to act on.
-- **The diff stays.** It is the field that matters most: without it joint accuracy falls by 25.6 points,
-  one answer is gained and eleven are lost. It also misleads, as intended: of the three environment
-  failures next to a suspicious change the agent gets one right with the diff and two without.
-- **The test source bought nothing here.** Of the 26 fixtures that carry it, none changed its label
-  without it. It stays in triage for now. It is 2.4% of the cost, and taking it out changes every request,
-  so every published number would have to be measured again, the held-out ones included. The next
-  version of the triage prompt is the time to drop it.
+| Withheld                         | `claude-haiku-5-5`, in use | Change, paired         | `claude-opus-5-5`, before #397 | Change, paired        |
+| -------------------------------- | -------------------------- | ---------------------- | ------------------------------ | --------------------- |
+| nothing                          | 92.3% [79.7–97.3]          |                        | 84.6% [70.3–92.8]              |                       |
+| the history                      | 79.5% [64.5–89.2]          | −12.8pp [−27.6, +1.4]  | 76.9% [61.7–87.4]              | −7.7pp [−22.2, +6.7]  |
+| the diff                         | 64.1% [48.4–77.3]          | −28.2pp [−43.2, −12.8] | 59.0% [43.4–72.9]              | −25.6pp [−40.9, −8.8] |
+| the test source                  | 87.2% [73.3–94.4]          | −5.1pp [−16.7, +4.9]   | 84.6% [70.3–92.8]              | 0.0pp, no label moved |
+| everything but the error message | 38.5% [24.9–54.1]          | −53.8pp [−68.3, −33.7] | 56.4% [41.0–70.7]              | −28.2pp [−45.7, −8.0] |
+
+Joint accuracy over 39 fixtures. The figures of `claude-opus-5-5` are history: its recordings were removed with the
+switch, and its report is in the repository at `v1.0.0`.
+
+**On `claude-haiku-5-5`**, recorded on 2026-12-16 as one Message Batch: 630 requests and 31 schema corrections, $0.36
+against an estimate of $0.35.
+
+- **History: undecided.** Without it `determinism` accuracy falls from 94.9% to 87.2%, which is 7.7 points, and the
+  lower bound by 9.8. #79 asks for 10 on both. One more fixture lost would have passed both. The rule was set in
+  advance and is not stretched, so the study no longer says that history earns its place, and does not say that it
+  fails to. The loss is where it was: in the hard quadrant `determinism` goes from 11 of 11 to 7, as it did on the
+  larger model. What changed is the rest, where it now gets one more right without the history than with it.
+- **The history misleads the smaller model.** On the three fixtures built for that, `determinism` is right on 2 with
+  the history and on all 3 without. A port that the previous job still holds also comes out right only without it. The
+  larger model was right on all three either way. One or two fixtures are a direction and not a rate.
+- **The diff matters most, and it no longer misleads.** Without it eleven answers are lost and none is gained. Of the
+  three environment failures next to a suspicious change, 2 are right with the diff and 2 without.
+- **The test source moved something this time.** Two of the 26 fixtures that carry it are lost without it, and both are
+  races: a product one and a test one. The interval includes zero. It was a candidate for removal because
+  it had changed no answer, and that reason is gone.
+- **The error message alone is worth much less.** It gets 38.5%, about what the baseline gets, and none of the 11 in
+  the hard quadrant. The larger model got 56.4% from it. The smaller one does as well on the full context and
+  worse on a poor one, so a missing diff or history costs more than it did.
 - **The run context is still not measured.** No fixture in the slice carries one, so
   [ADR-0008](adr/0008-run-level-context-is-the-worker-sequence.md) has no answer from this study.
-- **The error message alone gets 56.4%**, against 35.9% for the baseline with everything it reads. In the
-  hard quadrant it gets 2 of 11, where the full context gets 10. That is what the rest of the bundle is for.
+
+**Nothing was changed because of this.** The history and the test source stay in the prompt. Taking either out changes
+every request, and the figures would have to be bought again.
+
+Two of these were a surprise, the verdict on history and the two fixtures of the test source, so the recordings were
+checked. The requests are those the larger model was sent, but for the model. Every answer names
+`claude-haiku-5-5` and none repeats the other model's. Both of the test-source fixtures are right in all five samples with
+the source and in two or one without it. The study stopped once, when a correction was too long as well: 408
+characters where 400 fit. A live run would have asked a third time, and the study replays a recorded answer instead. That
+one recording was deleted and the question asked again.
+
+**On `claude-opus-5-5`, before #397**, recorded on 2026-12-16 as one Message Batch: 630 requests and one schema
+correction, $9.58 against an estimate of $9.95. This is what was decided then:
+
+- **History stays.** Without it `determinism` accuracy fell from 97.4% to 84.6%, and the lower bound by
+  16.5 points. Both passed the 10 points #79 set in advance. The paired interval, −27.5pp to +1.0pp, included zero, so
+  it was a decision by the rule and not a proof.
+- **A misleading history did not mislead it about `determinism`**, which was right on 3 of 3 with the history
+  and without.
+- **The diff stays**, as the field that mattered most. It also misled: of the three environment
+  failures next to a suspicious change it got one right with the diff and two without.
+- **The test source bought nothing there.** None of the 26 fixtures that carry it changed its label
+  without it. It stayed in triage, because taking it out changes every request. Dropping it was left to the next
+  version of the prompt, and the result above reopens that.
 
 ### Two measures of a change
 
 The conclusions in the report are written by the generator, and they give two measures.
 
-- **Whether the two intervals overlap** is the rule the report had before the study was paid for. By that
-  rule no variant moves joint accuracy.
+- **Whether the two intervals overlap** is the rule the report had before the first study was paid for. By that
+  rule "No diff" and "Error message only" move joint accuracy on the model in use. On `claude-opus-5-5` no variant did.
 - **The paired interval** is what the main report uses, since every row scores the same fixtures. It was
-  added after the study had been read, because the first rule could not see eleven answers lost against
-  one gained. It excludes zero for "No diff" and "Error message only", and includes it for "No history".
+  added after the first study had been read, because the first rule could not see eleven answers lost against
+  one gained. On both models it excludes zero for "No diff" and "Error message only", and includes it for "No history".
 
 A test chosen after the result is weaker evidence than one chosen before, so the report says which is
-which. The verdict on history rests on neither: its thresholds were set in #79.
+which. For the second study both were fixed in advance. The verdict on history rests on neither: its thresholds were
+set in #79.
 
 ### Keeping the study current
 
@@ -721,20 +796,21 @@ have.
 
 ## The model tier
 
-`npm run eval:model-tier` scores the agent again with a smaller model in place of the one in use, and
+`npm run eval:model-tier` scores the agent on a larger model and on smaller ones, and
 writes [`eval/model-tier.md`](../eval/model-tier.md). The question is #81: if a cheaper model loses
 little on the easy fixtures and a lot in the hard quadrant, then capability buys the handling of
 ambiguity, and a cheap first pass that escalates is worth designing. If it loses little anywhere, the
 task does not need the larger model.
 
 **`claude-haiku-5-5` is measured, and it lost nothing** ([what the smaller model did](#what-the-smaller-model-did)).
-`claude-sonnet-5-5` was not run. The rule below was merged before the first answer was bought (#386), so that
+[Triage has moved to it](#what-the-switch-changed) since. `claude-sonnet-5-5` was not run. The rule below was merged before the first answer was bought (#386), so that
 no answer could choose the test it is held to.
 
 **The model is the only variable.** A candidate is sent the requests the main evaluation sends, with
 another `model` in them, and a test compares the two request by request. The prompt, the context, the
-effort, the output limit, the fixtures, the five samples and the scoring stay the same. The model in use
-is not asked again: its row is read from the recordings behind `eval/report.md`. The candidates are
+effort, the output limit, the fixtures, the five samples and the scoring stay the same. The larger model is
+`claude-opus-5-5`, which triage ran on when the study was made. Its answers were recorded already and are kept for
+this study alone now. The candidates are
 `claude-sonnet-5-5` and `claude-haiku-5-5`, and both take the request unchanged (checked against the
 Models API and the API documentation on 2026-12-16). Three things follow from that:
 
@@ -759,7 +835,7 @@ accuracy on straightforward fixtures, at a cost at least 5 times lower. `tierVer
   and one is 8.3 points. Even two models that got all 12 right would have a paired interval that reaches
   24 points down. A yes says that no larger loss was seen. It cannot show that the loss is under 5 points.
 - **The prices decide one candidate before it is asked anything.** Both candidates count the same input
-  tokens for these prompts as the model in use, so the price of the input is a floor. For
+  tokens for these prompts as the larger model, so the price of the input is a floor. For
   `claude-sonnet-5-5` that floor alone makes a fixture at most 3.5 times cheaper, so it cannot pass,
   whatever it answers. Running it would still show what it loses and where. The report derives this from
   `agents/pricing.ts`.
@@ -780,7 +856,7 @@ paired interval of the difference has to lie wholly below zero.
 ### What the smaller model did
 
 Recorded on 2026-12-16 as one Message Batch: 200 requests and 14 schema corrections, $0.13 against an estimate
-of $0.08, because it writes about twice as much as the model in use. The numbers are in
+of $0.08, because it writes about twice as much as the larger model. The numbers are in
 [`eval/model-tier.md`](../eval/model-tier.md), which is generated.
 
 - **The hypothesis is wrong.** #81 expected a small loss on easy fixtures and a larger one in the hard
@@ -791,17 +867,18 @@ of $0.08, because it writes about twice as much as the model in use. The numbers
 - **So there is nothing to escalate.** A cheap first pass is worth designing when the larger model is better at
   what the first pass finds hard, and here it is not.
 
-Because the result was a surprise, two things were checked. The 200 requests are the ones the model in use was
+Because the result was a surprise, two things were checked. The 200 requests are the ones the larger model was
 sent, word for word, and none of the answers repeats the one recorded for that model.
 
-**The pipeline still runs on `claude-opus-5-5`.** This is the slice the choice was made on, so it could not settle
-a switch. [The held-out slice has confirmed the choice](#what-the-held-out-slice-said) since, and
-[the switch is a change of its own](#what-a-switch-needs) (#397). Two things seen here matter for it:
+This is the slice the choice was made on, so it could not settle a switch.
+[The held-out slice confirmed the choice](#what-the-held-out-slice-said), and then
+[triage moved](#what-the-switch-changed) (#397). Two things seen here came with it:
 
 - Its confidence says less: AUROC 0.739 against 0.887, and a calibration error of 0.284 against 0.219. The
   threshold that starts the root-cause agent is read from that ranking.
 - 14 of its 214 replies did not fit the schema and were asked for again, against 1 of 201. And nothing scores a
-  root cause or a suggested fix, so nothing is known about those two agents on a smaller model.
+  root cause or a suggested fix, so nothing is known about those two agents on a smaller model. They stay on
+  the larger one.
 
 ### Confirming the choice on held-out fixtures
 
@@ -809,7 +886,8 @@ a switch. [The held-out slice has confirmed the choice](#what-the-held-out-slice
 for, about the 15 held-out fixtures and compares it with the recorded answers of `claude-opus-5-5`. The
 question is #397: can triage move to the smaller model? **It was run once, on 2026-12-16, and
 [the answer](#what-the-held-out-slice-said) is a yes with nothing to spare.** The rest of this section stands as it
-was merged before that run (#401), and `confirmationOf` in `eval/model-tier.ts` applies it.
+was merged before that run (#401), and `confirmationOf` in `eval/model-tier.ts` applies it. "The model in use" in it,
+and in the report, is `claude-opus-5-5`: that is what triage ran on that day.
 
 **The rule: switch if the smaller model loses at most one fixture, net.** Net is the fixtures only the model
 in use gets right, minus those only the smaller one does. A fixture is right when the consensus of its five
@@ -912,26 +990,40 @@ Because the figure of the model in use was a surprise, the run was checked. Both
 requests, word for word. Every new answer names `claude-haiku-5-5`, and none repeats the one recorded for the other
 model. The 12 fixtures scored before give the same 11 right.
 
-### What a switch needs
+### What the switch changed
 
-Nothing has been switched. The rule is about triage verdicts, and the change that moves them is still to be made
-(#397). It needs:
+Triage moved to `claude-haiku-5-5` on 2026-12-16 (#397), and root cause and fix suggestion stayed on `claude-opus-5-5`.
+[ADR-0012](adr/0012-triage-runs-on-the-smaller-model.md) has the decision, and what would reverse it. What was measured:
 
-- **#355 first.** [Its comparison](#source-for-an-end-to-end-failure) starts from triage verdicts, so its answers
-  had to be bought before the model behind them moves. They were, on 2026-12-16, and the sheet is written from them.
-- **A model for each agent.** `MODEL_CONFIG` has one for each of the three, and they are still the same. The study
-  here names both of its models itself, and so does [the one about source](#source-for-an-end-to-end-failure), so
-  neither changes when triage moves.
-- **The published figures, measured again.** The development answers are recorded, so `eval/report.md`,
-  `eval/metrics.json` and the gate cost nothing. The ablation has 630 requests of its own: about $0.35 as a batch
-  and $1.39 at most. The demo has four verdicts, and a root cause and a fix for each `app_code` one, which quote it
-  and have to be asked again: about $0.20, at the price of the larger model.
-- **A decision about root cause.** With the threshold at 0.40 it would explain all 108 `app_code` answers in the 195
-  of the development slice. Today it explains 97 of 115. So triage gets 27 times cheaper and a failure does not: at
-  [the live prices](agent-design.md#what-a-failure-costs) and that mix of verdicts, about $0.08 instead of $0.13.
-  This is rough, because the prices of root cause and of a fix are from one request each.
-- **The held-out report, left alone until 2027-01-15.** Writing it for the new model is another consultation, and
-  the log has had its three for these 30 days.
+| Development slice, 39 fixtures           | `claude-opus-5-5` | `claude-haiku-5-5`    |
+| ---------------------------------------- | ----------------- | --------------------- |
+| Both axes right                          | 84.6% [70.3–92.8] | 92.3% [79.7–97.3]     |
+| `owner` right                            | 87.2% [73.3–94.4] | 97.4% [86.8–99.5]     |
+| `determinism` right                      | 97.4% [86.8–99.5] | **94.9% [83.1–98.6]** |
+| Samples that agree with the consensus    | 97.4%             | **96.9%**             |
+| AUROC of the stated confidence           | 0.887             | **0.739**             |
+| Calibration error                        | 0.219             | **0.284**             |
+| Replies asked for again, of 200          | 1                 | **14**                |
+| Threshold for root cause                 | 0.55              | 0.40                  |
+| `app_code` answers that get a root cause | 97 of 115         | 108 of 108            |
+| Cost per fixture, five samples           | $0.1632           | $0.0061               |
+| Cost of an average failure, estimated    | about $0.13       | about $0.08           |
+
+Bold is what got worse. The gain in the first row is not shown to be one: the paired interval is −3.0pp to +20.0pp. On
+the held-out slice the smaller model is [one fixture behind](#what-the-held-out-slice-said).
+
+- **The replies that do not fit are too long.** Counting the ablation, 44 of 830 first answers were rejected, all for a
+  `reasoning` over 400 characters. One correction was too long as well. Each costs one more small request. A
+  failure that ran out of its three tries would be [`unclassified`](architecture.md#failure-modes-and-degradation), and
+  none did.
+- **A failure did not get 27 times cheaper, because triage was half of its price.** Root cause and the fix are the rest, they
+  run on the larger model, and they run on more failures ([what a failure costs](agent-design.md#what-a-failure-costs)).
+- **The switch cost $0.54**: $0.36 for the ablation and $0.18 for the demo. The development answers had been bought for
+  [the study](#what-the-smaller-model-did).
+- **The held-out report was left alone.** Writing it for the new model is another consultation, and the log has had its
+  three for these 30 days.
+- **[The study about source](#source-for-an-end-to-end-failure) was not touched.** It names its own model, and its answers
+  were bought before triage moved.
 
 ### Paying for a model
 
@@ -945,7 +1037,7 @@ The flags mean what they mean [for the ablation](#paying-for-the-agents-study), 
 bought again, and there are three differences:
 
 - **Only a named model is paid for.** Without `--model` the command reads recordings, whatever
-  credentials are in the environment.
+  credentials are in the environment. The larger model can be named too, since no other command buys its answers now.
 - **It refuses a live run that records nothing**, because the answers could not be in the report.
 - **Each model has its own batch file**, `.sentra/batch-model-tier-<model>.json`, so both can be waited
   for at once.
@@ -957,7 +1049,7 @@ The estimate of 2026-12-16, for 200 requests and 915,600 input tokens a model:
 | `claude-haiku-5-5`  |             $0.08 |               $0.45 |                 $0.16 |                   $0.89 |
 | `claude-sonnet-5-5` |             $1.62 |               $8.92 |                 $3.25 |                  $17.83 |
 
-The expected case assumes an answer as long as the model in use gave to the same question, 708 tokens on
+The expected case assumes an answer as long as the larger model gave to the same question, 708 tokens on
 average, and the estimate says so. `claude-haiku-5-5` wrote 1,376, and its run was billed $0.13. Both runs need `SENTRA_TOKEN_BUDGET` raised above its default, to
 1,200,000 for room to correct an answer.
 
@@ -968,8 +1060,10 @@ until every request has an answer.
 ### Keeping the comparison current
 
 CI runs `npm run eval:model-tier -- --check` in replay. `npm run cassettes:check` expects all the answers of
-a model once one of them is recorded, and names the command that buys the rest. So a new development
-fixture will need an answer from each recorded model too.
+a model once one of them is recorded, and names the command that buys the rest. So a new fixture needs the answers
+of `claude-opus-5-5` as well as those of the model in use. The larger model costs about $0.16 a fixture, or half of that
+as a batch. When that is no longer worth paying, the study can be closed: its report is committed, and its recordings
+and its check can go together.
 
 ## Source for an end-to-end failure
 
@@ -1054,11 +1148,12 @@ Anything else leaves the first versions in force, and is written down here all t
 | ------------------------------------- | -------: | -------: | ---------: | --------: |
 | The study, as one Message Batch       |       54 |    $1.66 |      $5.33 |     $1.58 |
 | The study, sent synchronously         |       54 |    $3.32 |     $10.65 |  not used |
-| The demo, recorded again for a switch |        4 |    $0.21 |      $0.74 | not spent |
+| The demo, recorded again for a switch |        2 |    $0.12 |      $0.37 | not spent |
 
 The study was counted with `count_tokens` on 2026-12-16: 503,160 input tokens, 5,461 a request before and 13,174
 after. The expected cost assumes answers as long as the two recorded ones of `root-cause.v1`, 1,215 tokens. The
-demo's row is arithmetic from the sizes of its four recorded requests, and was not counted. The bill has 55 requests:
+demo's row is arithmetic from the sizes of its recorded requests, and was not counted. It was four requests until
+#397, and is two since, because triage now gives one of the demo's failures to the application and not two. The bill has 55 requests:
 one answer did not fit its schema and was asked for again, at the synchronous rate.
 
 ```bash
@@ -1074,12 +1169,13 @@ SENTRA_REPLAY=1 npx tsx eval/source-study.ts
 ```
 
 The answers go to `eval/source-study/answers/`, apart from the pipeline's cassettes, and are paid for once. Each
-request holds the source of the application, a prompt and a recorded verdict. So change none of those, nor the
-triage model, between the purchase and the sheet. After the sheet is written the result needs only the marks.
+request holds the source of the application, a prompt and a recorded verdict. So change none of those between the
+purchase and the sheet. The verdicts are of `claude-opus-5-5`, which the study names itself, so moving triage to another
+model (#397) changed nothing in it. After the sheet is written the result needs only the marks.
 
 ### What the switch takes
 
-Two lines of `CURRENT_PROMPT` in `prompts/registry.ts`. The four recorded answers of the first versions are then
+Two lines of `CURRENT_PROMPT` in `prompts/registry.ts`. The recorded answers of the first versions are then
 stale: delete them, and record the demo again with
 `SENTRA_LIVE=1 npm run cassettes:record -- --demo --max-usd=1`. The triage prompt does not move, so no answer
 behind a published number does.
@@ -1147,7 +1243,7 @@ early warning; erring the other way costs the mechanism.
 
 A run that scores two models in one look is one entry. There is one such command,
 [the confirmation of a smaller model](#confirming-the-choice-on-held-out-fixtures), and its entry carries both
-accuracies.
+accuracies. From #397 on an entry also names its model. Those before it are the baseline's or `claude-opus-5-5`.
 
 **Recording is not scoring, and it has happened once.** On 2026-12-16 the answers for three held-out
 fixtures from #171 were recorded without being scored: `saved-browser-profile-already-in-use`,

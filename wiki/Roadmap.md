@@ -53,7 +53,7 @@ point of maximum temptation to tune until the number looked good. The commitment
 and in writing: if the baseline won, the README would say so.
 
 The agent won. It missed the project's own accuracy floor by one fixture at 31, and has cleared it since
-the dataset grew to 39. There have been two prompts, and each was scored on the held-out slice after it was final. The second was scored there again when the slice grew to 15.
+the dataset grew to 39. There have been two prompts, and each was scored on the held-out slice after it was final. The second was scored there again when the slice grew to 15, next to the smaller model that triage runs on now.
 
 ## Deliberately out of scope for v1
 
@@ -65,14 +65,17 @@ the dataset grew to 39. There have been two prompts, and each was scored on the 
 
 ## Open experiments
 
-Two are answered. As expected,
-[history context earns its place](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-agents-study-found)
-([#79](https://github.com/AKogut/ai-flaky-test-triage/issues/79)). And, as a surprise,
+One is answered, and changed the pipeline:
 [a smaller model did as well](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/model-tier.md)
-([#81](https://github.com/AKogut/ai-flaky-test-triage/issues/81)). Two are open after v1.0. They may close
-as _not adopted_ — the finding is the deliverable:
+([#81](https://github.com/AKogut/ai-flaky-test-triage/issues/81)), so
+[triage runs on it](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0012-triage-runs-on-the-smaller-model.md)
+([#397](https://github.com/AKogut/ai-flaky-test-triage/issues/397)).
+
+One was answered on the larger model and reopened by the move.
+[History context earned its place](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-agents-study-found)
+there ([#79](https://github.com/AKogut/ai-flaky-test-triage/issues/79)), and is undecided on the smaller one. It stays.
+
+One is open after v1.0. It may close as _not adopted_ — the finding is the deliverable:
 
 - [Does a multi-step agent beat a single call on the hard quadrant?](https://github.com/AKogut/ai-flaky-test-triage/issues/80)
   Not built.
-- [Can triage move to the smaller model?](https://github.com/AKogut/ai-flaky-test-triage/issues/397)
-  The held-out slice says yes, with nothing to spare. The switch is not made.

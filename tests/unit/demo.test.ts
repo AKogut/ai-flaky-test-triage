@@ -191,7 +191,7 @@ describe('the report it writes', () => {
     expect(await reportWith(metrics)).toBe(renderReport(input))
     expect(input).toMatchObject({
       triaged: rows,
-      model: BASELINE_MODEL,
+      models: [BASELINE_MODEL],
       spend: NO_SPEND,
       promptVersions: { triage: version },
     })
@@ -219,7 +219,7 @@ describe('the report it writes', () => {
   it('names the agent, and leaves the baseline notice out, when the agent ran', () => {
     const agent = pick('replay', 3)
     const input = reportInput(analysis, agent, rows, snapshot('agent'), NO_SPEND)
-    expect(input.model).toBe('the agents, replayed from recorded responses')
+    expect(input.models).toEqual(['the agents, replayed from recorded responses'])
     expect(input.accuracy).toMatchObject({ classifier: 'agent', promptVersion: version })
     expect(input.notices).toHaveLength(1)
     expect(input.notices?.[0]).toContain('with the **agent** classifier')

@@ -77,14 +77,15 @@ export const MODEL_CONFIG: Omit<ModelConfig, 'model'> & {
    * A study does not read its models from here. It names the ones it compared, so
    * a change of this line cannot change what a finished study says.
    *
-   * Moved from `claude-opus-5` before the first scored run (#38), which is the
-   * one moment a model change costs nothing: no agent number had been
-   * published, so none is invalidated. The request shape — structured output
-   * and an explicit effort, no forced tool choice, no sampling parameters — is
-   * accepted unchanged by both models.
+   * Triage moved from `claude-opus-5-5` in #397, once the smaller model had done
+   * as well on the development slice and passed a rule set in advance on the
+   * held-out one (ADR-0012). The other two stay on the larger model because
+   * nothing scores them, so nothing could show what they would lose. Both models
+   * accept the same request: structured output and an explicit effort, no forced
+   * tool choice, no sampling parameters.
    */
   models: {
-    triage: 'claude-opus-5-5',
+    triage: 'claude-haiku-5-5',
     'root-cause': 'claude-opus-5-5',
     'fix-suggestion': 'claude-opus-5-5',
   },

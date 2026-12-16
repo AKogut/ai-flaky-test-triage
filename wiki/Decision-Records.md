@@ -110,6 +110,16 @@ answer came last, four months later, because scoring the agent needs paid calls 
 their cost. The order stays. A milestone whose criterion is a measurement now closes with the number, and work
 that depends on it waits or says that its premise is untested.
 
+### [ADR-0012](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0012-triage-runs-on-the-smaller-model.md) — Triage runs on the smaller model
+
+`claude-haiku-5-5` lost no development fixture to `claude-opus-5-5` and gained three, at 1/27 of the cost. On the held-out
+slice it lost two and gained one, which is exactly what the rule allowed. Root cause and fix suggestion stay on the larger
+model, because nothing scores them and nothing would show a loss.
+
+**Accepted cost:** a stated confidence that says less, so the threshold for root cause holds almost nothing back.
+
+**Revisit if** it loses two fixtures or more, net, to the larger model in the next held-out evaluation.
+
 ---
 
 ## When an ADR is required

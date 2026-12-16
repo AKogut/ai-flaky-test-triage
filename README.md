@@ -11,8 +11,8 @@
 
 ## The 60-second tour
 
-It gets both answers right on **84.6%** of 39 hand-labelled cases. Simple rules, with no model, get
-35.9%. The difference is 48.7pp, 95% interval [+26.2 to +65.0].
+It gets both answers right on **92.3%** of 39 hand-labelled cases. Simple rules, with no model, get
+35.9%. The difference is 56.4pp, 95% interval [+36.3 to +70.5]. On 15 cases kept aside it gets 73.3% [48.0–89.1].
 [What that does and does not say](#evaluation-honestly).
 
 <a href="https://github.com/AKogut/ai-flaky-test-triage/pull/353#issuecomment-7765743290">
@@ -63,7 +63,8 @@ Every failure gets one cell of this table ([rules and edge cases](docs/taxonomy.
 ## What a report looks like
 
 [One real comment](docs/example-report.md), on six end-to-end tests that failed. Triage got all six right
-and the baseline three. It took 55 seconds and cost $0.52. The two failures it blamed on the product were
+and the baseline three. It took 55 seconds and cost $0.52, with all three agents on the larger model, which triage has
+left since. The two failures it blamed on the product were
 bugs in the product, and the baseline blamed the tests for both. Six failures are an example, not a
 measurement. The measurement is [below](#evaluation-honestly).
 
@@ -86,8 +87,8 @@ npm run analyze              # reports + history → analysis.json → report.md
 ```
 
 Without `ANTHROPIC_API_KEY` the baseline classifies, and the report says so. With it the agents run, and
-that is paid: [about $0.19](docs/agent-design.md#what-a-failure-costs) for a failure that also gets a root
-cause and a fix.
+that is paid: [about $0.13](docs/agent-design.md#what-a-failure-costs) for a failure that also gets a root
+cause and a fix, and about $0.002 for a verdict alone.
 
 `npm run help` lists every command, and [Getting Started](https://github.com/AKogut/ai-flaky-test-triage/wiki/Getting-Started)
 has the rest: the demo app, reproducing the race with a seed, running live. An optional
@@ -126,26 +127,26 @@ and where things are in the tree: [`docs/architecture.md`](docs/architecture.md)
 The commitment, made before the first scored run, was that if the baseline won, this README would say so.
 It did not win. Both classifiers answered the same fixtures, the agent five times each:
 
-| Slice       |   n | Baseline, both axes right | Agent, both axes right | Difference, paired     |
-| ----------- | --: | ------------------------- | ---------------------- | ---------------------- |
-| Development |  39 | 35.9% [22.7–51.6]         | 84.6% [70.3–92.8]      | +48.7pp [+26.2, +65.0] |
-| Held out    |  15 | 40.0% [19.8–64.3]         | 80.0% [54.8–93.0]      | +40.0pp [+5.0, +64.0]  |
+| Slice       | Triage model                |   n | Baseline, both axes right | Agent, both axes right | Difference, paired     |
+| ----------- | --------------------------- | --: | ------------------------- | ---------------------- | ---------------------- |
+| Development | `claude-haiku-5-5`, in use  |  39 | 35.9% [22.7–51.6]         | 92.3% [79.7–97.3]      | +56.4pp [+36.3, +70.5] |
+| Held out    | `claude-haiku-5-5`, in use  |  15 | 40.0% [19.8–64.3]         | 73.3% [48.0–89.1]      | not compared yet       |
+| Held out    | `claude-opus-5-5`, replaced |  15 | 40.0% [19.8–64.3]         | 80.0% [54.8–93.0]      | +40.0pp [+5.0, +64.0]  |
 
-95% intervals. The held-out slice is scored rarely, and [every run is logged](eval/holdout-log.json). The agent
-had 91.7% [64.6–98.5] there over the first 12 fixtures and has 80.0% over 15, with nothing in it changed. At that
-size the slice confirms the direction, not the number.
+95% intervals. The prompt was written on the development slice and the model was chosen there, so expect less of a new
+failure. The held-out slice is scored rarely, and [every run is logged](eval/holdout-log.json). At that size it
+confirms the direction, not the number. Its [report](eval/holdout-report.md) is still of the replaced model.
 
-- **Where it wins** is the case the project exists for, a product race that looks like a flake: 10 of 11
-  right, and the baseline 2. All 1,117 fragments it quoted as evidence are in the text it was shown.
-- **Where it fails.** An infrastructure failure next to a suspicious diff: 1 of 3. A misleading history: 1
-  of 3. A regression that reads like a rule withdrawn on purpose. On 3 fixtures the baseline is right and
-  the agent is wrong.
-- **What it needs.** Without the diff it drops to 59.0%, without the history to 76.9%
+- **Where it wins** is the case the project exists for, a product race that looks like a flake: all 11
+  right, and the baseline 2. All 923 fragments it quoted as evidence are in the text it was shown.
+- **Where it fails.** A misleading history: 1 of 3. One of the two it misses is a regression that reads like a rule
+  withdrawn on purpose. On one fixture, a port that an earlier job still holds, the baseline is right and the agent is not.
+- **What it needs.** Without the diff it drops to 64.1%, without the history to 79.5%
   ([the ablation](eval/ablation.md)).
-- **What it may not need** is the larger model. `claude-haiku-5-5` lost none of these 39 fixtures to
+- **What it did not need** is the larger model. `claude-haiku-5-5` lost none of the 39 fixtures to
   `claude-opus-5-5` and gained three, at [1/27 of the cost](eval/model-tier.md). On the 15 held-out ones it lost
   two and gained one, which [passes the test set in advance](eval/model-tier-holdout.md) with nothing to spare.
-  The pipeline has not moved to it yet (#397).
+  Triage [moved](docs/adr/0012-triage-runs-on-the-smaller-model.md). Root causes and fixes stay on the larger one.
 - **What nobody scores:** root causes and suggested fixes. They are there to be read, not trusted.
 
 The author labelled the dataset, so the numbers rest on three things: a [baseline](agents/baseline.ts) of
@@ -156,7 +157,7 @@ wrong: [the retrospective](docs/retrospective.md).
 
 ## Limitations & guardrails
 
-- **It is wrong about one failure in six.** Every comment quotes the measured accuracy of the classifier
+- **It is wrong about one failure in thirteen on the development cases, and one in four on the held-out ones.** Every comment quotes the measured accuracy of the classifier
   that wrote it. Treat it as a hint about where to look first.
 - **It cannot write.** Agents read `analysis.json`, the source and `git diff`. A suggested fix is text in a
   report, and nothing applies it.

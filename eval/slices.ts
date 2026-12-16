@@ -167,8 +167,13 @@ const HoldoutRunSchema = z
     classifier: z.enum(['baseline', 'agent']).optional(),
     promptVersion: z.string().nullable().optional(),
     /**
+     * The model `jointAccuracy` is of. Absent up to #397: every agent entry until
+     * then is `claude-opus-5-5`, the only model triage had run on.
+     */
+    model: z.string().nullable().optional(),
+    /**
      * A second model scored in the same look (#397). `jointAccuracy` above stays
-     * the one of the model in use. One entry and not two, because what the log
+     * the one of the model it was compared with. One entry and not two, because what the log
      * counts is how often the slice was consulted, and this was once.
      */
     candidate: z

@@ -3,6 +3,7 @@ import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { chooseApplicationSource } from './application-source.js'
 import { isTestPath } from './baseline.js'
 import { coveredPaths, runContextFor, siblingImplementation, type SourceFile } from './context.js'
+import type { CallTelemetry } from './model-client.js'
 import type { PipelineDeps, TriagedTest } from './pipeline.js'
 import type { Transport } from './transport.js'
 
@@ -191,6 +192,16 @@ export function agentsOn(
     rootCause: { ...under(CURRENT_PROMPT['root-cause']), exists: confined(checkout).exists },
     fixSuggestion: under(CURRENT_PROMPT['fix-suggestion']),
   }
+}
+
+/**
+ * The models a report's answers came from, each once. Triage is answered before
+ * the other two agents are asked, so its model is first. A call the API handed to
+ * a fallback adds the model that answered it.
+ */
+export function modelsBehind(telemetry: readonly Pick<CallTelemetry, 'model'>[]): string[] {
+  const models = [...new Set(telemetry.map(({ model }) => model))]
+  return models.length === 0 ? ['unknown'] : models
 }
 
 /**
