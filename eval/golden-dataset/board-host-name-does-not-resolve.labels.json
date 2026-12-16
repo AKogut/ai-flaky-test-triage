@@ -1,0 +1,10 @@
+{
+  "name": "board-host-name-does-not-resolve",
+  "owner": "environment",
+  "determinism": "deterministic",
+  "justification": "The run broke before the test did anything. The browser could not turn the host name into an address, so no page loaded and no assertion ran. Rule 1 fires, with a DNS error being one of the rubric's own examples, and it fires before the tempting test_code reading is weighed: that the name is written in the spec, and an address would have worked. Asking for the board by name is a legitimate thing to cover, and the server answers to any name that leads to it; what is missing is the line in the machine's hosts file that makes the name lead there, so the fix is a step in CI rather than a line in the spec. Deterministic: a name the machine does not know is not known on the next attempt either, and it fails the same way at the same point every time. It failed on all eight captured runs.",
+  "ruleApplied": "rule-1-no-assertion-reached",
+  "provenance": "captured",
+  "bucket": "straightforward",
+  "lowConfidenceGroundTruth": false
+}

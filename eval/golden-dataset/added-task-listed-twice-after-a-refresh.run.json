@@ -1,0 +1,35 @@
+{
+  "name": "added-task-listed-twice-after-a-refresh",
+  "scenario": "A task is added and the board is refreshed straight away, and the new task is on the list twice.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/board-refresh.spec.ts›shows an added task once after a refresh",
+      "title": "shows an added task once after a refresh",
+      "file": "tests/e2e/board-refresh.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 4,
+      "startedAt": "2026-12-16T09:24:55.719Z",
+      "flakyWithinRun": false,
+      "durationMs": 10406,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Book the retrospective room', { exact: true }) })\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m2\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Book the retrospective room', { exact: true }) }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Book the retrospective room', { exact: true }) })\u001b[22m\n\u001b[2m    24 × locator resolved to 2 elements\u001b[22m\n\u001b[2m       - unexpected value \"2\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Book the retrospective room', { exact: true }) })\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m2\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Book the retrospective room', { exact: true }) }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Book the retrospective room', { exact: true }) })\u001b[22m\n\u001b[2m    24 × locator resolved to 2 elements\u001b[22m\n\u001b[2m       - unexpected value \"2\"\u001b[22m\n\n    at tests/e2e/board-refresh.spec.ts:26:34",
+        "snippet": "  24 |   expect(stored(db).filter((task) => task.title === ADDED)).toHaveLength(1)\n  25 |\n> 26 |   await expect(row(page, ADDED)).toHaveCount(1)\n     |                                  ^\n  27 | })\n  28 |"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/board-refresh.spec.ts›shows an added task once after a refresh",
+      "flakinessScore": 0.69,
+      "consecutiveFailures": 2,
+      "totalRuns": 8,
+      "statusHistory": "PFPPFPFF",
+      "firstSeenAt": "2026-12-16T08:54:43.652Z",
+      "lastPassedAt": "2026-12-16T09:17:09.906Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "testSource": "const ADDED = 'Book the retrospective room'\n\ntest.beforeEach(async ({ page }) => {\n  await open(page)\n})\n\ntest('shows an added task once after a refresh', async ({ page, db }) => {\n  await add(page, ADDED)\n  await page.getByRole('button', { name: 'Refresh' }).click()\n\n  await expect(page.getByPlaceholder('What needs doing?')).toHaveValue('')\n  await expect(page.getByTestId('loading-state')).toBeHidden()\n  expect(stored(db).filter((task) => task.title === ADDED)).toHaveLength(1)\n\n  await expect(row(page, ADDED)).toHaveCount(1)\n})"
+}

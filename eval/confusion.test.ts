@@ -259,39 +259,39 @@ describe('the baseline against the committed dataset', () => {
   it('pins the owner confusion matrix', () => {
     // Rows app_code / test_code / environment, columns the same.
     expect(confusionMatrix(judgements, 'owner').counts).toEqual([
-      [17, 8, 0],
-      [10, 3, 0],
-      [3, 0, 3],
+      [19, 11, 0],
+      [12, 5, 0],
+      [4, 0, 4],
     ])
   })
 
   it('pins the determinism confusion matrix', () => {
     expect(confusionMatrix(judgements, 'determinism').counts).toEqual([
-      [20, 4],
-      [6, 14],
+      [26, 4],
+      [8, 17],
     ])
   })
 
   it('shows most of the `test_code` row collapsing into `app_code`', () => {
-    // Ten of thirteen called app_code. This is the single most informative cell
+    // Twelve of seventeen called app_code. This is the single most informative cell
     // in the report and accuracy alone never shows it.
     //
-    // The three that escape are captured fixtures with no commit under test, so
+    // The five that escape are captured fixtures with no commit under test, so
     // there is no product diff for the second rule to fire on and the baseline
     // reaches its locator rule. They are the exception that shows what the cell
     // is really measuring: not that the baseline cannot recognise a test fault,
     // but that a product diff overrides everything else it knows.
     const matrix = confusionMatrix(judgements, 'owner')
     const row = matrix.counts[matrix.labels.indexOf('test_code')]
-    expect(row).toEqual([10, 3, 0])
+    expect(row).toEqual([12, 5, 0])
   })
 
-  it('scores 3 of 13 on the hard quadrant', () => {
+  it('scores 3 of 15 on the hard quadrant', () => {
     // The project's thesis number. The baseline being poor here is the dataset
     // working, not the control being unfair.
     const hard = quadrantBreakdown(judgements).find((r) => r.hard)
-    expect(hard).toMatchObject({ support: 13, correct: 3 })
-    expect(hard?.accuracy.point).toBeCloseTo(3 / 13, 10)
+    expect(hard).toMatchObject({ support: 15, correct: 3 })
+    expect(hard?.accuracy.point).toBeCloseTo(3 / 15, 10)
   })
 
   /**
@@ -345,20 +345,20 @@ describe('the baseline against the committed dataset', () => {
   })
 
   /**
-   * And gets one of the three captured ones right. The control on the control
+   * And gets five of the nine captured ones right. The control on the control
    * was only ever measured on synthetic fixtures, and every synthetic
    * straightforward fixture carries a product diff for the ownership rule to
-   * fire on. A captured run carries none: the repeated-move regression names a
-   * timeout, so the locator rule calls it `test_code`, and the port collision
-   * ended its history on two failures in a row, so the streak rule calls it
-   * deterministic. Both are the baseline being the crude thing it is, on inputs
+   * fire on. A captured run carries none: two regressions name a timeout or a
+   * locator, so the locator rule calls them `test_code`, a DNS error is not on
+   * the infrastructure rule's list, and the port collision ended its history on
+   * two failures in a row, so the streak rule calls it deterministic. All four are the baseline being the crude thing it is, on inputs
    * production really produces.
    */
-  it('gets one of the three captured straightforward cases right', () => {
-    expect(cell('straightforward', 'captured')?.n).toBe(3)
-    expect(cell('straightforward', 'captured')?.joint.successes).toBe(1)
-    expect(cell('straightforward', 'captured')?.owner.accuracy.successes).toBe(2)
-    expect(cell('straightforward', 'captured')?.determinism.accuracy.successes).toBe(2)
+  it('gets five of the nine captured straightforward cases right', () => {
+    expect(cell('straightforward', 'captured')?.n).toBe(9)
+    expect(cell('straightforward', 'captured')?.joint.successes).toBe(5)
+    expect(cell('straightforward', 'captured')?.owner.accuracy.successes).toBe(6)
+    expect(cell('straightforward', 'captured')?.determinism.accuracy.successes).toBe(8)
   })
 
   it('is defeated by synthetic stale-test on owner alone, the axis that bucket attacks', () => {
@@ -367,25 +367,25 @@ describe('the baseline against the committed dataset', () => {
   })
 
   /**
-   * The captured stale test is not: it has no diff, so the product rule cannot
-   * fire, and its message names a locator. Right for a reason that is not the
+   * The captured stale tests do not defeat it: they have no diff, so the product
+   * rule cannot fire, and their messages name a locator. Right for a reason that is not the
    * reason, like `unsynchronised-test` below.
    */
-  it('gets the captured stale test right on owner, for want of a diff', () => {
-    expect(cell('stale-test', 'captured')?.n).toBe(1)
+  it('gets the captured stale tests right on owner, for want of a diff', () => {
+    expect(cell('stale-test', 'captured')?.n).toBe(2)
     expect(cell('stale-test', 'captured')?.joint.point).toBe(1)
   })
 
   /**
-   * The newest bucket, and the mirror image of `stale-test`: the baseline reads
-   * "locator" in both messages and answers `test_code`, which is right both
-   * times and for a reason that is not the reason. It then splits on
-   * determinism, getting the timeout fixture right and the ambiguous-locator one
-   * wrong on a two-run failure streak.
+   * Two of the five messages name a locator, so the baseline answers
+   * `test_code`, which is right and for a reason that is not the reason. The
+   * other three compare plain values, and it calls them `app_code`. On
+   * determinism it loses the two whose history ends on a failure streak. At
+   * three fixtures this bucket read as an attack on determinism alone.
    */
-  it('is not defeated by unsynchronised-test on owner, and is on determinism', () => {
-    expect(bucket('unsynchronised-test')?.owner.accuracy.point).toBeCloseTo(2 / 3, 10)
-    expect(bucket('unsynchronised-test')?.determinism.accuracy.point).toBeCloseTo(2 / 3, 10)
+  it('is defeated by unsynchronised-test on both axes', () => {
+    expect(bucket('unsynchronised-test')?.owner.accuracy.point).toBeCloseTo(2 / 5, 10)
+    expect(bucket('unsynchronised-test')?.determinism.accuracy.point).toBeCloseTo(3 / 5, 10)
   })
 
   it('is defeated by misleading-history on determinism alone', () => {
@@ -401,9 +401,9 @@ describe('the baseline against the committed dataset', () => {
     expect(bucket('environment-as-regression')?.determinism.accuracy.point).toBe(1)
   })
 
-  it('scores 3 of 13 joint on the hard-quadrant bucket', () => {
-    expect(bucket('hard-quadrant')?.joint.point).toBeCloseTo(3 / 13, 10)
-    expect(bucket('hard-quadrant')?.owner.accuracy.point).toBeCloseTo(6 / 13, 10)
+  it('scores 3 of 15 joint on the hard-quadrant bucket', () => {
+    expect(bucket('hard-quadrant')?.joint.point).toBeCloseTo(3 / 15, 10)
+    expect(bucket('hard-quadrant')?.owner.accuracy.point).toBeCloseTo(6 / 15, 10)
   })
 
   /**

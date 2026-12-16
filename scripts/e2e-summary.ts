@@ -47,8 +47,8 @@ export type Determinism = 'intermittent' | 'deterministic'
  *
  * **An intermittent entry** must still step outside the controlled environment
  * the control group runs in — a chaotic server, a database that is not reset,
- * or a file whose tests run in parallel — and every spec that does so must be
- * here. `tests/unit/e2e-summary.test.ts` holds that from both sides.
+ * a file whose tests run in parallel, or a clock in another time zone — and
+ * every spec that does so must be here. `tests/unit/e2e-summary.test.ts` holds that from both sides.
  *
  * **A deterministic entry** fails inside the controlled environment, because
  * nothing about timing or scheduling is involved — that is what makes it
@@ -66,11 +66,22 @@ export type Determinism = 'intermittent' | 'deterministic'
 export const DELIBERATE_FAILURES: Readonly<Record<string, Determinism>> = {
   'tests/e2e/after-a-restart.spec.ts': 'intermittent',
   'tests/e2e/back-and-forth.spec.ts': 'deterministic',
+  'tests/e2e/board-by-name.spec.ts': 'deterministic',
   'tests/e2e/board-in-webkit.spec.ts': 'deterministic',
   'tests/e2e/board-on-open.spec.ts': 'deterministic',
+  'tests/e2e/board-refresh.spec.ts': 'intermittent',
   'tests/e2e/board-updates.spec.ts': 'intermittent',
   'tests/e2e/complete-and-reopen.spec.ts': 'intermittent',
+  'tests/e2e/complete-several.spec.ts': 'intermittent',
+  'tests/e2e/complete-the-first.spec.ts': 'deterministic',
+  'tests/e2e/day-added.spec.ts': 'intermittent',
+  'tests/e2e/editing-together.spec.ts': 'deterministic',
   'tests/e2e/find-by-name.spec.ts': 'intermittent',
+  'tests/e2e/known-browser.spec.ts': 'intermittent',
+  'tests/e2e/large-descriptions.spec.ts': 'deterministic',
+  'tests/e2e/list-labels.spec.ts': 'deterministic',
+  'tests/e2e/long-titles.spec.ts': 'deterministic',
+  'tests/e2e/next-task.spec.ts': 'intermittent',
   'tests/e2e/reorder-quick-succession.spec.ts': 'intermittent',
   'tests/e2e/visible-tasks.spec.ts': 'intermittent',
 }

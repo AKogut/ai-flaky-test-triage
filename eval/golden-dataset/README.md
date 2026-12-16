@@ -57,6 +57,11 @@ gh run download <run-id> -n test-results -D downloads/<n>
 cp downloads/<n>/results.json runs/<n>.json
 ```
 
+A run that was re-run keeps one `test-results` for each attempt, and `gh run download -n` returns one of
+them without saying which. Two copies of one report would put runs into the history that never happened. So
+download each attempt by its artifact id, from `gh api repos/{owner}/{repo}/actions/runs/<run-id>/artifacts`,
+and check that no two reports have the same `stats.startTime`.
+
 Number the files in run order — the command reads the number in the filename — and point `--history` at
 `runs`. It reads the JSON files in that directory and does not look inside subdirectories. The signal comes out of what those runs actually did, and it
 stops at the run being captured: a history that continued past the failure would describe a future
