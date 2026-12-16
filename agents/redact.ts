@@ -33,9 +33,13 @@ export const REDACTED = '[redacted]'
 export const SECRET_PATTERNS: readonly RegExp[] = [
   /sk-ant-[A-Za-z0-9_-]{8,}/g,
   /\bBearer\s+[A-Za-z0-9._~+/-]{12,}=*/gi,
-  /\bghp_[A-Za-z0-9]{20,}/g,
+  // Every kind GitHub issues. `ghs_` is the token of the job this runs in.
+  /\bgh[opsur]_[A-Za-z0-9]{20,}/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}/g,
-  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bA(?:K|S)IA[0-9A-Z]{16}\b/g,
+  /\bnpm_[A-Za-z0-9]{30,}/g,
+  // A JWT: two JSON objects in base64url, then the signature.
+  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
   /\bxox[baprs]-[A-Za-z0-9-]{10,}/g,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
 
@@ -47,6 +51,15 @@ export const SECRET_PATTERNS: readonly RegExp[] = [
    * whole line would leave them guessing whether evidence was removed.
    */
   /(?<=(?:api[_-]?key|secret|token|password|passwd)["']?\s*[:=]\s*["'])[^"'\n]{8,}(?=["'])/gi,
+
+  /**
+   * The same in a shell or a dotenv file, where nothing is quoted. Upper case
+   * only, so `token=` in a query string or a sentence is left alone.
+   */
+  /(?<=(?:API_?KEY|SECRET|TOKEN|PASSWORD|PASSWD)[A-Z0-9_]{0,30}=)[^\s"'&;]{8,}/g,
+
+  /** The password in `postgres://user:password@host`. */
+  /(?<=\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s:/@]{1,100}:)[^\s/@]{3,200}(?=@)/gi,
 ]
 
 export interface Redaction {

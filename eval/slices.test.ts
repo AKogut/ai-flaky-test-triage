@@ -226,6 +226,21 @@ describe('the held-out usage log', () => {
     expect(() => readHoldoutLog(path)).toThrow(/not a valid held-out log/)
   })
 
+  /** A merge conflict left in the file is the likely way to get here. */
+  it.each(['', '<<<<<<< HEAD\n{"runs": []}\n', '{"runs": ['])(
+    'stops on %j and leaves the file as it was',
+    (broken) => {
+      const path = tempLog()
+      writeFileSync(path, broken)
+      expect(() => appendHoldoutRun(run(), path)).toThrow(/not a valid held-out log/)
+      expect(readFileSync(path, 'utf8')).toBe(broken)
+    },
+  )
+
+  it('does not take a log it cannot open for an absent one', () => {
+    expect(() => readHoldoutLog(mkdtempSync(join(tmpdir(), 'sentra-slices-')))).toThrow(/EISDIR/)
+  })
+
   it('writes readable JSON with a trailing newline', () => {
     const path = tempLog()
     appendHoldoutRun(run(), path)

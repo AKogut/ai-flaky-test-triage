@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 // Imported here rather than awaited inside the one test that uses it. Loading
@@ -23,7 +24,7 @@ import { renderReport } from '../../agents/report.js'
  * guarantees the feature is muted within a week.
  */
 
-const root = new URL('../..', import.meta.url).pathname
+const root = fileURLToPath(new URL('../..', import.meta.url))
 const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')
 const parsed = parse(workflow) as {
   jobs: Record<string, { steps?: { name?: string; if?: string; with?: { script?: string } }[] }>
@@ -77,6 +78,58 @@ describe('the upsert step', () => {
 
   it('does not run outside a pull request', () => {
     expect(step?.if).toContain("github.event_name == 'pull_request'")
+  })
+})
+
+/** The script itself, run against a client that records what it was asked to do. */
+describe('the script, run', () => {
+  interface Comment {
+    id: number
+    body?: string
+    user?: { login: string }
+  }
+  const REPORT = '<!-- sentra:report -->\n## Flaky-test triage'
+  // An arrow that is not async has the plain Function constructor, which refuses `await`.
+  // eslint-disable-next-line @typescript-eslint/require-await
+  const AsyncFunction = (async () => undefined).constructor as new (
+    ...args: string[]
+  ) => (github: unknown, context: unknown, require: unknown) => Promise<void>
+
+  const upsert = async (comments: Comment[]): Promise<string[]> => {
+    const calls: string[] = []
+    const issues = {
+      listComments: 'list',
+      updateComment: ({ comment_id, body }: { comment_id: number; body: string }) =>
+        void calls.push(`update ${String(comment_id)}: ${body}`),
+      createComment: ({ body }: { body: string }) => void calls.push(`create: ${body}`),
+    }
+    await new AsyncFunction('github', 'context', 'require', script)(
+      { rest: { issues }, paginate: () => Promise.resolve(comments) },
+      { repo: { owner: 'o', repo: 'r' }, issue: { number: 1 } },
+      () => ({ readFileSync: () => REPORT }),
+    )
+    return calls
+  }
+  const bot = { login: 'github-actions[bot]' }
+
+  it('creates the first comment', async () => {
+    expect(await upsert([{ id: 1, body: 'nice work', user: bot }])).toEqual([`create: ${REPORT}`])
+  })
+
+  it('updates its own comment on the next push', async () => {
+    const comments = [
+      { id: 1, body: 'hi' },
+      { id: 7, body: REPORT, user: bot },
+    ]
+    expect(await upsert(comments)).toEqual([`update 7: ${REPORT}`])
+  })
+
+  it('does not write into a comment somebody else started with the marker', async () => {
+    const planted = { id: 3, body: REPORT, user: { login: 'stranger' } }
+    expect(await upsert([planted])).toEqual([`create: ${REPORT}`])
+    expect(await upsert([planted, { id: 9, body: REPORT, user: bot }])).toEqual([
+      `update 9: ${REPORT}`,
+    ])
   })
 })
 
