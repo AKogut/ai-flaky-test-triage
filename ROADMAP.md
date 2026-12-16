@@ -235,22 +235,32 @@ moved to "After v1.0". So whether a loop beats one call is still an open questio
 The wiki, the README screenshot of a real PR comment, the honest limitations write-up, and the
 release.
 
-**Status:** in progress
+**Status:** done
 
 **Exit criterion:** the Definition of Done in the README holds end to end on a clean clone, and
 `v1.0.0` is tagged with `eval/report.md` headline numbers in the release notes.
 
-**Four of the Definition of Done's five lines hold, so the criterion is not met.**
-[`clean-clone.yml`](.github/workflows/clean-clone.yml) runs lines 1 and 2 on a fresh Linux and
-macOS runner every week (#85); line 3 holds since #353 and line 4 since #38; line 5 is the release
-itself (#87). The releases so far are pre-1.0, v0.1.0 to v0.5.0.
+**Met on 2026-12-16 with [v1.0.0](https://github.com/AKogut/ai-flaky-test-triage/releases/tag/v1.0.0) (#87).**
+[`clean-clone.yml`](.github/workflows/clean-clone.yml) runs lines 1 and 2 of the Definition of Done on a fresh
+Linux and macOS runner every week (#85); line 3 holds since #353, line 4 since #38, and line 5 is the release.
 
-Everything in this milestone before the release is done. CI publishes the wiki from `wiki/` whenever a merge to `main` changes
-it (#82). The README shows a comment that CI posted with the agents' verdicts, root causes and suggested fixes
-(#83), and fits in under 2,000 words (#377). The docs were checked against the code (#84), and a review of the
-whole repository opened eleven issues, which are closed (#370–#377, #383–#385). The
-[retrospective](docs/retrospective.md) says which of the project's assumptions held (#88). The optional local
-Jaeger (#86) is done.
+CI publishes the wiki from `wiki/` whenever a merge to `main` changes it (#82). The README shows a comment that CI
+posted with the agents' verdicts, root causes and suggested fixes (#83), and fits in under 2,000 words (#377). The
+docs were checked against the code (#84), and a review of the whole repository opened eleven issues, which are
+closed (#370–#377, #383–#385). The [retrospective](docs/retrospective.md) says which of the project's assumptions
+held (#88). The optional local Jaeger (#86) is done.
+
+---
+
+## Maintenance
+
+Since v1.0.0 the project is in maintenance. Dependencies are kept current, the scheduled workflows are kept
+running, and a defect that is reported is looked at. No feature is planned. What runs by itself and what is done once
+a month is in [CONTRIBUTING](CONTRIBUTING.md#upkeep).
+
+Work that is worth doing and that the release did not need is in the milestone
+[After v1.0](https://github.com/AKogut/ai-flaky-test-triage/milestone/12). The first of it is whether triage can
+move to a smaller model, at 1/27 of the cost (#397).
 
 ---
 

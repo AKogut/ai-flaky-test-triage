@@ -36,10 +36,9 @@ criterion holds. M7 showed why: every issue in it was closed and it was not done
 [#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336) was opened for what is missing. M5 was the
 same until its tenth fixture captured from CI landed.
 
-Every milestone's theme, status and exit criterion, and what each one in progress is waiting on,
-are in [`ROADMAP.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/ROADMAP.md); the
-current one is in the status banner on [Home](Home). They are not copied here, because a second copy
-of a status is the one that goes stale.
+Every milestone's theme, status and exit criterion are in [`ROADMAP.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/ROADMAP.md); the
+overall state is in the status banner on [Home](Home). They are not copied here, because a second copy
+of a status is the one that goes stale. All eleven are done, and since v1.0.0 the project is in maintenance.
 
 M9 closed with a narrower criterion than it opened with, and `ROADMAP.md` says so: the multi-step agent was
 moved to after v1.0.

@@ -6,11 +6,9 @@
 
 <!-- status:start -->
 
-> **Project status: M10 — Documentation, wiki & v1.0.**
-> 10 of 11 milestones complete.
-> Current exit criterion: the Definition of Done in the README holds end to end on a clean clone, and `v1.0.0` is tagged with `eval/report.md` headline numbers in the release notes.
->
-> Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
+> **Released, and in maintenance.** All 11 milestones are complete, and the
+> [Definition of Done](https://github.com/AKogut/ai-flaky-test-triage#definition-of-done) holds end to end on a clean clone. See
+> [`eval/report.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/report.md) for how well the classifier actually performs.
 
 <!-- status:end -->
 

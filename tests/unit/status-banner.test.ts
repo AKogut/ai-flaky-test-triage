@@ -71,7 +71,9 @@ describe('renderBanner', () => {
 
   it('switches to a completion banner when every milestone is done', () => {
     const banner = renderBanner(parseRoadmap(roadmap(['M0', 'done'], ['M1', 'done'])))
-    expect(banner).toContain('All 2 milestones complete')
+    expect(banner).toContain('**Released, and in maintenance.** All 2 milestones are complete')
+    // The wiki has no such section, so "below" would point at nothing there.
+    expect(banner).toContain('(https://github.com/AKogut/ai-flaky-test-triage#definition-of-done)')
   })
 
   /** The wiki carries the banner too, and a path from the repository root is dead there. */

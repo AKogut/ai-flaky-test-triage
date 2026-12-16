@@ -171,19 +171,17 @@ In full: [`docs/limitations-and-guardrails.md`](docs/limitations-and-guardrails.
 
 <!-- status:start -->
 
-> **Project status: M10 — Documentation, wiki & v1.0.**
-> 10 of 11 milestones complete.
-> Current exit criterion: the Definition of Done in the README holds end to end on a clean clone, and `v1.0.0` is tagged with `eval/report.md` headline numbers in the release notes.
->
-> Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
+> **Released, and in maintenance.** All 11 milestones are complete, and the
+> [Definition of Done](https://github.com/AKogut/ai-flaky-test-triage#definition-of-done) holds end to end on a clean clone. See
+> [`eval/report.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/report.md) for how well the classifier actually performs.
 
 <!-- status:end -->
 
-Every milestone and its exit criterion: [`ROADMAP.md`](ROADMAP.md).
+Every milestone with its exit criterion, and what maintenance means here: [`ROADMAP.md`](ROADMAP.md).
 
 ## Definition of Done
 
-`v1.0.0` ships when every line below holds on a clean clone ([ROADMAP](ROADMAP.md), M10). Each is
+`v1.0.0` shipped when every line below held on a clean clone ([ROADMAP](ROADMAP.md), M10). Each is
 a command to run or a thing to look at. [`clean-clone.yml`](.github/workflows/clean-clone.yml)
 runs 1 and 2 on a fresh Linux and macOS runner every week (#85).
 
@@ -206,8 +204,8 @@ runs 1 and 2 on a fresh Linux and macOS runner every week (#85).
    and if the baseline wins, this README says so (#38).
 5. `v1.0.0` is tagged with the `eval/report.md` headline numbers in its release notes (#87).
 
-Not met yet. 1 to 4 hold: 1 and 2 on a clean runner, as measured above, 3 on the pull request it links
-to, and 4 since the agent was scored. 5 is the release.
+Met on 2026-12-16: 1 and 2 on a clean runner, as measured above, 3 on the pull request it links to, 4 since the
+agent was scored, and 5 with [v1.0.0](https://github.com/AKogut/ai-flaky-test-triage/releases/tag/v1.0.0).
 
 ## Contributing
 
