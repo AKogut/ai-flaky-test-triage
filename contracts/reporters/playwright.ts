@@ -149,7 +149,8 @@ export interface RunMetadata {
 export function relativise(text: string, root: string): string {
   const trimmed = withoutTrailingSlashes(root)
   if (trimmed === '') return text
-  return text.replaceAll(`${trimmed}/`, '')
+  // A stack names an ES module by its URL, so that form goes first.
+  return text.replaceAll(`file://${trimmed}/`, '').replaceAll(`${trimmed}/`, '')
 }
 
 /**
