@@ -1,0 +1,35 @@
+{
+  "name": "second-save-puts-the-old-description-back",
+  "scenario": "Two people edit one task, and the description the first of them saved is replaced by the one from before.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/editing-together.spec.ts›keeps both changes when two people edit different fields",
+      "title": "keeps both changes when two people edit different fields",
+      "file": "tests/e2e/editing-together.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 7,
+      "startedAt": "2026-12-16T09:25:17.900Z",
+      "flakyWithinRun": false,
+      "durationMs": 735,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7mFive times now\u001b[27m.\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mIt has failed four times this week\u001b[27m.\"\u001b[39m",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7mFive times now\u001b[27m.\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mIt has failed four times this week\u001b[27m.\"\u001b[39m\n    at tests/e2e/editing-together.spec.ts:36:29",
+        "snippet": "  34 |   const task = stored(db).find((row) => row.id === TASK)\n  35 |   expect(task?.title).toBe('Investigate the reorder spec')\n> 36 |   expect(task?.description).toBe('Five times now.')\n     |                             ^\n  37 | })\n  38 |"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/editing-together.spec.ts›keeps both changes when two people edit different fields",
+      "flakinessScore": 0,
+      "consecutiveFailures": 8,
+      "totalRuns": 8,
+      "statusHistory": "FFFFFFFF",
+      "firstSeenAt": "2026-12-16T08:54:43.652Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "testSource": "const TASK = 6\n\nconst edit = (page: Page): Promise<void> =>\n  rowById(page, TASK).getByRole('button', { name: 'Edit', exact: true }).click()\n\nconst save = async (page: Page, field: string, value: string): Promise<void> => {\n  const form = rowById(page, TASK).getByTestId('edit-form')\n  await form.getByLabel(field).fill(value)\n  await form.getByRole('button', { name: 'Save' }).click()\n  await expect(form).toBeHidden()\n}\n\ntest('keeps both changes when two people edit different fields', async ({ page, context, db }) => {\n  const colleague = await context.newPage()\n  await open(page)\n  await open(colleague)\n\n  await edit(page)\n  await edit(colleague)\n\n  await save(page, 'Description', 'Five times now.')\n  await save(colleague, 'Title', 'Investigate the reorder spec')\n\n  const task = stored(db).find((row) => row.id === TASK)\n  expect(task?.title).toBe('Investigate the reorder spec')\n  expect(task?.description).toBe('Five times now.')\n})"
+}

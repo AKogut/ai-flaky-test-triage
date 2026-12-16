@@ -1,0 +1,35 @@
+{
+  "name": "oversized-body-answered-with-a-500",
+  "scenario": "A request body of seventy thousand characters is turned away with a status of 500.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/large-descriptions.spec.ts›refuses a pasted log file with a client error",
+      "title": "refuses a pasted log file with a client error",
+      "file": "tests/e2e/large-descriptions.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 8,
+      "startedAt": "2026-12-16T09:25:22.758Z",
+      "flakyWithinRun": false,
+      "durationMs": 39,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: < \u001b[32m500\u001b[39m\nReceived:   \u001b[31m500\u001b[39m",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: < \u001b[32m500\u001b[39m\nReceived:   \u001b[31m500\u001b[39m\n    at tests/e2e/large-descriptions.spec.ts:27:29",
+        "snippet": "  25 |   expect(stored(db)).toEqual(before)\n  26 |   expect(response.status()).toBeGreaterThanOrEqual(400)\n> 27 |   expect(response.status()).toBeLessThan(500)\n     |                             ^\n  28 | })\n  29 |"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/large-descriptions.spec.ts›refuses a pasted log file with a client error",
+      "flakinessScore": 0,
+      "consecutiveFailures": 8,
+      "totalRuns": 8,
+      "statusHistory": "FFFFFFFF",
+      "firstSeenAt": "2026-12-16T08:54:43.652Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "testSource": "const PATH = '/api/tasks/1'\n\ntest('refuses a pasted log file with a client error', async ({ request, db }) => {\n  const before = stored(db)\n\n  const response = await request.patch(PATH, { data: { description: 'x'.repeat(70_000) } })\n\n  expect(stored(db)).toEqual(before)\n  expect(response.status()).toBeGreaterThanOrEqual(400)\n  expect(response.status()).toBeLessThan(500)\n})"
+}

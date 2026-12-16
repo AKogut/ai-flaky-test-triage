@@ -1,0 +1,10 @@
+{
+  "name": "oversized-body-answered-with-a-500",
+  "owner": "app_code",
+  "determinism": "deterministic",
+  "justification": "The tempting reading is environment: a 500 looks like a server that broke during the run. It did not break. It answered at once, the stored rows are unchanged, and the spec checks that before it looks at the status, so assertions ran and rule 1 does not fire. The other tempting reading is test_code, on the grounds that the spec is strict about a status. It is not strict: any client error would pass, and a body that the caller made too large is the caller's mistake. The server knows that, because its body parser raises 413, and its error handler then turns every status but 400 into 500. Rule 2 does not fire, because there is nothing to wait for and no order to assume. Rule 3 decides: it reproduces against an unchanged product, and the product is wrong. Deterministic: one request, one answer. It failed on all eight captured runs.",
+  "ruleApplied": "rule-3-reproduces-against-unchanged-product",
+  "provenance": "captured",
+  "bucket": "straightforward",
+  "lowConfidenceGroundTruth": false
+}
