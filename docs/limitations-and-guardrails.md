@@ -116,7 +116,8 @@ into a prompt.
 
 - **Cache write contention.** Concurrent runs can lose a history update. Mitigation: only the
   `main` job writes history; PR jobs read. Documented in ADR-0004.
-- **Cache eviction.** GitHub evicts caches after 7 days of no access and at a 10 GB repo cap.
+- **Cache eviction.** GitHub evicts caches after 7 days of no access and at a 10 GB repo cap. `keep-history.yml`
+  reads it twice a week, so that a quiet week does not cost the history.
   History is not durable storage.
 - **A history the pipeline cannot use is a warning, not a failure.** `flakemetry:analyze` continues
   with an empty history and records `historySource: "unreadable"` in `analysis.json`, so the run
