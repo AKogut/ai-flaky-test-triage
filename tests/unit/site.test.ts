@@ -248,6 +248,8 @@ describe('the site, built from this checkout', () => {
     expect(written.sort()).toEqual([
       'ablation.html',
       'docs/assets/demo.gif',
+      'docs/assets/pr-comment-top-dark.png',
+      'docs/assets/pr-comment-top-light.png',
       'example.html',
       'index.html',
       'report.html',

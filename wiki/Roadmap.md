@@ -50,8 +50,8 @@ fix suggestion got recorded answers, and its integration test could run on them 
 point of maximum temptation to tune until the number looked good. The commitment was made in advance
 and in writing: if the baseline won, the README would say so.
 
-The agent won. It also missed the project's own accuracy floor, and the README says that too. There have
-been two prompts, and each was scored on the held-out slice once, after it was final.
+The agent won. It missed the project's own accuracy floor by one fixture at 31, and has cleared it since
+the dataset grew to 39. There have been two prompts, and each was scored on the held-out slice once, after it was final.
 
 ## Deliberately out of scope for v1
 

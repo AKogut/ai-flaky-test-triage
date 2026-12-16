@@ -44,10 +44,9 @@ with `ant auth login` there is no key to set: run it with `SENTRA_LIVE=1`.
 
 ## What does the model's report look like?
 
-[Here is one](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/assets/pr-comment.md), a
-comment CI posted about six real failures of this repository. The
-[README](https://github.com/AKogut/ai-flaky-test-triage#what-a-report-looks-like) compares it with what
-the baseline said about the same six, and says how it was made.
+[Here is one](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/example-report.md), a comment CI posted about six real
+failures of this repository, with what the baseline said about the same six, how it was made and what it
+does not show.
 
 ## Why is the accuracy number not higher?
 

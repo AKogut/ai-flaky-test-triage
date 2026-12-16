@@ -1,5 +1,5 @@
 {
-  "$comment": "Single source of truth for the CLI surface. Consumed by scripts/help.mjs (the annotated listing), and tests/unit/script-contract.test.ts (which asserts this file, package.json and the README table cannot drift apart).",
+  "$comment": "What `npm run help` prints. tests/unit/script-contract.test.ts holds it to package.json.",
   "scripts": [
     {
       "name": "help",

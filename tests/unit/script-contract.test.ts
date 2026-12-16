@@ -4,14 +4,8 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * The CLI surface is documented in three places: the README table a reader
- * follows, package.json which actually runs things, and script-manifest.json
- * which drives `npm run help` and the placeholder messages.
- *
- * Three copies of one list is two too many to maintain by hand, and the failure
- * is silent — a README that promises `npm run eval` while package.json has no
- * such script looks fine until somebody types it. These tests make the drift
- * loud instead.
+ * package.json runs the commands and script-manifest.json is what `npm run help`
+ * prints. Nothing fails by itself when the two differ, so these tests do.
  */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -31,34 +25,6 @@ const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   scripts: Record<string, string>
 }
 
-const readme = readFileSync(join(root, 'README.md'), 'utf8')
-
-/**
- * Pull the script names out of the README's reference table. Rows look like
- * `| `npm run eval` | M2 | ... |`, so the anchor is a backticked `npm run x`
- * at the start of a table cell rather than a positional column index — the
- * table can gain columns without breaking this.
- */
-function scriptNamesInReadmeTable(): string[] {
-  const names: string[] = []
-  for (const line of readme.split('\n')) {
-    const match = /^\|\s*`npm (?:run )?([a-z0-9:-]+)`\s*\|/.exec(line)
-    if (match?.[1] !== undefined) names.push(match[1])
-  }
-  return names
-}
-
-/**
- * The same rows, with their descriptions. The column between is the milestone. */
-function descriptionsInReadmeTable(): Map<string, string> {
-  const rows = new Map<string, string>()
-  for (const line of readme.split('\n')) {
-    const match = /^\|\s*`npm (?:run )?([a-z0-9:-]+)`\s*\|[^|]*\|\s*(.*?)\s*\|\s*$/.exec(line)
-    if (match?.[1] !== undefined && match[2] !== undefined) rows.set(match[1], match[2])
-  }
-  return rows
-}
-
 describe('script contract', () => {
   const manifestNames = manifest.scripts.map((s) => s.name)
 
@@ -72,23 +38,6 @@ describe('script contract', () => {
 
   it.each(manifestNames)('package.json defines "%s"', (name) => {
     expect(packageJson.scripts).toHaveProperty(name)
-  })
-
-  it('README table and manifest list the same scripts', () => {
-    expect([...scriptNamesInReadmeTable()].sort()).toEqual([...manifestNames].sort())
-  })
-
-  /**
-   * And describe them the same way. The names were already compared; the
-   * descriptions were not, and three of them had drifted — the README and
-   * `npm run help` were telling a reader two different things about the same
-   * command, which is the sort of difference nobody notices because neither
-   * source looks wrong on its own.
-   */
-  it('README table and manifest describe them the same way', () => {
-    for (const entry of manifest.scripts) {
-      expect(descriptionsInReadmeTable().get(entry.name), entry.name).toBe(entry.description)
-    }
   })
 
   it('every entry names a milestone and a tracking issue', () => {

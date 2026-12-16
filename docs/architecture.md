@@ -323,7 +323,7 @@ labelled `triage: live` or in a manual run with the `live_triage` input. `SENTRA
 credentials exist where the environment cannot show them, which is the case after `ant auth login`.
 
 [`docs/assets/pr-comment.md`](assets/pr-comment.md) is a report all three agents wrote, on six failures of
-one CI run. The README shows it as it was posted, and says how it was made.
+one CI run. [One real report](example-report.md) shows it as it was posted, and says how it was made.
 
 Beside the report, `agents:analyze` writes `otel-spans.json`: one span for the run and one per
 model call, described in [agent-design.md](agent-design.md#spans). `--spans <path>` moves it, as
@@ -458,6 +458,66 @@ size of the run; the per-run work, second file write included, is a third of a m
 Against the 22 s `Agent triage` job above it is +0.15%.
 
 Recorded here rather than left to be re-derived, so a regression is a diff rather than a memory.
+
+## Where things are
+
+```
+.
+├── .github/
+│   ├── workflows/ci.yml         # the entire pipeline, one workflow
+│   ├── workflows/*.yml          # beside it: clean clone, wiki publish, Pages, CodeQL, Scorecard
+│   ├── ISSUE_TEMPLATE/          # task / bug / experiment / dataset fixture / ADR forms
+│   └── CODEOWNERS
+├── .devcontainer/               # the Codespace: Node 26, npm ci before the first terminal
+├── contracts/                   # Zod schemas + inferred types for every artifact
+│                                #   the pipeline reads or writes
+├── prompts/                     # versioned prompt files + the rubric they share
+│                                #   with docs/taxonomy.md, and the loader
+├── app/                         # TaskFlow — the system under test
+│   ├── client/                  # React + TypeScript
+│   └── server/                  # Express + SQLite, and the SENTRA_CHAOS layer
+├── tests/
+│   ├── unit/                    # Vitest — scripts, workflow and guardrails; package
+│   │                            #   tests sit beside their code
+│   ├── e2e/                     # Playwright, incl. genuinely flaky specs
+│   └── fixtures/                # pipeline inputs and real reporter output
+├── flakemetry-lib/              # flakemetry consumed as a library
+│   ├── analyze.ts               # report + history → flakiness signal
+│   └── history.ts               # history file I/O: merge, cap, atomic write
+├── agents/                      # one flat package
+│   ├── triage.ts                # two-axis classification
+│   ├── root-cause.ts            # a hypothesis, for confident app_code verdicts
+│   ├── fix-suggestion.ts        # a text-only suggestion for each hypothesis
+│   ├── baseline.ts              # the non-LLM heuristic control
+│   ├── context.ts               # the evidence bundle; sanitise.ts fences and caps it
+│   ├── git.ts                   # read-only git access, the only simple-git import
+│   ├── cassettes.ts             # record/replay for model calls
+│   ├── replay/cassettes/        # recorded responses, for the eval and the demo
+│   ├── assembly.ts              # which evidence and source each agent is given
+│   ├── pipeline.ts              # fan-out, concurrency, budget, per-test isolation
+│   ├── report.ts                # report.md, escaped and size-capped
+│   └── run.ts                   # npm run agents:analyze
+├── eval/
+│   ├── golden-dataset/          # hand-labelled fixtures + ground truth
+│   ├── metrics.ts               # accuracy, intervals, per-class F1
+│   ├── calibration.ts           # reliability curve, ECE, threshold derivation
+│   ├── gate.ts                  # the CI thresholds
+│   ├── run-eval.ts              # npm run eval
+│   ├── ablation.ts              # npm run eval:ablation → ablation.md
+│   ├── model-tier.ts            # npm run eval:model-tier → model-tier.md
+│   ├── report.md                # the committed result, with metrics.json
+│   ├── baseline-report.md       # the control on its own
+│   └── holdout-report.md        # the held-out slice
+├── scripts/                     # CLI entry points — demo, dev, capture, cassettes,
+│                                #   status banner, changelog, help
+├── demo/                        # the bundled run `npm run demo` classifies
+├── observability/               # optional: a local Jaeger for spans (docker-compose.yml)
+├── docs/                        # architecture, taxonomy, methodology, ADRs
+└── wiki/                        # source of the GitHub wiki, published by CI on merge
+```
+
+Run history, `.flakemetry/history.json`, is deliberately not in the tree: CI restores it from the
+Actions cache and only `main` writes it back ([ADR-0004](adr/0004-history-persistence-via-ci-cache.md)).
 
 ## What is deliberately not here
 

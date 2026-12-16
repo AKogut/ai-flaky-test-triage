@@ -102,8 +102,10 @@ available for a specific investigation — `SENTRA_E2E_RETRIES=3 npm run test:e2
 ## Running the demo application
 
 ```bash
-npm run dev        # API on :3001, client on :5173
+npm run dev        # API on :3001, client on :5173, Ctrl-C stops both
 ```
+
+The ports come from `PORT` and `VITE_PORT`. The client proxies `/api` to the API.
 
 TaskFlow is a small task board: create, edit, delete, complete, filter, drag-to-reorder. It exists
 only to be tested against and to produce realistic asynchronous-UI flakiness. It is not the
