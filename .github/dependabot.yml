@@ -16,6 +16,7 @@ updates:
     # Security updates are not delayed: cooldown applies to version updates only.
     cooldown:
       default-days: 14
+    assignees: ['AKogut']
     commit-message:
       prefix: 'chore(deps)'
       prefix-development: 'chore(deps-dev)'
@@ -98,6 +99,7 @@ updates:
     # release that turns out to be malicious is worth waiting out more, not less.
     cooldown:
       default-days: 14
+    assignees: ['AKogut']
     commit-message:
       prefix: 'ci(deps)'
     groups:
@@ -129,6 +131,7 @@ updates:
       default-days: 14
     # A development dependency: nothing in CI or the published pipeline runs in
     # this image. Named like the npm dev tooling above.
+    assignees: ['AKogut']
     commit-message:
       prefix: 'chore(deps-dev)'
     ignore:
