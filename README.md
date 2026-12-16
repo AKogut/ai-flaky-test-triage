@@ -12,9 +12,9 @@
 
 <!-- status:start -->
 
-> **Project status: M8 — End-to-end CI & PR comment.**
-> 8 of 11 milestones complete.
-> Current exit criterion: a pull request that touches a flaky spec produces exactly one bot comment, and pushing again updates that comment rather than adding another.
+> **Project status: M9 — Observability, ablation & cost.**
+> 9 of 11 milestones complete.
+> Current exit criterion: `eval/ablation.md` reports every variant from [eval-methodology.md](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#ablation-study), and at least one context field is either justified by the numbers or removed because of them.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
 
@@ -95,45 +95,44 @@ evaluation, not chosen.
 
 ## What a report looks like
 
-On 2026-12-15 seven end-to-end tests failed in the CI run of
-[#344](https://github.com/AKogut/ai-flaky-test-triage/pull/344). Both classifiers ran on the same analysis
-and the same diff. **The triage agent got all seven right, and the baseline heuristic, which needs no
-model, got four.**
+This is the comment CI posted on [#353](https://github.com/AKogut/ai-flaky-test-triage/pull/353#issuecomment-7765743290),
+where six end-to-end tests failed. All three agents wrote it. **Triage got all six verdicts right. The
+baseline heuristic, which needs no model, got three on the same analysis.**
 
-| Failure                                                     | What it is                  | Baseline                 | Agent |
-| ----------------------------------------------------------- | --------------------------- | ------------------------ | ----- |
-| A test expects an old list of tasks                         | `test_code+deterministic`   | `app_code+deterministic` | right |
-| A text locator that matches two rows once the new one is in | `test_code+intermittent`    | `app_code+deterministic` | right |
-| A task completed and reopened at once still shows as done   | `app_code+intermittent`     | `app_code+deterministic` | right |
-| Two quick moves of two tasks, and the second one is undone  | `app_code+intermittent`     | right                    | right |
-| The 55th move of a task is not stored                       | `app_code+deterministic`    | right                    | right |
-| Two tests take the same port at the same time               | `environment+intermittent`  | right                    | right |
-| The WebKit browser is not installed on the runner           | `environment+deterministic` | right                    | right |
+| Failure                                                     | What it is                  | Baseline                    | Agent |
+| ----------------------------------------------------------- | --------------------------- | --------------------------- | ----- |
+| Two quick moves of two tasks, and the second one is undone  | `app_code+intermittent`     | `test_code+deterministic`   | right |
+| The 55th move of a task is not stored                       | `app_code+deterministic`    | `test_code+deterministic`   | right |
+| Two tests take the same port at the same time               | `environment+intermittent`  | `environment+deterministic` | right |
+| A test expects an old list of tasks                         | `test_code+deterministic`   | right                       | right |
+| A text locator that matches two rows once the new one is in | `test_code+intermittent`    | right                       | right |
+| The WebKit browser is not installed on the runner           | `environment+deterministic` | right                       | right |
 
-All seven had failed before the pull request. The baseline still blamed its change for the first three,
-because the change touched the product's source. Two of those are bugs in the test, so a developer would
-have searched working code for them. This is what the agent wrote:
+The first two are bugs in the product, and the baseline blamed the tests for both.
 
+<a href="https://github.com/AKogut/ai-flaky-test-triage/pull/353#issuecomment-7765743290">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agent-report-dark.png">
-  <img src="docs/assets/agent-report-light.png" width="760" alt="The triage agent's report on seven failing end-to-end tests from pull request #344: a table with a quadrant, a confidence between 0.60 and 0.93 and a reason for each, then the full reasoning for the three app_code ones. The footer names the model, the prompt version, 79788 tokens, $0.4127 and a measured accuracy of 81% joint.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pr-comment-dark.png">
+  <img src="docs/assets/pr-comment-light.png" width="700" alt="The triage comment this repository's CI posted on pull request #353, whole: a table of six failing end-to-end tests with a quadrant, a confidence between 0.60 and 0.92 and a reason for each, then a hypothesis, an alternative, a suggested fix, its risks and a test gap for each of the two app_code ones. The footer names the model, the three prompt versions, 90342 tokens, $0.5232 and a measured accuracy of 81% joint, and says that root causes and suggested fixes are not scored.">
 </picture>
+</a>
 
-**How it was made.** CI did not post this one. The repository has no API key, so its CI triages with
-the baseline. This is `agents:analyze` run by hand, once, on the analysis that
-[the same CI run](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49544919556) uploaded and on
-the pull request's diff. Nothing was edited before the run or after it, and the picture is its `report.md`
-([text](docs/assets/agent-report.md)). It took 22 seconds and cost $0.41. The right answers were written
-down before the run, in [a page about the deliberate failures](tests/e2e/README.md), and nothing from it was
-in the prompts. A report written today says two
-things this one does not: how much of the diff the model read when the whole of it did not fit, which here
-was about two thirds, and a root cause and a suggested fix for each `app_code` verdict that is confident
-enough.
+**How it was made.** #353 is a small cleanup of two specs that fail on purpose. Its first push ran
+without the model, and the baseline posted the comment. Then the pull request got the label
+`triage: live`, and the second push ran the agents, which updated the same comment instead of adding
+another. They took 55 seconds and cost $0.52, and the whole run finished four minutes after the push. The
+picture is the comment as posted, neither cropped nor retouched ([text](docs/assets/pr-comment.md)). The
+right answers were written down before the run, in
+[a page about the deliberate failures](tests/e2e/README.md), and nothing from it was in the prompts. The
+baseline column comes from `agents:analyze` run by hand, without a key, on the analysis that
+[the same CI run](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49764393359) uploaded.
 
-**What it does not show.** Seven failures are an example, not a measurement, and seven out of seven is a
-good run, not the rate to expect. All seven defects are also in the golden dataset, captured from earlier
-runs, and there the agent gets two of them wrong on one axis: the old list of tasks and the text locator.
-The measurement is this:
+**What it does not show.** Six failures are an example, not a measurement, and six out of six is a good
+run, not the rate to expect. All six defects are also in the golden dataset, captured from earlier runs,
+and there the agent gets two of them wrong on one axis: the old list of tasks and the text locator. Both
+hypotheses name the real cause here, but nobody scores hypotheses, so these are two good cases and no
+more. They are also guesses by construction: an end-to-end failure does not name the application's
+files, so the agent was not shown the code it explains, and it says so. The measurement is this:
 
 | Classifier                      | Joint accuracy, dev slice (n = 31) | Hard quadrant, `app_code` + `intermittent` (n = 9) |
 | ------------------------------- | ---------------------------------: | -------------------------------------------------: |
@@ -143,19 +142,6 @@ The measurement is this:
 95% Wilson intervals, from [`eval/report.md`](eval/report.md). The two intervals for joint accuracy
 do not overlap. Both classifiers answered the same fixtures, and the paired difference is +45.2pp
 [+19.0 to +64.0].
-
-<details>
-<summary>The comment CI really posted on #344, from the baseline</summary>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pr-comment-dark.png">
-  <img src="docs/assets/pr-comment-light.png" width="720" alt="The triage comment this repository's CI posted on pull request #344: seven failing end-to-end tests classified by the baseline heuristic, five as app_code and two as environment, under a footer giving that classifier's measured accuracy of 35% joint.">
-</picture>
-
-[The comment itself](https://github.com/AKogut/ai-flaky-test-triage/pull/344#issuecomment-7735717365),
-not retouched. It says twice that no model ran.
-
-</details>
 
 ---
 
@@ -514,13 +500,14 @@ runs 1 and 2 on a fresh Linux and macOS runner every week (#85).
    a Linux machine that lacks its libraries. In the same run the whole job, clone to last step
    with the browser download, took 1 min 30 s on Linux and 2 min 42 s on macOS.
 3. A pull request that touches a flaky spec gets exactly one comment, and pushing again updates it
-   rather than adding another (#75).
+   rather than adding another. [#353](https://github.com/AKogut/ai-flaky-test-triage/pull/353#issuecomment-7765743290)
+   did, on 2026-12-16 (#75).
 4. `eval/report.md` scores the triage agent and the baseline on the same fixtures, with intervals —
    and if the baseline wins, this README says so (#38).
 5. `v1.0.0` is tagged with the `eval/report.md` headline numbers in its release notes (#87).
 
-Not met yet. 1 and 2 hold on a clean runner, as measured above, and 4 holds since the agent was
-scored; 3 is wired and waits for its verification pull request, and 5 is the release.
+Not met yet. 1 to 4 hold: 1 and 2 on a clean runner, as measured above, 3 on the pull request it links
+to, and 4 since the agent was scored. 5 is the release.
 
 ---
 

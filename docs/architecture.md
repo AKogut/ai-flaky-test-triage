@@ -318,8 +318,8 @@ CI that is the usual case: a live run costs money, so the job gets the key only 
 labelled `triage: live` or in a manual run with the `live_triage` input. `SENTRA_LIVE=1` says that
 credentials exist where the environment cannot show them, which is the case after `ant auth login`.
 
-[`docs/assets/agent-report.md`](assets/agent-report.md) is a report the agent wrote, on seven failures
-of one CI run. The README shows it rendered, and says how it was made.
+[`docs/assets/pr-comment.md`](assets/pr-comment.md) is a report all three agents wrote, on six failures of
+one CI run. The README shows it as it was posted, and says how it was made.
 
 Beside the report, `agents:analyze` writes `otel-spans.json`: one span for the run and one per
 model call, described in [agent-design.md](agent-design.md#spans). `--spans <path>` moves it, as
@@ -395,6 +395,11 @@ green pass on `main`:
 The two analysis stages add 46 seconds of machine time and nothing to the critical path — they run
 after the suites, and nothing waits on them. That is the number to watch: the moment triage is on
 the path to a merge, somebody will want it switched off.
+
+**With the agents.** That run called no model. On
+[#353](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49764393359), measured on 2026-12-16,
+the agents made eleven requests about six failures in 55 seconds. `Agent triage` took 76 seconds instead of
+22, the comment was updated 3 min 59 s after the push, and the whole run ended at 4 min 2 s.
 
 **What spans add.** Medians of interleaved runs with and without them, measured for #235: the bare
 `agents:analyze` on the baseline path went from ~200 ms to ~234 ms, +17%. Most of that is loading

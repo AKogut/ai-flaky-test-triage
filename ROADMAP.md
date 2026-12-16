@@ -172,22 +172,23 @@ confidence the agent ever gave, which would have let every `app_code` verdict th
 Wiring the whole thing together in one workflow, plus the comment upsert, the fork degradation
 path, and the truncation notice.
 
-**Status:** in progress
+**Status:** done
 
 **Exit criterion:** a pull request that touches a flaky spec produces exactly one bot comment, and
 pushing again updates that comment rather than adding another.
 
-**It is wired, and the criterion is not yet demonstrated.** What is open is #75, the
-demonstration. One workflow runs tests, `Flakiness analysis` and `Agent triage` as jobs, and the
-comment upsert is live: a later push edits the comment carrying the `<!-- sentra:report -->` marker
-instead of adding one. `npm run analyze`, the one-command wrapper this milestone planned, was not
-needed for that; it now exists for local runs and chains the same two stages CI runs as separate jobs.
+**Met, by [#353](https://github.com/AKogut/ai-flaky-test-triage/pull/353#issuecomment-7765743290) on
+2026-12-16 (#75).** The pull request touches two specs that fail on purpose. Its first push got a comment
+from the baseline. Its second, with the label `triage: live`, ran the agents, and the same comment was
+edited: one comment, created at 09:29:07 UTC and updated at 09:33:24. It carries a root cause and a
+suggested fix for both `app_code` verdicts. `npm run analyze`, the one-command wrapper this milestone
+planned, was not needed for that; it now exists for local runs and chains the same two stages CI runs as
+separate jobs.
 
 The fork path degrades by construction rather than by observation. GitHub gives a fork's
 `pull_request` run no secrets and a read-only `GITHUB_TOKEN`, so the pipeline produces a baseline
 report and uploads it as the `triage-report` artifact, and the comment step cannot post. Nobody has
-yet tried it from a real fork — the one box #73 closed without. #75 is the deliberate end-to-end
-pull request the criterion asks for.
+yet tried it from a real fork — the one box #73 closed without.
 
 ## M9 — Observability, ablation & cost
 
@@ -226,15 +227,13 @@ release.
 **Exit criterion:** the Definition of Done in the README holds end to end on a clean clone, and
 `v1.0.0` is tagged with `eval/report.md` headline numbers in the release notes.
 
-**Three of the Definition of Done's five lines hold, so the criterion is not met.**
+**Four of the Definition of Done's five lines hold, so the criterion is not met.**
 [`clean-clone.yml`](.github/workflows/clean-clone.yml) runs lines 1 and 2 on a fresh Linux and
-macOS runner every week (#85); line 4 holds since #38; line 3 waits on #75, and line 5 is the
-release itself (#87). The releases so far are pre-1.0, v0.1.0 to v0.5.0.
+macOS runner every week (#85); line 3 holds since #353 and line 4 since #38; line 5 is the release
+itself (#87). The releases so far are pre-1.0, v0.1.0 to v0.5.0.
 
 The rest has started. CI publishes the wiki from `wiki/` whenever a merge to `main` changes it (#82). The
-README shows a report the agent wrote about seven failures of this repository's own CI, run by hand, beside
-the comment CI posted about them, which is the baseline's. #83 stays open for a comment that CI posts with a
-model's classification, which needs an API key in CI. The optional local Jaeger (#86) is done.
+README shows a comment that CI posted with the agents' verdicts, root causes and suggested fixes (#83). The optional local Jaeger (#86) is done.
 
 ---
 
