@@ -64,20 +64,17 @@ describe('the upsert step', () => {
 
   /** Replaced wholesale. Appending would grow a comment nobody finishes reading. */
   it('replaces the body rather than appending to it', () => {
-    expect(script).toContain("body = fs.readFileSync('report.md', 'utf8')")
+    expect(script).toContain("fs.readFileSync('report.md', 'utf8')")
     expect(script).not.toContain('existing.body +')
   })
 
   /**
-   * Nothing is posted when there is nothing wrong: `run.ts` writes no file for a
-   * green run, and `hashFiles` on a missing file is the empty string.
+   * And nothing else in the condition. With no status function in it, GitHub runs
+   * the step only when the ones before it succeeded, so a missing report means a
+   * green run and not a crash.
    */
-  it('does not run when no report was written', () => {
-    expect(step?.if).toContain("hashFiles('report.md') != ''")
-  })
-
-  it('does not run outside a pull request', () => {
-    expect(step?.if).toContain("github.event_name == 'pull_request'")
+  it('does not run outside a pull request, or after a triage that failed', () => {
+    expect(step?.if).toBe("github.event_name == 'pull_request'")
   })
 })
 
@@ -95,7 +92,7 @@ describe('the script, run', () => {
     ...args: string[]
   ) => (github: unknown, context: unknown, require: unknown) => Promise<void>
 
-  const upsert = async (comments: Comment[]): Promise<string[]> => {
+  const upsert = async (comments: Comment[], report: string | null = REPORT): Promise<string[]> => {
     const calls: string[] = []
     const issues = {
       listComments: 'list',
@@ -105,8 +102,12 @@ describe('the script, run', () => {
     }
     await new AsyncFunction('github', 'context', 'require', script)(
       { rest: { issues }, paginate: () => Promise.resolve(comments) },
-      { repo: { owner: 'o', repo: 'r' }, issue: { number: 1 } },
-      () => ({ readFileSync: () => REPORT }),
+      {
+        repo: { owner: 'o', repo: 'r' },
+        issue: { number: 1 },
+        payload: { pull_request: { head: { sha: 'abcdef1234567890' } } },
+      },
+      () => ({ existsSync: () => report !== null, readFileSync: () => report }),
     )
     return calls
   }
@@ -122,6 +123,21 @@ describe('the script, run', () => {
       { id: 7, body: REPORT, user: bot },
     ]
     expect(await upsert(comments)).toEqual([`update 7: ${REPORT}`])
+  })
+
+  it('says nothing on a pull request that never had a failure', async () => {
+    expect(await upsert([{ id: 1, body: 'nice work', user: bot }], null)).toEqual([])
+  })
+
+  it('clears the comment of an earlier push once nothing fails, and fills it again', async () => {
+    const before = [{ id: 7, body: `${REPORT}\n| a test | app_code |`, user: bot }]
+    const [cleared = ''] = await upsert(before, null)
+    expect(cleared).toMatch(/^update 7: <!-- sentra:report -->\n## Flaky-test triage\n/)
+    expect(cleared).toContain('No failing or flaky test in the results of `abcdef1`.')
+    expect(cleared).not.toContain('app_code')
+
+    const body = cleared.replace('update 7: ', '')
+    expect(await upsert([{ id: 7, body, user: bot }])).toEqual([`update 7: ${REPORT}`])
   })
 
   it('does not write into a comment somebody else started with the marker', async () => {
