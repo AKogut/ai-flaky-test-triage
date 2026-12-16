@@ -60,8 +60,8 @@ It matters because:
   both pass on rerun, both look like noise.
 - It is the one case where **rerun-until-green causes real harm**. The test was right. The bug
   ships.
-- The evidence needed to tell it apart is spread across the diff, the test source, and the history —
-  reading all three is precisely the tedious work people skip at 6pm.
+- The evidence needed to tell it apart is mostly in the history, as the ablation showed, and reading fifty runs
+  of it is precisely the tedious work people skip at 6pm.
 
 The evaluation reports this quadrant's accuracy separately from the headline. If the agent cannot
 beat a ninety-line heuristic here, it is not earning its cost, and the project would rather find
@@ -99,4 +99,5 @@ and it is not a probability — see
 [ADR-0002](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0002-two-axis-classification-taxonomy.md),
 including the alternatives considered and the cost accepted: joint accuracy — both axes correct on
 the same fixture — is always lower than either axis alone, and it is the number reported as the
-headline.
+headline. [ADR-0009](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0009-the-rubric-names-a-stale-test.md) records why the
+labelling rules got a second version.

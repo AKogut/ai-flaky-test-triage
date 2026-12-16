@@ -28,7 +28,8 @@ where the necessary information is not known in advance and must be discovered.
 
 Triage is not that task. The input is fixed and complete before the first token — an error, a stack,
 a snippet, a flakiness history, a diff, the test's source. There is nothing to discover, no external
-state to query, no sub-goal to decompose. A loop would mostly re-read text the model already has,
+state to query, no sub-goal to decompose. (That is less true of the root-cause agent on an end-to-end failure,
+whose stack names no application file: [#355](https://github.com/AKogut/ai-flaky-test-triage/issues/355).) A loop would mostly re-read text the model already has,
 in exchange for latency, cost, and non-determinism in a step whose evaluation is already fighting
 variance.
 
@@ -56,7 +57,7 @@ structural rather than aspirational:
   exporter: one root span per run and one per model call, including calls that were refused, ran
   out of budget or never matched the schema. They carry identifiers, counts, tokens and cost —
   never the untrusted text itself; a run id, commit or branch that does not look like an
-  identifier is recorded as `[withheld]`. The file is written once, at the end, and a failure to
+  identifier is recorded as `[withheld]`, and one that looks like a credential as `[redacted]`. The file is written once, at the end, and a failure to
   write it is logged rather than failing the run. CI uploads it in the `triage-report` artifact.
   The schema is in the JSDoc of
   [`agents/spans.ts`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/agents/spans.ts).
@@ -88,7 +89,7 @@ output is often "the real problem is that nothing tests this path".
 
 ## Orchestration
 
-The orchestrator takes the failing and newly flaky tests from `analysis.json`, sorts them most
+The orchestrator takes the failing tests, and those that were flaky within the run, from `analysis.json`, sorts them most
 ambiguous first, triages all of them under a concurrency limit, then sends the `app_code` verdicts above
 the threshold on to root cause and fix suggestion, and assembles `report.md`. The sequence, with its defaults, is in
 [`docs/agent-design.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/agent-design.md#orchestration).

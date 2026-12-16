@@ -41,7 +41,7 @@ the transport. Between them:
   request still in flight holds its count against the budget, so two calls admitted at once each
   see the other.
   One budget is shared across a whole run — a per-call ceiling is not a ceiling on anything, since
-  forty-four fixtures would each stay inside it. In the pipeline, once it refuses a call the
+  every fixture would stay inside it. In the pipeline, once it refuses a call the
   orchestrator stops dispatching, and every test it never reached is reported as `not-dispatched`
   rather than left out. In the evaluation harness a refusal ends the run, because a partly scored
   dataset is not a result.
@@ -55,17 +55,24 @@ until the first call site that forgets, and then stops holding silently.
 
 ### Retries are classified, not counted
 
-| Failure                                  | Retried                       | Why                                                              |
-| ---------------------------------------- | ----------------------------- | ---------------------------------------------------------------- |
-| Schema violation                         | yes, with the errors appended | The model can correct itself once it sees what was wrong         |
-| Rate limit (429)                         | yes, after backing off        | The request is fine; the timing is not                           |
-| Server fault (5xx) or connection failure | yes, after backing off        | Nothing about the request caused it                              |
-| Malformed request (4xx)                  | **no**                        | Sending it again produces the same 4xx                           |
-| Refusal                                  | **no**                        | A decision, not a fault — asking again buys the same answer      |
-| Anything unclassified                    | **no**                        | Retrying what nobody has categorised is how a bug becomes a bill |
+| Failure                                  | Retried                       | Why                                                                 |
+| ---------------------------------------- | ----------------------------- | ------------------------------------------------------------------- |
+| Schema violation                         | yes, with the errors appended | The model can correct itself once it sees what was wrong            |
+| Rate limit (429)                         | yes, after backing off        | The request is fine; the timing is not                              |
+| Server fault (5xx) or connection failure | yes, after backing off        | Nothing about the request caused it                                 |
+| Malformed request (4xx)                  | **no**                        | Sending it again produces the same 4xx                              |
+| Refusal                                  | **no**                        | A decision, not a fault — asking again buys the same answer         |
+| A reply with no text, or not JSON        | yes, after backing off        | Classed as a server fault. The same prompt is sent and billed again |
+| Anything unclassified                    | **no**                        | Retrying what nobody has categorised is how a bug becomes a bill    |
 
 Backoff is exponential with **full jitter**. A fleet that backs off on an identical curve
 re-collides at every step, which is how one rate limit becomes a synchronised herd.
+
+**There is a second retry layer under this one.** The table is `callModel`'s, up to four tries. The SDK
+client below it keeps its own default of two retries, for 408, 409, 429, 5xx and connection failures, so
+one call can be twelve HTTP requests. The SDK's retries are in no ledger entry, counter or span, and only
+batch submission turns them off. Nor is there a timeout of the project's own. What that costs is under
+[operational limitations](limitations-and-guardrails.md#operational-limitations).
 
 ### The model is pinned, and refusals are not papered over
 
@@ -77,8 +84,8 @@ Server-side model fallback on a refusal is **off by default** and on for the PR-
 only. There, `agents/run.ts` builds the transport with `allowModelFallback: true`, which sends the
 request to the beta endpoint with `fallbacks: "default"`: when the pinned model declines, the API
 re-runs the request inside the same call on the model it routes that refusal category to. The
-response names the model that answered, so that call's telemetry, span and cost line name it too
-(what this leaves uncounted is under
+response names the model that answered, so that call's telemetry and span name it too, and it is priced as
+that model. The report's footer names the first call's model only (this, and what is left uncounted, is under
 [operational limitations](limitations-and-guardrails.md#operational-limitations)). On a pull
 request, an answer from a second model beats no answer. `npm run eval` never asks for it: a silent
 substitution part-way through an evaluation would make the headline a blend of two models while
@@ -118,7 +125,8 @@ what it measures.
   with nothing to triage writes nothing at all, spans included.
 - **No untrusted text.** Spans carry identifiers, counts, enums and numbers — never a test title,
   error message, diff, prompt or model output. Run id, commit and branch must look like identifiers
-  and also pass `redactSecrets`, or they are recorded as `[withheld]`. A failure is recorded by
+  or they are recorded as `[withheld]`, and then go through `redactSecrets`, which leaves `[redacted]` in
+  place of a credential. A failure is recorded by
   class in `error.type`, never through `recordException`: that would copy the message, and a
   schema violation's message names the test.
 
@@ -133,9 +141,10 @@ every attribute against a type of its own that admits strings, numbers and boole
 
 ### Cost
 
-Every token count in the project is read from one list, the usage ledger in `agents/ledger.ts`.
-`callModel` writes one entry per request it sends — every `Transport.send`, retries included — at
-the moment its outcome is known, and everything else is a view of that list:
+Every token count a report shows is read from one list, the usage ledger in `agents/ledger.ts`.
+`callModel` writes one entry per request it sends — every `Transport.send`, its own retries included — at
+the moment its outcome is known, and everything else is a view of that list. (A paid evaluation keeps a
+second one beside it, in `eval/paid-run.ts`, which only its dollar ceiling reads.)
 
 | Reads it                           | As                                                                      |
 | ---------------------------------- | ----------------------------------------------------------------------- |
@@ -154,10 +163,10 @@ bought nothing the run could use is printed beside it — `$0.0300, $0.0200 of i
 run could not use` — rather than taken out of it, because a footer that leaves out the retries
 makes an unstable prompt look cheap.
 
-A request that got no response (a rate limit, a server fault, a malformed request, a cassette
-miss) is recorded with zero tokens, because nothing was billed; it still counts as a request. A
-call the budget refused never reaches the ledger, because nothing was sent; its span says
-`budget`. Prices come from the dated table in `agents/pricing.ts`, at the price of the model that
+A request that got no response (a rate limit, a server fault) is recorded with zero tokens, because
+nothing was billed; it still counts as a request. A call that already failed at `count_tokens` never
+reaches the ledger, because nothing was sent. A malformed request and a cassette miss usually end there.
+Neither does a call the budget refused; its span says `budget`. Prices come from the dated table in `agents/pricing.ts`, at the price of the model that
 answered each response. A model with no price there is named wherever the cost is printed, and
 its share is missing from the figure rather than counted as zero.
 
@@ -174,7 +183,7 @@ decorator on the live transport and nowhere else, because that is the only layer
 about to be paid for. In a batched run, the requests answered from the batch were capped as one
 batch when it was submitted, and pricing them a second time would refuse corrections on money
 already spent. A request the cap refuses is never sent, so like a budget refusal it never reaches
-the ledger, and its span says `budget`.
+the ledger, and its call record says `budget`. An evaluation writes no spans.
 
 The input count that the budget, the cap and the estimate all use comes from `count_tokens`, run on
 the body that is sent minus `max_tokens`. That includes the `output_config` response format, which
@@ -282,19 +291,24 @@ System (`prompts/triage.v2.md`):
 
 1. Role, and what the output is for.
 2. The rubric — the two-axis definition and the ordered labelling rules, substituted verbatim from
-   the same file the human labeller applies, so the model and the ground truth cannot disagree.
+   the file [taxonomy.md](taxonomy.md#the-rubric) is generated from, so the model and the labeller read
+   the same rules.
 3. What absence and truncation in the evidence mean, so a capped field is not read as a complete
    one.
 4. The output contract, including what `confidence` is measured against and a requirement to quote
    the evidence relied on rather than summarise it.
 
-User (`agents/sanitise.ts`):
+User (`renderContext` in `agents/context.ts`):
 
-5. The standing "this is data" preamble, then the evidence in delimited blocks.
+5. The measured signals: what the pipeline computed itself, stated plainly and outside any fence.
+6. The standing "this is data" preamble, then the evidence in delimited blocks (`agents/sanitise.ts`).
+
+The other two agents get the same message with the verdict, and then the hypothesis, added at the end.
+Those were written by the model on an earlier call, and they are not fenced.
 
 **Design notes:**
 
-- **The rubric has one copy.** `prompts/rubric.v2.md` is substituted into the prompt at load time and
+- **A version of the rubric has one copy.** `prompts/rubric.v2.md` is substituted into the prompt at load time and
   generated into [taxonomy.md](taxonomy.md#the-rubric), which is what the human labeller applies.
   A prompt whose definition of `intermittent` has drifted from the dataset's would make the
   evaluation measure agreement with a rule nobody is following, and the figure would look exactly
@@ -333,8 +347,8 @@ about the two paths differs after this function returns.
 The seam is async for both. That costs the baseline nothing and keeps every caller identical.
 
 One token budget is shared across the whole run rather than one per call — a per-call ceiling is
-not a ceiling on anything, since forty-four fixtures would each stay inside it and the run would
-spend forty-four times what was authorised. Fixtures are scored sequentially: concurrency would
+not a ceiling on anything, since each of the 40 development fixtures would stay inside it and the run
+would spend forty times what was authorised. Fixtures are scored sequentially: concurrency would
 buy wall-clock and cost a deterministic order for the budget to run out in.
 
 In replay mode the transport handed to the decorator is one that throws on any call. Constructing a
@@ -351,9 +365,9 @@ A batched run does not go around the seam. The batch is submitted through `Batch
 port that `AnthropicTransport` implements with the same request body as `send`. It is the plain
 endpoint with fallback off, because the Batches API rejects `fallbacks`, and the transport refuses to
 batch if it was built to fall back. The results come back as `BatchResultsTransport`
-(`agents/batch.ts`): a `Transport` that answers each request from its `custom_id`, reads a `succeeded`
-message the way `send` reads a synchronous reply, refusal check first, and sends anything no batch
-could carry to the live transport behind it. The cassette decorator wraps it the way it wraps the
+(`agents/batch.ts`): a `Transport` that answers each request from its `custom_id`, and sends anything no
+batch could carry to the live transport behind it. `agents/transport.ts` has already read each
+`succeeded` message the way `send` reads a synchronous reply, refusal check first. The cassette decorator wraps it the way it wraps the
 network, so the loop, the schema check, the ledger and the recordings are the synchronous run's own.
 
 ## 2. Root-cause agent
@@ -423,8 +437,9 @@ type FixSuggestion = {
 ```
 
 **Hard guardrail:** this agent has no filesystem-write capability and the orchestrator never
-applies its output. `patch` is a fenced code block in markdown. There is no code path from this
-agent's output to `fs.writeFile`, and a unit test asserts that.
+applies its output. `patch` is a fenced code block in markdown. The only file its output reaches is the
+report, and a cassette when the run is recording. Lint keeps `fs` out of the module, and
+`tests/unit/guardrails.test.ts` pins its export list, which holds nothing that could apply a patch.
 
 `risks` is required and must be non-empty: a fix suggestion without stated risks reads as more
 authoritative than it deserves to be. `testGap` is optional in the schema but prompted for, because
@@ -435,7 +450,7 @@ this path".
 
 ```
 analysis.json
-  → filter to failing / newly-flaky
+  → filter to failing, flaky within this run, or on a failure streak with a flakiness score
   → sort most ambiguous first (passed on retry, flakiness score, a long streak counting against)
     so budget goes to ambiguous cases first
   → concurrency-limited fan-out (default 4)
@@ -465,7 +480,7 @@ nothing else. The verdict stands, and the finding says what is missing and why.
 5. A collapsed flaky-debt section, when there is any: each failure that predates the run, with the
    date it became unstable. Truncation drops it before any finding.
 6. Footer: model, the prompt version of each agent that took part, token count, cost, the measured accuracy of whichever
-   classifier produced the report — the baseline's, today — and a link to the methodology. **The
+   classifier produced the report, the agent's on a live run and the baseline's on every other, and a link to the methodology. **The
    report states the classifier's own measured accuracy inline**, so nobody reads it as ground
    truth.
 
@@ -478,7 +493,7 @@ for the model re-reading text it already has.
 
 This is a claim, not an axiom, and the project treats it as testable: the ablation harness
 (`npm run eval:ablation`, #78) lists a multi-step variant (#80), not built yet. If it wins on the
-hard quadrants by a margin that justifies the cost, the result becomes an ADR and the architecture
+hard quadrant by a margin that justifies the cost, the result becomes an ADR and the architecture
 changes. Until then, the simple thing stays.
 
 ## Prompt-injection considerations
@@ -499,6 +514,9 @@ escape, cap** — and the order is the design:
 2. **Redact.** A secret-pattern scrub, shared with the cassette writer so there is one list rather
    than two. Before the cap, never after: truncating first can slice a credential past its own
    pattern, leaving a partial key in the prompt and a redaction count of zero to say all was well.
+   One cut does come earlier: `agents/diff.ts` shortens a diff to 20,000 characters, at a line boundary,
+   before this step sees it. A credential on one line survives that whole and is caught. A private key
+   that lies across the cut has lost its last line, which the pattern needs, and is not.
 3. **Escape.** The three markers the harness owns — the two fences and the truncation notice — are
    replaced wherever they occur in content, case-insensitively. No input can close its own block
    and continue as though it were the harness talking, and no input can fake a notice that
@@ -517,8 +535,8 @@ Then the guarantees that hold whatever the model does with the text:
    combination of adversarial inputs can produce an oversized prompt — the runtime check exists
    for the caller who overrides a cap later, not for the defaults.
 7. **Output is schema-constrained.** A fully persuaded model still has to answer in the
-   `Classification` shape; anything else is a `SchemaViolationError`, not a result. A test asserts
-   exactly that, because it is what caps the blast radius.
+   `Classification` shape; anything else is an error and an `unclassified` row, not a result. A test
+   asserts exactly that, because it is what caps the blast radius.
 8. The report escapes agent output before writing markdown, so injected HTML/markdown cannot
    forge report structure.
 9. Nothing downstream _executes_ agent output. The worst achievable outcome is a wrong label and

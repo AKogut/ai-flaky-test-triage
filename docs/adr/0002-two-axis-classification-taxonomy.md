@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-07-28
 - **Deciders:** @AKogut
-- **Related:** [`docs/taxonomy.md`](../taxonomy.md), [`docs/eval-methodology.md`](../eval-methodology.md)
+- **Related:** [ADR-0009](0009-the-rubric-names-a-stale-test.md), which changes the labelling rules and not the axes; [`docs/taxonomy.md`](../taxonomy.md), [`docs/eval-methodology.md`](../eval-methodology.md)
 
 ## Context
 
