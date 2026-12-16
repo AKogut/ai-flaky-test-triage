@@ -145,7 +145,7 @@ export type { IdGenerator }
 export const SPANS_FILE = 'otel-spans.json'
 
 /** Bumped when a field is renamed or removed; additions do not bump it. */
-export const SPANS_SCHEMA_VERSION = 1
+const SPANS_SCHEMA_VERSION = 1
 
 /** Recorded in place of a string that does not look like an identifier. */
 export const WITHHELD = '[withheld]'
@@ -318,7 +318,7 @@ const iso = (time: ReadableSpan['startTime']): string =>
  * order — the run last, and its calls in whatever order the network returned
  * them. That is the wrong order to read a run in.
  */
-export function render(spans: readonly ReadableSpan[]): string {
+function render(spans: readonly ReadableSpan[]): string {
   const ordered = [...spans].sort(
     (a, b) =>
       Number(a.parentSpanContext !== undefined) - Number(b.parentSpanContext !== undefined) ||
@@ -374,7 +374,7 @@ export const COLLECTOR_VARIABLE = 'SENTRA_OTLP_ENDPOINT'
  * forgotten `SENTRA_OTLP_ENDPOINT` pointing at nothing costs two seconds once
  * per run rather than a hang.
  */
-export const COLLECTOR_TIMEOUT_MS = 2_000
+const COLLECTOR_TIMEOUT_MS = 2_000
 
 export interface CollectorOptions {
   endpoint: string

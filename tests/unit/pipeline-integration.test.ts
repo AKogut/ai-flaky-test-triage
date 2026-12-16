@@ -86,9 +86,6 @@ const scripted = (
  */
 const noChange: GitReader = {
   diff: () => Promise.resolve(''),
-  log: () => Promise.resolve([]),
-  show: () => Promise.resolve(''),
-  fileAtRef: () => Promise.resolve(null),
 }
 
 interface Run {

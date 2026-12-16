@@ -293,8 +293,7 @@ npm run eval                                         # the baseline alone → ev
 | `npm run eval:model-tier`    | M9        | Smaller models against the one in use → eval/model-tier.md                              |
 | `npm run demo`               | M3        | Full pipeline with no credentials, from recorded model responses                        |
 
-Every script here runs today, and `npm run help` prints this table from the terminal. A script that is
-planned but not implemented would be marked 🚧, and running it would name its issue.
+`npm run help` prints this table from the terminal.
 
 **Spans.** Every `agents:analyze` run writes `otel-spans.json` beside `report.md`, and `jq` reads
 it; there is nothing to install or start. To browse spans in a UI instead, there is an optional

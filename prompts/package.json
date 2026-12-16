@@ -10,8 +10,5 @@
       "types": "./dist/index.d.ts",
       "default": "./index.ts"
     }
-  },
-  "dependencies": {
-    "zod": "*"
   }
 }

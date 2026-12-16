@@ -18,7 +18,7 @@ import type { Task } from './api.js'
 export const FILTERS = ['all', 'active', 'completed'] as const
 export type Filter = (typeof FILTERS)[number]
 
-export const PARAM = 'filter'
+const PARAM = 'filter'
 
 /** Anything unrecognised is `all`, because a typo in a shared link should still show tasks. */
 export function parseFilter(search: string): Filter {

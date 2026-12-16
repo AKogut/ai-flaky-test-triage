@@ -97,7 +97,6 @@
     ]
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "0.116.0",
     "zod": "4.6.7"
   }
 }

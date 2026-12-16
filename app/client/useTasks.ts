@@ -30,9 +30,9 @@ import type { Task } from './api.js'
  * rename — which is a data-loss bug wearing the costume of a rollback.
  */
 
-export type Status = 'loading' | 'ready' | 'error'
+type Status = 'loading' | 'ready' | 'error'
 
-export interface TasksState {
+interface TasksState {
   status: Status
   tasks: Task[]
   /** Why the list could not be loaded. Null once it has been. */
@@ -229,7 +229,7 @@ export function useTasks(): Tasks {
 }
 
 /** Local preview of the move the server is about to make. Same rule: index in the result. */
-export function reposition(tasks: readonly Task[], id: number, index: number): Task[] {
+function reposition(tasks: readonly Task[], id: number, index: number): Task[] {
   const moved = tasks.find((task) => task.id === id)
   if (moved === undefined) return [...tasks]
 

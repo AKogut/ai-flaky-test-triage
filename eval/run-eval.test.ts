@@ -10,7 +10,6 @@ import {
   evaluate,
   parseArgs,
   renderReport,
-  unsupported,
   UsageError,
   USAGE,
   DEFAULT_SAMPLES,
@@ -18,7 +17,6 @@ import {
   REPORT_PATHS,
   type EvaluatedFixture,
   type Evaluation,
-  type Options,
 } from './run-eval.js'
 
 /**
@@ -91,25 +89,6 @@ describe('parseArgs', () => {
     // shell to work out what their quoting did.
     expect(() => parseArgs(['--slice=Dev'])).toThrow(/got "Dev"/)
   })
-})
-
-describe('capabilities that do not exist yet', () => {
-  const options = (over: Partial<Options>): Options => ({ ...DEFAULTS, ...over })
-
-  it('accepts the baseline over the whole dataset', () => {
-    expect(unsupported(DEFAULTS)).toBeNull()
-  })
-
-  it('accepts the agent classifier, which #35 implemented', () => {
-    expect(unsupported(options({ classifier: 'agent' }))).toBeNull()
-  })
-
-  it.each(['dev', 'holdout', 'all'] as const)(
-    'accepts --slice=%s, which #28 implemented',
-    (slice) => {
-      expect(unsupported(options({ slice }))).toBeNull()
-    },
-  )
 })
 
 describe('slice wiring', () => {

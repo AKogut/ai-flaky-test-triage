@@ -414,6 +414,11 @@ describe('what earns a test a section', () => {
       '> **Evidence changed before the model read it** — diff: 5096 of 17033 characters cut; ' +
         'test source: 1 value(s) redacted as possible secrets.',
     ],
+    [
+      'a quotation the model was never shown',
+      { unverifiedEvidence: ['expected 7\n  to equal 9'] },
+      '> **Quoted, but not in what the model was shown:** “expected 7 to equal 9”.',
+    ],
   ])('writes a section for %s, carrying what the row cannot', (_name, over, extra) => {
     const report = renderReport(input({ triaged: [row(over)] }))
     const [table, section] = report.split('\n### ')

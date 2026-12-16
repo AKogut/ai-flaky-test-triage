@@ -21,7 +21,6 @@ interface ManifestEntry {
   description: string
   milestone: string
   issue: number
-  status: 'implemented' | 'pending'
 }
 
 const manifest = JSON.parse(
@@ -50,9 +49,7 @@ function scriptNamesInReadmeTable(): string[] {
 }
 
 /**
- * The same rows, with their descriptions. The status column is skipped: it
- * carries a 🚧 that the manifest expresses as a `status` field instead.
- */
+ * The same rows, with their descriptions. The column between is the milestone. */
 function descriptionsInReadmeTable(): Map<string, string> {
   const rows = new Map<string, string>()
   for (const line of readme.split('\n')) {
@@ -91,24 +88,6 @@ describe('script contract', () => {
   it('README table and manifest describe them the same way', () => {
     for (const entry of manifest.scripts) {
       expect(descriptionsInReadmeTable().get(entry.name), entry.name).toBe(entry.description)
-    }
-  })
-
-  it('every entry is either implemented or pending', () => {
-    for (const entry of manifest.scripts) {
-      expect(entry.status, entry.name).toMatch(/^(implemented|pending)$/)
-    }
-  })
-
-  it('every pending script routes through the placeholder', () => {
-    for (const entry of manifest.scripts.filter((s) => s.status === 'pending')) {
-      expect(packageJson.scripts[entry.name]).toBe(`node scripts/pending.mjs ${entry.name}`)
-    }
-  })
-
-  it('no implemented script still routes through the placeholder', () => {
-    for (const entry of manifest.scripts.filter((s) => s.status === 'implemented')) {
-      expect(packageJson.scripts[entry.name]).not.toContain('scripts/pending.mjs')
     }
   })
 

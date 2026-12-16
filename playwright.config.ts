@@ -112,11 +112,10 @@ export default defineConfig({
 
   use: {
     /**
-     * On failure, and kept. A trace is the evidence the triage agent reads —
-     * network timing, the DOM at the moment of the failure, the console — and it
-     * is the difference between "the locator matched two elements" and knowing
-     * which two. Recording it always would make every run slower for the runs
-     * where nothing is wrong.
+     * On failure, and kept, for the person who opens the failure: network timing,
+     * the DOM at that moment, the console. The triage agent does not read it. It is
+     * given the error and the stack from `results.json`. Recording always would
+     * make every run slower for the runs where nothing is wrong.
      */
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

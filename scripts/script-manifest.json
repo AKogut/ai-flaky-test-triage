@@ -1,110 +1,95 @@
 {
-  "$comment": "Single source of truth for the CLI surface. Consumed by scripts/help.mjs (the annotated listing), scripts/pending.mjs (the placeholder message), and tests/unit/script-contract.test.ts (which asserts this file, package.json and the README table cannot drift apart).",
+  "$comment": "Single source of truth for the CLI surface. Consumed by scripts/help.mjs (the annotated listing), and tests/unit/script-contract.test.ts (which asserts this file, package.json and the README table cannot drift apart).",
   "scripts": [
     {
       "name": "help",
       "description": "Annotated listing of every pipeline command and its status",
       "milestone": "M0",
-      "issue": 9,
-      "status": "implemented"
+      "issue": 9
     },
     {
       "name": "dev",
       "description": "Start TaskFlow (API + client) locally",
       "milestone": "M4",
-      "issue": 48,
-      "status": "implemented"
+      "issue": 48
     },
     {
       "name": "build",
       "description": "Build the TaskFlow client bundle",
       "milestone": "M4",
-      "issue": 43,
-      "status": "implemented"
+      "issue": 43
     },
     {
       "name": "test:unit",
       "description": "Vitest \u2014 API, flakemetry-lib, prompt builders, contracts; emits results-unit.json",
       "milestone": "M0",
-      "issue": 9,
-      "status": "implemented"
+      "issue": 9
     },
     {
       "name": "test:coverage",
       "description": "Vitest with coverage, enforcing the floor in vitest.config.ts",
       "milestone": "M2",
-      "issue": 123,
-      "status": "implemented"
+      "issue": 123
     },
     {
       "name": "test:e2e",
       "description": "Playwright \u2014 TaskFlow UI flows, one server per worker; emits results.json",
       "milestone": "M5",
-      "issue": 50,
-      "status": "implemented"
+      "issue": 50
     },
     {
       "name": "test",
       "description": "Unit and E2E together",
       "milestone": "M5",
-      "issue": 50,
-      "status": "implemented"
+      "issue": 50
     },
     {
       "name": "flakemetry:analyze",
       "description": "Test report + history \u2192 analysis.json",
       "milestone": "M6",
-      "issue": 59,
-      "status": "implemented"
+      "issue": 59
     },
     {
       "name": "agents:analyze",
       "description": "analysis.json \u2192 report.md",
       "milestone": "M7",
-      "issue": 66,
-      "status": "implemented"
+      "issue": 66
     },
     {
       "name": "analyze",
       "description": "flakemetry and agents in sequence",
       "milestone": "M8",
-      "issue": 71,
-      "status": "implemented"
+      "issue": 71
     },
     {
       "name": "eval",
       "description": "Golden-dataset evaluation, the baseline by default; --classifier=agent \u2192 eval/report.md",
       "milestone": "M2",
-      "issue": 27,
-      "status": "implemented"
+      "issue": 27
     },
     {
       "name": "eval:ablation",
       "description": "Context-ablation study \u2192 eval/ablation.md",
       "milestone": "M9",
-      "issue": 78,
-      "status": "implemented"
+      "issue": 78
     },
     {
       "name": "eval:model-tier",
       "description": "Smaller models against the one in use \u2192 eval/model-tier.md",
       "milestone": "M9",
-      "issue": 81,
-      "status": "implemented"
+      "issue": 81
     },
     {
       "name": "demo",
       "description": "Full pipeline with no credentials, from recorded model responses",
       "milestone": "M3",
-      "issue": 39,
-      "status": "implemented"
+      "issue": 39
     },
     {
       "name": "capture",
       "description": "Turn a real Playwright report into golden-dataset payloads",
       "milestone": "M5",
-      "issue": 56,
-      "status": "implemented"
+      "issue": 56
     }
   ]
 }

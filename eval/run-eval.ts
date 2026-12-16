@@ -178,9 +178,6 @@ export const DEFAULTS: Options = {
   ...PAID_DEFAULTS,
 }
 
-/** Capabilities the CLI accepts but cannot do yet, with the issue that will land them. */
-const NOT_YET: Record<string, { what: string; milestone: string; issue: number }> = {}
-
 export class UsageError extends Error {}
 
 /**
@@ -335,24 +332,6 @@ function dollars(flag: string, value: string | undefined): number {
     throw new UsageError(`--${flag} must be an amount in US dollars above 0, got "${value ?? ''}"`)
   }
   return parsed
-}
-
-/** Reject a request the CLI understands but cannot yet serve. Returns the message, or null. */
-export function unsupported(options: Options): string | null {
-  for (const key of [`classifier=${options.classifier}`, `slice=${options.slice}`]) {
-    const pending = NOT_YET[key]
-    if (pending !== undefined) {
-      return [
-        `${pending.what} is not implemented yet.`,
-        '',
-        `Lands in milestone ${pending.milestone}, tracked in`,
-        `https://github.com/AKogut/ai-flaky-test-triage/issues/${String(pending.issue)}`,
-        '',
-        'What works today: npm run eval -- --classifier=baseline --slice=all',
-      ].join('\n')
-    }
-  }
-  return null
 }
 
 // ---------------------------------------------------------------------------
@@ -1240,7 +1219,8 @@ export const PAID_FLAGS_USAGE = `    --estimate                    count every r
     --wait=<minutes>              how long --batch waits before leaving the batch id
                                   saved and stopping          (default: ${String(PAID_DEFAULTS.waitMinutes)})`
 
-export const PAID_USAGE = `  Runs that cost money (--classifier=agent with credentials; none of these runs in replay):
+export const PAID_USAGE = `  Runs that cost money (--classifier=agent with credentials). In replay, which is free, the first two refuse
+  to run and --max-usd does nothing:
 
 ${PAID_FLAGS_USAGE}`
 
@@ -1270,12 +1250,6 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
     options = parseArgs(argv)
   } catch (error) {
     console.error(`\n  ${error instanceof Error ? error.message : String(error)}\n${USAGE}`)
-    return 2
-  }
-
-  const blocked = unsupported(options)
-  if (blocked !== null) {
-    console.error(['', indent(blocked), ''].join('\n'))
     return 2
   }
 

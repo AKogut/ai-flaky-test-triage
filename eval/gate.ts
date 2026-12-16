@@ -46,7 +46,7 @@ export const THRESHOLDS = {
    * How far joint accuracy's lower bound may fall below the value recorded on
    * `main` before the merge is blocked.
    *
-   * 5pp is wide. It is meant to be: at n≈30 the interval itself is about ±16pp, so a
+   * 5pp is wide. It is meant to be: at n=39 the interval itself is about ±11pp, so a
    * tighter bound would fire on fixtures being added rather than on the
    * classifier changing. It tightens as the dataset grows towards 60.
    */
@@ -105,7 +105,7 @@ export const KNOWN_MISSES: Readonly<Record<string, number>> = {}
 // The snapshot the gate compares
 // ---------------------------------------------------------------------------
 
-export interface Interval {
+interface Interval {
   point: number
   lower: number
   upper: number
@@ -270,9 +270,9 @@ export function snapshot(
 // Checks
 // ---------------------------------------------------------------------------
 
-export type CheckStatus = 'pass' | 'fail' | 'known-miss' | 'skipped'
+type CheckStatus = 'pass' | 'fail' | 'known-miss' | 'skipped'
 
-export interface CheckResult {
+interface CheckResult {
   id: string
   /** What is being gated, in the words the report uses. */
   metric: string

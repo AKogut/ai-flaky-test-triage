@@ -18,7 +18,6 @@ import { expect } from './fixtures.js'
  */
 
 /** Structural containers, by the ids the application commits to. */
-export const list = (page: Page): Locator => page.getByTestId('task-list')
 export const items = (page: Page): Locator => page.getByTestId('task-item')
 export const emptyState = (page: Page): Locator => page.getByTestId('empty-state')
 export const writeError = (page: Page): Locator => page.getByTestId('write-error')

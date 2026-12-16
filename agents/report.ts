@@ -387,6 +387,7 @@ function row(entry: TriagedTest): string {
  * - a fix suggestion: summary, approach, illustrative patch, risks, test gap;
  * - why either of them is missing, when the verdict qualified for both;
  * - what was cut or redacted from the evidence the verdict was made on;
+ * - a quotation the verdict rests on that is not in that evidence;
  * - the whole reason, when the row had to cut it;
  * - the title and the file in full, when the row had to cut the test's id.
  *
@@ -400,6 +401,7 @@ function addsToRow(entry: TriagedTest): boolean {
     entry.fixSuggestion !== undefined ||
     entry.unexplained !== undefined ||
     (entry.evidenceNotes ?? []).length > 0 ||
+    (entry.unverifiedEvidence ?? []).length > 0 ||
     cut(c.reasoning, ROW_REASON) ||
     cut(entry.test.result.testId, ROW_NAME)
   )
@@ -422,6 +424,12 @@ function section(entry: TriagedTest, open: boolean): string {
       `> **Evidence changed before the model read it** — ${escapeAgentText(entry.evidenceNotes.join('; '))}.`,
       '',
     )
+  }
+
+  // Beside the verdict it props up: an invented quotation reads exactly like a real one.
+  if (entry.unverifiedEvidence !== undefined && entry.unverifiedEvidence.length > 0) {
+    const quotes = entry.unverifiedEvidence.map((quote) => `“${cell(quote)}”`)
+    lines.push(`> **Quoted, but not in what the model was shown:** ${quotes.join(', ')}.`, '')
   }
 
   if (entry.rootCause !== undefined) {

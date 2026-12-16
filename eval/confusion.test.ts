@@ -349,8 +349,8 @@ describe('the baseline against the committed dataset', () => {
    * was only ever measured on synthetic fixtures, and every synthetic
    * straightforward fixture carries a product diff for the ownership rule to
    * fire on. A captured run carries none: two regressions name a timeout or a
-   * locator, so the locator rule calls them `test_code`, a DNS error is not on
-   * the infrastructure rule's list, and the port collision ended its history on
+   * locator, so the locator rule calls them `test_code`, the browser's DNS error
+   * is not on the infrastructure rule's list, which has Node's, and the port collision ended its history on
    * two failures in a row, so the streak rule calls it deterministic. All four are the baseline being the crude thing it is, on inputs
    * production really produces.
    */
@@ -381,7 +381,7 @@ describe('the baseline against the committed dataset', () => {
    * `test_code`, which is right and for a reason that is not the reason. The
    * other three compare plain values, and it calls them `app_code`. On
    * determinism it loses the two whose history ends on a failure streak. At
-   * three fixtures this bucket read as an attack on determinism alone.
+   * two fixtures this bucket read as an attack on determinism alone.
    */
   it('is defeated by unsynchronised-test on both axes', () => {
     expect(bucket('unsynchronised-test')?.owner.accuracy.point).toBeCloseTo(2 / 5, 10)
