@@ -456,7 +456,7 @@ is documented rather than hidden: [`docs/eval-methodology.md`](docs/eval-methodo
   untrusted code with write-scoped credentials. On a fork PR the pipeline still produces a
   baseline report that says why the model did not run, and uploads it as the `triage-report`
   artifact; the comment step cannot post with a read-only token. Not yet tried with a real fork.
-- **The classifier is wrong sometimes.** The agent gets about one failure in five wrong on the
+- **The classifier is wrong sometimes.** The agent gets about one failure in six wrong on the
   golden dataset. Measured accuracy and the confusion matrices are in `eval/report.md`, and every PR comment quotes the measured
   accuracy of the classifier that produced it. Treat output as a prioritisation hint, not a verdict.
 - **Prompt injection surface.** Test names, assertion messages, and diff content flow into
@@ -477,8 +477,9 @@ Full write-up: [`docs/limitations-and-guardrails.md`](docs/limitations-and-guard
 ## Roadmap
 
 Work is tracked as milestones, dataset-first — the evaluation harness and a measurable
-classifier land _before_ the demo app, so the core hypothesis is tested before time goes into
-UI.
+classifier were built _before_ the demo app, so that the core hypothesis would be tested before time went into
+UI. The order held and the test did not: the agent was first scored four months later, when there was a key to
+call the model with ([ADR-0011](docs/adr/0011-a-milestone-that-measures-ends-with-the-number.md)).
 
 | Milestone | Theme                                   |
 | --------- | --------------------------------------- |

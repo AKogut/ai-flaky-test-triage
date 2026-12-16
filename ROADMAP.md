@@ -1,8 +1,9 @@
 # Roadmap
 
-Eleven milestones. Ordering is **dataset-first** ([ADR-0003](docs/adr/0003-dataset-first-milestone-ordering.md)):
-the evaluation harness and a measurable classifier land before the demo application, so the
-project's central claim is tested before time goes into UI work.
+Eleven milestones. Ordering is **dataset-first** ([ADR-0011](docs/adr/0011-a-milestone-that-measures-ends-with-the-number.md)):
+the evaluation harness and a measurable classifier were built before the demo application, so that the
+project's central claim would be tested before time went into UI work. It was tested later than that, on
+2026-12-15, because scoring the agent needs paid calls and there was no key until then.
 
 Each milestone has an **exit criterion** — a single checkable statement. A milestone is not done
 because its issues are closed; it is done when the criterion holds.
