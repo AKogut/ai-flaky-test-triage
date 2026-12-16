@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CURRENT_PROMPT } from '@sentra/prompts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -379,6 +380,28 @@ describe('a run that works', () => {
     const result = await run([], { transport: stub(new Error('429 rate limited')) })
     expect(result.code).toBe(0)
     expect(result.written['report.md']).toContain('429 rate limited')
+  })
+
+  /** A run with a broken key used to say less than a run with none. */
+  it('has the baseline classify when no call was answered, and says why', async () => {
+    const rejected = new TransportError(
+      'client',
+      '401 invalid\n  x-api-key ghp_' + 'a'.repeat(30),
+      401,
+    )
+    const scored = {
+      'analysis.json': analysis(),
+      'eval/metrics.json': readFileSync('eval/metrics.json', 'utf8'),
+      'eval/baseline-metrics.json': readFileSync('eval/baseline-metrics.json', 'utf8'),
+    }
+    const result = await run([], { transport: stub(rejected), files: scored })
+    const report = result.written['report.md'] ?? ''
+    expect(report).not.toContain('unclassified')
+    expect(report).toContain('did not answer any call of this run, so the baseline classified')
+    expect(report).toContain('The first error was: 401 invalid x-api-key &#91;redacted]')
+    expect(report).toContain('These verdicts come from the baseline heuristic')
+    expect(report).toContain('Measured accuracy of this classifier: 36% joint')
+    expect(result.output).toContain('no call was answered: 401 invalid')
   })
 
   it('carries the missing-history notice into the report', async () => {
@@ -778,9 +801,11 @@ describe('the spans a run leaves behind', () => {
       'sentra.call.outcome': 'error',
       'error.type': '_OTHER',
     })
+    // The verdict is the baseline's, so the run says so and the call stays on record.
     expect(root?.attributes).toMatchObject({
       'sentra.run.degraded': true,
-      'sentra.run.tests.classified': 0,
+      'sentra.run.classifier': 'baseline',
+      'sentra.run.tests.classified': 1,
       'sentra.run.calls': 1,
     })
   })

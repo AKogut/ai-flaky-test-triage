@@ -264,8 +264,12 @@ const SERVER_SIDE_FALLBACK = 'server-side-fallback-2026-07-01'
  * multiplied: four tries were twelve requests, and eight of them were in no
  * ledger entry, no counter and no span. The batch calls are not wrapped in our
  * loop, so those that are safe to repeat keep the SDK's.
+ *
+ * Four minutes is more than 8,000 output tokens take, and they are the most a
+ * reply can have. The SDK's default is ten, and a CI job would wait it out on
+ * every try.
  */
-const ONE_TRY = { maxRetries: 0 } as const
+const ONE_TRY = { maxRetries: 0, timeout: 4 * 60_000 } as const
 
 export interface AnthropicTransportOptions {
   client?: Anthropic

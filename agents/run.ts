@@ -9,10 +9,11 @@ import { classifyWithBaseline } from './baseline.js'
 import { checkoutAt } from './checkout.js'
 import { readDiff } from './diff.js'
 import { openRepository, type GitReader } from './git.js'
-import { NO_SPEND, spendLine, UsageLedger } from './ledger.js'
+import { NO_SPEND, spendLine, UsageLedger, type Spend } from './ledger.js'
 import { TokenBudget } from './model-client.js'
 import { DEFAULT_CONCURRENCY, hasWork, workList } from './orchestrate.js'
 import { runPipeline, type PipelineDeps } from './pipeline.js'
+import { redactSecrets } from './redact.js'
 import {
   BASELINE_MODEL,
   DEGRADATIONS,
@@ -261,27 +262,19 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   if (analysis.historySource === 'unreadable') notices.push(DEGRADATIONS.unreadableHistory)
   else if (!analysis.historyAvailable) notices.push(DEGRADATIONS.noHistory)
   if (change.failure !== undefined) notices.push(DEGRADATIONS.noDiff)
-  // Only the model reads the patch text. The baseline reads the paths, and has them all.
-  if (change.cutFrom !== undefined && credentials.canRun) {
-    notices.push(DEGRADATIONS.diffCut(change.cutFrom))
-  }
-  if (!credentials.canRun) {
-    notices.push(credentials.notice ?? DEGRADATIONS.noKey)
-    notices.push(DEGRADATIONS.baselineOnly)
-  }
 
   const triagePrompt = loadPrompt(CURRENT_PROMPT.triage)
 
-  // Quoted only when the committed metrics describe the classifier about to run;
+  // Quoted only when the committed metrics describe the classifier that ran;
   // anything else leaves the footer saying it is unscored.
-  const metrics = readOptional(metricsFileFor(credentials.canRun ? 'agent' : 'baseline'))
-  const accuracy = measuredAccuracy(
-    metrics,
-    credentials.canRun
-      ? { classifier: 'agent', promptVersion: triagePrompt.version }
-      : { classifier: 'baseline' },
-  )
-  const scored = accuracy === undefined ? {} : { accuracy }
+  const metrics = readOptional(metricsFileFor('agent'))
+  const scored = (ran: 'agent' | 'baseline'): Pick<ReportInput, 'accuracy'> => {
+    const accuracy =
+      ran === 'agent'
+        ? measuredAccuracy(metrics, { classifier: 'agent', promptVersion: triagePrompt.version })
+        : measuredAccuracy(readOptional(metricsFileFor('baseline')), { classifier: 'baseline' })
+    return accuracy === undefined ? {} : { accuracy }
+  }
 
   const checkout = checkoutAt(process.cwd(), { exists, read })
   const { inputFor, sourceFor } = inputsFrom(analysis, change, checkout)
@@ -316,43 +309,8 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   }
 
   async function renderAndWrite(): Promise<number> {
-    /**
-     * Without credentials the baseline heuristic classifies instead.
-     *
-     * ADR-0007 chose degrading over escalating, and this is where that stops
-     * being a slogan. A fork pull request gets rows with real verdicts on them
-     * rather than a page of "unclassified" — the same control the evaluation
-     * measures the model against, which is also what keeps that control honest:
-     * a baseline nobody would read is not a fair comparison.
-     */
     if (!credentials.canRun) {
-      writeReport({
-        triaged: analysis.tests
-          .filter((t) => hasWork({ ...analysis, tests: [t] }))
-          .map((test) => ({
-            test,
-            classification: classifyWithBaseline(inputFor(test)),
-          })),
-        commitSha: analysis.commitSha,
-        branch: analysis.branch,
-        runId: analysis.runId,
-        model: BASELINE_MODEL,
-        promptVersions: { triage: triagePrompt.version },
-        spend: NO_SPEND,
-        notices,
-        ...scored,
-      })
-      log(`  wrote ${options.out} (degraded: ${String(notices.length)} notice(s))`)
-      log(spendLine(NO_SPEND))
-      const considered = workList(analysis).length
-      spans.complete({
-        classifier: 'baseline',
-        degraded: true,
-        notices: notices.length,
-        considered,
-        classified: considered,
-        budgetUsed: 0,
-      })
+      baselineReport(credentials.notice ?? DEGRADATIONS.noKey, NO_SPEND, 0)
       return 0
     }
 
@@ -361,6 +319,43 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
     // run succeeded either way, which is the worst of both.
     await dispatch()
     return 0
+  }
+
+  /**
+   * Without credentials, or without one answer, the baseline heuristic classifies.
+   *
+   * ADR-0007 chose degrading over escalating, and this is where that stops
+   * being a slogan. A fork pull request gets rows with real verdicts on them
+   * rather than a page of "unclassified" — the same control the evaluation
+   * measures the model against, which is also what keeps that control honest:
+   * a baseline nobody would read is not a fair comparison.
+   */
+  function baselineReport(why: string, spend: Spend, budgetUsed: number): void {
+    const work = workList(analysis)
+    const said = [...notices, why, DEGRADATIONS.baselineOnly]
+    writeReport({
+      triaged: analysis.tests
+        .filter((t) => hasWork({ ...analysis, tests: [t] }))
+        .map((test) => ({ test, classification: classifyWithBaseline(inputFor(test)) })),
+      commitSha: analysis.commitSha,
+      branch: analysis.branch,
+      runId: analysis.runId,
+      model: BASELINE_MODEL,
+      promptVersions: { triage: triagePrompt.version },
+      spend,
+      notices: said,
+      ...scored('baseline'),
+    })
+    log(`  wrote ${options.out} (degraded: ${String(said.length)} notice(s))`)
+    log(spendLine(spend))
+    spans.complete({
+      classifier: 'baseline',
+      degraded: true,
+      notices: said.length,
+      considered: work.length,
+      classified: work.length,
+      budgetUsed,
+    })
   }
 
   async function dispatch(): Promise<void> {
@@ -397,6 +392,16 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
 
     const result = await runPipeline(analysis, pipelineDeps)
 
+    if (result.unanswered !== undefined) {
+      // From the API, so one line of it, without whatever it may have echoed.
+      const error = redactSecrets(result.unanswered).text.replace(/\s+/g, ' ').slice(0, 200)
+      log(`  no call was answered: ${error}`)
+      baselineReport(DEGRADATIONS.noAnswer(error), ledger.spend, pipelineDeps.budget.spent)
+      return
+    }
+
+    // Only the model reads the patch text. The baseline reads the paths, and has them all.
+    if (change.cutFrom !== undefined) notices.push(DEGRADATIONS.diffCut(change.cutFrom))
     writeReport({
       triaged: result.triaged,
       commitSha: analysis.commitSha,
@@ -406,7 +411,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
       promptVersions: promptsBehind(result.triaged),
       spend: ledger.spend,
       notices,
-      ...scored,
+      ...scored('agent'),
     })
     log(
       `  wrote ${options.out} (${String(result.triaged.length)} tests, degraded: ${String(result.degraded)})`,

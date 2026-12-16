@@ -72,8 +72,9 @@ When the API says how long to wait, that is the least the pipeline waits, up to 
 
 **There is one retry layer.** The SDK has a loop of its own, and it is off for these calls: under this table
 it made one call twelve requests, and eight of them were in no ledger entry. Each retry also asks the token
-budget again, because the try before it may have been billed. There is no timeout of the project's own. What
-that costs is under [operational limitations](limitations-and-guardrails.md#operational-limitations).
+budget again, because the try before it may have been billed. A
+request has four minutes, which is more than the longest reply takes. When four calls have failed and none
+was answered, the run stops asking and the baseline classifies.
 
 ### The model is pinned, and refusals are not papered over
 

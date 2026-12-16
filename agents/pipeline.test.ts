@@ -2,7 +2,12 @@ import type { AnalysedTest, Analysis, ClassificationInput } from '@sentra/contra
 import { describe, expect, it } from 'vitest'
 import { TokenBudget, type CallRecord } from './model-client.js'
 import { runPipeline, type PipelineDeps } from './pipeline.js'
-import type { ModelRequest, ModelResponse, Transport } from './transport.js'
+import {
+  TransportError,
+  type ModelRequest,
+  type ModelResponse,
+  type Transport,
+} from './transport.js'
 
 /**
  * The wiring, which is where the interesting bugs live.
@@ -250,6 +255,36 @@ describe('when one call fails', () => {
     expect(result.triaged[0]?.unclassified).toMatchObject({ reason: 'error' })
     expect(result.triaged[0]?.unclassified?.detail).toContain('429')
     expect(result.degraded).toBe(true)
+  })
+})
+
+describe('when no call is answered', () => {
+  const ten = analysis(Array.from({ length: 10 }, (_, i) => test(`t${String(i)}`, 1 - i / 10)))
+  // Not one the client retries, so the test waits for nothing.
+  const down = (): Error => new TransportError('client', '403 the key is disabled', 403)
+
+  it('stops asking after four, and gives the first error', async () => {
+    const transport = stub({ fail: down })
+    const result = await runPipeline(ten, deps(transport, { concurrency: 1 }))
+    expect(transport.sent).toHaveLength(4)
+    expect(result.unanswered).toBe('403 the key is disabled')
+    expect(result.triaged[9]?.unclassified).toEqual({
+      reason: 'not-dispatched',
+      detail: 'the model answered none of the calls before this one',
+    })
+  })
+
+  it('goes on once there has been one answer, however many fail after it', async () => {
+    const transport = stub({ fail: (n) => (n === 1 ? undefined : down()) })
+    const only = { concurrency: 1, rootCause: undefined, fixSuggestion: undefined }
+    const result = await runPipeline(ten, deps(transport, only))
+    expect(transport.sent).toHaveLength(10)
+    expect(result.unanswered).toBeUndefined()
+  })
+
+  it('does not take a budget too small for one call for a silent API', async () => {
+    const result = await runPipeline(ten, deps(stub(), { budget: new TokenBudget(10) }))
+    expect(result.unanswered).toBeUndefined()
   })
 })
 
