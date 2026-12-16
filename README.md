@@ -33,9 +33,9 @@
   the test fail the same way and need opposite responses. This repository ships both on purpose,
   and the classifier has to tell them apart from a trace.
 - **How it stays honest.** Every classifier is scored on a hand-labelled golden dataset
-  (44 fixtures, 12 held out), against a non-LLM baseline, with confidence intervals, and gated in
-  CI. The agent gets both axes right on **80.6%** of the development slice and the baseline on
-  35.5%, a lead of 45.2pp [+19.0 to +64.0]. [What that does and does not say](#evaluation-honestly).
+  (55 fixtures, 15 held out), against a non-LLM baseline, with confidence intervals, and gated in
+  CI. The agent gets both axes right on **84.6%** of the development slice and the baseline on
+  35.9%, a lead of 48.7pp [+26.2 to +65.0]. [What that does and does not say](#evaluation-honestly).
 - **What it will not do.** Agents cannot edit code or push; their only output is the report. Untrusted text — test
   titles, stacks, diffs from fork PRs — is fenced, length-capped and scanned in linear time; output
   is schema-validated; a token budget bounds every run. CodeQL and OpenSSF Scorecard watch the
@@ -134,14 +134,14 @@ hypotheses name the real cause here, but nobody scores hypotheses, so these are 
 more. They are also guesses by construction: an end-to-end failure does not name the application's
 files, so the agent was not shown the code it explains, and it says so. The measurement is this:
 
-| Classifier                      | Joint accuracy, dev slice (n = 31) | Hard quadrant, `app_code` + `intermittent` (n = 9) |
-| ------------------------------- | ---------------------------------: | -------------------------------------------------: |
-| Baseline heuristic              |                  35.5% [21.1–53.1] |                                   22.2% [6.3–54.7] |
-| Triage agent, `claude-opus-5-5` |                  80.6% [63.7–90.8] |                                  88.9% [56.5–98.0] |
+| Classifier                      | Joint accuracy, dev slice (n = 39) | Hard quadrant, `app_code` + `intermittent` (n = 11) |
+| ------------------------------- | ---------------------------------: | --------------------------------------------------: |
+| Baseline heuristic              |                  35.9% [22.7–51.6] |                                    18.2% [5.1–47.7] |
+| Triage agent, `claude-opus-5-5` |                  84.6% [70.3–92.8] |                                   90.9% [62.3–98.4] |
 
 95% Wilson intervals, from [`eval/report.md`](eval/report.md). The two intervals for joint accuracy
-do not overlap. Both classifiers answered the same fixtures, and the paired difference is +45.2pp
-[+19.0 to +64.0].
+do not overlap. Both classifiers answered the same fixtures, and the paired difference is +48.7pp
+[+26.2 to +65.0].
 
 ---
 
@@ -372,18 +372,23 @@ times on each:
 
 | Slice       |   n | Baseline, joint   | Agent, joint      | Difference, paired     |
 | ----------- | --: | ----------------- | ----------------- | ---------------------- |
-| Development |  31 | 35.5% [21.1–53.1] | 80.6% [63.7–90.8] | +45.2pp [+19.0, +64.0] |
+| Development |  39 | 35.9% [22.7–51.6] | 84.6% [70.3–92.8] | +48.7pp [+26.2, +65.0] |
 | Held out    |  12 | 33.3% [13.8–60.9] | 91.7% [64.6–98.5] | +58.3pp [+19.7, +79.0] |
 
-These are the second prompt's numbers. The first one scored 67.7% and 83.3%, and its misses on the
-development slice showed what to change: a rule for stale tests, and two facts the pipeline stated
-more firmly than it knew them. Each prompt was scored on the held-out slice once, after it was final.
-At 12 fixtures that confirms the direction, not the size. The second prompt leads the first on both
-slices, by 12.9pp [−5.7, +30.7] and 8.3pp [−22.7, +38.2], and neither interval excludes zero.
+The held-out row was scored before the dataset last grew, and covers 12 of the 15 fixtures now in that
+slice. The answers for the other three are recorded and have not been scored.
+
+These are the second prompt's numbers. Eight of the development fixtures were added after it was final
+(#171). On the 31 before them it scored 80.6% and the first prompt 67.7%, and on the held-out slice
+91.7% and 83.3%. The first prompt's misses on the development slice showed what to change: a rule for
+stale tests, and two facts the pipeline stated more firmly than it knew them. Each prompt was scored
+on the held-out slice once, after it was final. At 12 fixtures that confirms the direction, not the
+size. The second prompt leads the first on both slices, by 12.9pp [−5.7, +30.7] and 8.3pp [−22.7,
++38.2], and neither interval excludes zero.
 
 **Where it wins** is the case the project exists for: a product race that looks like a flake. The
-agent gets 8 of those 9 development fixtures right and the baseline 2. It also invented no
-quotations: all 890 fragments it cited as evidence are in the text it was shown.
+agent gets 10 of those 11 development fixtures right and the baseline 2. It also invented no
+quotations: all 1,117 fragments it cited as evidence are in the text it was shown.
 
 **Where it fails** is just as clear, and it is not spread evenly.
 
@@ -392,14 +397,17 @@ quotations: all 890 fragments it cited as evidence are in the text it was shown.
 - **A misleading history: 1 of 3.** Both misses name the wrong owner. One of them is the next point.
 - **A change whose intent the diff does not show.** A regression in input validation reads like a
   contract withdrawn on purpose, and the agent calls the test stale in 3 samples of 5.
-- **It misses the project's own accuracy floor, by one fixture.** The gate asks for a lower bound of
-  65%, which takes 26 of 31, and the agent gets 25: 63.7%. Every run prints that as a known miss. A
-  third prompt tuned on the same 31 fixtures would prove little, so
-  [#171](https://github.com/AKogut/ai-flaky-test-triage/issues/171), which adds fixtures, tracks it.
 - **The baseline alone is right on 3 fixtures** that the agent gets wrong.
 
+**It clears the project's own accuracy floor, because the dataset grew.** The gate asks for a lower
+bound of 65%. At 31 fixtures the agent missed it by one, with 25 right. #171 added eight captured
+failures, the agent got all eight, and the lower bound is now 70.3%. It did not get better at the older
+31, where it is still 25. Four of the eight are straightforward cases. Without those four it would be 29
+of 35, 82.9% [67.3–91.9], which clears the floor as well.
+
 Scoring both slices cost $3.67 as Message Batches. At the standard rate a CI run with 50 failures
-costs about $1.65. CI triage here still runs the baseline, because the repository has no API key.
+costs about $1.63. CI triage here runs the baseline unless a maintainer asks for a live run with the
+label `triage: live`, because every live run costs money.
 
 An AI classifier that reports its own accuracy on data its author wrote is measuring nothing.
 Three things keep the numbers meaningful:
@@ -409,16 +417,16 @@ infrastructure error in the failure message means `environment`; otherwise any c
 source file in the diff means `app_code`; otherwise a failure that names a selector or a wait means
 `test_code`; otherwise `app_code`. An unbroken failure streak of two or more, with no pass on
 retry, means `deterministic`, and anything else `intermittent`. On the development slice it scores
-35.5% joint accuracy [21.1–53.1] over 31 fixtures
+35.9% joint accuracy [22.7–51.6] over 39 fixtures
 ([`eval/baseline-report.md`](eval/baseline-report.md)). The
 agent's number is only interesting relative to that.
 
 **Adversarial fixtures.** The golden dataset deliberately over-weights the hard quadrants: real
 races that look like flakes, environment noise that looks like a regression, stale tests that
-look like bugs. Obvious cases are the minority. It holds 44 fixtures — 32 for development, 12 held
+look like bugs. Obvious cases are the minority. It holds 55 fixtures — 40 for development, 15 held
 out — against a target of 60.
 
-**Reported uncertainty.** At n=31 that 95% interval is 32 points wide, and LLM output is
+**Reported uncertainty.** At n=39 that 95% interval is 29 points wide, and LLM output is
 non-deterministic, and this model exposes no sampling controls to pretend otherwise — so the
 evaluator runs N samples per fixture (five for the agent, one for the deterministic baseline) and
 reports mean, variance, and confidence intervals. The CI gate fires on the lower bound, not the

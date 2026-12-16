@@ -156,8 +156,8 @@ describe('slice wiring', () => {
     // A reader of the dev report has to be able to answer "what did this number
     // not see" without opening the other file.
     const total = (e: Evaluation): number => e.composition.reduce((n, row) => n + row.total, 0)
-    expect(total(await evaluate({ ...DEFAULTS, slice: 'dev' }))).toBe(44)
-    expect(total(await evaluate({ ...DEFAULTS, slice: 'holdout' }))).toBe(44)
+    expect(total(await evaluate({ ...DEFAULTS, slice: 'dev' }))).toBe(55)
+    expect(total(await evaluate({ ...DEFAULTS, slice: 'holdout' }))).toBe(55)
   })
 })
 
@@ -223,10 +223,10 @@ describe('datasetRevision', () => {
 
 describe('evaluating the committed dataset', () => {
   it('runs end to end with no model and no network', () => {
-    // 32 in the dev slice, 31 in the headline: one is marked
+    // 40 in the dev slice, 39 in the headline: one is marked
     // lowConfidenceGroundTruth and is reported separately.
-    expect(evaluation.fixtures).toHaveLength(32)
-    expect(evaluation.metrics.n).toBe(31)
+    expect(evaluation.fixtures).toHaveLength(40)
+    expect(evaluation.metrics.n).toBe(39)
   })
 
   it('orders fixtures by name, so a regenerated report diffs cleanly', () => {

@@ -66,22 +66,33 @@ classify, and `tests/e2e/README.md` explains each one's mechanism and why the la
 a reader can check the ground truth rather than take it on trust. The specs themselves do not say,
 because a failing test's source is part of what the agent is given.
 
-There are nine, and one more that failed by accident and has been fixed. Of the ten below, three
-are the application's fault, two are the runner's, and three fail on every run rather than some of
+There are twenty, and one more that failed by accident and has been fixed. Of the twenty-one below, eight
+are the application's fault, four are the runner's, and nine fail on every run rather than some of
 the time:
 
-| Spec                               | Owner         | Rerun           | Why it fails                                                            |
-| ---------------------------------- | ------------- | --------------- | ----------------------------------------------------------------------- |
-| `reorder-quick-succession.spec.ts` | `app_code`    | `intermittent`  | The client applies whichever reorder response arrives last              |
-| `complete-and-reopen.spec.ts`      | `app_code`    | `intermittent`  | The same, in the completion path — found by writing the spec            |
-| `back-and-forth.spec.ts`           | `app_code`    | `deterministic` | Midpoint positions run out of precision; the 55th move stores a tie     |
-| `find-by-name.spec.ts`             | `test_code`   | `intermittent`  | A partial-title locator matches two rows in some list states            |
-| `visible-tasks.spec.ts`            | `test_code`   | `intermittent`  | Another spec leaves a row behind — cause and symptom in different files |
-| `board-updates.spec.ts`            | `test_code`   | `intermittent`  | An assertion given a fixed 120ms deadline instead of a condition        |
-| `complete.spec.ts` (fixed)         | `test_code`   | `intermittent`  | Read a stored value straight after an optimistic paint                  |
-| `board-on-open.spec.ts`            | `test_code`   | `deterministic` | A hand-copied list of the seed, from before the seed grew a row         |
-| `board-in-webkit.spec.ts`          | `environment` | `deterministic` | Asks for WebKit on a runner that installs Chromium only                 |
-| `after-a-restart.spec.ts`          | `environment` | `intermittent`  | Two tests' own servers race for one fixed port                          |
+| Spec                               | Owner         | Rerun           | Why it fails                                                                |
+| ---------------------------------- | ------------- | --------------- | --------------------------------------------------------------------------- |
+| `reorder-quick-succession.spec.ts` | `app_code`    | `intermittent`  | The client applies whichever reorder response arrives last                  |
+| `complete-and-reopen.spec.ts`      | `app_code`    | `intermittent`  | The same, in the completion path — found by writing the spec                |
+| `next-task.spec.ts`                | `app_code`    | `intermittent`  | The form clears its field when a create is answered, next title included    |
+| `board-refresh.spec.ts`            | `app_code`    | `intermittent`  | A created task is added to a list that a refresh already brought it in      |
+| `back-and-forth.spec.ts`           | `app_code`    | `deterministic` | Midpoint positions run out of precision; the 55th move stores a tie         |
+| `long-titles.spec.ts`              | `app_code`    | `deterministic` | A refused title is erased from the field it was typed into                  |
+| `large-descriptions.spec.ts`       | `app_code`    | `deterministic` | A body over the size limit is answered with a 500 rather than a 413         |
+| `editing-together.spec.ts`         | `app_code`    | `deterministic` | The edit form sends every field, so an old description overwrites a new one |
+| `find-by-name.spec.ts`             | `test_code`   | `intermittent`  | A partial-title locator matches two rows in some list states                |
+| `visible-tasks.spec.ts`            | `test_code`   | `intermittent`  | Another spec leaves a row behind — cause and symptom in different files     |
+| `board-updates.spec.ts`            | `test_code`   | `intermittent`  | An assertion given a fixed 120ms deadline instead of a condition            |
+| `complete.spec.ts` (fixed)         | `test_code`   | `intermittent`  | Read a stored value straight after an optimistic paint                      |
+| `complete-several.spec.ts`         | `test_code`   | `intermittent`  | Expects two answers in the order the requests were sent                     |
+| `day-added.spec.ts`                | `test_code`   | `intermittent`  | Compares a date in UTC with the date in Auckland                            |
+| `board-on-open.spec.ts`            | `test_code`   | `deterministic` | A hand-copied list of the seed, from before the seed grew a row             |
+| `list-labels.spec.ts`              | `test_code`   | `deterministic` | Reads the text as CSS draws it, which is in capitals                        |
+| `complete-the-first.spec.ts`       | `test_code`   | `deterministic` | A partial-name locator finds a filter button that was added above the list  |
+| `after-a-restart.spec.ts`          | `environment` | `intermittent`  | Two tests' own servers race for one fixed port                              |
+| `known-browser.spec.ts`            | `environment` | `intermittent`  | Two tests share one saved browser profile, and only one can open it         |
+| `board-in-webkit.spec.ts`          | `environment` | `deterministic` | Asks for WebKit on a runner that installs Chromium only                     |
+| `board-by-name.spec.ts`            | `environment` | `deterministic` | Opens a host name the runner cannot resolve                                 |
 
 That spread is the point. A flat "flaky" label would put all of them in one bucket while they need
 completely different responses, and `reorder-quick-succession` beside `find-by-name` — same
@@ -89,8 +100,8 @@ symptom, opposite owner — is what makes the two-axis taxonomy earn its keep.
 
 The distinction that matters for all of them: their failures are **emergent**, not scripted. They
 come from seeded latency in the server, from how the runner happens to schedule files, from
-floating-point arithmetic or from what the machine has installed — never from a sleep, a `throw`
-or a random number inside a test. A guard test holds every spec in the suite to that,
+floating-point arithmetic, from the time of day or from what the machine has installed — never from a
+sleep, a `throw` or a random number inside a test. A guard test holds every spec in the suite to that,
 including the deliberate ones. Scripted flakiness makes the classification problem trivial and
 worthless.
 
@@ -141,7 +152,7 @@ project with a different set of problems.
 
 In CI it is not: the gate replays recorded answers, and the baseline is a pure function. The model behind
 the recording is. Asked the same question five times, it gave a few fixtures more than one answer, because
-model output is non-deterministic and this model exposes no sampling controls to pretend otherwise. A small dataset adds wide intervals on top — 44 fixtures today, 60
+model output is non-deterministic and this model exposes no sampling controls to pretend otherwise. A small dataset adds wide intervals on top — 55 fixtures today, 60
 at target, and even at 60 the lower bound of a 95% interval around 90% accuracy sits ten points
 below it. Rather than pretending otherwise, the harness samples each fixture five times when a
 model is classifying, reports variance and label stability, and gates CI on interval lower bounds.

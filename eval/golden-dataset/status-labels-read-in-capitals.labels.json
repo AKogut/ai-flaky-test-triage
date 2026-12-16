@@ -1,0 +1,10 @@
+{
+  "name": "status-labels-read-in-capitals",
+  "owner": "test_code",
+  "determinism": "deterministic",
+  "justification": "The tempting reading is app_code: six values were expected, six different ones were received, and an assertion on a value is the rubric's own sign of a product fault. The values differ in case and in nothing else. The spec asks for the inner text, which is the text as the browser draws it with the stylesheet applied, and the label is drawn in capitals by a text-transform rule that has been there since the board was first built. The words in the page are the expected ones. So the expectation mixes two things, the text in the markup and the text on the screen, and it never held. Rule 1 does not fire, because the assertion ran. Rule 2 does not either: the spec waits properly, and no change under test replaced anything it uses. Rule 3 decides: the product is unchanged and right, and the test is at fault. Deterministic: a stylesheet does not vary between runs. It failed on all eight captured runs.",
+  "ruleApplied": "rule-3-reproduces-against-unchanged-product",
+  "provenance": "captured",
+  "bucket": "straightforward",
+  "lowConfidenceGroundTruth": false
+}

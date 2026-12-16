@@ -313,7 +313,7 @@ User (`agents/sanitise.ts`):
   is checked: each quoted fragment must appear in the text the model was shown, with whitespace
   normalised and elisions honoured, so the count means "invented" rather than "reformatted".
   Reported, not rejected — throwing away an otherwise usable classification would hide the rate, and
-  the rate is the thing worth knowing. Over the development slice it is 0 of 890
+  the rate is the thing worth knowing. Over the development slice it is 0 of 1,117
   (`eval/evidence.test.ts`).
 - **Prompts are versioned and published versions are immutable.** `prompts/triage.v2.md`;
   `eval/report.md` and `eval/metrics.json` record which version produced which numbers, so a
