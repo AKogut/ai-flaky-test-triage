@@ -90,7 +90,8 @@ fragments of the input it rests on, quoted. The schema, with its limits, is in
 justifications visible in review, and gives the evaluation something to check beyond the label
 itself.
 
-Whether `confidence` means anything is treated as an open question rather than an assumption — see
+Whether `confidence` means anything was measured rather than assumed. It ranks answers better than chance,
+and it is not a probability — see
 [Evaluation Methodology](Evaluation-Methodology#4-does-confidence-mean-anything).
 
 ## Decision record

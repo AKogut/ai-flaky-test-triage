@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createApp, pattern } from './app.js'
 import { chaosFrom, generator, OFF, PROFILE, seedFrom, type Chaos } from './chaos.js'
 import { list, open, type Db } from './db.js'
+import { listen } from './listen.js'
 import { seed } from './seed.js'
 
 /**
@@ -227,8 +228,7 @@ describe('the server with chaos on', () => {
       },
     })
 
-    const server = app.listen(0)
-    const port = (server.address() as { port: number }).port
+    const { server, port } = await listen(app)
     const response = await fetch(`http://127.0.0.1:${String(port)}/api/tasks`)
 
     await new Promise<void>((resolve) => server.close(() => resolve()))
@@ -298,8 +298,7 @@ describe('the server with chaos on', () => {
       return released
     }
 
-    const server = createApp({ db, chaos, sleep }).listen(0)
-    const port = (server.address() as { port: number }).port
+    const { server, port } = await listen(createApp({ db, chaos, sleep }))
 
     const move = async (id: number): Promise<{ titles: string[] }> => {
       const response = await fetch(`http://127.0.0.1:${String(port)}/api/tasks/reorder`, {
@@ -348,8 +347,7 @@ describe('the server with chaos on', () => {
       },
     })
 
-    const server = app.listen(0)
-    const port = (server.address() as { port: number }).port
+    const { server, port } = await listen(app)
     const response = await fetch(
       `http://127.0.0.1:${String(port)}/api/tasks/${String(rows[0]?.id ?? 0)}`,
       { method: 'DELETE' },
@@ -382,8 +380,7 @@ describe('the server with chaos on', () => {
     const delay = chaosFrom({ SENTRA_CHAOS: '3' }).delay('GET /api/tasks')
     expect(delay).toBeGreaterThan(20)
 
-    const server = createApp({ db, chaos }).listen(0)
-    const port = (server.address() as { port: number }).port
+    const { server, port } = await listen(createApp({ db, chaos }))
 
     const started = process.hrtime.bigint()
     const response = await fetch(`http://127.0.0.1:${String(port)}/api/tasks`)

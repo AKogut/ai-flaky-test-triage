@@ -149,6 +149,31 @@ describe('driving the three agents', () => {
     expect(result.triaged[0]?.rootCause).toBeUndefined()
   })
 
+  /** Two tests, one diff: the cut is the same for both, the secret is in one of them. */
+  it('carries what was cut or redacted from each test’s own evidence', async () => {
+    const result = await runPipeline(
+      analysis([test('a', 0.9), test('b', 0.1)]),
+      deps(stub(), {
+        inputFor: (t): ClassificationInput => ({
+          historyAvailable: true,
+          subject: t,
+          diff: `diff --git a/app/x.ts b/app/x.ts\n${'+a line of patch\n'.repeat(1_000)}`,
+          ...(t.result.testId === 'b' ? { testSource: 'const token = "abcdefghijkl"' } : {}),
+        }),
+      }),
+    )
+    const cut: unknown = expect.stringMatching(/^diff: \d+ of 170\d\d characters cut$/)
+    expect(result.triaged.map((row) => [row.test.result.testId, row.evidenceNotes])).toEqual([
+      ['a', [cut]],
+      ['b', ['test source: 1 value(s) redacted as possible secrets', cut]],
+    ])
+  })
+
+  it('has nothing to say about evidence that arrived whole', async () => {
+    const result = await runPipeline(analysis([test('a')]), deps(stub()))
+    expect(result.triaged[0]?.evidenceNotes).toEqual([])
+  })
+
   it('reports a run where everything worked as not degraded', async () => {
     expect((await runPipeline(analysis([test('a')]), deps(stub()))).degraded).toBe(false)
   })

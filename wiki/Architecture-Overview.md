@@ -27,7 +27,7 @@ flowchart TB
     DIFF[("git diff<br/>read-only facade")] --> BUNDLE
     SRC[("test source")] --> BUNDLE
     BUNDLE --> TRIAGE["Triage agent"]
-    TRIAGE -->|"app_code above a calibrated threshold<br/>(off until one exists)"| RC["Root-cause agent"]
+    TRIAGE -->|"app_code above a calibrated threshold<br/>(off until #336)"| RC["Root-cause agent"]
     RC --> FIX["Fix-suggestion agent"]
     TRIAGE --> REPORT["report.md"]
     RC --> REPORT
@@ -66,9 +66,8 @@ ordinary engineering rather than prompt tinkering, and is arguably the point.
 
 **Root cause and fix suggestion.** Run only for `app_code` classifications above a confidence
 threshold read off the calibration curve. Both produce text. Neither can write anything. Both are
-implemented and tested, and both are off today: no threshold can be derived until a model's
-calibration has been measured, so `agents:analyze` runs with the threshold unset rather than with
-a guess.
+implemented and tested, and both are off today: the evaluation derives a confidence threshold, but `agents:analyze`
+does not read it yet ([#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336)).
 
 **Report and comment.** One markdown document, posted once and edited in place on subsequent
 pushes. Its footer quotes the measured accuracy of whichever classifier ran — today, the
@@ -95,8 +94,8 @@ The pipeline never fails a build because of its own problems. A red X caused by 
 rather than by the tests would train everyone to ignore the check, which is the one outcome that
 makes the whole project useless.
 
-So every failure mode degrades and announces itself: no API key → baseline heuristic only, which
-is always the case on a fork PR and, until the project has a key, on every run; API error → that
+So every failure mode degrades and announces itself: no credentials → baseline heuristic only, which
+is always the case on a fork PR and, until the repository has a key, on every CI run; API error → that
 one test is `unclassified`; budget exhausted → stop dispatching and say how
 many were dropped; no history → reduced confidence, stated.
 

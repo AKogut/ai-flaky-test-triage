@@ -7,6 +7,7 @@ const payload = (overrides: {
   message?: string
   stack?: string
   diff?: string
+  changedPaths?: string[]
   consecutiveFailures?: number
   flakyWithinRun?: boolean
   historyAvailable?: boolean
@@ -16,6 +17,7 @@ const payload = (overrides: {
   scenario: 'A probe fixture built in the test to exercise one rule at a time.',
   historyAvailable: overrides.historyAvailable ?? true,
   ...(overrides.diff === undefined ? {} : { diff: overrides.diff }),
+  ...(overrides.changedPaths === undefined ? {} : { changedPaths: overrides.changedPaths }),
   subject: {
     result: {
       testId: 'tests/unit/a.test.ts›t',
@@ -69,6 +71,13 @@ describe('owner rules, in order', () => {
 
   it('classifies a product diff as app_code', () => {
     expect(classifyWithBaseline(payload({ diff: productDiff })).owner).toBe('app_code')
+  })
+
+  it('sees a product file that the cut diff no longer shows', () => {
+    const changedPaths = ['tests/unit/a.test.ts', 'app/server/routes/tasks.ts']
+    const result = classifyWithBaseline(payload({ diff: specDiff, changedPaths }))
+    expect(result.reasoning).toContain('the commit changes product source')
+    expect(result.evidence).toContain('diff touches app/server/routes/tasks.ts')
   })
 
   it.each([

@@ -13,6 +13,17 @@ import { defineConfig } from 'vitest/config'
  */
 export const UNIT_RESULTS = 'results-unit.json'
 
+/** Every place the SDK looks for credentials, emptied. Blank reads as unset. */
+const NO_CREDENTIALS = {
+  ANTHROPIC_API_KEY: '',
+  ANTHROPIC_AUTH_TOKEN: '',
+  ANTHROPIC_PROFILE: '',
+  ANTHROPIC_IDENTITY_TOKEN: '',
+  ANTHROPIC_IDENTITY_TOKEN_FILE: '',
+  ANTHROPIC_FEDERATION_RULE_ID: '',
+  ANTHROPIC_CONFIG_DIR: '/nonexistent/no-credentials-in-tests',
+}
+
 export default defineConfig({
   test: {
     include: [
@@ -27,6 +38,18 @@ export default defineConfig({
       'app/client/**/*.test.tsx',
     ],
     exclude: ['**/node_modules/**', '**/dist/**'],
+
+    /**
+     * No test may reach the model, on any machine.
+     *
+     * The SDK finds credentials on its own: an exported key, or the profile
+     * `ant auth login` leaves in the home directory. So a test that forgets to
+     * stub the transport fails fast in CI, and on a signed-in laptop quietly
+     * sends real, billed requests — which is how one was found (#38). Blanking
+     * every source here makes both machines behave like CI, child processes
+     * included; `agents/transport.test.ts` checks that it holds.
+     */
+    env: NO_CREDENTIALS,
 
     /**
      * The unit run is a data source, not only a gate.

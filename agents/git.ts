@@ -52,6 +52,11 @@ export interface DiffOptions {
   paths?: string[]
   /** `--stat` instead of the patch text. */
   summaryOnly?: boolean
+  /**
+   * The changed paths instead of the patch text, each ended by a NUL, so a path
+   * with a space or a newline in it stays one path. A rename gives both names.
+   */
+  namesOnly?: boolean
 }
 
 /**
@@ -152,6 +157,7 @@ export function openRepository(options: OpenOptions = {}): GitReader {
     async diff(diffOptions: DiffOptions = {}): Promise<string> {
       const args = [
         ...(diffOptions.summaryOnly === true ? ['--stat'] : []),
+        ...(diffOptions.namesOnly === true ? ['--name-only', '--no-renames', '-z'] : []),
         diffOptions.range ?? 'HEAD~1..HEAD',
         // `--` first, so a path that begins with a dash is still a path.
         ...(diffOptions.paths === undefined ? [] : ['--', ...diffOptions.paths]),

@@ -25,7 +25,7 @@ import type { Transport } from './transport.js'
  *
  * It is deliberately small. Everything that decides how well it performs lives
  * somewhere else and is separately testable — the evidence in `context.ts`, the
- * wording in `prompts/triage.v1.md`, the retry policy in `model-client.ts`. What
+ * wording in `prompts/triage.v2.md`, the retry policy in `model-client.ts`. What
  * is left here is the wiring, plus the one check that has nowhere else to live:
  * whether the model's quoted evidence is actually in its input.
  *
@@ -79,8 +79,8 @@ export interface TriageResult {
    * Reported rather than rejected. A fabricated quotation is the most damaging
    * thing this agent can produce — it reads exactly like the ones that are real
    * — but the honest response to one is to measure how often it happens, not to
-   * throw away an otherwise usable classification and hide the rate. #38 reports
-   * it beside the accuracy figures.
+   * throw away an otherwise usable classification and hide the rate.
+   * `eval/evidence.test.ts` measures it over the recorded answers.
    */
   unverifiedEvidence: string[]
 }

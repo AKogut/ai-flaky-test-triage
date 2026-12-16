@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   buildRequest,
+  cassetteKey,
   compare,
+  correctionRequest,
   isStale,
   listCassettes,
   MODEL_CONFIG,
@@ -11,7 +13,12 @@ import {
   type Cassette,
   type Expectation,
 } from '@sentra/agents'
-import { parseAnalysis, selectForTriage, type ClassificationInput } from '@sentra/contracts'
+import {
+  ClassificationSchema,
+  parseAnalysis,
+  selectForTriage,
+  type ClassificationInput,
+} from '@sentra/contracts'
 import { DEFAULT_SAMPLES, listFixtures, loadPayload } from '@sentra/eval'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 
@@ -22,10 +29,9 @@ import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
  * send for every fixture the eval scores and every failure the demo classifies,
  * hashes them, and compares against the files on disk. No model is called.
  *
- * Quiet until there is something to protect. Before the first recorded
- * evaluation there are no cassettes, and a check that failed on that would be a
- * check nobody could make pass — so an empty directory is reported as empty and
- * the exit code is zero.
+ * Quiet when there is nothing to protect. A checkout without cassettes cannot
+ * hold a stale one, so an empty directory is reported as empty and the exit code
+ * is zero.
  */
 
 export const DEMO_DIR = 'demo'
@@ -97,21 +103,50 @@ function testSource(read: (path: string) => string, file: string): { testSource?
   }
 }
 
+/**
+ * The same requests, plus the second one behind each answer the schema rejected.
+ *
+ * Only the recordings can say which those are, so this reads them: a recorded
+ * answer that fails the schema makes the pipeline ask again, and replay needs
+ * that answer too. Without this step the second recording would be reported as
+ * orphaned, and deleting it as advised would break the run it belongs to.
+ */
+export function withCorrections(
+  wanted: readonly Expectation[],
+  onDisk: readonly Cassette[],
+): Expectation[] {
+  const answers = new Map(onDisk.map(({ key, response }) => [key, response.raw]))
+
+  return wanted.flatMap((first) => {
+    const chain = [first]
+    let { request } = first
+    for (let retry = 1; retry <= MODEL_CONFIG.schemaRetries; retry++) {
+      const key = cassetteKey(request)
+      if (!answers.has(key)) break
+      const parsed = ClassificationSchema.safeParse(answers.get(key))
+      if (parsed.success) break
+      request = correctionRequest(first.request, parsed.error)
+      chain.push({ source: `${first.source}, correction ${String(retry)}`, request })
+    }
+    return chain
+  })
+}
+
 export function main(deps: CheckDeps = {}): number {
   const read = deps.read ?? ((path: string) => readFileSync(path, 'utf8'))
   const log = deps.log ?? console.log
 
   const onDisk = (deps.cassettes ?? (() => listCassettes()))()
 
-  // Nothing recorded is the state before #38, not a failure. Expecting requests
-  // against an empty directory would report every one of them missing and fail a
-  // check nobody can make pass without spending money.
+  // Nothing recorded is a state, not a failure. Expecting requests against an
+  // empty directory would report every one of them missing and fail a check
+  // nobody can make pass without spending money.
   if (onDisk.length === 0) {
     log('\n  No cassettes are committed yet, so there is nothing to go stale.\n')
     return 0
   }
 
-  const report = compare(expectations(read), onDisk, {
+  const report = compare(withCorrections(expectations(read), onDisk), onDisk, {
     promptVersion: CURRENT_PROMPT.triage,
     model: MODEL_CONFIG.model,
   })

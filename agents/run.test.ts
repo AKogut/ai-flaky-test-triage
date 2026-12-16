@@ -2,6 +2,7 @@ import { CURRENT_PROMPT } from '@sentra/prompts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShallowCheckoutError, type GitReader } from './git.js'
 import { DEGRADATIONS } from './report.js'
+import { metricsFileFor } from './accuracy.js'
 import { credentialState, main, parseArgs, USAGE, UsageError, type RunDeps } from './run.js'
 import type { IdGenerator } from './spans.js'
 import {
@@ -86,17 +87,20 @@ function stub(fail?: Error, seen: ModelRequest[] = []): Transport {
 
 /**
  * A git facade with no repository behind it. `diff` answers with whatever it is
- * given — text, or a failure — and records the range it was asked for.
+ * given — text, or a failure — and records the range it was asked for. `paths`
+ * is what it says when asked for the changed files alone.
  */
 const fakeGit = (
   answer: string | Error = '',
+  paths: string[] = [],
 ): { open: () => GitReader; ranges: string[]; opened: () => number } => {
   const ranges: string[] = []
   let opened = 0
   const reader: GitReader = {
     diff: (options) => {
       ranges.push(options?.range ?? '')
-      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer)
+      if (answer instanceof Error) return Promise.reject(answer)
+      return Promise.resolve(options?.namesOnly === true ? paths.join('\0') : answer)
     },
     log: () => Promise.resolve([]),
     show: () => Promise.resolve(''),
@@ -236,20 +240,24 @@ describe('whether a classifier is available', () => {
   })
 
   /**
-   * With nothing configured the repository defaults to replay, so the honest
-   * notice is about cassettes rather than about a key. Asserted because the
-   * tempting expectation is the other one.
+   * A CI job without a key resolves to replay too, and the committed cassettes
+   * answer the golden dataset, not the failures of this commit. Replaying them
+   * would miss on every test and report nothing classified, where the baseline
+   * classifies them all.
    */
-  it('falls back to replay, and says so, when nothing is configured at all', () => {
-    const state = credentialState({}, 0)
-    expect(state.canRun).toBe(false)
-    expect(state.notice).toContain('no cassettes are recorded')
-  })
-
-  it('names the missing key when a live run was asked for', () => {
-    const state = credentialState({ SENTRA_LIVE: '1' }, 0)
+  it.each([0, 220])('is no without a key, however many cassettes there are (%i)', (cassettes) => {
+    const state = credentialState({}, cassettes)
     expect(state.canRun).toBe(false)
     expect(state.notice).toContain('no ANTHROPIC_API_KEY')
+  })
+
+  /**
+   * An `ant auth login` profile leaves nothing in the environment, so the
+   * variable is the only way to say it exists. Refusing it sent somebody who was
+   * signed in, and had asked for the model, a report from the baseline.
+   */
+  it('is yes when a live run was asked for, key or no key', () => {
+    expect(credentialState({ SENTRA_LIVE: '1' }, 0)).toEqual({ canRun: true })
   })
 
   it('is yes with either credential the SDK accepts', () => {
@@ -290,7 +298,7 @@ describe('a run with no model', () => {
    * than a page of "unclassified".
    */
   it('classifies with the baseline heuristic instead of giving up', async () => {
-    const report = (await run([], { env: { SENTRA_LIVE: '1' } })).written['report.md'] ?? ''
+    const report = (await run([], { env: {} })).written['report.md'] ?? ''
     expect(report).toContain('baseline heuristic')
     expect(report).toContain('no ANTHROPIC_API_KEY')
     expect(report).not.toContain('unclassified')
@@ -298,14 +306,14 @@ describe('a run with no model', () => {
 
   /** Named for what a fork PR reader needs to know, not for the missing variable. */
   it('says why the model was skipped, in terms of forks', async () => {
-    const report = (await run([], { env: { SENTRA_LIVE: '1' } })).written['report.md'] ?? ''
+    const report = (await run([], { env: {} })).written['report.md'] ?? ''
     expect(report).toContain('from a fork')
     expect(report).toContain('pull_request_target')
   })
 
   /** The control has to be readable, or it is not a fair comparison either. */
   it('produces verdicts a reader could act on, not a stub', async () => {
-    const report = (await run([], { env: { SENTRA_LIVE: '1' } })).written['report.md'] ?? ''
+    const report = (await run([], { env: {} })).written['report.md'] ?? ''
     expect(report).toMatch(/app_code|test_code|environment/)
     expect(report).toContain('no rule matched')
   })
@@ -370,15 +378,20 @@ describe('the accuracy the footer quotes', () => {
     metricsFile: string | undefined,
     over: { env?: NodeJS.ProcessEnv; transport?: Transport } = {},
   ): Promise<{ code: number; report: string }> => {
+    // At both paths, so what keeps a figure off the wrong report is the match on
+    // what the file says, and not only which file was opened.
     const files: Record<string, string> = { 'analysis.json': analysis() }
-    if (metricsFile !== undefined) files['eval/metrics.json'] = metricsFile
+    if (metricsFile !== undefined) {
+      files[metricsFileFor('agent')] = metricsFile
+      files[metricsFileFor('baseline')] = metricsFile
+    }
     const result = await run([], { files, ...over })
     return { code: result.code, report: result.written['report.md'] ?? '' }
   }
 
   /** The CI default today: no key, so the baseline runs, and its numbers are on main. */
   it('quotes the baseline’s figure when the baseline ran', async () => {
-    const { report: text } = await report(metrics(), { env: { SENTRA_LIVE: '1' } })
+    const { report: text } = await report(metrics(), { env: {} })
     expect(text).toContain('Measured accuracy of this classifier: 35% joint')
     expect(text).toContain('(baseline heuristic, dev slice, n=26)')
     expect(text).not.toContain('has not been scored')
@@ -390,6 +403,19 @@ describe('the accuracy the footer quotes', () => {
     expect(text).toContain(`prompt ${CURRENT_PROMPT.triage}, dev slice`)
   })
 
+  /** Both are committed, so each has to be read from its own file. */
+  it('reads the figure recorded for the classifier that ran', async () => {
+    const files = {
+      'analysis.json': analysis(),
+      [metricsFileFor('agent')]: agentMetrics(),
+      [metricsFileFor('baseline')]: metrics(),
+    }
+    const control = await run([], { files, env: {} })
+    expect(control.written['report.md']).toContain('Measured accuracy of this classifier: 35%')
+    const model = await run([], { files, transport: stub() })
+    expect(model.written['report.md']).toContain('Measured accuracy of this classifier: 62%')
+  })
+
   /** A key in CI with only baseline numbers committed: the model ran, and nobody scored it. */
   it('does not lend the baseline’s figure to the model', async () => {
     const { report: text } = await report(metrics(), { transport: stub() })
@@ -398,7 +424,7 @@ describe('the accuracy the footer quotes', () => {
   })
 
   it('does not lend the model’s figure to the baseline', async () => {
-    const { report: text } = await report(agentMetrics(), { env: { SENTRA_LIVE: '1' } })
+    const { report: text } = await report(agentMetrics(), { env: {} })
     expect(text).toContain('has not been scored yet')
   })
 
@@ -413,7 +439,7 @@ describe('the accuracy the footer quotes', () => {
     ['not JSON', '{ "version": 1, '],
     ['not a snapshot', JSON.stringify({ version: 1, classifier: 'baseline' })],
   ])('says not scored, and still exits 0, when the metrics file is %s', async (_name, file) => {
-    const { code, report: text } = await report(file, { env: { SENTRA_LIVE: '1' } })
+    const { code, report: text } = await report(file, { env: {} })
     expect(code).toBe(0)
     expect(text).toContain('has not been scored yet')
   })
@@ -422,12 +448,12 @@ describe('the accuracy the footer quotes', () => {
   it('survives a metrics file that cannot be read', async () => {
     const written: Record<string, string> = {}
     const code = await main([], {
-      env: { SENTRA_LIVE: '1' },
+      env: {},
       read: (p) => {
-        if (p === 'eval/metrics.json') throw new Error('EACCES: permission denied')
+        if (p === metricsFileFor('baseline')) throw new Error('EACCES: permission denied')
         return p === 'analysis.json' ? analysis() : ''
       },
-      exists: (p) => p === 'analysis.json' || p === 'eval/metrics.json',
+      exists: (p) => p === 'analysis.json' || p === metricsFileFor('baseline'),
       write: (p, contents) => {
         written[p] = contents
       },
@@ -559,7 +585,7 @@ describe('the spans a run leaves behind', () => {
       'gen_ai.response.model': 'claude-opus-5-5',
       'gen_ai.usage.input_tokens': 100,
       'gen_ai.usage.output_tokens': 30,
-      'sentra.prompt.version': 'triage.v1',
+      'sentra.prompt.version': CURRENT_PROMPT.triage,
       'sentra.call.outcome': 'ok',
       'sentra.call.attempts': 1,
       // 100 in at $4/M and 30 out at $20/M, from agents/pricing.ts.
@@ -721,7 +747,7 @@ describe('what a run cost', () => {
     const result = await run([], { env: {} })
     expect(result.output).toContain('  cost: no model call, $0.0000')
     expect(result.written['report.md']).toContain(
-      'Model `none — the baseline heuristic, no model call` · triage `triage.v1` · 0 tokens · $0.0000',
+      `Model \`none — the baseline heuristic, no model call\` · triage \`${CURRENT_PROMPT.triage}\` · 0 tokens · $0.0000`,
     )
   })
 
@@ -939,7 +965,11 @@ describe('the diff', () => {
   /** A push to main, or a run on a laptop: the commit against its parent. */
   it('reads the commit against its parent when there is no base', async () => {
     const git = fakeGit(DIFF)
-    await run([], { env: { ANTHROPIC_API_KEY: 'test', GITHUB_BASE_REF: '' }, git: git.open })
+    await run([], {
+      env: { ANTHROPIC_API_KEY: 'test', GITHUB_BASE_REF: '' },
+      git: git.open,
+      transport: stub(),
+    })
     expect(git.ranges).toEqual(['HEAD~1..HEAD'])
   })
 
@@ -951,7 +981,7 @@ describe('the diff', () => {
     const report =
       (
         await run([], {
-          env: { SENTRA_LIVE: '1', GITHUB_BASE_REF: 'main' },
+          env: { GITHUB_BASE_REF: 'main' },
           git: fakeGit(DIFF).open,
         })
       ).written['report.md'] ?? ''
@@ -995,6 +1025,77 @@ describe('the diff', () => {
     const result = await run([], { git: fakeGit('').open, transport: stub() })
     expect(result.written['report.md']).not.toContain('could not be read from git')
     expect(result.output).not.toContain('no diff')
+  })
+
+  describe('when the evidence does not fit', () => {
+    const long = (lines: number): string => `${DIFF}${'+a line of patch\n'.repeat(lines)}`
+    const reportOn = async (diff: string, env: NodeJS.ProcessEnv): Promise<string> =>
+      (await run([], { env, git: fakeGit(diff).open, transport: stub() })).written['report.md'] ??
+      ''
+
+    /** Past the prompt's cap, inside the contract's: a note on the finding, no notice. */
+    it('says in the finding how much of the diff the model did not read', async () => {
+      const report = await reportOn(long(1_000), PR)
+      expect(report).toMatch(/\*\*Evidence changed before the model read it\*\* — diff: \d+ of \d+/)
+      expect(report).not.toContain('characters long and was cut')
+    })
+
+    /**
+     * Past the contract's cap the finding's note counts from what was left, so
+     * the notice has to give the real length.
+     */
+    it('says how long the whole diff was when the model classified', async () => {
+      const diff = long(10_000)
+      expect(await reportOn(diff, PR)).toContain(
+        `The diff is ${String(diff.length)} characters long and was cut to 20000`,
+      )
+    })
+
+    /** It is the length git gave us, and git's own ceiling is what stopped it. */
+    it('does not give a length it does not know', async () => {
+      expect(await reportOn(long(70_000), PR)).toContain('The diff is more than 1000000 characters')
+    })
+
+    /** The baseline reads the changed paths and nothing else of the diff, and has them all. */
+    it('does not warn about a cut that cost the verdicts nothing', async () => {
+      expect(await reportOn(long(10_000), { GITHUB_BASE_REF: 'main' })).not.toContain(
+        'characters long and was cut',
+      )
+    })
+
+    /**
+     * #347. The file the test covers is past the cut, so the diff that is left
+     * shows prose alone. Both classifiers used to be told the product was untouched.
+     */
+    describe('and the file under test is past the cut', () => {
+      const prose = `diff --git a/README.md b/README.md\n${'+a line of prose\n'.repeat(2_000)}`
+      const git = fakeGit(`${prose}${DIFF}`, ['README.md', 'app/client/useTasks.ts'])
+      const one = JSON.parse(analysis()) as { tests: { result: Record<string, unknown> }[] }
+      one.tests[0]!.result.error = {
+        message: 'expected 3 to equal 4',
+        stack: '    at order (app/client/useTasks.ts:1:30)',
+      }
+      const files = { 'analysis.json': JSON.stringify(one) }
+
+      it('tells the model the change touches it', async () => {
+        const seen: ModelRequest[] = []
+        await run([], { files, env: PR, git: git.open, transport: stub(undefined, seen) })
+        expect(seen[0]?.prompt).not.toContain('[...rows].reverse()')
+        expect(seen[0]?.prompt).toContain('- diff touches the code under test: yes')
+        expect(seen[0]?.prompt).toContain('- files changed: 2 (2 outside tests)')
+      })
+
+      it('lets the baseline’s product rule fire', async () => {
+        const result = await run([], { files, env: { GITHUB_BASE_REF: 'main' }, git: git.open })
+        expect(result.written['report.md']).toContain('the commit changes product source')
+      })
+    })
+
+    it('says nothing about evidence that fits', async () => {
+      const report = await reportOn(DIFF, PR)
+      expect(report).not.toContain('Evidence changed')
+      expect(report).not.toContain('characters long and was cut')
+    })
   })
 
   describe('when git cannot answer', () => {
@@ -1048,7 +1149,7 @@ describe('the diff', () => {
       const report =
         (
           await run([], {
-            env: { SENTRA_LIVE: '1', GITHUB_BASE_REF: 'main' },
+            env: { GITHUB_BASE_REF: 'main' },
             git: fakeGit(new Error("fatal: bad revision 'origin/main...HEAD'")).open,
           })
         ).written['report.md'] ?? ''

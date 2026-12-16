@@ -21,8 +21,8 @@ breaking change.
 **`app_code`** — value on the `owner` axis. The product is wrong and the test correctly caught it.
 
 **Baseline** — the deliberately simple, model-free heuristic classifier that every agent number is
-reported against. It is the control, it is the only classifier available on fork pull requests,
-and until the project has an API key it is the only classifier that has run at all.
+reported against. It is the control, and it is the only classifier available where there are no
+credentials: on fork pull requests, and in this project's own CI until it has an API key.
 
 **Bucket** — a difficulty category in the golden dataset (hard quadrant, misleading history,
 straightforward, …). Metrics are reported per bucket so a high headline cannot come purely from easy
@@ -35,17 +35,17 @@ report says how many failures went unclassified, rather than truncating silently
 `synthetic` and `mutated`.
 
 **Cassette** — a recorded model request/response pair, committed to the repository so the agent
-can be replayed with no key and no network. None are recorded yet: recording needs an API key
-(#38), so the demo runs the baseline meanwhile and the integration tests use a scripted transport.
+can be replayed with no key and no network. The golden dataset and the demo run are recorded; a
+request nobody recorded is an error in replay, never a live call.
 
 **Chaos (`SENTRA_CHAOS`)** — seeded latency injection in the demo app's API, used to reproduce a
 specific race interleaving on demand. Off by default. Seeded rather than random so failures are
 reproducible.
 
 **Confidence threshold** — the triage confidence above which an `app_code` classification goes on
-to the root-cause agent. It is to be read off a model's reliability curve, not chosen, and no model
-has been scored yet, so `agents:analyze` runs with it unset and the root-cause and fix-suggestion
-agents stay off.
+to the root-cause agent. It is read off a model's reliability curve, not chosen. `eval/report.md` derives
+one, but `agents:analyze` still runs with it unset, so the root-cause and fix-suggestion agents stay
+off until [#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336).
 
 **Context bundle** — everything the triage agent sees for one failure: error, stack, snippet,
 flakiness history, diff, whether the diff touches the file under test, the test's own source, and
@@ -151,12 +151,12 @@ network. A cassette miss is a loud error, never a silent live call.
 
 **Root-cause agent** — the second agent. For an `app_code` classification above the confidence
 threshold, it states a hypothesis, the files and symbols it implicates, a mechanism, and an
-`alternativeHypothesis` when it is unsure. Implemented and tested; off until a confidence threshold
-exists.
+`alternativeHypothesis` when it is unsure. Implemented and tested; off until
+[#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336).
 
 **Rubric** — the classification rules the triage prompt carries and the golden dataset was
-labelled by. One file, `prompts/rubric.md`; `docs/taxonomy.md` carries a generated copy, and CI
-fails when the two differ.
+labelled by. One file per version, now `prompts/rubric.v2.md`; `docs/taxonomy.md` carries a generated
+copy, and CI fails when the two differ.
 
 **Scripted transport** — a stand-in for the model API in tests, answering each call with a reply
 the test wrote. It is how the agents are tested with no key and no cassettes.
@@ -170,6 +170,9 @@ its average is good.
 **`SENTRA_E2E_RETRIES`** — how many times Playwright retries a failing spec. Zero unless set, and
 CI never sets it: a retry erases the intermittency the pipeline reads. It exists for a local
 investigation, typed on purpose.
+
+**`SENTRA_LIVE`** — set to `1` to ask for live, paid model calls when nothing in the environment shows
+that credentials exist, as after `ant auth login`. A key in the environment does the same on its own.
 
 **Squash merge** — the only merge strategy on `main`. One issue, one branch, one commit.
 
@@ -193,7 +196,7 @@ Playwright's or Vitest's reporter output. Everything downstream is reporter-agno
 
 **Triage agent** — the first agent, and the only one switched on: one model call per failing or
 newly flaky test, returning the two-axis classification with a confidence and the evidence it
-quotes. With no API key the baseline runs in its place, and the report says which ran.
+quotes. With no credentials the baseline runs in its place, and the report says which ran.
 
 **Unclassified** — a failing test the report lists without a classification, with the reason: the
 call failed, the token budget refused it, it was `not-dispatched` because the budget had already

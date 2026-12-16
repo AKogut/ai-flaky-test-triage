@@ -9,7 +9,7 @@ someone else could pick up any issue and know exactly what "done" means.
 2. **Prompts are code.** A prompt edit is `feat` or `fix`, never `chore`, and it requires an eval
    delta in the PR description.
 3. **Numbers before opinions.** "This prompt feels better" is not a reason to merge. Run
-   `npm run eval` and paste the table.
+   `npm run eval -- --classifier=agent` and paste the table.
 4. **Guardrails are structural.** If a change would give an agent write access to anything, it
    needs an ADR before it needs code.
 
@@ -42,12 +42,10 @@ npm run test:e2e        # Playwright, one TaskFlow per worker — needs `npx pla
 npm test                # unit and e2e together
 ```
 
-Requires Node ≥ 26.0 — the Active LTS line, all of which every dependency accepts. An
-`ANTHROPIC_API_KEY` is only needed for live model calls; nothing that works today needs one.
-
-```bash
-cp .env.example .env    # optional, for live runs
-```
+Requires Node ≥ 26.0 — the Active LTS line, all of which every dependency accepts. Everything above
+runs without credentials. Live model calls need `ANTHROPIC_API_KEY` in your shell's environment, or
+`SENTRA_LIVE=1` after `ant auth login`. No script loads a dotenv file, so a key saved in one has no
+effect until you export it. [`.env.example`](.env.example) lists every variable and what it does.
 
 ## Workflow
 
@@ -102,11 +100,12 @@ it executes, which is the only point at which reading it helps.
 ## Writing tests
 
 The end-to-end suite is the control group for the whole project. Every number in `eval/report.md`
-is measured against a dataset built from its runs, so a spec that is a little bit flaky does not
+is measured against a dataset partly built from its runs, so a spec that is a little bit flaky does not
 merely fail sometimes — it teaches the classifier that everything is a little bit flaky, and it
 makes the deliberately flaky specs indistinguishable from the noise around them.
 
-Four rules, enforced by `tests/unit/e2e-standards.test.ts` rather than left to memory:
+Four rules. `tests/unit/e2e-standards.test.ts` enforces the first three, and the fixtures make the fourth the
+default:
 
 - **Web-first assertions.** `expect(locator).toHaveCount(3)` retries until the condition holds.
   `expect(await locator.count()).toBe(3)` samples once and races the application. The two look
@@ -117,11 +116,15 @@ Four rules, enforced by `tests/unit/e2e-standards.test.ts` rather than left to m
   moment; every assertion built on one races the next render.
 - **No dependence on another test.** Each test opens the page itself and starts from the seeded
   database. `tests/e2e/fixtures.ts` makes that the default; opting out is one visible line and is
-  reserved for the spec that exists to demonstrate a cross-test leak.
+  reserved for the specs that demonstrate a cross-test leak and the one that tests the harness.
 
-The deliberately flaky specs are held to the same four rules. Their flakiness has to come from the
-application, or from a selector choice the header comment explains and defends — never from a sleep
-somebody left in, which would make the ground-truth label a guess about the author's intent.
+The specs that fail on purpose are held to the same rules. Their failure has to come from a cause that
+[`tests/e2e/README.md`](tests/e2e/README.md) explains and defends — never from a sleep somebody left in, which would make the ground-truth label a guess about
+the author's intent.
+
+**A spec does not explain its own failure.** The failing test's source is part of what the agent is
+given, comments included. Say in the spec what it covers, and put why it fails, and its label, in
+`tests/e2e/README.md`. `tests/unit/spec-vocabulary.test.ts` fails on a label word in a spec.
 
 Fault injection belongs at the network boundary (`page.route`), not in the application. A forced
 500 is deterministic; the request never reaches the server, so there is nothing to race.
@@ -130,9 +133,9 @@ Fault injection belongs at the network boundary (`page.route`), not in the appli
 
 The highest-leverage and easiest-to-fool area of the project.
 
-- Prompts are versioned files — `prompts/triage.v1.md` is the only triage version so far. Do not
-  edit a version in place once its numbers are recorded in `eval/report.md`; add the next one,
-  `triage.v2.md`, instead.
+- Prompts are versioned files, and `prompts/triage.v2.md` is the triage prompt in use. Do not edit a
+  version in place once its numbers are recorded in `eval/report.md`; add the next one instead. The
+  rubric is versioned the same way: a prompt names the one it uses, as in `{{rubric.v2}}`.
 - Iterate against the **development slice** of the dataset. The held-out slice is consulted once,
   at the end, and reported separately. Tuning against held-out data silently destroys the only
   honest number in the project.
@@ -155,25 +158,28 @@ The highest-leverage and easiest-to-fool area of the project.
 ## Running the evaluation
 
 ```bash
-npm run eval                     # development slice, baseline → eval/report.md
-npm run eval -- --gate           # verify the committed report and apply the thresholds
-npm run eval -- --slice=holdout  # the held-out slice — see the budget below
-npm run eval:ablation            # the context ablation, agent — needs cassettes (#38)
+export SENTRA_REPLAY=1                     # answer from the recorded responses; spends nothing
+npm run eval -- --classifier=agent         # development slice, agent and baseline → eval/report.md
+npm run eval -- --classifier=agent --gate  # verify the committed report and apply the thresholds
+npm run eval                               # the baseline on its own → eval/baseline-report.md
+npm run eval -- --classifier=agent --slice=holdout  # the held-out slice — see the budget below
+npm run eval:ablation                      # the context ablation, agent — needs cassettes (#78)
 npm run eval:ablation -- --classifier=baseline  # the same variants, baseline → eval/ablation.md
 ```
 
-`--classifier=agent` scores the triage agent itself, through the same seam as the baseline. What
-it lacks is input: it needs an `ANTHROPIC_API_KEY` or recorded cassettes, and there are neither
-yet, so on a clean clone it stops at the first cassette miss rather than reaching the network. #38
-records them. The lines above carry no marker for it because the code is built — a 🚧 on a line
-beginning `npm run eval` would read as the whole command being unbuilt.
+`--classifier=agent` scores the triage agent through the same seam as the baseline. With no key it
+answers from the recorded responses in `agents/replay/cassettes/`, which is free and is what CI does.
+With `ANTHROPIC_API_KEY` set the default is a live run, which costs money: set `SENTRA_REPLAY=1` to
+replay anyway. A change to the prompt, the rubric or the assembled context, or a new or edited fixture,
+asks questions nobody has recorded, so replay stops at the first miss and `npm run cassettes:check` fails until they are
+[recorded again](agents/replay/cassettes/README.md).
 
 The default is the **development slice**, not the whole dataset. That is the discipline: anything
 run habitually must not touch the held-out fixtures, or they stop being held out.
 
-`eval/report.md` and `eval/metrics.json` are committed, so a regression shows up as a diff. `--gate`
-is what keeps that true — it regenerates in memory and fails if the committed pair disagrees, then
-applies the thresholds in `eval/gate.ts`. Run it before pushing; CI runs the same command.
+Each report is committed with its metrics, so a regression shows up as a diff. `--gate` is what keeps
+that true — it regenerates in memory and fails if the committed pair disagrees, then applies the
+thresholds in `eval/gate.ts`. CI runs it for both classifiers; run the same two before pushing.
 
 **The held-out slice has a budget.** Every `--slice=holdout` or `--slice=all` run is appended to
 `eval/holdout-log.json`, which is committed. Past three evaluations in 30 days the harness warns.

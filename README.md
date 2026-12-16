@@ -12,12 +12,11 @@
 
 <!-- status:start -->
 
-> **Project status: M3 — Triage agent & replay mode.**
-> 6 of 11 milestones complete.
-> Current exit criterion: the triage agent beats the baseline on joint accuracy by a margin that survives its confidence interval — or the finding that it does not is documented in the README. Either way, `npm run demo` runs the classifier end to end with no API key.
+> **Project status: M7 — Root-cause & fix-suggestion agents.**
+> 7 of 11 milestones complete.
+> Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
-> Commands marked 🚧 in the script table are not implemented yet and say so when run.
 
 <!-- status:end -->
 
@@ -35,19 +34,19 @@
   and the classifier has to tell them apart from a trace.
 - **How it stays honest.** Every classifier is scored on a hand-labelled golden dataset
   (44 fixtures, 12 held out), against a non-LLM baseline, with confidence intervals, and gated in
-  CI. Today only the baseline has been scored: the model's row is empty until
-  [#38](https://github.com/AKogut/ai-flaky-test-triage/issues/38) runs, and the comment says so.
+  CI. The agent gets both axes right on **80.6%** of the development slice and the baseline on
+  35.5%, a lead of 45.2pp [+19.0 to +64.0]. [What that does and does not say](#evaluation-honestly).
 - **What it will not do.** Agents cannot edit code or push; their only output is the report. Untrusted text — test
   titles, stacks, diffs from fork PRs — is fenced, length-capped and scanned in linear time; output
   is schema-validated; a token budget bounds every run. CodeQL and OpenSSF Scorecard watch the
   repository itself.
 - **Try it.** `git clone`, `npm ci`, `npm run demo` — no API key, no network, and in a [Codespace](https://codespaces.new/AKogut/ai-flaky-test-triage) only the last step:
 
-<img src="docs/assets/demo.gif" width="760" alt="A terminal running npm run demo: the command prints a banner naming the input, demo/analysis.json, and the classifier that ran — the model-free baseline, because no cassettes are recorded yet — then reports that it classified 4 of 8 tests and wrote report.md.">
+<img src="docs/assets/demo.gif" width="760" alt="A terminal running npm run demo: the command prints a banner naming the input, demo/analysis.json, and the classifier that ran — the agent, replaying recorded responses with no network and no key — then reports that it classified 4 of 8 tests and wrote report.md.">
 
 <sub>The text is the real output of `npm run demo`; only the pacing is the GIF's.</sub>
 
-- **Read next:** [what it posts today](#what-it-posts-today) ·
+- **Read next:** [what a report looks like](#what-a-report-looks-like) ·
   [`eval/report.md`](eval/report.md) · [architecture](docs/architecture.md) ·
   [decision records](docs/adr/README.md) ·
   [this tour as a website](https://akogut.github.io/ai-flaky-test-triage/), with the eval reports and a demo report, rebuilt by CI when they change
@@ -75,11 +74,11 @@ off until the classifier's confidence is calibrated well enough to say which fai
   the AI pipeline that analyses the results.
 - A **one-shot CLI pipeline**. Every part is `npm run <script>`. Nothing stays running.
 - An **evaluated** system: the classifier is measured against a hand-labelled golden dataset,
-  compared against a non-LLM baseline, and gated in CI. Today only the baseline has a number —
+  compared against a non-LLM baseline, and gated in CI —
   see [Evaluation, honestly](#evaluation-honestly).
 - **Reproducible without credentials**: anyone can clone the repo and run the whole pipeline end
-  to end with no API key. A recorded-response replay mode is built for the model calls; until
-  responses are recorded, the credential-free run uses the baseline and says so.
+  to end with no API key. The model's answers to the golden dataset and the demo run are recorded
+  and committed, and replayed from there.
 
 ## What this is not
 
@@ -93,33 +92,67 @@ off until the classifier's confidence is calibrated well enough to say which fai
 
 ---
 
-## What it posts today
+## What a report looks like
+
+On 2026-12-15 seven end-to-end tests failed in the CI run of
+[#344](https://github.com/AKogut/ai-flaky-test-triage/pull/344). Both classifiers ran on the same analysis
+and the same diff. **The triage agent got all seven right, and the baseline heuristic, which needs no
+model, got four.**
+
+| Failure                                                     | What it is                  | Baseline                 | Agent |
+| ----------------------------------------------------------- | --------------------------- | ------------------------ | ----- |
+| A test expects an old list of tasks                         | `test_code+deterministic`   | `app_code+deterministic` | right |
+| A text locator that matches two rows once the new one is in | `test_code+intermittent`    | `app_code+deterministic` | right |
+| A task completed and reopened at once still shows as done   | `app_code+intermittent`     | `app_code+deterministic` | right |
+| Two quick moves of two tasks, and the second one is undone  | `app_code+intermittent`     | right                    | right |
+| The 55th move of a task is not stored                       | `app_code+deterministic`    | right                    | right |
+| Two tests take the same port at the same time               | `environment+intermittent`  | right                    | right |
+| The WebKit browser is not installed on the runner           | `environment+deterministic` | right                    | right |
+
+All seven had failed before the pull request. The baseline still blamed its change for the first three,
+because the change touched the product's source. Two of those are bugs in the test, so a developer would
+have searched working code for them. This is what the agent wrote:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pr-comment-dark.png">
-  <img src="docs/assets/pr-comment-light.png" width="720" alt="The triage comment this repository's CI posted on pull request #255: three failing end-to-end tests classified by the baseline heuristic, two as app_code plus intermittent and one as app_code plus deterministic, under a footer giving that classifier's measured accuracy of 35% joint.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agent-report-dark.png">
+  <img src="docs/assets/agent-report-light.png" width="760" alt="The triage agent's report on seven failing end-to-end tests from pull request #344: a table with a quadrant, a confidence between 0.60 and 0.93 and a reason for each, then the full reasoning for the three app_code ones. The footer names the model, the prompt version, 79788 tokens, $0.4127 and a measured accuracy of 81% joint.">
 </picture>
 
-A real comment, posted by this repository's own CI on
-[#255](https://github.com/AKogut/ai-flaky-test-triage/pull/255#issuecomment-7101432030) and not
-retouched. The verdicts come from the **baseline heuristic**, because no model has been scored yet,
-and the comment says so twice.
+**How it was made.** CI did not post this one. The repository has no API key, so its CI triages with
+the baseline. This is `agents:analyze` run by hand, once, on the analysis that
+[the same CI run](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49544919556) uploaded and on
+the pull request's diff. Nothing was edited before the run or after it, and the picture is its `report.md`
+([text](docs/assets/agent-report.md)). It took 22 seconds and cost $0.41. The right answers were written
+down before the run, in [a page about the deliberate failures](tests/e2e/README.md), and nothing from it was
+in the prompts. One thing is missing from the picture: the model read about two thirds of this diff, because
+the rest did not fit its limit. A report written today says that under each finding.
 
-It is also a fair picture of why the baseline is the bar rather than the product. It gets one of
-the three right: the reorder race really is `app_code` + `intermittent`. The other two are test
-bugs. The pull request touched `agents/`, so the baseline blamed them on the change, and it called
-`find-by-name` deterministic as well. Telling the race in the product from the race in the test is
-the job the model is measured on.
+**What it does not show.** Seven failures are an example, not a measurement, and seven out of seven is a
+good run, not the rate to expect. All seven defects are also in the golden dataset, captured from earlier
+runs, and there the agent gets two of them wrong on one axis: the old list of tasks and the text locator.
+The measurement is this:
 
 | Classifier                      | Joint accuracy, dev slice (n = 31) | Hard quadrant, `app_code` + `intermittent` (n = 9) |
 | ------------------------------- | ---------------------------------: | -------------------------------------------------: |
 | Baseline heuristic              |                  35.5% [21.1–53.1] |                                   22.2% [6.3–54.7] |
-| Triage agent, `claude-opus-5-5` |        not scored yet — [#38][i38] |                                                  — |
+| Triage agent, `claude-opus-5-5` |                  80.6% [63.7–90.8] |                                  88.9% [56.5–98.0] |
 
-95% Wilson intervals, from [`eval/report.md`](eval/report.md). The agent row stays empty until a run
-with an API key fills it, and when it does, the number goes here whichever way it points.
+95% Wilson intervals, from [`eval/report.md`](eval/report.md). The two intervals for joint accuracy
+do not overlap. Both classifiers answered the same fixtures, and the paired difference is +45.2pp
+[+19.0 to +64.0].
 
-[i38]: https://github.com/AKogut/ai-flaky-test-triage/issues/38
+<details>
+<summary>The comment CI really posted on #344, from the baseline</summary>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pr-comment-dark.png">
+  <img src="docs/assets/pr-comment-light.png" width="720" alt="The triage comment this repository's CI posted on pull request #344: seven failing end-to-end tests classified by the baseline heuristic, five as app_code and two as environment, under a footer giving that classifier's measured accuracy of 35% joint.">
+</picture>
+
+[The comment itself](https://github.com/AKogut/ai-flaky-test-triage/pull/344#issuecomment-7735717365),
+not retouched. It says twice that no model ran.
+
+</details>
 
 ---
 
@@ -136,7 +169,7 @@ flowchart TB
 
         subgraph agents["Agents (one-shot, structured output)"]
             direction LR
-            T["Triage<br/>model, or baseline without a key"] -.->|"off until calibrated"| RC["Root Cause"] -.-> FIX["Fix Suggestion"]
+            T["Triage<br/>model, or baseline without a key"] -.->|"off until #336"| RC["Root Cause"] -.-> FIX["Fix Suggestion"]
         end
 
         ORCH --> agents
@@ -188,10 +221,9 @@ npm install
 npm run demo            # writes report.md
 ```
 
-It classifies the bundled run in [`demo/`](demo/) and says which classifier produced the
-output. Until the first recorded evaluation lands (#38) there are no cassettes to replay, so it
-runs the model-free baseline and prints that rather than implying a live classification happened.
-Replay proves the plumbing — context assembly, the fences around untrusted text, the forced output
+It classifies the bundled run in [`demo/`](demo/) with the triage agent, answering from responses
+recorded in [`agents/replay/cassettes/`](agents/replay/cassettes/), and says so rather than implying
+a live classification happened. Replay proves the plumbing — context assembly, the fences around untrusted text, the forced output
 schema, the report — never the model's behaviour today; that is measured separately in
 [`eval/report.md`](eval/report.md).
 
@@ -206,7 +238,8 @@ npm run analyze              # the two stages above as one command
 ```
 
 `agents:analyze` calls the triage agent when `ANTHROPIC_API_KEY` is set, and runs the baseline
-heuristic when it is not, naming which in the report. CI runs the two stages as separate jobs, so
+heuristic when it is not, naming which in the report. Signed in with `ant auth login` instead of a
+key? Put `SENTRA_LIVE=1` in front. A live run is paid: the seven failures above cost $0.41. CI runs the two stages as separate jobs, so
 each can be read, retried and cached on its own; `npm run analyze` is the same two steps for a
 terminal.
 
@@ -245,31 +278,31 @@ chosen, and a test pins both sequences. Off by default, and a test asserts that 
 **Check the classifier's accuracy yourself:**
 
 ```bash
-npm run eval            # golden dataset vs baseline → eval/report.md
-cat eval/report.md
+SENTRA_REPLAY=1 npm run eval -- --classifier=agent   # the recorded answers → eval/report.md
+npm run eval                                         # the baseline alone → eval/baseline-report.md
 ```
 
 ### Script reference
 
-| Script                       | Milestone | What it does                                                                      |
-| ---------------------------- | --------- | --------------------------------------------------------------------------------- |
-| `npm run help`               | M0        | Annotated listing of every pipeline command and its status                        |
-| `npm run dev`                | M4        | Start TaskFlow (API + client) locally                                             |
-| `npm run build`              | M4        | Build the TaskFlow client bundle                                                  |
-| `npm run test:unit`          | M0        | Vitest — API, flakemetry-lib, prompt builders, contracts; emits results-unit.json |
-| `npm run test:coverage`      | M2        | Vitest with coverage, enforcing the floor in vitest.config.ts                     |
-| `npm run test:e2e`           | M5        | Playwright — TaskFlow UI flows, one server per worker; emits results.json         |
-| `npm test`                   | M5        | Unit and E2E together                                                             |
-| `npm run flakemetry:analyze` | M6        | Test report + history → analysis.json                                             |
-| `npm run agents:analyze`     | M7        | analysis.json → report.md                                                         |
-| `npm run analyze`            | M8        | flakemetry and agents in sequence                                                 |
-| `npm run capture`            | M5        | Turn a real Playwright report into golden-dataset payloads                        |
-| `npm run eval`               | M2        | Golden-dataset evaluation → eval/report.md                                        |
-| `npm run eval:ablation`      | M9        | Context-ablation study → eval/ablation.md                                         |
-| `npm run demo`               | M3        | Full pipeline with no credentials; baseline until cassettes exist                 |
+| Script                       | Milestone | What it does                                                                            |
+| ---------------------------- | --------- | --------------------------------------------------------------------------------------- |
+| `npm run help`               | M0        | Annotated listing of every pipeline command and its status                              |
+| `npm run dev`                | M4        | Start TaskFlow (API + client) locally                                                   |
+| `npm run build`              | M4        | Build the TaskFlow client bundle                                                        |
+| `npm run test:unit`          | M0        | Vitest — API, flakemetry-lib, prompt builders, contracts; emits results-unit.json       |
+| `npm run test:coverage`      | M2        | Vitest with coverage, enforcing the floor in vitest.config.ts                           |
+| `npm run test:e2e`           | M5        | Playwright — TaskFlow UI flows, one server per worker; emits results.json               |
+| `npm test`                   | M5        | Unit and E2E together                                                                   |
+| `npm run flakemetry:analyze` | M6        | Test report + history → analysis.json                                                   |
+| `npm run agents:analyze`     | M7        | analysis.json → report.md                                                               |
+| `npm run analyze`            | M8        | flakemetry and agents in sequence                                                       |
+| `npm run capture`            | M5        | Turn a real Playwright report into golden-dataset payloads                              |
+| `npm run eval`               | M2        | Golden-dataset evaluation, the baseline by default; --classifier=agent → eval/report.md |
+| `npm run eval:ablation`      | M9        | Context-ablation study → eval/ablation.md                                               |
+| `npm run demo`               | M3        | Full pipeline with no credentials, from recorded model responses                        |
 
-🚧 marks a script that is not implemented yet; running it says so and names its issue.
-Everything else runs today. `npm run help` prints this table from the terminal.
+Every script here runs today, and `npm run help` prints this table from the terminal. A script that is
+planned but not implemented would be marked 🚧, and running it would name its issue.
 
 **Spans.** Every `agents:analyze` run writes `otel-spans.json` beside `report.md`, and `jq` reads
 it; there is nothing to install or start. To browse spans in a UI instead, there is an optional
@@ -312,7 +345,7 @@ Nothing needs it, and CI never starts it.
 │   ├── context.ts               # the evidence bundle; sanitise.ts fences and caps it
 │   ├── git.ts                   # read-only git access, the only simple-git import
 │   ├── cassettes.ts             # record/replay for model calls
-│   ├── replay/cassettes/        # recorded responses — none yet (#38)
+│   ├── replay/cassettes/        # recorded responses, for the eval and the demo
 │   ├── pipeline.ts              # fan-out, concurrency, budget, per-test isolation
 │   ├── report.ts                # report.md, escaped and size-capped
 │   └── run.ts                   # npm run agents:analyze
@@ -323,7 +356,9 @@ Nothing needs it, and CI never starts it.
 │   ├── gate.ts                  # the CI thresholds
 │   ├── run-eval.ts              # npm run eval
 │   ├── ablation.ts              # npm run eval:ablation → ablation.md
-│   └── report.md                # the committed result, with metrics.json
+│   ├── report.md                # the committed result, with metrics.json
+│   ├── baseline-report.md       # the control on its own
+│   └── holdout-report.md        # the held-out slice
 ├── scripts/                     # CLI entry points — demo, dev, capture, cassettes,
 │                                #   status banner, changelog, help
 ├── demo/                        # the bundled run `npm run demo` classifies
@@ -339,11 +374,40 @@ Actions cache and only `main` writes it back ([ADR-0004](docs/adr/0004-history-p
 
 ## Evaluation, honestly
 
-**No model has been run or scored yet.** There is no `ANTHROPIC_API_KEY` on this repository and no
-budget allocated for one, so `agents/replay/cassettes/` holds only a README. `npm run demo`,
-`npm run eval` and the CI triage job all run the baseline heuristic, and every accuracy figure in
-this repository is the baseline's. Scoring the agent against it (#38) waits for a key. When it
-runs, the commitment stands: if the baseline wins, this README says so.
+The commitment, made before the first scored run, was that if the baseline won, this README would
+say so. It did not win. Both classifiers answered the same fixtures, with the agent sampled five
+times on each:
+
+| Slice       |   n | Baseline, joint   | Agent, joint      | Difference, paired     |
+| ----------- | --: | ----------------- | ----------------- | ---------------------- |
+| Development |  31 | 35.5% [21.1–53.1] | 80.6% [63.7–90.8] | +45.2pp [+19.0, +64.0] |
+| Held out    |  12 | 33.3% [13.8–60.9] | 91.7% [64.6–98.5] | +58.3pp [+19.7, +79.0] |
+
+These are the second prompt's numbers. The first one scored 67.7% and 83.3%, and its misses on the
+development slice showed what to change: a rule for stale tests, and two facts the pipeline stated
+more firmly than it knew them. Each prompt was scored on the held-out slice once, after it was final.
+At 12 fixtures that confirms the direction, not the size. The second prompt leads the first on both
+slices, by 12.9pp [−5.7, +30.7] and 8.3pp [−22.7, +38.2], and neither interval excludes zero.
+
+**Where it wins** is the case the project exists for: a product race that looks like a flake. The
+agent gets 8 of those 9 development fixtures right and the baseline 2. It also invented no
+quotations: all 890 fragments it cited as evidence are in the text it was shown.
+
+**Where it fails** is just as clear, and it is not spread evenly.
+
+- **An infrastructure failure next to a suspicious diff: 1 of 3.** When the commit touched the line
+  that met the broken host, it leans towards blaming the commit. The first prompt got all 3.
+- **A misleading history: 1 of 3.** Both misses name the wrong owner. One of them is the next point.
+- **A change whose intent the diff does not show.** A regression in input validation reads like a
+  contract withdrawn on purpose, and the agent calls the test stale in 3 samples of 5.
+- **It misses the project's own accuracy floor, by one fixture.** The gate asks for a lower bound of
+  65%, which takes 26 of 31, and the agent gets 25: 63.7%. Every run prints that as a known miss. A
+  third prompt tuned on the same 31 fixtures would prove little, so
+  [#171](https://github.com/AKogut/ai-flaky-test-triage/issues/171), which adds fixtures, tracks it.
+- **The baseline alone is right on 3 fixtures** that the agent gets wrong.
+
+Scoring both slices cost $3.67 as Message Batches. At the standard rate a CI run with 50 failures
+costs about $1.65. CI triage here still runs the baseline, because the repository has no API key.
 
 An AI classifier that reports its own accuracy on data its author wrote is measuring nothing.
 Three things keep the numbers meaningful:
@@ -353,7 +417,8 @@ infrastructure error in the failure message means `environment`; otherwise any c
 source file in the diff means `app_code`; otherwise a failure that names a selector or a wait means
 `test_code`; otherwise `app_code`. An unbroken failure streak of two or more, with no pass on
 retry, means `deterministic`, and anything else `intermittent`. On the development slice it scores
-35.5% joint accuracy [21.1–53.1] over 31 fixtures ([`eval/report.md`](eval/report.md)). The
+35.5% joint accuracy [21.1–53.1] over 31 fixtures
+([`eval/baseline-report.md`](eval/baseline-report.md)). The
 agent's number is only interesting relative to that.
 
 **Adversarial fixtures.** The golden dataset deliberately over-weights the hard quadrants: real
@@ -384,15 +449,16 @@ is documented rather than hidden: [`docs/eval-methodology.md`](docs/eval-methodo
   untrusted code with write-scoped credentials. On a fork PR the pipeline still produces a
   baseline report that says why the model did not run, and uploads it as the `triage-report`
   artifact; the comment step cannot post with a read-only token. Not yet tried with a real fork.
-- **The classifier is wrong sometimes.** Measured accuracy and the confusion matrices — the
-  baseline's, today — are published in `eval/report.md`, and every PR comment quotes the measured
+- **The classifier is wrong sometimes.** The agent gets about one failure in five wrong on the
+  golden dataset. Measured accuracy and the confusion matrices are in `eval/report.md`, and every PR comment quotes the measured
   accuracy of the classifier that produced it. Treat output as a prioritisation hint, not a verdict.
 - **Prompt injection surface.** Test names, assertion messages, and diff content flow into
   prompts. They are wrapped, escaped, and length-capped, and the agent's output is
   schema-validated so a hostile string cannot change what the pipeline does.
 - **Source leaves the repository once a key is set.** With an API key configured, source snippets
   and diff hunks from the checkout go to the Anthropic API after a best-effort secret scrub. No key
-  is configured here, so nothing has been sent.
+  is configured for CI here. Recording sent the golden dataset and the demo run, all of it
+  already public in this repository.
 - **Cost is bounded per run.** One token budget covers the whole run and is checked before each
   call. Once it refuses one, the orchestrator stops dispatching rather than fanning out over a
   300-failure run, and lists every test it never reached as unclassified.
@@ -431,24 +497,24 @@ runs 1 and 2 on a fresh Linux and macOS runner every week (#85).
 
 1. `git clone` → `npm install` → `npm run demo` writes `report.md` with no API key and no other
    setup, on Linux and macOS, and the time from clone to output is measured and stated here.
-   Clone to `report.md` took **14 s on Linux and 17 s on macOS**, measured on 2026-11-27 in
-   [run 45997208498](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/45997208498):
-   a full-history clone, `npm install` with no npm cache, and the demo, with Node 24 already
+   Clone to `report.md` took **11 s on Linux and 22 s on macOS**, measured on 2026-12-15 in
+   [run 49550072006](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49550072006):
+   a full-history clone, `npm install` with no npm cache, and the demo, with Node 26 already
    installed. Newer numbers, if this date is old, are on the
    [workflow's runs](https://github.com/AKogut/ai-flaky-test-triage/actions/workflows/clean-clone.yml).
 2. `npm test` and `npm run eval` run to completion without an API key. `npm test` may be red — the
    suite carries specs that fail on purpose — but it writes `results.json` and `results-unit.json`.
    It needs the Playwright browser first: `npx playwright install chromium`, with `--with-deps` on
    a Linux machine that lacks its libraries. In the same run the whole job, clone to last step
-   with the browser download, took 1 min 37 s on Linux and 1 min 44 s on macOS.
+   with the browser download, took 1 min 30 s on Linux and 2 min 42 s on macOS.
 3. A pull request that touches a flaky spec gets exactly one comment, and pushing again updates it
    rather than adding another (#75).
 4. `eval/report.md` scores the triage agent and the baseline on the same fixtures, with intervals —
    and if the baseline wins, this README says so (#38).
 5. `v1.0.0` is tagged with the `eval/report.md` headline numbers in its release notes (#87).
 
-Not met yet. 1 and 2 hold on a clean runner, as measured above; 3 is wired and waits for its
-verification pull request; 4 waits for an API key.
+Not met yet. 1 and 2 hold on a clean runner, as measured above, and 4 holds since the agent was
+scored; 3 is wired and waits for its verification pull request, and 5 is the release.
 
 ---
 

@@ -98,7 +98,8 @@ describe('the agent', () => {
    */
   it('has no live transport to fall through to in replay mode', async () => {
     const chosen = chooseClassifier('agent', { env: REPLAY_ENV })
-    await expect(chosen.classify(payload(), 0)).rejects.toThrow(/no cassette for/)
+    // A sample past the ones recorded, so the miss does not depend on the fixture.
+    await expect(chosen.classify(payload(), 999)).rejects.toThrow(/no cassette for/)
   })
 })
 
@@ -173,6 +174,14 @@ describe('the token budget', () => {
 
   it('takes the value from the environment', () => {
     expect(tokenBudget({ SENTRA_TOKEN_BUDGET: '5000' })).toBe(5000)
+  })
+
+  it('has no default in replay, which sends nothing, and keeps one set by hand', () => {
+    // Five samples of the dev slice are three times the default, so the gate's
+    // own replay would otherwise stop part-way on tokens nobody is billed for.
+    expect(tokenBudget({}, 'replay')).toBe(Number.MAX_SAFE_INTEGER)
+    expect(tokenBudget({ SENTRA_TOKEN_BUDGET: '5000' }, 'replay')).toBe(5000)
+    expect(tokenBudget({}, 'record')).toBe(DEFAULT_TOKEN_BUDGET)
   })
 
   it.each(['nonsense', '0', '-5', '1.5'])('refuses "%s" rather than guessing', (raw) => {

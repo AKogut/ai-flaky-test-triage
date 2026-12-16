@@ -144,7 +144,7 @@ describe('starting both halves', () => {
    */
   it('points the proxy at the API it just started, without telling the browser', async () => {
     const { started } = await run({ PORT: '4000' })
-    expect(started[1]?.env.SENTRA_API_URL).toBe('http://localhost:4000')
+    expect(started[1]?.env.SENTRA_API_URL).toBe('http://127.0.0.1:4000')
     expect(started[1]?.env.VITE_API_URL).toBe('')
   })
 
@@ -166,7 +166,7 @@ describe('starting both halves', () => {
 
   it('says where both are, and that Ctrl-C stops them', async () => {
     const { output } = await run({})
-    expect(output).toContain('http://localhost:3001')
+    expect(output).toContain('http://127.0.0.1:3001')
     expect(output).toContain('http://localhost:5173')
     expect(output).toContain('Ctrl-C stops both')
   })

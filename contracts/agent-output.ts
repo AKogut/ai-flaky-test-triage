@@ -67,8 +67,8 @@ export function isHardQuadrant(c: Pick<Classification, 'owner' | 'determinism'>)
 /**
  * Confidence below which a stated alternative is mandatory.
  *
- * Distinct from `SENTRA_ROOT_CAUSE_THRESHOLD`, which decides whether the agent
- * runs at all and is derived from the calibration curve. This one is about what
+ * Distinct from the root-cause threshold, which decides whether the agent runs
+ * at all and is derived from the calibration curve. This one is about what
  * a hypothesis must contain once it exists.
  */
 export const ALTERNATIVE_REQUIRED_BELOW = 0.7
@@ -138,16 +138,63 @@ export type FixSuggestion = z.infer<typeof FixSuggestionSchema>
 // ---------------------------------------------------------------------------
 
 /**
- * JSON Schema handed to the model as a tool definition.
+ * JSON Schema handed to the model, in the subset the API accepts.
  *
  * Generated from the Zod schema rather than written alongside it, so the thing
  * the model is told to produce and the thing the response is validated against
  * cannot disagree. Two hand-written copies would drift, and the symptom would be
  * a model dutifully returning a shape the validator rejects — read as "the model
  * is unreliable" rather than "our tool definition is stale".
+ *
+ * **The subset matters.** Structured outputs answer 400 to a length, a range or
+ * an item count, so a schema carrying one never reaches the model at all. Those
+ * limits are moved into the field's description, where the model still reads
+ * them, and Zod still enforces them on the reply. Enums and required fields stay
+ * in the schema, where the API enforces them.
+ *
+ * Done here rather than at dispatch, and not with the SDK's own
+ * `transformJSONSchema`. A cassette is keyed on this schema, so it has to be the
+ * one that is sent; and that helper, in the pinned SDK, demotes `enum` to a
+ * description too, which would leave the taxonomy a suggestion.
  */
 export function toolSchema(schema: z.ZodType): JsonSchemaObject {
-  return z.toJSONSchema(schema, { io: 'input', target: 'draft-7' }) as unknown as JsonSchemaObject
+  const json = z.toJSONSchema(schema, {
+    io: 'input',
+    target: 'draft-7',
+    override: ({ jsonSchema }) => {
+      describeLimits(jsonSchema)
+    },
+  })
+  delete json.$schema
+  return json as unknown as JsonSchemaObject
+}
+
+/** Every limit the API refuses in a response schema, and how the model is told it instead. */
+const LIMITS: Readonly<Record<string, (limit: number) => string>> = {
+  minimum: (n) => `at least ${String(n)}`,
+  maximum: (n) => `at most ${String(n)}`,
+  minLength: (n) => `at least ${characters(n)}`,
+  maxLength: (n) => `at most ${characters(n)}`,
+  minItems: (n) => `at least ${items(n)}`,
+  maxItems: (n) => `at most ${items(n)}`,
+}
+
+const characters = (n: number): string => `${String(n)} character${n === 1 ? '' : 's'}`
+const items = (n: number): string => `${String(n)} item${n === 1 ? '' : 's'}`
+
+function describeLimits(node: Record<string, unknown>): void {
+  const limits: string[] = []
+  for (const [keyword, say] of Object.entries(LIMITS)) {
+    const limit = node[keyword]
+    if (typeof limit !== 'number') continue
+    limits.push(say(limit))
+    // The one array limit the API does enforce, so it is said and kept.
+    if (keyword === 'minItems' && limit <= 1) continue
+    Reflect.deleteProperty(node, keyword)
+  }
+  if (limits.length === 0) return
+  const described = typeof node.description === 'string' ? `${node.description} ` : ''
+  node.description = `${described}Limits: ${limits.join(', ')}.`
 }
 
 /** The Anthropic tool-definition shape. `input_schema` is JSON Schema. */

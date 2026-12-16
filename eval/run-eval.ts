@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { format } from 'prettier'
 import type { FixtureLabels } from '@sentra/contracts'
-import { BatchStillRunningError, formatUsd, MODEL_CONFIG, type Spend } from '@sentra/agents'
+import {
+  BatchStillRunningError,
+  classifyWithBaseline,
+  formatUsd,
+  MODEL_CONFIG,
+  type Spend,
+} from '@sentra/agents'
 import {
   calibrate,
   deriveThreshold,
@@ -15,6 +21,12 @@ import {
   type Verdict,
 } from './calibration.js'
 import { chooseClassifier, type ClassifierContext, type ClassifierDeps } from './classifier.js'
+import {
+  controlOf,
+  renderComparison,
+  renderQuadrantComparison,
+  type Control,
+} from './comparison.js'
 import { consensus, summarise, type Prediction, type SamplingSummary } from './consistency.js'
 import {
   confusionMatrix,
@@ -27,7 +39,7 @@ import {
 } from './confusion.js'
 import { DATASET_DIR, listFixtures, loadLabels, loadPayload } from './dataset.js'
 import { readReferenceSnapshot, renderGateReport, runGate, snapshot } from './gate.js'
-import { formatProportion, score, type Metrics } from './metrics.js'
+import { formatProportion, score, type Judgement, type Metrics } from './metrics.js'
 import { prepareBatch, prepareCapped, runEstimate, type PaidRunDeps } from './paid-run.js'
 import {
   appendHoldoutRun,
@@ -85,17 +97,29 @@ export interface Options {
 }
 
 /**
- * Where each slice's report lands.
+ * Where each classifier's report on each slice lands.
  *
- * Separate files rather than one, so the committed dev report — the one
- * `--gate` checks on every pull request — never contains a held-out number. A
- * single file would have to be regenerated from whichever slice ran last, and
- * the gate could not tell an out-of-date report from a differently-sliced one.
+ * Separate files per slice, so the committed dev report — the one `--gate`
+ * checks on every pull request — never contains a held-out number. A single
+ * file would have to be regenerated from whichever slice ran last, and the gate
+ * could not tell an out-of-date report from a differently-sliced one.
+ *
+ * Separate files per classifier for the same reason. `eval/report.md` is the
+ * agent's, with the baseline beside it on the same fixtures. The baseline on
+ * its own keeps a file too, so `npm run eval` with no flags, which costs
+ * nothing and needs no cassette, cannot overwrite a result that was paid for.
  */
-export const REPORT_PATHS: Record<SliceSelector, string> = {
-  dev: 'eval/report.md',
-  holdout: 'eval/holdout-report.md',
-  all: 'eval/report-all.md',
+export const REPORT_PATHS: Record<Options['classifier'], Record<SliceSelector, string>> = {
+  agent: {
+    dev: 'eval/report.md',
+    holdout: 'eval/holdout-report.md',
+    all: 'eval/report-all.md',
+  },
+  baseline: {
+    dev: 'eval/baseline-report.md',
+    holdout: 'eval/baseline-holdout-report.md',
+    all: 'eval/baseline-report-all.md',
+  },
 }
 
 /**
@@ -106,10 +130,17 @@ export const REPORT_PATHS: Record<SliceSelector, string> = {
  * for one run is the cost of not having a regex over a markdown table decide
  * what merges.
  */
-export const METRICS_PATHS: Record<SliceSelector, string> = {
-  dev: 'eval/metrics.json',
-  holdout: 'eval/holdout-metrics.json',
-  all: 'eval/metrics-all.json',
+export const METRICS_PATHS: Record<Options['classifier'], Record<SliceSelector, string>> = {
+  agent: {
+    dev: 'eval/metrics.json',
+    holdout: 'eval/holdout-metrics.json',
+    all: 'eval/metrics-all.json',
+  },
+  baseline: {
+    dev: 'eval/baseline-metrics.json',
+    holdout: 'eval/baseline-holdout-metrics.json',
+    all: 'eval/baseline-metrics-all.json',
+  },
 }
 
 /**
@@ -124,7 +155,7 @@ export const DEFAULTS: Options = {
   slice: 'dev',
   samples: 1,
   gate: false,
-  out: REPORT_PATHS.dev,
+  out: REPORT_PATHS.baseline.dev,
   reference: 'origin/main',
   batch: false,
   estimate: false,
@@ -220,7 +251,7 @@ export function parseArgs(argv: string[]): Options {
 
   // Resolved after the loop, not inside it, so `--out=x --slice=holdout` and
   // `--slice=holdout --out=x` mean the same thing.
-  if (!outWasGiven) options.out = REPORT_PATHS[options.slice]
+  if (!outWasGiven) options.out = REPORT_PATHS[options.classifier][options.slice]
   if (!samplesWereGiven) options.samples = DEFAULT_SAMPLES[options.classifier]
 
   return options
@@ -334,6 +365,11 @@ export interface Evaluation {
    */
   cost: Spend
   metrics: Metrics
+  /**
+   * The baseline on the fixtures the headline counts. Null when the run scored
+   * the baseline itself, which has nothing to be compared with.
+   */
+  control: Control | null
   /** How the whole dataset divides between the slices, whichever slice ran. */
   composition: SliceComposition[]
   datasetRevision: string
@@ -371,9 +407,21 @@ export async function evaluate(options: Options, deps: ClassifierDeps = {}): Pro
   const chosen = chooseClassifier(options.classifier, deps)
 
   const fixtures: EvaluatedFixture[] = []
+  const controls: Judgement[] = []
   for (const name of listFixtures().filter((n) => inSlice(n, options.slice))) {
     const { payload, hash } = loadPayload(name)
     const labels = loadLabels(name)
+
+    // The control reads the full input whatever the agent was denied: it is the
+    // bar, and a bar that moved with the variable would measure nothing.
+    if (options.classifier === 'agent' && !labels.lowConfidenceGroundTruth) {
+      const { owner, determinism } = classifyWithBaseline(payload)
+      controls.push({
+        name,
+        predicted: { owner, determinism },
+        actual: { owner: labels.owner, determinism: labels.determinism },
+      })
+    }
 
     // All N samples of a fixture before moving on, rather than sweeping the
     // dataset N times. It changes which fixtures a run reaches when it stops
@@ -425,6 +473,7 @@ export async function evaluate(options: Options, deps: ClassifierDeps = {}): Pro
     cost: chosen.ledger.spend,
     ...calibrationOf(headline),
     metrics: score(headline.map((f) => f.judgement)),
+    control: options.classifier === 'agent' ? controlOf(controls) : null,
     // Over the whole dataset, not the slice being scored, so the dev report can
     // say what is being withheld from it.
     composition: sliceComposition(every),
@@ -464,10 +513,26 @@ function calibrationOf(fixtures: readonly EvaluatedFixture[]): {
 // Report
 // ---------------------------------------------------------------------------
 
-const NOT_MEASURED = '—'
+/**
+ * The command that regenerates a report from what is committed.
+ *
+ * Replay is spelled out for the agent: with a key in the environment the default
+ * is a live run, and this line is printed for people to copy.
+ */
+const commandFor = ({ classifier, slice }: Options): string => {
+  const flags = [
+    ...(classifier === DEFAULTS.classifier ? [] : [`--classifier=${classifier}`]),
+    ...(slice === DEFAULTS.slice ? [] : [`--slice=${slice}`]),
+  ]
+  return [
+    ...(classifier === 'agent' ? ['SENTRA_REPLAY=1'] : []),
+    'npm run eval',
+    ...(flags.length === 0 ? [] : ['--', ...flags]),
+  ].join(' ')
+}
 
 export function renderReport(evaluation: Evaluation): string {
-  const { options, metrics, fixtures } = evaluation
+  const { options, metrics, fixtures, control } = evaluation
   const judgements = fixtures
     .filter((f) => !f.labels.lowConfidenceGroundTruth)
     .map((f) => f.judgement)
@@ -475,13 +540,13 @@ export function renderReport(evaluation: Evaluation): string {
   return [
     '# Evaluation report',
     '',
-    '> Generated by `npm run eval`. Do not edit by hand — the next run overwrites it.',
+    `> Generated by \`${commandFor(options)}\`. Do not edit by hand — the next run overwrites it.`,
     '',
     renderProvenance(evaluation),
     '',
     '## Headline',
     '',
-    renderHeadline(metrics),
+    control === null ? renderHeadline(metrics) : renderComparison(metrics, judgements, control),
     '',
     '## Stability',
     '',
@@ -497,7 +562,9 @@ export function renderReport(evaluation: Evaluation): string {
     '',
     '## Per quadrant',
     '',
-    renderQuadrantTable(quadrantBreakdown(judgements)),
+    control === null
+      ? renderQuadrantTable(quadrantBreakdown(judgements))
+      : renderQuadrantComparison(judgements, control),
     '',
     '## Confusion matrices',
     '',
@@ -566,7 +633,7 @@ function renderCalibration(evaluation: Evaluation): string {
         [
           'discrimination (AUROC)',
           calibration.discrimination === null
-            ? `${NOT_MEASURED} — every prediction landed the same way`
+            ? '— every prediction landed the same way'
             : `${calibration.discrimination.toFixed(3)} — 0.50 is a coin toss`,
         ],
         ['expected calibration error', calibration.ece.toFixed(3)],
@@ -857,13 +924,19 @@ function renderProvenance(evaluation: Evaluation): string {
         ? 'none'
         : `\`${evaluation.classifier.promptVersion}\``,
     ],
-    // Only when a model was involved. Whether a set of numbers came from
-    // recorded responses or live ones is the difference between a run that cost
-    // nothing and a run that cost money, and between one that is reproducible
-    // and one that is not.
+    // Only when a model was involved. Answers that are committed can be checked by
+    // anyone; live ones cannot. A recording and a replay of it are the same
+    // answers, so both say so here instead of naming the mode.
     ...(evaluation.classifier.mode === null
       ? []
-      : [['model calls', `\`${evaluation.classifier.mode}\``]]),
+      : [
+          [
+            'model answers',
+            evaluation.classifier.mode === 'live'
+              ? 'live, not recorded'
+              : 'recorded, in `agents/replay/cassettes`',
+          ],
+        ]),
     ['dataset', `${String(fixtures.length)} fixtures in \`${DATASET_DIR}\``],
     ['dataset revision', `\`${revision}\``],
     ['slice', `\`${options.slice}\``],
@@ -898,46 +971,26 @@ function renderProvenance(evaluation: Evaluation): string {
   ].join('\n')
 }
 
+/** The headline when the baseline ran alone. With the agent it is `renderComparison`. */
 function renderHeadline(metrics: Metrics): string {
-  const rows = [
-    [
-      '**joint accuracy**',
-      formatProportion(metrics.joint, { withN: false }),
-      NOT_MEASURED,
-      NOT_MEASURED,
-    ],
-    [
-      '`owner` accuracy',
-      formatProportion(metrics.owner.accuracy, { withN: false }),
-      NOT_MEASURED,
-      NOT_MEASURED,
-    ],
-    [
-      '`determinism` accuracy',
-      formatProportion(metrics.determinism.accuracy, { withN: false }),
-      NOT_MEASURED,
-      NOT_MEASURED,
-    ],
-    ['`owner` macro-F1', metrics.owner.macroF1.toFixed(3), NOT_MEASURED, NOT_MEASURED],
-    ['`determinism` macro-F1', metrics.determinism.macroF1.toFixed(3), NOT_MEASURED, NOT_MEASURED],
-  ]
-
+  const bare = { withN: false }
   return [
-    markdownTable(['metric', 'baseline', 'agent', 'delta'], rows, [
-      'left',
-      'right',
-      'right',
-      'right',
-    ]),
+    markdownTable(
+      ['metric', 'baseline'],
+      [
+        ['**joint accuracy**', formatProportion(metrics.joint, bare)],
+        ['`owner` accuracy', formatProportion(metrics.owner.accuracy, bare)],
+        ['`determinism` accuracy', formatProportion(metrics.determinism.accuracy, bare)],
+        ['`owner` macro-F1', metrics.owner.macroF1.toFixed(3)],
+        ['`determinism` macro-F1', metrics.determinism.macroF1.toFixed(3)],
+      ],
+      ['left', 'right'],
+    ),
     '',
     `All figures over **n = ${String(metrics.n)}**, with 95% Wilson intervals.`,
     '',
-    'The agent column is empty because the agent has not been scored yet. It exists and',
-    '`--classifier=agent` runs it, but scoring it takes live model calls, and no run with an API key',
-    'has happened — tracked in [#38](https://github.com/AKogut/ai-flaky-test-triage/issues/38). The',
-    'column is present rather than omitted because the delta over the baseline, not the absolute, is',
-    'what this project reports as its result. A number in the baseline column with nothing to compare',
-    'it against is not yet a finding.',
+    'This is the control on its own. What the project reports as its result is the agent beside it,',
+    `on the same fixtures, in [\`${REPORT_PATHS.agent.dev}\`](report.md).`,
   ].join('\n')
 }
 
@@ -1105,15 +1158,20 @@ const HOW_TO_READ = (options: Options): string =>
     'overstates how often the classifier produces something a developer could act on.',
     '',
     '**Read the interval, not the point estimate.** At this dataset size the interval is wide',
-    'enough that a movement of several percentage points between runs means nothing. Comparisons',
-    'are only meaningful when the intervals do not overlap.',
+    'enough that a movement of several percentage points between runs means nothing.',
+    ...(options.classifier === 'agent'
+      ? [
+          'To compare the two classifiers, read the interval of the delta. Both answered the same',
+          'fixtures, so it is narrower than the two separate intervals suggest.',
+        ]
+      : ['Comparisons are only meaningful when the intervals do not overlap.']),
     '',
     '**The interval is not a generalisation claim.** The dataset is stratified by design, so it',
     'answers "how much would this move on a different set of fixtures built the same way" — not',
     '"how would this do on CI failures in general". That second question is out of scope, and',
     '`docs/limitations-and-guardrails.md` says why.',
     '',
-    `**Regenerate with** \`npm run eval${options.classifier === 'baseline' ? '' : ` -- --classifier=${options.classifier}`}\`.`,
+    `**Regenerate with** \`${commandFor(options)}\`.`,
     'Full methodology: [`docs/eval-methodology.md`](../docs/eval-methodology.md).',
   ].join('\n')
 
@@ -1140,7 +1198,8 @@ export const USAGE = `
     --gate                        verify the committed report is current and hold it to
                                   the thresholds in eval/gate.ts; writes nothing
     --reference=<git-ref>         what a regression is measured against (default: origin/main)
-    --out=<path>                  where to write              (default: eval/report.md)
+    --out=<path>                  where to write              (default: ${REPORT_PATHS.baseline.dev},
+                                  or ${REPORT_PATHS.agent.dev} for the agent)
 
   Runs that cost money (--classifier=agent with credentials; none of these runs in replay):
 
@@ -1219,6 +1278,8 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
       slice: options.slice,
       n: evaluation.metrics.n,
       jointAccuracy: evaluation.metrics.joint.point,
+      classifier: options.classifier,
+      promptVersion: evaluation.classifier.promptVersion,
     })
     evaluation.holdout = { lastEvaluated: lastEvaluated(runs), overuse: overuse(runs, new Date()) }
   } else if (consultsHoldout(options.slice)) {
@@ -1267,6 +1328,8 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
       // whether the numbers it contains are allowed to merge.
       const gate = runGate({
         current,
+        baseline:
+          evaluation.control === null ? null : controlSnapshot(evaluation, evaluation.control),
         reference: readReferenceSnapshot(metricsPath, options.reference),
         unpricedModels: evaluation.cost.unpricedModels,
       })
@@ -1289,7 +1352,7 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
         '',
         ...cause,
         '',
-        '    npm run eval',
+        `    ${commandFor(options)}`,
         '',
         '  Then commit the diff. The diff is the record of what moved.',
         '',
@@ -1333,6 +1396,17 @@ async function evaluatePaid(options: Options, deps: PaidRunDeps): Promise<Evalua
   )
 }
 
+/** The control as the gate reads it: the same snapshot a baseline run of this slice records. */
+const controlSnapshot = (evaluation: Evaluation, control: Control) =>
+  snapshot(control.metrics, quadrantBreakdown(control.judgements), {
+    classifier: 'baseline',
+    promptVersion: null,
+    slice: evaluation.options.slice,
+    datasetRevision: evaluation.datasetRevision,
+    selfConsistency: null,
+    costPerFixtureUsd: null,
+  })
+
 /** Indents the text and not the blank lines — a trailing space shows up in captured output. */
 const indent = (text: string): string =>
   text
@@ -1342,8 +1416,8 @@ const indent = (text: string): string =>
 
 /** Follows `--out` when it was given, so a redirected run does not clobber the committed pair. */
 function metricsPathFor(options: Options): string {
-  return options.out === REPORT_PATHS[options.slice]
-    ? METRICS_PATHS[options.slice]
+  return options.out === REPORT_PATHS[options.classifier][options.slice]
+    ? METRICS_PATHS[options.classifier][options.slice]
     : options.out.replace(/\.md$/, '.metrics.json')
 }
 

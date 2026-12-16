@@ -14,7 +14,9 @@ import { join } from 'node:path'
  * a number that looks exactly like the one that meant something. So the rubric
  * is a file, the prompt names it with a placeholder rather than quoting it, and
  * `docs/taxonomy.md` carries a generated copy that a test regenerates and
- * compares.
+ * compares. A rubric has versions for the same reason a prompt does: it is a
+ * section of the prompt, so rewording it under a published number rewrites what
+ * that number was about.
  *
  * **Published versions are immutable.** `eval/report.md` records which prompt
  * version produced which numbers. Editing that version in place afterwards
@@ -24,10 +26,12 @@ import { join } from 'node:path'
  */
 
 export const PROMPT_DIR = 'prompts'
+/** The first rubric. It predates rubric versions, so its name carries none. */
 export const RUBRIC_FILE = 'rubric.md'
 
 /**
- * The only substitution a prompt file may contain.
+ * The only kind of substitution a prompt file may contain: `{{rubric}}` for the
+ * first rubric, `{{rubric.v2}}` for the second, and so on.
  *
  * One placeholder rather than a template language on purpose. Everything else a
  * prompt needs is either fixed text — which belongs in the file, where it is
@@ -36,6 +40,21 @@ export const RUBRIC_FILE = 'rubric.md'
  * instruction.
  */
 export const RUBRIC_PLACEHOLDER = '{{rubric}}'
+const ANY_RUBRIC_PLACEHOLDER = /\{\{rubric(\.v[1-9]\d*)?\}\}/g
+
+/**
+ * The rubric files a prompt template names.
+ *
+ * A template that names none gets the first one, which is what `freeze.ts` needs
+ * for a version it cannot read: freezing one file too many is a message to
+ * somebody, freezing one too few is silence.
+ */
+export function rubricFilesOf(template: string): string[] {
+  const named = [...template.matchAll(ANY_RUBRIC_PLACEHOLDER)].map(
+    (match) => `rubric${match[1] ?? ''}.md`,
+  )
+  return named.length === 0 ? [RUBRIC_FILE] : [...new Set(named)].sort()
+}
 
 /** `triage.v1` — the agent, then a major version. Minor edits do not exist: see freeze.ts. */
 const VERSION_PATTERN = /^[a-z][a-z-]*\.v[1-9]\d*$/
@@ -53,7 +72,7 @@ export type Agent = 'triage' | 'root-cause' | 'fix-suggestion'
  * making it optional would buy a runtime guard for a state that cannot exist.
  */
 export const CURRENT_PROMPT: { triage: string } & Partial<Record<Agent, string>> = {
-  triage: 'triage.v1',
+  triage: 'triage.v2',
   'root-cause': 'root-cause.v1',
   'fix-suggestion': 'fix-suggestion.v1',
 }
@@ -71,9 +90,21 @@ export interface Prompt {
   system: string
 }
 
-/** The rubric text, verbatim, with no trailing newline so it embeds cleanly. */
-export function loadRubric(dir: string = PROMPT_DIR): string {
-  return read(join(dir, RUBRIC_FILE), 'rubric').trimEnd()
+/** A rubric's text, verbatim, with no trailing newline so it embeds cleanly. */
+export function loadRubric(dir: string = PROMPT_DIR, file: string = RUBRIC_FILE): string {
+  return read(join(dir, file), 'rubric').trimEnd()
+}
+
+/**
+ * The rubric in force: the one the current triage prompt names.
+ *
+ * Read off the prompt rather than declared beside it. Two constants could
+ * disagree, and the documentation would then describe rules the model is not
+ * given.
+ */
+export function currentRubricFile(dir: string = PROMPT_DIR): string {
+  const template = read(join(dir, `${CURRENT_PROMPT.triage}.md`), 'current triage prompt')
+  return rubricFilesOf(template)[0] ?? RUBRIC_FILE
 }
 
 /**
@@ -103,7 +134,11 @@ export function loadPrompt(version: string, dir: string = PROMPT_DIR): Prompt {
     )
   }
 
-  const system = template.replaceAll(RUBRIC_PLACEHOLDER, loadRubric(dir)).trimEnd()
+  const system = template
+    .replaceAll(ANY_RUBRIC_PLACEHOLDER, (_whole, rubricVersion: string | undefined) =>
+      loadRubric(dir, `rubric${rubricVersion ?? ''}.md`),
+    )
+    .trimEnd()
 
   // A leftover placeholder means the template asked for something the loader does
   // not provide. Sending it would put `{{evidence}}` in front of the model as
@@ -112,7 +147,7 @@ export function loadPrompt(version: string, dir: string = PROMPT_DIR): Prompt {
   if (leftover !== undefined) {
     throw new PromptError(
       `${file} contains an unresolved placeholder ${leftover}. ` +
-        `The only substitution available is ${RUBRIC_PLACEHOLDER}.`,
+        `The only substitution available is the rubric: ${RUBRIC_PLACEHOLDER}, or {{rubric.v2}} for a later one.`,
     )
   }
 
@@ -131,7 +166,7 @@ export function listPromptVersions(dir: string = PROMPT_DIR): string[] {
   return files
     .filter((file) => file.endsWith('.md'))
     .map((file) => file.slice(0, -'.md'.length))
-    .filter((version) => VERSION_PATTERN.test(version))
+    .filter((version) => VERSION_PATTERN.test(version) && !version.startsWith('rubric.'))
     .sort()
 }
 

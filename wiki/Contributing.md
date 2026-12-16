@@ -10,7 +10,7 @@
 2. **Prompts are code.** A prompt edit is `feat` or `fix`, never `chore`, and it needs an evaluation
    delta in the pull-request description.
 3. **Numbers before opinions.** "This prompt feels better" is not a reason to merge. Run
-   `npm run eval` and paste the table.
+   `npm run eval -- --classifier=agent` and paste the table.
 4. **Guardrails are structural.** A change that would give an agent write access needs an ADR before
    it needs code.
 
@@ -20,13 +20,14 @@
 git clone https://github.com/AKogut/ai-flaky-test-triage.git
 cd ai-flaky-test-triage
 npm install
-npm run help            # every command, and whether it exists yet
+npm run help            # every command, and what it does
 npm run test:coverage   # the unit suite, with the coverage floor enforced
 npm run eval            # score the baseline against the golden dataset
 npm run demo            # classifies a bundled run, no API key — writes report.md
 ```
 
-Node ≥ 26.0. A key is only required for live model calls, and nothing that works today needs one.
+Node ≥ 26.0. A key is needed only for live model calls: recording answers for a changed prompt, or triaging
+failures of your own. Everything above runs without one.
 
 ## Who can merge, and what happens to an outside pull request
 

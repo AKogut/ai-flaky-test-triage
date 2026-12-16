@@ -393,7 +393,9 @@ const nextSteps = (count: number): string =>
     '  3. Apply the ordered rules in docs/taxonomy.md and write the labels file',
     '     by hand, arguing against the tempting alternative. Do this before',
     '     looking at what any classifier said about it.',
-    '  4. `npm run eval:lint`, then `npm run eval` to regenerate the report.',
+    '  4. `npm run eval:lint`, then record the agent on the new fixtures with',
+    '     `npm run cassettes:record`, which is paid, and regenerate the three',
+    '     reports. CONTRIBUTING.md, "Running the evaluation", has the commands.',
     '',
   ].join('\n')
 

@@ -10,14 +10,14 @@ import { clear, create, update, type Db, type Task } from './db.js'
  * exists to classify — with the difference that they would be the fixture's
  * fault, which is the one kind of noise the dataset must not contain.
  *
- * Small on purpose. Five rows is enough for ordering, filtering and drag targets,
+ * Small on purpose. Six rows is enough for ordering, filtering and drag targets,
  * and few enough to read in a failure message.
  *
  * Two details are load-bearing rather than decorative, and both exist so that
  * #53 has a realistically fragile locator to be flaky about:
  *
  * - **Two rows are completed.** Every row renders the same status label, so a
- *   text locator matches three "To do" and two "Done" under no filter, and two
+ *   text locator matches four "To do" and two "Done" under no filter, and two
  *   "Done" and nothing else under `?filter=completed`. A Playwright locator that
  *   resolves to more than one element fails in strict mode, so a spec written
  *   against one filter fails under another for reasons that have nothing to do

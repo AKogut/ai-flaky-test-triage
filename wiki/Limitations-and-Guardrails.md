@@ -44,17 +44,23 @@ guarantee that is not yet enforced says so.
 
 ## Where it will be wrong
 
-Measured and published in `eval/report.md`, not hypothetical — so far for the baseline only, since
-no model has been scored yet (#38):
+Measured and published in `eval/report.md`, not hypothetical:
 
-- **The hard quadrant is the most consequential, and a weak one.** A missed product race gets rerun
-  until green and ships. It is not the baseline's weakest quadrant; the report shows which are.
-- **Confidence may not be trustworthy** until calibration says otherwise. Treat it as a sortable
-  hint.
+- **Intent that only the diff can show.** A stale test and a regression differ in whether the product
+  changed on purpose. Where the diff does not say, the agent guesses.
+- **Infrastructure failures next to a suspicious diff.** When the commit touched the line that met the
+  broken host, the agent may blame the commit.
+- **The hard quadrant is the most consequential.** A missed product race gets rerun until green and
+  ships. The agent is strong there and the baseline is weak, so a fork pull request, which only has
+  the baseline, is where it bites.
+- **Confidence is a hint, not a probability.** It orders answers better than chance, but a stated 0.7
+  does not mean seven right in ten. Sort by it; do not rely on it.
 - **Misleading history is a known trap** — a test flaky for 200 runs that today fails for a new,
-  deterministic reason.
+  deterministic reason. This bucket and the infrastructure one are the agent's weakest two.
 - **Large diffs dilute the signal.** In a 40-file refactor, "the diff touches the file under test" is
   almost always true, and the strongest heuristic feature goes flat.
+- **A very long diff is cut.** Past 20,000 characters the measured signals still count every changed
+  file, but the model does not see what changed in the later ones. The report says when that happened.
 
 ## Security posture
 
@@ -75,7 +81,7 @@ instructions; output is escaped before rendering; and nothing downstream _execut
 achievable outcome is a wrong label and a misleading comment.
 
 **One real egress path.** Source snippets and diff hunks are sent to the model API whenever the
-agent stage runs with a key. A best-effort secret scrub runs first, but it is not a guarantee. Anyone adding an API key to
+agent stage runs live, with a key or with `SENTRA_LIVE=1` after a sign-in. A best-effort secret scrub runs first, but it is not a guarantee. Anyone adding an API key to
 a private fork should understand that before doing so.
 
 ## The risk nobody puts in a README

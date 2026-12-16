@@ -21,8 +21,9 @@ the transport. Between them:
 - **Replay/record.** A decorator around the transport, so replay has no opinion about the SDK and
   the SDK adapter has none about replay. `SENTRA_REPLAY=1` serves from
   `agents/replay/cassettes/`; `SENTRA_RECORD=1` writes there; with no credentials replay is the
-  default. Nothing is recorded yet (#38), so today the demo falls back to the baseline and says so,
-  and the integration tests drive the agents through scripted transports instead. **A replay miss
+  default. The golden dataset and the demo run are recorded, so the demo and the evaluation gate
+  replay the agent with no key. `agents:analyze` without credentials runs the baseline instead, because a
+  real failure is a question nobody recorded. **A replay miss
   throws** — in replay the inner transport is unreachable, not
   merely unused, and a test proves it by wrapping one that fails on any call. A silent fallthrough
   would turn a free deterministic run into a surprise bill and an intermittent test, and would take
@@ -83,9 +84,10 @@ request, an answer from a second model beats no answer. `npm run eval` never ask
 substitution part-way through an evaluation would make the headline a blend of two models while
 the report still names one. With fallback off the request is the plain `messages.create` call,
 byte for byte, and a test pins that. A refusal that survives the fallback, or any refusal on the
-evaluation path, surfaces as a typed error and is recorded. None of this has been exercised
-against the live API: the project has no key, so the tests drive a stubbed SDK client with the
-response shapes the pinned SDK declares.
+evaluation path, surfaces as a typed error and is recorded. Live runs of `agents:analyze` send the
+request with fallback on. In the run behind [`docs/assets/agent-report.md`](assets/agent-report.md) the
+pinned model answered all seven calls, so an answer from a second model is covered only by tests, which
+drive a stubbed SDK client with the response shapes the pinned SDK declares.
 
 ### Spans
 
@@ -250,7 +252,7 @@ the user message, with nothing interpolated across the line. That split is the r
 any other placeholder: a prompt file that could interpolate evidence would be a prompt file that
 can put attacker text inside an instruction.
 
-System (`prompts/triage.v1.md`):
+System (`prompts/triage.v2.md`):
 
 1. Role, and what the output is for.
 2. The rubric — the two-axis definition and the ordered labelling rules, substituted verbatim from
@@ -266,7 +268,7 @@ User (`agents/sanitise.ts`):
 
 **Design notes:**
 
-- **The rubric has one copy.** `prompts/rubric.md` is substituted into the prompt at load time and
+- **The rubric has one copy.** `prompts/rubric.v2.md` is substituted into the prompt at load time and
   generated into [taxonomy.md](taxonomy.md#the-rubric), which is what the human labeller applies.
   A prompt whose definition of `intermittent` has drifted from the dataset's would make the
   evaluation measure agreement with a rule nobody is following, and the figure would look exactly
@@ -285,14 +287,15 @@ User (`agents/sanitise.ts`):
   is checked: each quoted fragment must appear in the text the model was shown, with whitespace
   normalised and elisions honoured, so the count means "invented" rather than "reformatted".
   Reported, not rejected — throwing away an otherwise usable classification would hide the rate, and
-  the rate is the thing worth knowing. #38 will publish it beside the accuracy figures.
-- **Prompts are versioned and published versions are immutable.** `prompts/triage.v1.md`;
+  the rate is the thing worth knowing. Over the development slice it is 0 of 890
+  (`eval/evidence.test.ts`).
+- **Prompts are versioned and published versions are immutable.** `prompts/triage.v2.md`;
   `eval/report.md` and `eval/metrics.json` record which version produced which numbers, so a
   regression is attributable. Editing a version in place keeps the record and destroys the link —
-  the report still names `triage.v1`, and `triage.v1` is now different text — so
+  the report still names `triage.v2`, and `triage.v2` is now different text — so
   `npm run prompts:freeze` fails the build on any change to a prompt the committed metrics name,
-  the rubric included, since it is a section of every prompt rather than a document about them.
-  The next version is the way forward, not an edit.
+  and to the rubric that prompt names, since it is a section of the prompt rather than a document
+  about it. The next version is the way forward, not an edit.
 
 ### Running it
 
@@ -333,12 +336,12 @@ network, so the loop, the schema check, the ledger and the recordings are the sy
 threshold is read off the calibration curve, not picked by hand — see
 [eval-methodology.md](eval-methodology.md#4-confidence-calibration).
 
-**Implemented, and off.** No threshold can be derived yet — `eval/report.md` says why — so
-`agents:analyze` passes `null`, and `null` means the agent does not run at all rather than running
-on a guessed default.
+**Implemented, and off.** `eval/report.md` now derives a threshold, 0.45, but nothing feeds it to the
+pipeline yet (#336). `agents:analyze` passes `null`, and `null` means the agent does not run at all
+rather than running on a guessed default.
 
-**Input:** the triage verdict, the same evidence bundle, and the source of the files the stack
-trace implicates.
+**Input:** the triage verdict and the same evidence bundle. The prompt also has a place for the source of
+the files the stack trace implicates, but nothing fills it yet ([#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336)).
 
 **Output:**
 
@@ -363,7 +366,7 @@ makes uncertainty visible in the report rather than buried in a number.
 **Runs for:** every root-cause output. It has no threshold of its own, so it is off for exactly as
 long as the root-cause agent is.
 
-**Input:** the hypothesis plus the relevant source.
+**Input:** the triage verdict, the hypothesis and the same evidence bundle.
 
 **Output:**
 
@@ -405,11 +408,13 @@ Failures of individual agent calls are isolated: one test's API error produces a
 **Report structure** (`report.md`):
 
 1. Header: run summary, counts per quadrant, how many failures were already failing before the
-   run, whether the run was degraded (no API key, budget hit, missing history).
+   run, whether the run was degraded (no credentials, budget hit, missing history, a diff that could
+   not be read or was too long).
 2. A table of every failure, one row each: test, quadrant, confidence, one-line reason.
-3. Expanded sections for `app_code` findings — the reasoning, and the hypothesis, alternative,
-   fix suggestion and risks once root cause is switched on.
-4. Collapsed `<details>` sections for the rest.
+3. A section for each finding the table could not hold: a reason or a test name that was cut to fit its
+   row, what was cut or redacted from the evidence, and the hypothesis, alternative, fix suggestion and
+   risks once root cause is switched on. `app_code` sections are open.
+4. The other sections are collapsed, in `<details>`.
 5. A collapsed flaky-debt section, when there is any: each failure that predates the run, with the
    date it became unstable. Truncation drops it before any finding.
 6. Footer: model, prompt version, token count, cost, the measured accuracy of whichever
@@ -457,9 +462,10 @@ escape, cap** — and the order is the design:
 
 Then the guarantees that hold whatever the model does with the text:
 
-5. **Truncation is never silent.** `[... truncated N characters ...]` appears in the prompt, and
-   the same numbers reach the report, so neither the model nor the reader mistakes partial
-   evidence for complete evidence.
+5. **The model is told what was cut.** `[... truncated N characters ...]` appears in the prompt, so the
+   model does not mistake partial evidence for complete evidence. The reader is told too: the finding's
+   section in the report gives the same number for each field that was cut, and says how many values
+   were redacted.
 6. **The total is bounded by construction.** A test sums the caps against the budget, so no
    combination of adversarial inputs can produce an oversized prompt — the runtime check exists
    for the caller who overrides a cap later, not for the defaults.

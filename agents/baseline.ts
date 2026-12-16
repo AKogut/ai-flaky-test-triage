@@ -103,17 +103,24 @@ const CONFIDENCE = {
   noHistory: 0.3,
 } as const
 
-/** Product-source paths in the diff. Test and non-code paths are dropped. */
-function changedProductPaths(diff: string): string[] {
-  return [...diff.matchAll(/^diff --git a\/(\S+) b\/\S+$/gm)]
-    .map((m) => m[1] ?? '')
-    .filter((p) => p !== '' && SOURCE_EXTENSION.test(p) && !isTestPath(p) && !isNotProduct(p))
+/**
+ * Product-source paths the commit changes. Test and non-code paths are dropped.
+ *
+ * From the input's own list when it has one, which means the diff was cut and its
+ * headers no longer name every file.
+ */
+function changedProductPaths({ diff = '', changedPaths }: ClassificationInput): string[] {
+  const paths =
+    changedPaths ?? [...diff.matchAll(/^diff --git a\/(\S+) b\/\S+$/gm)].map((m) => m[1] ?? '')
+  return paths.filter(
+    (p) => p !== '' && SOURCE_EXTENSION.test(p) && !isTestPath(p) && !isNotProduct(p),
+  )
 }
 
 export function classifyWithBaseline(payload: ClassificationInput): Classification {
   const { result, signal } = payload.subject
   const message = `${result.error?.message ?? ''}\n${result.error?.stack ?? ''}`
-  const changedProduct = changedProductPaths(payload.diff ?? '')
+  const changedProduct = changedProductPaths(payload)
 
   const evidence: string[] = []
   let owner: Classification['owner']

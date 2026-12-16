@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { create, list, open, reorder, type Db } from './db.js'
 import { serve } from './index.js'
+import { HOST, listen } from './listen.js'
 import { seed, SEED, SEED_TIME } from './seed.js'
 
 /**
@@ -32,9 +33,11 @@ import { seed, SEED, SEED_TIME } from './seed.js'
  *    journal mode the application never uses in production. A file gets the
  *    pragma the server actually sets.
  *
- * `listen(0)` for the port. Hard-coding one would make this suite fail whenever
- * a dev server was running, which is a flaky test with a very boring cause — in
- * a repository about flaky tests.
+ * Port zero, on 127.0.0.1, through `listen.ts`. Hard-coding a port would make
+ * this suite fail whenever a dev server was running, which is a flaky test with a
+ * very boring cause — in a repository about flaky tests. Port zero on its own was
+ * the same test with a rarer one: with no host, macOS could pick a port another
+ * program held on 127.0.0.1, and that program answered the request (#343).
  */
 
 /**
@@ -68,11 +71,12 @@ let db: Db
 let server: Server
 let base: string
 
-beforeEach(() => {
+beforeEach(async () => {
   opened += 1
   db = open(join(workspace, `run-${String(opened)}`, 'tasks.db'))
-  server = createApp({ db, now: () => SEED_TIME }).listen(0)
-  base = `http://127.0.0.1:${String((server.address() as { port: number }).port)}`
+  const listening = await listen(createApp({ db, now: () => SEED_TIME }))
+  server = listening.server
+  base = `http://${HOST}:${String(listening.port)}`
 })
 
 afterEach(async () => {
@@ -334,8 +338,7 @@ describe('deleting', () => {
  */
 describe('the timestamp the server writes when it is not told what time it is', () => {
   it('records a real, current, ISO-8601 instant', async () => {
-    const own = createApp({ db }).listen(0)
-    const port = (own.address() as { port: number }).port
+    const { server: own, port } = await listen(createApp({ db }))
 
     try {
       const before = Date.now()
@@ -472,8 +475,7 @@ describe('when something unexpected breaks', () => {
         },
       } as unknown as Db,
     })
-    const listening = broken.listen(0)
-    const brokenPort = (listening.address() as { port: number }).port
+    const { server: listening, port: brokenPort } = await listen(broken)
 
     try {
       const response = await fetch(`http://127.0.0.1:${String(brokenPort)}/api/tasks`)
@@ -499,7 +501,12 @@ describe('when something unexpected breaks', () => {
 describe('starting up', () => {
   it('binds and answers in well under a second', async () => {
     const started = Date.now()
-    const running = serve({ port: 0, database: ':memory:', reseed: true, log: () => undefined })
+    const running = await serve({
+      port: 0,
+      database: ':memory:',
+      reseed: true,
+      log: () => undefined,
+    })
 
     const response = await fetch(`http://127.0.0.1:${String(running.port)}/api/tasks`)
     const elapsed = Date.now() - started
@@ -512,15 +519,31 @@ describe('starting up', () => {
   })
 
   it('picks a free port when asked for one, so a running dev server is not a failure', async () => {
-    const a = serve({ port: 0, database: ':memory:', log: () => undefined })
-    const b = serve({ port: 0, database: ':memory:', log: () => undefined })
+    const a = await serve({ port: 0, database: ':memory:', log: () => undefined })
+    const b = await serve({ port: 0, database: ':memory:', log: () => undefined })
     expect(a.port).not.toBe(b.port)
     await Promise.all([a.close(), b.close()])
   })
 
+  /**
+   * The address rather than the symptom. A wildcard bind shares a port with a
+   * program that holds it on 127.0.0.1 only on macOS, so a test of the shared
+   * port alone would pass on a Linux runner with the host missing.
+   */
+  it('listens on 127.0.0.1 and nowhere else', () => {
+    expect(server.address()).toMatchObject({ address: '127.0.0.1', family: 'IPv4' })
+  })
+
+  it('refuses a port somebody else holds, rather than letting them answer', async () => {
+    const { port } = server.address() as { port: number }
+    await expect(serve({ port, database: ':memory:', log: () => undefined })).rejects.toMatchObject(
+      { code: 'EADDRINUSE' },
+    )
+  })
+
   it('says where it is listening and which database it opened', async () => {
     const said: string[] = []
-    const running = serve({ port: 0, database: ':memory:', log: (m) => said.push(m) })
+    const running = await serve({ port: 0, database: ':memory:', log: (m) => said.push(m) })
     await running.close()
 
     expect(said.join('\n')).toContain(String(running.port))
@@ -539,7 +562,7 @@ describe('starting up', () => {
     const said: string[] = []
 
     try {
-      const running = serve({ port: 0, database: ':memory:', log: (m) => said.push(m) })
+      const running = await serve({ port: 0, database: ':memory:', log: (m) => said.push(m) })
       await running.close()
     } finally {
       if (previous === undefined) delete process.env.SENTRA_CHAOS
@@ -551,7 +574,7 @@ describe('starting up', () => {
 
   it('says nothing about chaos when the environment has not asked for any', async () => {
     const said: string[] = []
-    const running = serve({ port: 0, database: ':memory:', log: (m) => said.push(m) })
+    const running = await serve({ port: 0, database: ':memory:', log: (m) => said.push(m) })
     await running.close()
     expect(said.join('\n')).not.toContain('SENTRA_CHAOS')
   })
@@ -568,7 +591,7 @@ describe('starting up', () => {
     process.env.PORT = '0'
 
     try {
-      const running = serve({ log: () => undefined })
+      const running = await serve({ log: () => undefined })
       await running.close()
       expect(existsSync(path)).toBe(true)
     } finally {

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { loadRubric } from './registry.js'
+import { PROMPT_DIR, currentRubricFile, loadRubric } from './registry.js'
 import {
   BEGIN_MARKER,
   END_MARKER,
@@ -99,7 +99,7 @@ describe('the real filesystem', () => {
   })
 
   it('reads the same rubric the loader does', () => {
-    expect(fileDeps.rubric()).toBe(loadRubric())
+    expect(fileDeps.rubric()).toBe(loadRubric(PROMPT_DIR, currentRubricFile()))
   })
 })
 
@@ -113,6 +113,6 @@ describe('the real filesystem', () => {
 describe('the committed documentation', () => {
   it('carries the current rubric', () => {
     const current = readFileSync(TAXONOMY_DOC, 'utf8')
-    expect(current).toBe(syncedDoc(current, loadRubric()))
+    expect(current).toBe(syncedDoc(current, loadRubric(PROMPT_DIR, currentRubricFile())))
   })
 })

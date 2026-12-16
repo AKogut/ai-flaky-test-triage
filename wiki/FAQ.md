@@ -10,10 +10,12 @@ answers it with numbers instead of assertions.
 A non-LLM heuristic of about ninety lines classifies the same dataset, and every agent number is
 reported next to it. If the heuristic wins, the README says the heuristic wins. That comparison,
 plus an ablation study that measures what each piece of context contributes
-(`npm run eval:ablation`, #78; the agent's rows wait on #38), is the part that is not a wrapper.
+(`npm run eval:ablation`; the agent's rows wait on #78), is the part that is not a wrapper.
 
-No model has been scored yet. Scoring one needs an API key the project does not have, so today the
-comparison has one column; the agent's arrives with #38, and the commitment above does not move.
+The heuristic did not win. On the development slice and on the held-out one the agent is ahead by a
+margin whose confidence interval excludes zero. It is clearly weak in places too, and
+[the README](https://github.com/AKogut/ai-flaky-test-triage#evaluation-honestly) lists them beside
+the result.
 
 ## How is this different from Flakemetry or similar tools?
 
@@ -32,14 +34,20 @@ Once ground truth stops being reproducible, every metric built on it is decorati
 
 ## Can I run it without an API key?
 
-Yes — nothing that runs today needs one. `npm run demo` classifies a bundled CI run offline and
-free, and `npm run eval` scores the golden dataset. Both run the baseline heuristic for now, and
-both say so: replay needs recorded model responses, and recording them needs a key the project
-does not have yet (#38). The test suite drives the agents through a scripted transport, so it needs
-no key either.
+Yes. `npm run demo` classifies a bundled CI run offline and free, with the agent answering from
+recorded responses, and `npm run eval -- --classifier=agent` scores it on the golden dataset the same
+way. The test suite drives the agents through a scripted transport, so it needs no key either.
 
-You need a key to run the model at all — live, or once, to record the cassettes that would let
-everyone else replay it.
+You need a key to ask the model something nobody has recorded: a failure of your own, or a changed
+prompt. Without one, `npm run agents:analyze` uses the baseline heuristic and says so. If you signed in
+with `ant auth login` there is no key to set: run it with `SENTRA_LIVE=1`.
+
+## What does the model's report look like?
+
+[Here is one](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/assets/agent-report.md), on
+seven real failures from this repository's CI. The
+[README](https://github.com/AKogut/ai-flaky-test-triage#what-a-report-looks-like) compares it with what
+the baseline said about the same seven, and says how it was made.
 
 ## Why is the accuracy number not higher?
 
@@ -54,8 +62,9 @@ than either axis alone.
 ## Why do the tests deliberately fail sometimes?
 
 The flaky specs are input, not oversight. They exist so the pipeline has realistic failures to
-classify, and each one's header comment explains the mechanism and why the label is what it is —
-a reader can check the ground truth rather than take it on trust.
+classify, and `tests/e2e/README.md` explains each one's mechanism and why the label is what it is —
+a reader can check the ground truth rather than take it on trust. The specs themselves do not say,
+because a failing test's source is part of what the agent is given.
 
 There are nine, and one more that failed by accident and has been fixed. Of the ten below, three
 are the application's fault, two are the runner's, and three fail on every run rather than some of
@@ -130,9 +139,9 @@ project with a different set of problems.
 
 ## Why is the evaluation itself slightly flaky?
 
-Today it is not: it scores the baseline, a pure function, once per fixture. It turns flaky once a
-model is scored, because model output is non-deterministic and this model exposes no sampling
-controls to pretend otherwise. A small dataset adds wide intervals on top — 44 fixtures today, 60
+In CI it is not: the gate replays recorded answers, and the baseline is a pure function. The model behind
+the recording is. Asked the same question five times, it gave a few fixtures more than one answer, because
+model output is non-deterministic and this model exposes no sampling controls to pretend otherwise. A small dataset adds wide intervals on top — 44 fixtures today, 60
 at target, and even at 60 the lower bound of a 95% interval around 90% accuracy sits ten points
 below it. Rather than pretending otherwise, the harness samples each fixture five times when a
 model is classifying, reports variance and label stability, and gates CI on interval lower bounds.
