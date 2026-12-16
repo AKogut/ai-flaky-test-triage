@@ -55,8 +55,9 @@ flowchart LR
 ### 1. Test execution → `results.json`
 
 Playwright's JSON reporter and Vitest's JSON reporter emit different shapes. Both are normalised
-into a single internal `TestRun` type at the boundary, defined in the `contracts/` workspace. The normaliser is the _only_ place that
-knows about reporter-specific fields, so a Playwright major bump breaks one file, loudly, with a
+into a single internal `TestRun` type at the boundary, defined in the `contracts/` workspace. In the pipeline the
+normaliser is the only place that reads reporter-specific fields, beyond one check in `scripts/analyze.ts` of
+which reporter wrote the file, so a Playwright major bump breaks one file, loudly, with a
 Zod error — not silently, three stages downstream.
 
 ```ts
@@ -131,11 +132,11 @@ Three consequences, and they are the reason it is defined this way rather than a
   real definition existed, so recency weighting was the only thing that moved when they were
   rescored.
 
-One half-life of quiet leaves **0.37, not 0.5** — a test that alternated on all of its last ten runs
-and then passed ten times scores 0.37, and after forty quiet runs, 0.03. The weights halve, but the
-quiet runs are transitions too: they enter the denominator without entering the numerator, so the
-score falls faster than the weighting alone. Worth stating because "half-life 10" invites the other
-reading.
+What one half-life of quiet leaves depends on how much history came before it. A test with only ten runs on
+record, all alternating, scores **0.37** after ten passes. The quiet runs are transitions too, so they enter
+the denominator without entering the numerator, and there is little old weight to hold the score up. A test
+that alternated for fifty runs scores **0.52**, which is the half the name suggests. After forty quiet runs both
+are at 0.03.
 
 The curve that makes the two axes worth having is a regression, not a flaky test. Ten passes then
 twelve failures scores `0 … 0, 0.13, 0.12, 0.10, … 0.04`: it **spikes** when the test breaks and
@@ -197,8 +198,9 @@ type History = {
    late cannot make its result the most recent one. `consecutiveFailures` reads the tail of that
    order.
 6. The oldest entries beyond the cap are dropped. The cap defaults to 50 runs per test — several
-   times the scoring half-life, so the cap does not shape the score, and small enough that the file
-   is not what breaks the cache.
+   times the scoring half-life, so the cap does not shape the score. It does not bound the file by
+   itself, because a deleted test is never dropped: on 2026-12-16 the file was 16 MB for 3,628 tests,
+   and 0.1 MB once compressed in the cache.
 
 `flakyWithinRun` is retained per entry because it cannot be recovered from `status`. A test that
 fails on attempt 1 and passes on attempt 2 is recorded green; store only the status and a test that
@@ -254,18 +256,19 @@ the exact double-counting the id exists to prevent.
 
 ### 3. `analysis.json` → agent inputs
 
-For each failing or newly-flaky test the orchestrator assembles a **context bundle**:
+The orchestrator takes every test that failed, timed out or was flaky within this run, and never a skipped one
+(`selectForTriage` in `contracts/analysis.ts`). For each it assembles a **context bundle**:
 
-| Field                                        | Source                                   | Why the agent needs it                               |
-| -------------------------------------------- | ---------------------------------------- | ---------------------------------------------------- |
-| Error message + stack                        | test report                              | primary evidence                                     |
-| Code snippet at failure                      | test report                              | distinguishes assertion from infrastructure failure  |
-| Flakiness score + status history             | flakemetry-lib                           | separates deterministic from intermittent            |
-| `isNew`, `consecutiveFailures`               | flakemetry-lib                           | a brand-new always-failing test is a different story |
-| The pull request's `git diff`                | `agents/git.ts` (read-only `simple-git`) | separates app regression from test drift             |
-| Whether the diff touches the file under test | derived                                  | the single strongest heuristic signal                |
-| Test source                                  | filesystem                               | detects missing waits, shared state                  |
-| Tests that ran before it in the same worker  | test report                              | a state leak's culprit usually passed — ADR-0008     |
+| Field                                        | Source                                   | Why the agent needs it                                                                          |
+| -------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Error message + stack                        | test report                              | primary evidence                                                                                |
+| Code snippet at failure                      | test report                              | distinguishes assertion from infrastructure failure                                             |
+| Flakiness score + status history             | flakemetry-lib                           | separates deterministic from intermittent                                                       |
+| `isNew`, `consecutiveFailures`               | flakemetry-lib                           | a brand-new always-failing test is a different story                                            |
+| The pull request's `git diff`                | `agents/git.ts` (read-only `simple-git`) | separates app regression from test drift                                                        |
+| Whether the diff touches the file under test | derived                                  | the single strongest heuristic signal                                                           |
+| Test source                                  | filesystem                               | missing waits, shared state; in the [ablation](../eval/ablation.md) no label changed without it |
+| Tests that ran before it in the same worker  | test report                              | a state leak's culprit usually passed — ADR-0008                                                |
 
 `agents/context.ts` assembles it, and three things about how are load-bearing.
 
@@ -282,15 +285,16 @@ somewhere to stand when the prose and the numbers disagree.
 
 **Whether the diff touches the code under test** is derived from the stack trace first — the
 application frames the failure passed through — and from the `Board.spec.ts` → `Board.ts` naming
-convention second. The convention is the fallback rather than the rule because it is a convention;
-it earns its place by carrying the signal in the case the stack cannot, a locator timeout with no
+convention second. Both are always used, and either can answer `yes`. The convention
+earns its place by carrying the signal in the case the stack cannot, a locator timeout with no
 application frame at all, which is exactly when the answer matters most. Path comparison is
 suffix-on-a-segment-boundary: reporters emit absolute paths while diff headers are
 repository-relative, so equality would make the strongest signal in the bundle silently always
 false. The changed paths come from the diff's headers, or from git itself when the diff had to be cut:
 the headers that are left would report every later file as untouched (#347).
 
-When neither source names the code, the signal says **not established** rather than `no`. An API test
+When the stack names no product code and the diff does change some, the signal says **not established** rather
+than `no`. (A diff that changes no product file is a plain `no`.) An API test
 that fails on an assertion is the usual case: its stack holds only the spec and the runner, so a diff
 that rewrites the route it calls used to be reported as not touching the code under test (#335). The
 history gets the same treatment. It stores no commit for a run, and the bundle says so, because a pass
@@ -302,11 +306,11 @@ the prompt.
 
 ### 4. Agents → `report.md`
 
-Up to three single-shot LLM calls, described in [agent-design.md](agent-design.md). No loop, no
+Up to three single-shot LLM calls for each test, described in [agent-design.md](agent-design.md). No loop, no
 scratchpad, no tool use beyond the structured-output schema. The orchestrator handles fan-out,
-concurrency limit, token budget, retries, and partial failure.
+concurrency limit, token budget and partial failure; retries are in `agents/model-client.ts`.
 
-Triage runs on every failure. Root cause and fix suggestion run on the `app_code` verdicts at or above
+Triage runs on every test selected above. Root cause and fix suggestion run on the `app_code` verdicts at or above
 the confidence threshold in `eval/metrics.json`, which counts only when it was derived for the triage
 prompt in use; otherwise both stay off and the log says so. They are also given the source of the code
 the failure ran through, which triage is not. `agents/assembly.ts` picks it, and `npm run demo` and
@@ -350,7 +354,7 @@ fork.
 
 | What                   | Where                                                                                              | Why                                                    |
 | ---------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Test-run history       | `actions/cache` keyed on branch, restore-key falls back to `main`                                  | Survives across runs; cache is keyed, unlike artifacts |
+| Test-run history       | `actions/cache`, written by `main` only and restored by every branch                               | Survives across runs; cache is keyed, unlike artifacts |
 | Golden dataset         | Committed to the repo                                                                              | It is source, not state                                |
 | Recorded LLM cassettes | Committed under `agents/replay/cassettes/`: the golden dataset, its ablation and the demo run      | Makes the demo reproducible                            |
 | Eval scores            | Committed to `eval/report.md` and `eval/metrics.json`, the baseline's to `eval/baseline-report.md` | Regressions become visible in the diff                 |
@@ -359,21 +363,65 @@ fork.
 **Concurrency hazard:** two PR runs finishing at once both read the same history and both write.
 The loser's update is lost. Mitigations, in order of preference: (a) only the `main` branch job
 writes history, PR jobs read-only; (b) merge-on-write rather than overwrite; (c) accept it and
-document it. Option (a) is what ships — see ADR-0004.
+document it. Option (a) is what ships — see ADR-0004. It settles the race between two writers. A
+`main` run that was replaced while it waited still leaves a
+[gap](limitations-and-guardrails.md#operational-limitations).
 
 ## Failure modes and degradation
 
-The pipeline never fails the build because of its own problems. It degrades:
+The pipeline never fails the build because of its own problems: both analysis jobs are
+`continue-on-error`. Inside them it degrades, and stops only when there is nothing sound to report.
 
-| Failure                     | Behaviour                                                                                                                                       |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| No credentials              | Baseline heuristic only, and the report states it — every CI run nobody asked to be live; on a fork PR the report is an artifact, not a comment |
-| API error / rate limit      | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                                         |
-| Token budget exceeded       | Stop fanning out, report what was classified, note the truncation                                                                               |
-| Diff over 20,000 characters | Cut for the model; the measured signals still count every changed file, and the report states the original length                               |
-| No history file             | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                                      |
-| Malformed test report       | Zod error, pipeline step fails loudly — this one _should_ be noisy                                                                              |
-| Zero failures               | Skip the agent stage entirely, post nothing                                                                                                     |
+Every row below was triggered on 2026-12-16 (#84), through the real `agents:analyze` and
+`flakemetry:analyze`. Where the model had to fail, the real SDK client talked to a local stub that returned
+the error, so nothing was sent to the API. The last column names the test that keeps the row true, and
+"none" means that only the manual run has shown it.
+
+**The model**
+
+| Failure                                     | What happens                                                                                                                                                                                                  | Test                                                                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| No credentials                              | Exit 0. The baseline classifies every failure, the report says so and quotes the baseline's accuracy. This is every CI run nobody asked to be live. On a fork PR the report is an artifact, not a comment     | `run.test.ts`, "a run with no model"                                                                                |
+| Rate limit or server error, then an answer  | Retried with backoff, and the verdict is used                                                                                                                                                                 | `model-client.test.ts`, "transient failures"                                                                        |
+| Rate limit or server error every time       | That test is `unclassified`, with the error as its reason. Exit 0. The baseline is **not** asked instead. One call is 12 requests, four tries by the pipeline times three by the SDK, and the report counts 4 | `pipeline.test.ts`, "when one call fails"; `run.test.ts`, "exits 0 even when every model call failed". The 12: none |
+| Key rejected (401), bad request (400)       | One request, no retry, `unclassified`                                                                                                                                                                         | `model-client.test.ts`, "does not retry a malformed request"                                                        |
+| API accepts the request and never answers   | `unclassified`, after the same 12 requests. There is no timeout of our own, so each would wait for the SDK's default of ten minutes. Triggered with that set to 60 ms                                         | none                                                                                                                |
+| Answer breaks the schema                    | Asked again with the errors, twice at most. Then `unclassified`, and the cost line says what was spent on answers it could not use                                                                            | `model-client.test.ts`, "schema violations"                                                                         |
+| Answer is not JSON, or is cut short         | Treated as a server error: up to four requests with the same prompt, each one billed, then `unclassified`                                                                                                     | `transport.test.ts`, "quotes what it got when the response is not JSON"                                             |
+| Model refuses, and so does its fallback     | One request, no retry, billed, `unclassified`                                                                                                                                                                 | `model-client.test.ts`, "does not retry a refusal"                                                                  |
+| One call of many fails                      | One `unclassified` row and a notice. Every other verdict stands                                                                                                                                               | `pipeline-integration.test.ts`, "a run where a call fails part-way through"                                         |
+| Root cause or fix fails                     | The verdict stands, and the finding says which part is missing and why                                                                                                                                        | `pipeline.test.ts`, "when an explanation fails"                                                                     |
+| Token budget runs out                       | Dispatch stops. Verdicts already made are reported, and the rest are listed as `budget` or `not-dispatched`. Verdicts are paid for before any hypothesis                                                      | `pipeline.test.ts`, "the token budget"; `pipeline-integration.test.ts`, "a run that exhausts its budget"            |
+| No scores for the prompt in use             | Triage runs. Root cause and fix stay off, the log says why, and the footer says the classifier is not scored                                                                                                  | `run.test.ts`, "the two agents after triage"                                                                        |
+| Replay, and the question was never recorded | Every test is `unclassified`. Nothing is sent                                                                                                                                                                 | none for the report; the miss itself is in `cassettes.test.ts`                                                      |
+
+**The evidence**
+
+| Failure                               | What happens                                                                                                                                                                                                                 | Test                                                                                |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| No history file                       | Every test is `isNew` and the report has a notice. `determinism` rests on this run's retries, and the prompt says so. Nothing lowers the agent's stated confidence. The baseline calls every failure `intermittent`, at 0.30 | `analyze.test.ts`, "running with no history at all"                                 |
+| History file cut short or not valid   | The same, with `historySource: "unreadable"`, a warning in the log and a notice of its own. A run on `main` replaces the file                                                                                                | `analyze.test.ts`, "a history that cannot be used"                                  |
+| History cannot be opened (permission) | Exit 1 and no analysis                                                                                                                                                                                                       | `analyze.test.ts`, "fails on a history error that is not about the file’s contents" |
+| Diff cannot be read                   | Exit 0. The report says the diff was not available, and the log gives git's error and, for a shallow clone, the fix                                                                                                          | `run.test.ts`, "when git cannot answer"                                             |
+| Diff over 12,000 characters           | The middle is cut for the model, and the finding's section says how much. The measured signals still count every changed file                                                                                                | `run.test.ts`, "says in the finding how much of the diff the model did not read"    |
+| Diff over 20,000 characters           | Cut to 20,000 first, then as above. A notice at the top gives the original length and says 20,000, though the model read 12,000                                                                                              | `run.test.ts`, "when the evidence does not fit"                                     |
+
+**The input and the output**
+
+| Failure                                  | What happens                                                                                                                                                                                                                                             | Test                                                                                                               |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Test report malformed                    | Exit 1 with a message: not JSON, not a report either reporter wrote, or a Zod error for a field that is wrong. This one _should_ be noisy                                                                                                                | `analyze.test.ts`, "fails on a report that is not JSON" and the one after it                                       |
+| No test report at all                    | Exit 1. There is no `analysis` artifact, so `Agent triage` fails as well, and there is no report and no comment. Seen in CI on [run 49784428349](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49784428349), where the suites were skipped | `analyze.test.ts`, "fails, and says what it looked for, when no report exists at all"                              |
+| `analysis.json` missing or not valid     | Exit 1 with a message                                                                                                                                                                                                                                    | `run.test.ts`, "when it cannot do its job"                                                                         |
+| Zero failures                            | Exit 0, no model call, no files, and the comment step is skipped. So a comment from an earlier push stays as it was, which is read from the workflow and not yet seen on a pull request                                                                  | `run.test.ts`, "a run with nothing to triage"; `comment-upsert.test.ts`, "does not run when no report was written" |
+| Report over GitHub's 65,536 characters   | Cut to fit, with a notice. The flaky debt goes first, then findings from the end; the counts at the top and the footer stay. The notice points to a full copy in the artifact, and there is none                                                         | `report.test.ts`, "fitting under GitHub’s comment limit"                                                           |
+| Spans cannot be written, or no collector | One line in the log. The report and the exit code do not change                                                                                                                                                                                          | `run.test.ts`, "cannot fail the run when they cannot be written" and "… when it is missing"                        |
+
+Two of these differ from what a reader would expect, and are listed as
+[operational limitations](limitations-and-guardrails.md#operational-limitations) rather than defended: a
+broken key gives a worse report than no key, and a request that hangs is bounded by nobody here. What this
+table said before it was checked is in
+[what we got wrong](limitations-and-guardrails.md#what-we-got-wrong).
 
 ### What the pipeline costs, in wall-clock
 
@@ -399,13 +447,13 @@ the path to a merge, somebody will want it switched off.
 **With the agents.** That run called no model. On
 [#353](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49764393359), measured on 2026-12-16,
 the agents made eleven requests about six failures in 55 seconds. `Agent triage` took 76 seconds instead of
-22, the comment was updated 3 min 59 s after the push, and the whole run ended at 4 min 2 s.
+22, the comment was updated 3 min 57 s after the push, and the whole run ended at 4 min.
 
 **What spans add.** Medians of interleaved runs with and without them, measured for #235: the bare
 `agents:analyze` on the baseline path went from ~200 ms to ~234 ms, +17%. Most of that is loading
 the OpenTelemetry SDK — ~24 ms measured on its own — which happens once per process whatever the
 size of the run; the per-run work, second file write included, is a third of a millisecond.
-Against the 25 s Agent triage job above it is +0.14%.
+Against the 22 s `Agent triage` job above it is +0.15%.
 
 Recorded here rather than left to be re-derived, so a regression is a diff rather than a memory.
 
@@ -414,7 +462,8 @@ Recorded here rather than left to be re-derived, so a regression is a diff rathe
 - **No agent loop.** Classification is a single decision with a fixed input. An agentic loop
   would add latency, cost, and non-determinism for no measured gain. If ablation shows a
   multi-step agent beats a single call, that becomes an ADR and a milestone — not a default.
-- **No vector store.** History is a few hundred rows of structured data. It is a JSON file.
+- **No vector store.** History is structured data read by key: a few thousand tests, at most fifty runs each.
+  It is a JSON file.
 - **No fine-tuning.** The eval harness exists partly to prove whether prompting is sufficient.
 - **No cross-repo service.** Generalising this to arbitrary repositories is a different project
   with a different set of problems (auth, multi-tenancy, data retention).

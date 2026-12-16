@@ -29,7 +29,7 @@ The ownership rule says **any** changed non-test source path, not "the file unde
 cannot map a test to the implementation it exercises, and the looser wording pointed in two
 opposite directions at once.
 
-Every agent number is reported next to it, and the **delta** is the headline, not the absolute.
+Every headline number of the agent is reported next to it, and the **delta** is the headline, not the absolute.
 Both classifiers answer the same fixtures, so the delta has a paired interval of its own, and
 "beats the baseline" means the lower end of it is above zero.
 
@@ -38,8 +38,8 @@ earns its cost. The baseline wins → that goes in the README. **The agent won**
 slice and on the held-out one.
 
 The baseline has a second job: on fork pull requests there is no API key, so it is the only
-classifier available — and until the project's CI has a key, it is the one the triage job runs on
-every pull request. That forces it to be good enough for a human to read, which also
+classifier available — and it is the one the triage job runs on every other pull request too, unless a
+maintainer asks for a live run. That forces it to be good enough for a human to read, which also
 makes it a fair control rather than a straw man.
 
 ### What they score today
@@ -72,7 +72,7 @@ the dataset does:
   in the baseline — on macro-F1 the constant classifier loses badly — and the intervals overlap, so
   neither result is yet evidence of a difference at all.
 
-The baseline's figures over the whole dataset are pinned in `eval/metrics.test.ts`, and the merge
+The counts behind the baseline's figures over the whole dataset are pinned in `eval/metrics.test.ts`, and the merge
 gate fails when the committed report no longer matches a fresh run — so a change to the rules or
 the dataset cannot move a number without the build saying so.
 
@@ -86,7 +86,7 @@ bucket's target share is in
 [the methodology](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#2-an-adversarial-dataset).
 
 Fixtures carry their **provenance**: `synthetic` (hand-authored), `captured` (from a real CI run,
-labelled after the fact), `mutated` (a real run with an injected defect). Metrics are broken down by
+labelled after the fact), `mutated` (a real run with an injected defect, none so far). Metrics are broken down by
 provenance, so a classifier that only performs on invented failures is visible rather than
 flattered.
 
@@ -97,7 +97,7 @@ Scoring the baseline per bucket is that measurement, and the table is in
 [`eval/baseline-report.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/baseline-report.md#by-difficulty-bucket).
 
 What it shows, without the figures: a bucket built to attack one axis defeats the baseline **on that
-axis, and only that axis**. `stale-test` defeats `owner` and leaves `determinism`
+axis, and almost only on that axis**. `stale-test` defeats `owner` and leaves `determinism`
 untouched. `misleading-history` is the mirror image — `determinism` defeated, `owner` largely
 intact.
 

@@ -84,3 +84,12 @@ if fork comments ever matter.
 
 Meaningful outside contribution volume where heuristic-only feedback on fork PRs becomes a real
 limitation. Option D would then be the route — never Option B.
+
+**Updated after acceptance.** Checked in #84. The decision holds.
+
+- Baseline-only output is no longer only a fork's. [ADR-0010](0010-the-model-runs-in-ci-only-when-asked.md)
+  makes it the default for every pull request.
+- The title is about the pipeline. A GitHub App, `kogut-agent`, opens and merges some maintenance pull requests
+  in this repository. The pipeline does not use it, and comments still come from `github-actions[bot]`.
+- That the workflow cannot approve its own pull request rests on a repository setting as well as on the token:
+  Actions is not allowed to approve pull requests here.

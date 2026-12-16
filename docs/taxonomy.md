@@ -22,9 +22,10 @@ rubric the dataset was labelled by that have quietly drifted apart produce an ac
 measures agreement with a rule nobody is following, and it looks exactly like the figure that
 meant something. `npm run prompts:sync` writes this block and a unit test fails when it is stale.
 
-This is the second rubric. The dataset was labelled by the [first](../prompts/rubric.md), and no
+This is the second rubric. The first 44 fixtures were labelled by the [first](../prompts/rubric.md), and no
 label changed with it: the new text spells out two things the labels already did and the first text
-did not say, what a stale test is and which earlier passes count (#335).
+did not say, what a stale test is and which earlier passes count (#335). The eleven that #171 added later were
+labelled by this one. Why it changed is in [ADR-0009](adr/0009-the-rubric-names-a-stale-test.md).
 
 <!-- rubric:begin -->
 
@@ -120,8 +121,12 @@ A flat label buries it. This matrix puts it on the front page.
 
 - indistinguishable from `test_code` + `intermittent` by any simple heuristic (both are "flaky"),
 - the one quadrant where "rerun until green" causes actual harm,
-- the case where the code diff and the test source together carry the signal, and reading both
-  is exactly the tedious work people skip.
+- the case where the history carries the signal, and reading fifty runs of it is exactly the tedious work
+  people skip.
+
+That last point used to name the code diff and the test source. [The ablation](../eval/ablation.md) says
+otherwise: of the 11 development fixtures in this quadrant the agent gets 10 right with everything, 10 without
+the diff, 10 without the test source, and 6 without the history.
 
 If the agent cannot beat the baseline heuristic here, it is not earning its cost — and the eval
 harness reports this quadrant separately for that reason.
@@ -144,9 +149,16 @@ beyond the label.
 
 ## Known hard cases
 
-All but one are represented in the golden dataset on purpose. The exception is the dependency
-bump: no fixture's diff touches a manifest or a lockfile yet. The state-leak fixture leaks a row
-rather than a modal — the same shape, with the cause in a different file from the failure.
+Two of the six are in the golden dataset as written: the optimistic race, and the test that was flaky for 200
+runs. The others are not, or not quite:
+
+- **The dependency bump is missing.** No fixture's diff touches a manifest or a lockfile yet.
+- **The state leak** leaks a row rather than a modal: the same shape, with the cause in a different file from
+  the failure. Its ground truth is marked low-confidence, so it is outside the headline.
+- **The deadline that is too short for a slow machine** is there, captured on a laptop where it failed too. The
+  mechanism is the one below, without the "passes locally".
+- **The selector that matches two elements** is there, but it varies because the added row arrives sooner on
+  some runs. That is timing, and the row below describes a case that comes from data.
 
 | Case                                                                                      | Correct label                | Why it is hard                                                               |
 | ----------------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------- |

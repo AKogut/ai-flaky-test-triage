@@ -100,3 +100,14 @@ baseline is what it falls back to if the recordings are missing.
 
 Cassette maintenance consistently costing more than the demo is worth — the signal being cassettes
 routinely stale in review, or contributors bypassing replay because re-recording is painful.
+
+**Updated after acceptance.** Details that changed in the code, checked in #84. The decision holds.
+
+- The cassette key also covers the schema's name.
+- Without credentials the wrapper replays, and `agents:analyze` runs the baseline instead, because a real
+  failure is a question nobody recorded.
+- `cassettes:record` refreshes the golden dataset and the demo. The ablation records its own answers, with
+  `npm run eval:ablation`.
+- Recording the golden dataset asks every question again, recorded or not. Only the ablation and the demo buy
+  just what is missing.
+- Nothing caps the number of recordings. There are 916, and they take 15 MB.

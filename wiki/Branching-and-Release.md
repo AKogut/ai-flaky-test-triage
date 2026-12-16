@@ -51,10 +51,10 @@ Required before merge:
 3. The before/after eval table for any prompt or agent change
 4. No unresolved threads
 
-Target under ~400 changed lines. Draft pull requests are opened early on purpose: CI runs, the eval
-delta becomes visible, and the work is still cheap to change.
+The target is under ~400 changed lines, and about a third are over it. A draft pull request is for work that
+gains from CI before it is finished.
 
-**Squash merge only.** One issue → one branch → one commit on `main`. The branch's messy history
+**Squash merge only.** One branch → one commit on `main`. The branch's messy history
 stays in the pull request where it is useful and out of `main` where it is not. The squash subject
 must itself be a valid Conventional Commit, because release notes are generated from `main`.
 
@@ -87,16 +87,17 @@ mean the project is finished.
 Backlog → Ready → In progress → In review → Done
 ```
 
-Every issue carries one `type:`, one `area:`, one `priority:`, one `status:` label and a milestone.
-Every pull request closes exactly one issue.
+Every issue carries one `type:`, one `area:`, one `priority:` label and a milestone. Its state is on the project
+board.
+The aim is one issue closed by each pull request. About half close none.
 
 Experiments (`type: experiment`) may close as **not adopted** — the finding is the deliverable, and
 if it changed a decision it also produces an ADR.
 
 ## Architecture decision records
 
-Required for changes to the agent architecture, the classification schema, the persistence approach,
-or any guardrail. MADR format, in
+Required for changes to the agent architecture, the classification schema, the labelling rules, the persistence
+approach, or any guardrail. MADR format, in
 [`docs/adr/`](https://github.com/AKogut/ai-flaky-test-triage/tree/main/docs/adr).
 
 ADRs are **immutable once accepted**. A changed decision is a new ADR that supersedes the old one
