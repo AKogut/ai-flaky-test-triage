@@ -180,11 +180,20 @@ const HoldoutLogSchema = z.object({ runs: z.array(HoldoutRunSchema) }).strict()
  * file nobody reviews.
  */
 export function readHoldoutLog(path: string = HOLDOUT_LOG): HoldoutRun[] {
+  let text: string
+  try {
+    text = readFileSync(path, 'utf8')
+  } catch (error) {
+    // No file means no run yet. Anything else is a log that exists and cannot be
+    // read, and the next append would write over it.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
   let raw: unknown
   try {
-    raw = JSON.parse(readFileSync(path, 'utf8'))
-  } catch {
-    return []
+    raw = JSON.parse(text)
+  } catch (error) {
+    throw new Error(`${path} is not a valid held-out log: it is not JSON`, { cause: error })
   }
   const parsed = HoldoutLogSchema.safeParse(raw)
   if (!parsed.success) {

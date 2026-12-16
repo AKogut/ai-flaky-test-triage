@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -12,7 +11,6 @@ import {
   type AnalysedTest,
   type Analysis,
   type History,
-  type RunMetadata,
   type TestRun,
 } from '@sentra/contracts'
 import {
@@ -26,6 +24,7 @@ import {
   scoreStatusHistory,
   writeHistory,
 } from '@sentra/flakemetry'
+import { metadata } from './run-metadata.js'
 
 /**
  * `npm run flakemetry:analyze` — reports plus history in, `analysis.json` out.
@@ -206,21 +205,6 @@ export function localRunId(reports: string[]): string {
   const digest = createHash('sha256')
   for (const contents of reports) digest.update(contents)
   return `local-${digest.digest('hex').slice(0, 12)}`
-}
-
-/** Where this run came from. Falls back to git, then to a placeholder that says so. */
-export function metadata(env: NodeJS.ProcessEnv, root: string, runId: string): RunMetadata {
-  const git = (args: string[]): string | null => {
-    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' })
-    const value = result.stdout?.trim() ?? ''
-    return result.status === 0 && value !== '' ? value : null
-  }
-
-  return {
-    runId: env.GITHUB_RUN_ID ?? runId,
-    commitSha: env.GITHUB_SHA ?? git(['rev-parse', 'HEAD']) ?? 'unknown',
-    branch: env.GITHUB_REF_NAME ?? git(['rev-parse', '--abbrev-ref', 'HEAD']) ?? 'unknown',
-  }
 }
 
 /**

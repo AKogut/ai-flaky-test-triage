@@ -156,4 +156,10 @@ describe('selectForTriage', () => {
   it('ignores skipped tests', () => {
     expect(withTest({ status: 'skipped' }, { flakinessScore: 0 })).toHaveLength(0)
   })
+
+  it('ignores a flaky test that was skipped in the middle of a failing streak', () => {
+    const streak = { flakinessScore: 0.9, consecutiveFailures: 3 }
+    expect(withTest({ status: 'passed' }, streak)).toHaveLength(1)
+    expect(withTest({ status: 'skipped' }, streak)).toHaveLength(0)
+  })
 })

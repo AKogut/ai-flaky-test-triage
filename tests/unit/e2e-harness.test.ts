@@ -17,12 +17,12 @@ import {
 import {
   isStale,
   main,
-  metadata,
   newestChange,
   summarise,
   unresolvedPaths,
   validate,
 } from '../../scripts/e2e.js'
+import { metadata } from '../../scripts/run-metadata.js'
 import playwright from '../../playwright.config.js'
 
 /**
@@ -262,6 +262,32 @@ describe('the run metadata', () => {
     expect(
       metadata({ GITHUB_RUN_ID: '99', GITHUB_SHA: 'abcdef1234', GITHUB_REF_NAME: 'main' }, '.'),
     ).toEqual({ runId: '99', commitSha: 'abcdef1234', branch: 'main' })
+  })
+
+  /** The comment on #353 named `353/merge` and a commit that is not in the branch. */
+  it('names the branch and the push on a pull request, not the merge made for the test', () => {
+    const env = {
+      GITHUB_RUN_ID: '99',
+      GITHUB_SHA: 'e445b1b000',
+      GITHUB_REF_NAME: '353/merge',
+      GITHUB_HEAD_REF: 'fix/move-up',
+      HEAD_SHA: 'abcdef1234',
+    }
+    expect(metadata(env, '.')).toEqual({
+      runId: '99',
+      commitSha: 'abcdef1234',
+      branch: 'fix/move-up',
+    })
+  })
+
+  it('treats the empty GITHUB_HEAD_REF of a push as absent', () => {
+    const env = {
+      GITHUB_SHA: 'abcdef1234',
+      GITHUB_REF_NAME: 'main',
+      GITHUB_HEAD_REF: '',
+      HEAD_SHA: '',
+    }
+    expect(metadata(env, '.')).toMatchObject({ commitSha: 'abcdef1234', branch: 'main' })
   })
 
   it('falls back to git when it is not in CI', () => {
