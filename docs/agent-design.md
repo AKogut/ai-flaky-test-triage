@@ -85,8 +85,8 @@ substitution part-way through an evaluation would make the headline a blend of t
 the report still names one. With fallback off the request is the plain `messages.create` call,
 byte for byte, and a test pins that. A refusal that survives the fallback, or any refusal on the
 evaluation path, surfaces as a typed error and is recorded. Live runs of `agents:analyze` send the
-request with fallback on. In the run behind [`docs/assets/agent-report.md`](assets/agent-report.md) the
-pinned model answered all seven calls, so an answer from a second model is covered only by tests, which
+request with fallback on. In the run behind [`docs/assets/pr-comment.md`](assets/pr-comment.md) the
+pinned model answered all ten calls, so an answer from a second model is covered only by tests, which
 drive a stubbed SDK client with the response shapes the pinned SDK declares.
 
 ### Spans

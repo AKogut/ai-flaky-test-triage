@@ -312,13 +312,14 @@ prompt in use; otherwise both stay off and the log says so. They are also given 
 the failure ran through, which triage is not. `agents/assembly.ts` picks it, and `npm run demo` and
 `cassettes:check` put their runs together with the same code.
 
-Without credentials the triage call is replaced by the baseline heuristic, which is every CI run so
-far, and the report says which classifier produced it. The other two agents have no baseline, so they do
-not run. `SENTRA_LIVE=1` says that credentials exist
-where the environment cannot show them, which is the case after `ant auth login`.
+Without credentials the triage call is replaced by the baseline heuristic, and the report says which
+classifier produced it. The other two agents have no baseline, so they do not run. In this repository's
+CI that is the usual case: a live run costs money, so the job gets the key only on a pull request
+labelled `triage: live` or in a manual run with the `live_triage` input. `SENTRA_LIVE=1` says that
+credentials exist where the environment cannot show them, which is the case after `ant auth login`.
 
-[`docs/assets/agent-report.md`](assets/agent-report.md) is a report the agent wrote, on seven failures
-of one CI run. The README shows it rendered, and says how it was made.
+[`docs/assets/pr-comment.md`](assets/pr-comment.md) is a report all three agents wrote, on six failures of
+one CI run. The README shows it as it was posted, and says how it was made.
 
 Beside the report, `agents:analyze` writes `otel-spans.json`: one span for the run and one per
 model call, described in [agent-design.md](agent-design.md#spans). `--spans <path>` moves it, as
@@ -364,15 +365,15 @@ document it. Option (a) is what ships — see ADR-0004.
 
 The pipeline never fails the build because of its own problems. It degrades:
 
-| Failure                     | Behaviour                                                                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| No credentials              | Baseline heuristic only, and the report states it — every CI run so far; on a fork PR the report is an artifact, not a comment |
-| API error / rate limit      | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                        |
-| Token budget exceeded       | Stop fanning out, report what was classified, note the truncation                                                              |
-| Diff over 20,000 characters | Cut for the model; the measured signals still count every changed file, and the report states the original length              |
-| No history file             | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                     |
-| Malformed test report       | Zod error, pipeline step fails loudly — this one _should_ be noisy                                                             |
-| Zero failures               | Skip the agent stage entirely, post nothing                                                                                    |
+| Failure                     | Behaviour                                                                                                                                       |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| No credentials              | Baseline heuristic only, and the report states it — every CI run nobody asked to be live; on a fork PR the report is an artifact, not a comment |
+| API error / rate limit      | Retry with backoff; on exhaustion, that test is reported `unclassified`                                                                         |
+| Token budget exceeded       | Stop fanning out, report what was classified, note the truncation                                                                               |
+| Diff over 20,000 characters | Cut for the model; the measured signals still count every changed file, and the report states the original length                               |
+| No history file             | Treat every test as `isNew`, reduce confidence in intermittency judgements                                                                      |
+| Malformed test report       | Zod error, pipeline step fails loudly — this one _should_ be noisy                                                                              |
+| Zero failures               | Skip the agent stage entirely, post nothing                                                                                                     |
 
 ### What the pipeline costs, in wall-clock
 
@@ -394,6 +395,11 @@ green pass on `main`:
 The two analysis stages add 46 seconds of machine time and nothing to the critical path — they run
 after the suites, and nothing waits on them. That is the number to watch: the moment triage is on
 the path to a merge, somebody will want it switched off.
+
+**With the agents.** That run called no model. On
+[#353](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49764393359), measured on 2026-12-16,
+the agents made eleven requests about six failures in 55 seconds. `Agent triage` took 76 seconds instead of
+22, the comment was updated 3 min 59 s after the push, and the whole run ended at 4 min 2 s.
 
 **What spans add.** Medians of interleaved runs with and without them, measured for #235: the bare
 `agents:analyze` on the baseline path went from ~200 ms to ~234 ms, +17%. Most of that is loading

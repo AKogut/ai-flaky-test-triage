@@ -74,6 +74,22 @@ describe('renderBanner', () => {
     const banner = renderBanner(parseRoadmap(roadmap(['M0', 'done'], ['M1', 'done'])))
     expect(banner).toContain('All 2 milestones complete')
   })
+
+  /** The wiki carries the banner too, and a path from the repository root is dead there. */
+  it('links in a way that works from every page that carries it', () => {
+    const active = roadmap(['M0', 'done'], ['M1', 'in progress']).replaceAll(
+      /^\*\*Exit criterion:\*\*.*$/gm,
+      '**Exit criterion:** see [the study](docs/study.md#variants) and [M](https://example.com/m).',
+    )
+    const blob = 'https://github.com/AKogut/ai-flaky-test-triage/blob/main'
+
+    const banner = renderBanner(parseRoadmap(active))
+    expect(banner).toContain(`[the study](${blob}/docs/study.md#variants)`)
+    expect(banner).toContain('[M](https://example.com/m)')
+
+    const complete = renderBanner(parseRoadmap(roadmap(['M0', 'done'], ['M1', 'done'])))
+    expect(complete).toContain(`(${blob}/eval/report.md)`)
+  })
 })
 
 describe('splice', () => {

@@ -23,4 +23,4 @@ agents/replay/cassettes/
 eval/golden-dataset/
 
 # A report as the agent wrote it, kept byte for byte.
-docs/assets/agent-report.md
+docs/assets/pr-comment.md

@@ -191,9 +191,10 @@ export function credentialState(
     : {
         canRun: false,
         notice:
-          'The model did not run: no ANTHROPIC_API_KEY is configured for this job. That is ' +
-          'expected on a pull request from a fork — GitHub does not expose secrets to them, and ' +
-          'ADR-0007 degrades rather than reaching for pull_request_target.',
+          'The model did not run: this job was given no ANTHROPIC_API_KEY. A live run costs money, ' +
+          'so CI passes the key only when a maintainer asks for one. A pull request from a fork ' +
+          'never gets it: GitHub does not expose secrets to them, and ADR-0007 degrades rather ' +
+          'than reaching for pull_request_target.',
       }
 }
 
