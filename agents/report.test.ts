@@ -369,6 +369,26 @@ describe('what earns a test a section', () => {
     expect(section).toContain(extra)
   })
 
+  it('lists the risks of a fix one under another, each escaped and on one line', () => {
+    const risks = ['The first ends with a stop.', 'The second\n# has <b>structure</b> | in it.']
+    const report = renderReport(input({ triaged: [row({ fixSuggestion: { ...fix, risks } })] }))
+    expect(report).toContain(
+      [
+        '**Risks:**',
+        '',
+        '- The first ends with a stop.',
+        '- The second \\# has &lt;b&gt;structure&lt;/b&gt; &#124; in it.',
+        '',
+      ].join('\n'),
+    )
+  })
+
+  it('stays under the limit when a fix has many risks', () => {
+    const risks = Array.from({ length: 900 }, (_, i) => `risk ${String(i)} ${'x'.repeat(90)}`)
+    const report = renderReport(input({ triaged: [row({ fixSuggestion: { ...fix, risks } })] }))
+    expect(report.length).toBeLessThanOrEqual(COMMENT_LIMIT)
+  })
+
   /**
    * A finding with no hypothesis is ordinary: most verdicts do not qualify for
    * one. One that qualified and did not get it would read as ordinary too.

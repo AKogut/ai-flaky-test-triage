@@ -435,7 +435,8 @@ function section(entry: TriagedTest, open: boolean): string {
         '',
       )
     }
-    lines.push(`**Risks:** ${fix.risks.map((r) => escapeAgentText(r)).join('; ')}`, '')
+    // `flat`, so that a risk with a line break in it stays one item of the list.
+    lines.push('**Risks:**', '', ...fix.risks.map((risk) => `- ${flat(risk)}`), '')
     if (fix.testGap !== undefined) lines.push(`**Test gap:** ${escapeAgentText(fix.testGap)}`, '')
   }
 
