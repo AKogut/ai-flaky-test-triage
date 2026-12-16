@@ -15,8 +15,11 @@ import {
   ABLATION_DEFAULTS,
   ABLATION_PATH,
   ablate,
+  ablationRun,
   buildAblation,
   compareRuns,
+  HISTORY_THRESHOLDS,
+  historyVerdict,
   joinNames,
   main,
   NO_CASSETTES,
@@ -26,9 +29,12 @@ import {
   renderAblation,
   signedPoints,
 } from './ablation.js'
+import { listFixtures, loadPayload } from './dataset.js'
+import { proportion } from './metrics.js'
+import { splitRun } from './paid-run.js'
 import { DEFAULTS, evaluate } from './run-eval.js'
 import { sliceOf } from './slices.js'
-import { OTHER_VARIANTS, VARIANTS } from './variants.js'
+import { carries, OTHER_VARIANTS, VARIANTS } from './variants.js'
 
 /**
  * The ablation harness, with the baseline control run for real and the agent
@@ -84,6 +90,11 @@ function stub(
 const withheldLine = (request: ModelRequest): boolean =>
   request.prompt.includes('Withheld from this run on purpose (ablation)')
 
+/** The development fixtures in the order a run asks about them, the arguable ones included. */
+const devPayloads = listFixtures()
+  .filter((name) => sliceOf(name) === 'dev')
+  .map((name) => loadPayload(name).payload)
+
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'sentra-ablation-'))
 
 afterEach(() => {
@@ -108,6 +119,11 @@ describe('parseArgs', () => {
     [['--samples=2', '--classifier=baseline'], { samples: 2, classifier: 'baseline' }],
     [['--check'], { check: true }],
     [['--out=/tmp/x.md'], { out: '/tmp/x.md' }],
+    [['--estimate'], { estimate: true }],
+    [
+      ['--batch', '--max-usd=12.5', '--wait=90'],
+      { batch: true, maxUsd: 12.5, waitMinutes: 90, estimate: false },
+    ],
   ])('parses %j', (argv, expected) => {
     expect(parseArgs(argv)).toMatchObject(expected)
   })
@@ -127,8 +143,18 @@ describe('parseArgs', () => {
     ['--n=0', /whole number/],
     ['--n=1.5', /whole number/],
     ['--out=', /needs a path/],
+    ['--max-usd=0', /above 0/],
+    ['--wait=5', /means nothing without it/],
   ])('rejects %s', (arg, message) => {
     expect(() => parseArgs([arg])).toThrow(message)
+  })
+
+  it.each([
+    [['--classifier=baseline', '--batch'], /only mean something with --classifier=agent/],
+    [['--classifier=baseline', '--estimate'], /only mean something with --classifier=agent/],
+    [['--check', '--max-usd=5'], /cannot be combined with --check/],
+  ])('refuses %j, where nothing would be paid for', (argv, message) => {
+    expect(() => parseArgs(argv)).toThrow(message)
   })
 })
 
@@ -138,6 +164,8 @@ describe('regenerateCommand', () => {
     [['--classifier=baseline'], 'npm run eval:ablation -- --classifier=baseline'],
     [['--n=2'], 'npm run eval:ablation -- --n=2'],
     [['--classifier=baseline', '--n=3'], 'npm run eval:ablation -- --classifier=baseline --n=3'],
+    // How a run was paid for is not part of what it produced.
+    [['--batch', '--max-usd=9', '--wait=90'], 'npm run eval:ablation'],
   ])('%j regenerates with "%s"', (argv, expected) => {
     expect(regenerateCommand(parseArgs(argv))).toBe(expected)
   })
@@ -295,16 +323,21 @@ describe('the rendered baseline report', { timeout: 60_000 }, () => {
 // ---------------------------------------------------------------------------
 
 describe('the agent on the committed cassettes', { timeout: 60_000 }, () => {
-  it('scores the full context, reports every other variant as not run, and runs the control', async () => {
-    const ablation = await ablate(parseArgs(['--n=1']), { env: REPLAY })
+  it('scores every variant whose answers are recorded, reports the rest as not run, and runs the control', async () => {
+    const options = parseArgs(['--n=1'])
+    const recorded = splitRun(ablationRun(options)).parts.map((part) => part.send === 0)
+    const ablation = await ablate(options, { env: REPLAY })
     const [agent, control] = ablation.studies
 
     expect(ablation.mode).toBe('replay')
     expect(agent?.classifier).toBe('agent')
-    expect(agent?.runs[0]?.evaluation).not.toBeNull()
-    expect(
-      agent?.runs.slice(1).every((r) => r.evaluation === null && r.notRun === NO_CASSETTES),
-    ).toBe(true)
+    // The main evaluation's own answers, so these are always here.
+    expect(recorded[0]).toBe(true)
+    expect(agent?.runs.map((run) => run.evaluation !== null)).toEqual(recorded)
+    expect(agent?.runs.map((run) => run.notRun)).toEqual(
+      recorded.map((is) => (is ? null : NO_CASSETTES)),
+    )
+    expect(ablation.billed).toBeNull()
     expect(control?.runs.every((r) => r.evaluation !== null)).toBe(true)
   })
 })
@@ -320,9 +353,14 @@ describe('the agent through a transport', { timeout: 60_000 }, () => {
     const byVariant = VARIANTS.map((_, index) =>
       transport.sent.slice(index * perVariant, (index + 1) * perVariant),
     )
-    // The full context says nothing about withholding; every other variant does.
+    // The full context says nothing about withholding. Every other variant does, for
+    // exactly the fixtures that had something to withhold.
+    VARIANTS.forEach((variant, index) => {
+      expect(byVariant[index]?.map(withheldLine), variant.name).toEqual(
+        devPayloads.map((input) => carries(input, variant.withheld)),
+      )
+    })
     expect(byVariant[0]?.some(withheldLine)).toBe(false)
-    for (const requests of byVariant.slice(1)) expect(requests.every(withheldLine)).toBe(true)
     expect(byVariant[1]?.[0]?.prompt).toContain('flakinessSignal, statusHistory')
   })
 
@@ -363,11 +401,12 @@ describe('the agent through a transport', { timeout: 60_000 }, () => {
     const [agent] = ablation.studies
 
     expect(agent?.runs[0]?.evaluation).not.toBeNull()
-    expect(agent?.runs.slice(1).every((r) => r.notRun === NO_CASSETTES)).toBe(true)
+    expect(agent?.runs.find((r) => r.variant.name === 'No history')?.notRun).toBe(NO_CASSETTES)
 
     const report = renderAblation(ablation)
     expect(report).toContain('not run — no cassettes, see [#78]')
     expect(report).toMatch(/Not run: No history, .* and Error message only/)
+    expect(report).toContain('Not answered: the variant without history did not run.')
   })
 
   it('says nothing can be compared when the full context itself is missing', async () => {
@@ -389,6 +428,144 @@ describe('the agent through a transport', { timeout: 60_000 }, () => {
     await expect(ablate(parseArgs(['--n=1']), { env: REPLAY, transport: failing })).rejects.toThrow(
       /boom/,
     )
+  })
+})
+
+// ---------------------------------------------------------------------------
+
+describe('the verdict on history', () => {
+  it('holds the thresholds #79 set', () => {
+    expect(HISTORY_THRESHOLDS).toEqual({ justified: 0.1, notPaying: 0.03 })
+  })
+
+  it.each([
+    // [right with history, right without, of, verdict]
+    [38, 30, 40, 'justified'],
+    [38, 36, 80, 'not paying'],
+    [36, 36, 40, 'not paying'],
+    // Better without it is the strongest form of not paying for itself.
+    [30, 36, 40, 'not paying'],
+    [36, 33, 40, 'undecided'],
+  ] as const)(
+    '%i right with history and %i without, of %i, is "%s"',
+    (full, without, n, verdict) => {
+      expect(historyVerdict(proportion(full, n), proportion(without, n)).outcome).toBe(verdict)
+    },
+  )
+
+  it('counts a fall of exactly ten points as reaching ten', () => {
+    // 0.9 - 0.8 is 0.09999999999999998.
+    expect(0.9 - 0.8).toBeLessThan(HISTORY_THRESHOLDS.justified)
+    expect(historyVerdict(proportion(90, 100), proportion(80, 100))).toMatchObject({
+      outcome: 'justified',
+    })
+  })
+
+  /**
+   * The bound moves faster than the accuracy near 100% and slower near 50%, so
+   * each reading alone would settle cases the other does not. Two that disagree
+   * are not a verdict.
+   */
+  it.each([
+    // By accuracy alone this is under 3 points, and "not paying". The bound fell by more.
+    [36, 35, 40, { accuracy: 'under 3', bound: 'over 3' }],
+    // By accuracy alone this is 10 points, and "justified". The bound fell by less.
+    [20, 16, 40, { accuracy: 'at 10', bound: 'under 10' }],
+    // By the bound alone this is past 10 points. The accuracy fell by less.
+    [40, 37, 40, { accuracy: 'under 10', bound: 'over 10' }],
+  ] as const)('%i against %i of %i is undecided: the readings disagree', (full, without, n, is) => {
+    const verdict = historyVerdict(proportion(full, n), proportion(without, n))
+    const against = (value: number, side: string): boolean => {
+      const [relation, points] = side.split(' ')
+      const threshold = Number(points) / 100
+      return relation === 'under' ? value < threshold - 1e-9 : value > threshold - 1e-9
+    }
+    expect(against(verdict.drop, is.accuracy)).toBe(true)
+    expect(against(verdict.lowerBoundDrop, is.bound)).toBe(true)
+    expect(verdict.outcome).toBe('undecided')
+  })
+})
+
+describe('the history section of the agent report', { timeout: 60_000 }, () => {
+  /** Right about determinism from the streak when it is shown one, and always `intermittent` otherwise. */
+  const readsHistory = (withholdHelps = false): Transport => {
+    const transport = stub()
+    const truth = new Map(
+      headline.fixtures.map((f, index) => [index, f.judgement.actual.determinism]),
+    )
+    let asked = 0
+    return {
+      ...transport,
+      send: async (request) => {
+        const index = asked++ % headline.fixtures.length
+        const response = await transport.send(request)
+        const informed = request.prompt.includes('flakinessSignal') === withholdHelps
+        return {
+          ...response,
+          raw: { ...REPLY, determinism: informed ? truth.get(index) : 'intermittent' },
+        }
+      },
+    }
+  }
+  const reportOf = async (transport: Transport): Promise<string> =>
+    renderAblation(await ablate(parseArgs(['--n=1']), { env: REPLAY, transport }))
+
+  it('answers #79 with its table, its verdict and its three groups of fixtures', async () => {
+    const report = await reportOf(readsHistory())
+    const section = report.slice(
+      report.indexOf('### Does history earn its place?'),
+      report.indexOf('### Per quadrant'),
+    )
+    expect(section).toContain('[#79]')
+    expect(section).toMatch(/\| +hard quadrant \| +the rest \| +misleading history \|/)
+    expect(section).toMatch(/\| Full context +\| +100\.0% \[/)
+    expect(section).toContain('**Verdict: history earns its place.**')
+    expect(section).toContain('That excludes no change at all.')
+    expect(section).toContain('**The misleading-history bucket.**')
+    expect(section).toContain('The held-out slice is never ablated')
+  })
+
+  it('says the machinery does not pay when the agent does better without it', async () => {
+    const report = await reportOf(readsHistory(true))
+    expect(report).toContain('**Verdict: the history machinery does not pay for itself.**')
+    expect(report).toContain('belongs in the README')
+  })
+
+  it('is the agent study only: the control has its own answer and it is not this one', () => {
+    expect(renderAblation(baseline)).not.toContain('Does history earn its place?')
+  })
+})
+
+describe('the cost of a variant', { timeout: 60_000 }, () => {
+  it('is the same whether its answers were bought in a batch or one by one', async () => {
+    // A replay cannot tell, so a report that could would never match its own check.
+    const one = stub()
+    const batched: Transport = {
+      ...one,
+      send: async (request) => ({ ...(await one.send(request)), tier: 'batch' as const }),
+    }
+    const options = parseArgs(['--n=1'])
+    expect(renderAblation(await ablate(options, { env: REPLAY, transport: batched }))).toBe(
+      renderAblation(await ablate(options, { env: REPLAY, transport: stub() })),
+    )
+  })
+
+  it('is set beside the full context, so a field has a price as well as an effect', async () => {
+    const sized: Transport = {
+      ...stub(),
+      send: (request) =>
+        Promise.resolve({
+          raw: REPLY,
+          stopReason: 'end_turn',
+          model: 'claude-opus-5-5',
+          usage: { inputTokens: withheldLine(request) ? 500 : 1_000, outputTokens: 0 },
+        }),
+    }
+    const report = renderAblation(
+      await ablate(parseArgs(['--n=1']), { env: REPLAY, transport: sized }),
+    )
+    // Every fixture carries a history, so that row is exactly half the price.
+    expect(report).toMatch(/\| No history +\|(?:[^|]+\|){4} +-50\.0% \|/)
   })
 })
 
@@ -443,11 +620,13 @@ describe('the CLI', { timeout: 60_000 }, () => {
     // committed study with an empty one.
     const captured = quiet()
     const out = join(scratch(), 'ablation.md')
-    expect(await main([`--out=${out}`, '--n=1'], { env: REPLAY })).toBe(1)
+    const transport = stub(withheldLine)
+    expect(await main([`--out=${out}`, '--n=1'], { env: REPLAY, transport })).toBe(1)
     expect(existsSync(out)).toBe(false)
 
     const message = captured.error.join('\n')
     expect(message).toContain('not run — no cassettes, see #78')
+    expect(message).toContain('npm run eval:ablation -- --estimate')
     expect(message).toContain('npm run eval:ablation -- --classifier=baseline')
     expect(message).toContain(`${out} was left as it is`)
   })
@@ -466,6 +645,7 @@ describe('the CLI', { timeout: 60_000 }, () => {
     // answers, so nothing leaves the process.
     await main([`--out=${out}`, '--n=1'], { env: { ANTHROPIC_API_KEY: 'test' }, transport: stub() })
     expect(captured.log.join('\n')).toContain('This costs money')
+    expect(captured.log.join('\n')).toContain('Nothing it pays for is kept: SENTRA_RECORD=1')
   })
 
   it('exits 1 with the message when the run cannot start', async () => {

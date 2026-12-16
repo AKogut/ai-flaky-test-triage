@@ -1,37 +1,49 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   AnthropicTransport,
   BatchResultsTransport,
   CappedTransport,
+  CASSETTE_DIR,
+  CassetteMissError,
   CassetteTransport,
+  cassetteFile,
+  cassetteKey,
   MODEL_CONFIG,
   SpendCap,
+  SpendCapExceededError,
+  TokenBudget,
+  TransportError,
   UsageLedger,
-  billedUsd,
   buildRequest,
   collectBatch,
   fileStore,
   formatUsd,
   listCassettes,
+  planDigest,
   priceTokens,
   resolveMode,
-  spendOf,
   triageOptions,
   withTransientRetry,
   type BatchOutcome,
+  type BatchResult,
   type BatchTransport,
+  type BilledResponse,
   type Cassette,
+  type DispatchResult,
   type ModelRequest,
+  type ModelResponse,
   type PlannedRequest,
   type StateStore,
   type Tier,
   type Transport,
 } from '@sentra/agents'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
-import { tokenBudget } from './classifier.js'
+import { tokenBudget, unreachable } from './classifier.js'
 import { listFixtures, loadPayload } from './dataset.js'
 import type { Options } from './run-eval.js'
 import { inSlice } from './slices.js'
-import { contextFor } from './variants.js'
+import { contextFor, withheldFrom, type InputName } from './variants.js'
 
 /**
  * The three things a run that costs money does before it is allowed to: know
@@ -52,6 +64,9 @@ import { contextFor } from './variants.js'
  * None of this exists in replay, which spends nothing. Each one refuses to run
  * there rather than pretending to, because a free run that claims to have
  * estimated or capped something has measured nothing.
+ *
+ * Two commands pay this way, `npm run eval` and `npm run eval:ablation`. Each
+ * describes what it would send as a `PaidRun`, and everything below takes that.
  */
 
 // ---------------------------------------------------------------------------
@@ -72,14 +87,20 @@ import { contextFor } from './variants.js'
  * The slice is the one the run scores, so a batch never reads the held-out
  * fixtures unless `--slice` says so — and then `main` logs the consultation the
  * way it logs every other one.
+ *
+ * `withheld` is an ablation variant's, taken the way the classifier seam takes
+ * it. Empty is the run `npm run eval` makes.
  */
-export function planRun(options: Pick<Options, 'slice' | 'samples'>): PlannedRequest[] {
+export function planRun(
+  options: Pick<Options, 'slice' | 'samples'>,
+  withheld: readonly InputName[] = [],
+): PlannedRequest[] {
   const prompt = loadPrompt(CURRENT_PROMPT.triage)
-  const context = contextFor([])
   const plan: PlannedRequest[] = []
 
   for (const name of listFixtures().filter((n) => inSlice(n, options.slice))) {
     const { payload } = loadPayload(name)
+    const context = contextFor(withheldFrom(payload, withheld))
     for (let sample = 0; sample < options.samples; sample++) {
       const { options: call } = triageOptions(payload, {
         system: prompt.system,
@@ -91,6 +112,135 @@ export function planRun(options: Pick<Options, 'slice' | 'samples'>): PlannedReq
     }
   }
   return plan
+}
+
+/** One named share of a run: the whole of an evaluation, or one ablation variant. */
+export interface RunPart {
+  name: string
+  requests: readonly PlannedRequest[]
+}
+
+/** A run that may cost money, described: what it would send, and on what terms. */
+export interface PaidRun {
+  /** For the estimate's first line: `--classifier=agent --slice=dev --n=5`. */
+  name: string
+  /** What the requests are, in words: `32 fixtures × 5 samples`. */
+  composition: string
+  parts: readonly RunPart[]
+  /**
+   * Whether an answer that is already recorded is used instead of paid for.
+   *
+   * False for `npm run eval`, where recording means recording again: a re-run of
+   * the same requests is how a scored run is repeated. True for the ablation,
+   * whose full context is the main evaluation's own run.
+   */
+  reuse: boolean
+  batch: boolean
+  maxUsd: number | null
+  waitMinutes: number
+  /** Where the ids of its batches are saved. One file per run that can be in flight on its own. */
+  statePath: string
+}
+
+/** `npm run eval -- --classifier=agent`, as a run to pay for. */
+export function evalRun(options: Options): PaidRun {
+  const requests = planRun(options)
+  return {
+    name: `--classifier=agent --slice=${options.slice} --n=${String(options.samples)}`,
+    composition: `${String(requests.length / options.samples)} fixtures × ${String(options.samples)} samples`,
+    parts: [{ name: options.slice, requests }],
+    reuse: false,
+    batch: options.batch,
+    maxUsd: options.maxUsd,
+    waitMinutes: options.waitMinutes,
+    statePath: batchStatePath(options.slice),
+  }
+}
+
+/** Where the requests of one part get their answers. The three add up to `requests`. */
+export interface PartCount {
+  name: string
+  requests: number
+  /** Answered by a committed recording. */
+  recorded: number
+  /** The same request as one counted earlier in the run, so it is sent once. */
+  repeated: number
+  send: number
+}
+
+export interface Split {
+  /** Every request the run makes, whoever answers it. */
+  whole: PlannedRequest[]
+  /** The ones nothing answers yet, each once. What is counted, batched and paid for. */
+  pending: PlannedRequest[]
+  parts: PartCount[]
+}
+
+/**
+ * Divide a run into what is already answered and what has to be bought.
+ *
+ * A request is its cassette key, so "already answered" is decided by the file
+ * the transport would read, not by which variant or fixture it belongs to.
+ */
+export function splitRun(run: Pick<PaidRun, 'parts' | 'reuse'>, dir = CASSETTE_DIR): Split {
+  const whole = run.parts.flatMap((part) => part.requests)
+  if (!run.reuse) {
+    return {
+      whole,
+      pending: whole,
+      parts: run.parts.map(({ name, requests }) => ({
+        name,
+        requests: requests.length,
+        recorded: 0,
+        repeated: 0,
+        send: requests.length,
+      })),
+    }
+  }
+
+  const bought = new Set<string>()
+  const pending: PlannedRequest[] = []
+  const parts = run.parts.map(({ name, requests }) => {
+    const count: PartCount = { name, requests: requests.length, recorded: 0, repeated: 0, send: 0 }
+    for (const planned of requests) {
+      const key = cassetteKey(planned.request)
+      if (existsSync(join(dir, cassetteFile(planned.request)))) count.recorded += 1
+      else if (bought.has(key)) count.repeated += 1
+      else {
+        bought.add(key)
+        pending.push(planned)
+        count.send += 1
+      }
+    }
+    return count
+  })
+  return { whole, pending, parts }
+}
+
+/** What each part of a run still has to buy, as a person reads it. */
+export function renderParts(parts: readonly PartCount[]): string {
+  const total = parts.reduce<PartCount>(
+    (sum, part) => ({
+      name: 'total',
+      requests: sum.requests + part.requests,
+      recorded: sum.recorded + part.recorded,
+      repeated: sum.repeated + part.repeated,
+      send: sum.send + part.send,
+    }),
+    { name: 'total', requests: 0, recorded: 0, repeated: 0, send: 0 },
+  )
+  const width = Math.max(...[...parts, total].map((part) => part.name.length))
+  const row = (name: string, cells: readonly string[]): string =>
+    `    ${name.padEnd(width)}${cells.map((cell) => cell.padStart(12)).join('')}`
+  return [
+    row('', ['requests', 'recorded', 'repeated', 'to send']),
+    ...[...parts, total].map((part) =>
+      row(part.name, [part.requests, part.recorded, part.repeated, part.send].map(number)),
+    ),
+    '',
+    '    Recorded: a committed cassette answers it, at no cost. Repeated: the same request as one',
+    '    in a row above, sent once. Only the last column is paid for.',
+  ].join('\n')
 }
 
 // ---------------------------------------------------------------------------
@@ -200,6 +350,8 @@ export interface EstimateContext {
   budget: number
   /** Input tokens already billed, for a batch that resubmits part of a run. */
   alreadyBilledInput?: number
+  /** Where each part's answers come from, when some of them are not paid for. */
+  parts?: readonly PartCount[]
 }
 
 /** The estimate as a person reads it. Every figure the cap and the budget are held to is on it. */
@@ -211,6 +363,7 @@ export function renderEstimate(estimate: Estimate, context: EstimateContext): st
   const lines = [
     `  ${context.heading} Nothing has been sent to the model.`,
     '',
+    ...(context.parts === undefined ? [] : [renderParts(context.parts), '']),
     `    requests        ${number(estimate.requests)}${context.composition === undefined ? '' : `  (${context.composition}, one request each)`}`,
     `    model           ${estimate.model}, max_tokens ${number(estimate.maxTokens)}`,
     `    input tokens    ${number(estimate.inputTokens)}, counted by count_tokens request by request`,
@@ -251,10 +404,164 @@ export function renderEstimate(estimate: Estimate, context: EstimateContext): st
 const number = (n: number): string => n.toLocaleString('en-US')
 
 // ---------------------------------------------------------------------------
+// What was paid for
+// ---------------------------------------------------------------------------
+
+/**
+ * Everything a run was billed for, recorded where it is billed.
+ *
+ * The run's own ledger cannot say. It holds one entry per answer the classifier
+ * read, and under `reuse` most of those came from recordings paid for long ago.
+ * So this ledger sits behind the recordings: a batch adds its results to it as
+ * they are read, and the live transport adds each request it answers. The cap,
+ * the token budget and the line printed after a run all read it.
+ *
+ * A resumed batch is counted in full, including the results an interrupted run
+ * had already recorded, so a cap means the same thing however many times the
+ * command had to be run.
+ */
+class Payments {
+  readonly ledger = new UsageLedger()
+  private readonly budget: TokenBudget
+
+  constructor(limit: number) {
+    this.budget = new TokenBudget(limit, this.ledger)
+  }
+
+  /** Dollars billed. Throws for a model with no price: a cap that missed its share would not hold. */
+  get usd(): number {
+    const { usd, unpricedModels } = this.ledger.spend
+    if (unpricedModels.length > 0) {
+      throw new Error(
+        `a response came from ${unpricedModels.join(', ')}, which agents/pricing.ts has no price for, ` +
+          'so the spending cap cannot know what has been spent; add the price before going on',
+      )
+    }
+    return usd
+  }
+
+  /** The batch API, with every billed result noted as it is read. */
+  batches(live: BatchTransport): BatchTransport {
+    const note = (outcome: BatchOutcome): void => {
+      if (outcome.type === 'succeeded') this.note(outcome.response, 'answered')
+      if (outcome.type === 'unusable') this.noteFailure(outcome.error)
+    }
+    return {
+      submitBatch: (entries) => live.submitBatch(entries),
+      retrieveBatch: (id) => live.retrieveBatch(id),
+      async *batchResults(id): AsyncGenerator<BatchResult> {
+        for await (const result of live.batchResults(id)) {
+          note(result.outcome)
+          yield result
+        }
+      },
+    }
+  }
+
+  /** The live transport, held to the token budget and noted request by request. */
+  requests(live: Transport): Transport {
+    const counted = new Map<string, number>()
+    const count = async (request: ModelRequest): Promise<number> => {
+      const tokens = await live.countInputTokens(request)
+      counted.set(cassetteKey(request), tokens)
+      return tokens
+    }
+    return {
+      countInputTokens: count,
+      send: async (request) => {
+        const release = this.budget.reserve(
+          counted.get(cassetteKey(request)) ?? (await count(request)),
+        )
+        try {
+          const response = await live.send(request)
+          this.note(response, 'answered')
+          return response
+        } catch (error) {
+          // A request the cap refused was never sent, so it was never billed.
+          if (!(error instanceof SpendCapExceededError)) this.noteFailure(error)
+          throw error
+        } finally {
+          release()
+        }
+      },
+    }
+  }
+
+  private note(billed: BilledResponse, result: DispatchResult): void {
+    this.ledger.record({
+      promptVersion: CURRENT_PROMPT.triage,
+      requestModel: MODEL_CONFIG.model,
+      model: billed.model,
+      result,
+      ...billed.usage,
+      ...(billed.tier === 'batch' && { tier: billed.tier }),
+    })
+  }
+
+  /** A refusal and a reply with nothing to read were billed like any answer. A failure with no response was not. */
+  private noteFailure(error: unknown): void {
+    if (!(error instanceof TransportError) || error.response === undefined) return
+    this.note(error.response, error.kind === 'refusal' ? 'refused' : 'unreadable')
+  }
+}
+
+/**
+ * Recordings first, then whatever pays.
+ *
+ * Only a run that was told to spend is ever given one of these. ADR-0005 forbids
+ * a replay that falls through to a live call, and that still holds: in replay
+ * nothing here is built, and a miss is an error. This is the other direction, a
+ * paid run that does not pay for what is already on disk.
+ *
+ * An answer bought during the run is kept as well, for a run that records
+ * nothing and asks the same question again under another variant.
+ */
+export class ReusingTransport implements Transport {
+  private readonly bought = new Map<string, ModelResponse>()
+
+  constructor(
+    private readonly recorded: Transport,
+    private readonly paying: Transport,
+  ) {}
+
+  async countInputTokens(request: ModelRequest): Promise<number> {
+    const held = this.bought.get(cassetteKey(request))
+    if (held !== undefined) return held.usage.inputTokens
+    return this.orPay(
+      () => this.recorded.countInputTokens(request),
+      () => this.paying.countInputTokens(request),
+    )
+  }
+
+  async send(request: ModelRequest): Promise<ModelResponse> {
+    const held = this.bought.get(cassetteKey(request))
+    if (held !== undefined) return held
+    return this.orPay(
+      () => this.recorded.send(request),
+      async () => {
+        const response = await this.paying.send(request)
+        this.bought.set(cassetteKey(request), response)
+        return response
+      },
+    )
+  }
+
+  /** Only a miss is paid for. A recording that cannot be read is a fault, and stops the run. */
+  private async orPay<T>(recorded: () => Promise<T>, paid: () => Promise<T>): Promise<T> {
+    try {
+      return await recorded()
+    } catch (error) {
+      if (!(error instanceof CassetteMissError)) throw error
+      return paid()
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Running
 // ---------------------------------------------------------------------------
 
-/** Where a batched run keeps the ids of the batches it paid for, one file per slice. */
+/** Where a batched `npm run eval` keeps the ids of the batches it paid for, one file per slice. */
 export const batchStatePath = (slice: Options['slice']): string => `.sentra/batch-${slice}.json`
 
 export interface PaidRunDeps {
@@ -267,7 +574,7 @@ export interface PaidRunDeps {
   connect?: () => Transport & BatchTransport
   /** Recorded cassettes, for the expected output. */
   cassettes?: () => Cassette[]
-  /** Where a recording run writes, for tests; the committed directory otherwise. */
+  /** Where recordings are read and written, for tests; the committed directory otherwise. */
   cassetteDir?: string
   store?: StateStore
   sleep?: (ms: number) => Promise<void>
@@ -275,10 +582,11 @@ export interface PaidRunDeps {
   log?: (line: string) => void
 }
 
-/** A transport to score the run through, and the ledger a cap built on it reads. */
+/** A transport to score the run through, and what it was billed. */
 export interface Prepared {
   transport: Transport
-  ledger: UsageLedger
+  /** Every request billed to this run so far, batched or not, and nothing that was replayed. */
+  paid: UsageLedger
   /** Called once the run has been scored. */
   settle: () => void
 }
@@ -302,8 +610,8 @@ export class NeedsCredentialsError extends Error {
   }
 }
 
-/** `npm run eval -- --classifier=agent --estimate`: the figures, and nothing sent. */
-export async function runEstimate(options: Options, deps: PaidRunDeps = {}): Promise<string> {
+/** `--estimate`: the figures, and nothing sent. The only call made is `count_tokens`. */
+export async function runEstimate(run: PaidRun, deps: PaidRunDeps = {}): Promise<string> {
   const env = deps.env ?? process.env
   if (resolveMode(env) === 'replay') {
     throw new NeedsCredentialsError('--estimate', [
@@ -311,62 +619,75 @@ export async function runEstimate(options: Options, deps: PaidRunDeps = {}): Pro
     ])
   }
   const live = connect(deps)
-  const plan = planRun(options)
-  const figures = await estimate(
-    plan.map((p) => p.request),
-    { count: (r) => live.countInputTokens(r), cassettes: cassettesOf(deps), ...sleepOf(deps) },
-  )
-  return renderEstimate(figures, {
-    heading: `Estimate for --classifier=agent --slice=${options.slice} --n=${String(options.samples)}.`,
-    composition: `${String(plan.length / options.samples)} fixtures × ${String(options.samples)} samples`,
-    maxUsd: options.maxUsd,
+  const { pending, parts } = splitRun(run, deps.cassetteDir)
+  return renderEstimate(await price(pending, live, deps), {
+    heading: `Estimate for ${run.name}.`,
+    ...described(run, parts),
+    maxUsd: run.maxUsd,
     budget: tokenBudget(env),
   })
 }
 
 /**
- * A synchronous run under `--max-usd`: estimated first, refused if its worst
- * case does not fit, and capped request by request if it does.
+ * The transport a run is scored through, after whatever it has to do first.
+ *
+ * Null when there is nothing to prepare: a replay, or a synchronous run that
+ * was given no ceiling and has no recordings to prefer. Those score through the
+ * classifier's own transport.
+ */
+export async function prepareRun(run: PaidRun, deps: PaidRunDeps = {}): Promise<Prepared | null> {
+  return run.batch ? prepareBatch(run, deps) : prepareSynchronous(run, deps)
+}
+
+/**
+ * A synchronous run. Under `--max-usd` it is estimated first, refused if its
+ * worst case does not fit, and capped request by request if it does.
  *
  * Null in replay, which spends nothing and has nothing to cap.
  */
-export async function prepareCapped(
-  options: Options,
+export async function prepareSynchronous(
+  run: PaidRun,
   deps: PaidRunDeps = {},
 ): Promise<Prepared | null> {
   const env = deps.env ?? process.env
   const mode = resolveMode(env)
-  if (mode === 'replay' || options.maxUsd === null) return null
+  if (mode === 'replay' || (run.maxUsd === null && !run.reuse)) return null
   const log = deps.log ?? console.log
 
   const live = connect(deps)
-  const plan = planRun(options)
-  const figures = await estimate(
-    plan.map((p) => p.request),
-    { count: (r) => live.countInputTokens(r), cassettes: cassettesOf(deps), ...sleepOf(deps) },
-  )
+  const { pending, parts } = splitRun(run, deps.cassetteDir)
   const budget = tokenBudget(env)
+  const payments = new Payments(budget)
+
+  if (run.maxUsd === null) {
+    log(`\n${renderParts(parts)}\n`)
+    return {
+      transport: stack(run, payments.requests(live), mode, deps),
+      paid: payments.ledger,
+      settle: () => undefined,
+    }
+  }
+
+  const figures = await price(pending, live, deps)
   log(
     `\n${renderEstimate(figures, {
-      heading: `Before a synchronous run under --max-usd=${String(options.maxUsd)}.`,
-      composition: `${String(plan.length / options.samples)} fixtures × ${String(options.samples)} samples`,
-      maxUsd: options.maxUsd,
+      heading: `Before a synchronous run under --max-usd=${String(run.maxUsd)}.`,
+      ...described(run, parts),
+      maxUsd: run.maxUsd,
       budget,
     })}\n`,
   )
   refuseOverBudget(figures.inputTokens, budget)
 
-  const ledger = new UsageLedger()
-  const cap = new SpendCap(options.maxUsd, () => ledger.spend.usd)
+  const cap = new SpendCap(run.maxUsd, () => payments.usd)
   // Admitted and released at once: this is the refusal to start. From here
-  // every request is admitted on its own worst case, against what the ledger
-  // says was billed — which is where a retry the estimate could not foresee
-  // is stopped.
+  // every request is admitted on its own worst case, against what was billed
+  // so far — which is where a retry the estimate could not foresee is stopped.
   cap.admit('this run, sent synchronously,', figures.usd.standard.worst)()
 
   return {
-    transport: new CassetteTransport(new CappedTransport(live, cap), cassetteOptions(mode, deps)),
-    ledger,
+    transport: stack(run, payments.requests(new CappedTransport(live, cap)), mode, deps),
+    paid: payments.ledger,
     settle: () => undefined,
   }
 }
@@ -379,8 +700,12 @@ export async function prepareCapped(
  * on the outside, so a recording run records exactly what it would have
  * recorded — with the batch's results in place of the network, and the network,
  * capped, behind them for the requests no batch could carry.
+ *
+ * One batch for the whole run, an ablation's variants included. They share one
+ * wait, one ceiling and one saved id, and each result finds its request by
+ * `custom_id`, so no variant can be handed another's answer.
  */
-export async function prepareBatch(options: Options, deps: PaidRunDeps = {}): Promise<Prepared> {
+export async function prepareBatch(run: PaidRun, deps: PaidRunDeps = {}): Promise<Prepared> {
   const env = deps.env ?? process.env
   const mode = resolveMode(env)
   if (mode === 'replay') {
@@ -391,38 +716,26 @@ export async function prepareBatch(options: Options, deps: PaidRunDeps = {}): Pr
   }
   const log = deps.log ?? console.log
   const live = connect(deps)
-  const plan = planRun(options)
+  const { whole, pending, parts } = splitRun(run, deps.cassetteDir)
   const budget = tokenBudget(env)
-  const ledger = new UsageLedger()
-  const store = deps.store ?? fileStore(batchStatePath(options.slice))
+  const payments = new Payments(budget)
+  const store = storeForRun(deps.store ?? fileStore(run.statePath), whole, pending)
+  const cap = run.maxUsd === null ? null : new SpendCap(run.maxUsd, () => payments.usd)
+  if (run.reuse) log(`\n${renderParts(parts)}\n`)
 
-  // What the batches have billed so far. The cap reads it with the ledger's
-  // synchronous entries, and only those: the batch's own entries reach the
-  // ledger as the run reads them back, and counting both would charge the
-  // batch twice.
-  let committed = 0
-  const cap =
-    options.maxUsd === null
-      ? null
-      : new SpendCap(options.maxUsd, () => committed + synchronousSpend(ledger))
-
-  const collected = await collectBatch(plan, {
-    transport: live,
+  const collected = await collectBatch(pending, {
+    transport: payments.batches(live),
     store,
-    maxWaitMs: options.waitMinutes * 60_000,
+    maxWaitMs: run.waitMinutes * 60_000,
     model: MODEL_CONFIG.model,
-    promptVersion: plan[0]?.request.promptVersion ?? CURRENT_PROMPT.triage,
-    admit: async (entries, already) => {
-      committed = billed(already.values())
-      const figures = await estimate(
-        entries.map((e) => e.request),
-        { count: (r) => live.countInputTokens(r), cassettes: cassettesOf(deps), ...sleepOf(deps) },
-      )
-      const alreadyBilledInput = billedInput(already.values())
+    promptVersion: whole[0]?.request.promptVersion ?? CURRENT_PROMPT.triage,
+    admit: async (entries) => {
+      const figures = await price(entries, live, deps)
+      const alreadyBilledInput = payments.ledger.inputTokens
       log(
         `\n${renderEstimate(figures, {
           heading: `Submitting ${String(entries.length)} request(s) as one Message Batch.`,
-          maxUsd: options.maxUsd,
+          maxUsd: run.maxUsd,
           budget,
           alreadyBilledInput,
         })}\n`,
@@ -436,24 +749,68 @@ export async function prepareBatch(options: Options, deps: PaidRunDeps = {}): Pr
     ...(deps.sleep !== undefined && { sleep: deps.sleep }),
     ...(deps.now !== undefined && { now: deps.now }),
   })
-  committed = billed(collected.outcomes.values())
   log(
-    `  ${String(plan.length)} request(s) answered by ${String(collected.batches.length)} batch(es), ${formatUsd(committed)} billed at the batch rate.\n`,
+    `  ${String(pending.length)} request(s) answered by ${String(collected.batches.length)} batch(es), ${formatUsd(payments.usd)} billed at the batch rate.\n`,
   )
 
-  const behind = cap === null ? live : new CappedTransport(live, cap)
+  const behind = payments.requests(cap === null ? live : new CappedTransport(live, cap))
   return {
-    transport: new CassetteTransport(
-      new BatchResultsTransport(collected.outcomes, behind),
-      cassetteOptions(mode, deps),
-    ),
-    ledger,
+    transport: stack(run, new BatchResultsTransport(collected.outcomes, behind), mode, deps),
+    paid: payments.ledger,
     // Only once the run is scored: until then the saved ids are what lets a
     // failed scoring be re-run without paying for the batch again.
     settle: () => {
       store.clear()
     },
   }
+}
+
+/**
+ * A saved batch belongs to the run that submitted it, not to what is left of it.
+ *
+ * `collectBatch` knows a batch by the digest of the requests it is given. Under
+ * `reuse` those shrink as answers are recorded, so a run killed half-way through
+ * scoring would come back with fewer of them, fail to recognise the batch it
+ * paid for, and stop. Here the file carries the digest of the whole run, which
+ * recording an answer does not change. For a run that reuses nothing the two
+ * digests are the same.
+ */
+function storeForRun(
+  store: StateStore,
+  whole: readonly PlannedRequest[],
+  pending: readonly PlannedRequest[],
+): StateStore {
+  const [run, left] = [planDigest(whole), planDigest(pending)]
+  return {
+    path: store.path,
+    read: () => {
+      const saved = store.read()
+      return saved?.plan === run ? { ...saved, plan: left } : saved
+    },
+    write: (state) => {
+      store.write({ ...state, plan: run })
+    },
+    clear: () => {
+      store.clear()
+    },
+  }
+}
+
+/** The cassette decorator around what pays, and the recordings in front of it when the run reuses them. */
+function stack(
+  run: PaidRun,
+  paying: Transport,
+  mode: 'record' | 'live',
+  deps: PaidRunDeps,
+): Transport {
+  const dir = deps.cassetteDir === undefined ? {} : { dir: deps.cassetteDir }
+  const recording = new CassetteTransport(paying, { mode, ...dir })
+  return run.reuse
+    ? new ReusingTransport(
+        new CassetteTransport(unreachable(), { mode: 'replay', ...dir }),
+        recording,
+      )
+    : recording
 }
 
 /**
@@ -472,41 +829,29 @@ function refuseOverBudget(needed: number, budget: number): void {
   )
 }
 
-function billed(outcomes: Iterable<BatchOutcome>): number {
-  const usd = billedUsd(outcomes)
-  if (usd === null) {
-    throw new Error(
-      'a batch result came from a model agents/pricing.ts has no price for, so the spending ' +
-        'cap cannot know what has been spent; add the price before going on',
-    )
-  }
-  return usd
-}
+const price = (
+  requests: readonly { request: ModelRequest }[],
+  live: Transport,
+  deps: PaidRunDeps,
+): Promise<Estimate> =>
+  estimate(
+    requests.map(({ request }) => request),
+    {
+      count: (request) => live.countInputTokens(request),
+      cassettes: (deps.cassettes ?? listCassettes)(),
+      ...(deps.sleep !== undefined && { sleep: deps.sleep }),
+    },
+  )
 
-function billedInput(outcomes: Iterable<BatchOutcome>): number {
-  let tokens = 0
-  for (const outcome of outcomes) {
-    if (outcome.type === 'succeeded') tokens += outcome.response.usage.inputTokens
-    if (outcome.type === 'unusable') tokens += outcome.error.response?.usage.inputTokens ?? 0
-  }
-  return tokens
-}
-
-const synchronousSpend = (ledger: UsageLedger): number =>
-  spendOf(ledger.dispatches.filter((d) => d.tier !== 'batch')).usd
+/** A run that reuses recordings is described part by part; one that does not, in words. */
+const described = (
+  run: PaidRun,
+  parts: readonly PartCount[],
+): Pick<EstimateContext, 'composition' | 'parts'> =>
+  run.reuse ? { parts } : { composition: run.composition }
 
 const connect = (deps: PaidRunDeps): Transport & BatchTransport =>
   deps.connect === undefined ? new AnthropicTransport() : deps.connect()
-
-const cassettesOf = (deps: PaidRunDeps): Cassette[] => (deps.cassettes ?? listCassettes)()
-
-const sleepOf = (deps: PaidRunDeps): { sleep?: (ms: number) => Promise<void> } =>
-  deps.sleep === undefined ? {} : { sleep: deps.sleep }
-
-const cassetteOptions = (mode: 'record' | 'live', deps: PaidRunDeps) => ({
-  mode,
-  ...(deps.cassetteDir !== undefined && { dir: deps.cassetteDir }),
-})
 
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
