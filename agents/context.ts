@@ -372,9 +372,10 @@ export interface ContextBundle {
  *
  * An absent field is not the same as a dropped one and they are not conflated:
  * evidence the run never captured is reported by `sanitise.ts` as unavailable,
- * while a field an ablation switched off is listed in `omitted` and appears
- * nowhere in the prompt at all. Telling a model "no stack trace" when the truth
- * is "we chose not to send it" would make the ablation measure the wrong thing.
+ * while a field an ablation switched off is listed in `omitted`, and the prompt
+ * names it once, as withheld. Telling a model "no stack trace" when the truth is
+ * "we chose not to send it" would make the ablation measure the wrong thing, and
+ * so would telling it both.
  *
  * `source` is for the two agents that explain a verdict. Triage passes none and
  * its prompt says the field is unavailable, which is true of what it was shown.
@@ -393,17 +394,18 @@ export function assembleContext(
 
   const derived = has('derivedDiffSignal') && diff !== '' ? diffSignal(input.subject, paths) : null
 
+  // `null` is withheld, and `undefined` is what the run never had. See `UntrustedInput`.
   const untrusted: UntrustedInput = {
-    testTitle: has('testTitle') ? result.title : undefined,
-    testFile: has('testFile') ? result.file : undefined,
-    errorMessage: has('errorMessage') ? result.error?.message : undefined,
-    errorStack: has('errorStack') ? result.error?.stack : undefined,
-    errorSnippet: has('errorSnippet') ? result.error?.snippet : undefined,
-    testSource: has('testSource') ? input.testSource : undefined,
-    runContext: has('runContext') ? renderRunContext(input.runContext) : undefined,
+    testTitle: has('testTitle') ? result.title : null,
+    testFile: has('testFile') ? result.file : null,
+    errorMessage: has('errorMessage') ? result.error?.message : null,
+    errorStack: has('errorStack') ? result.error?.stack : null,
+    errorSnippet: has('errorSnippet') ? result.error?.snippet : null,
+    testSource: has('testSource') ? input.testSource : null,
+    runContext: has('runContext') ? renderRunContext(input.runContext) : null,
     sourceUnderTest: renderSource(source),
-    diffSummary: has('diffSummary') ? summariseDiff(paths) : undefined,
-    diffHunks: has('diffHunks') ? diff : undefined,
+    diffSummary: has('diffSummary') ? summariseDiff(paths) : null,
+    diffHunks: has('diffHunks') ? diff : null,
   }
 
   const facts: Fact[] = []
