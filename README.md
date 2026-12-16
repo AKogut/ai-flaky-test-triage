@@ -146,7 +146,8 @@ the 15 fixtures now in the slice, and at that size it confirms the direction, no
 The author labelled the dataset, so the numbers rest on three things: a [baseline](agents/baseline.ts) of
 about ninety lines of rules, fixtures that deliberately favour the hard cases, and intervals on every
 figure. CI blocks a merge on the lower bound, not on the point estimate. The method, its history and its
-threats to validity: [`docs/eval-methodology.md`](docs/eval-methodology.md).
+threats to validity: [`docs/eval-methodology.md`](docs/eval-methodology.md). What was assumed and turned out
+wrong: [the retrospective](docs/retrospective.md).
 
 ## Limitations & guardrails
 

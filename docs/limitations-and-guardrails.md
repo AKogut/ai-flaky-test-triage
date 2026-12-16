@@ -200,7 +200,8 @@ into a prompt.
 ## What we got wrong
 
 Beliefs this project held, and acted on or published, until something was measured. Each was corrected
-where it stood. They are listed here because a corrected page does not show that it was ever wrong.
+where it stood. They are listed here because a corrected page does not show that it was ever wrong. The
+[retrospective](retrospective.md) has the larger bets, the ones that held included.
 
 - **That the premise would be tested first.** The milestones were ordered so that "can a model beat a
   simple heuristic?" was answered before the application was built. The agent was ready on 2026-08-12 and

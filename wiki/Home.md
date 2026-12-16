@@ -31,7 +31,9 @@ recorded answers and says so.
 **If you want to know whether it works** — go straight to
 [Evaluation Methodology](Evaluation-Methodology) and then to
 [`eval/report.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/report.md).
-That is where the honest numbers live, including the ones that are unflattering.
+That is where the honest numbers live, including the ones that are unflattering. The
+[retrospective](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/retrospective.md) puts what the
+project assumed next to what was measured.
 
 **If you are evaluating the engineering** — [Architecture Overview](Architecture-Overview) and the
 [Decision Records](Decision-Records). The ADRs explain the choices that are not obvious from the
