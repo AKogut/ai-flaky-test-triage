@@ -523,6 +523,10 @@ describe('source for the agents that explain a verdict', () => {
 describe('ablation', () => {
   const full = input({ diff: gitDiff('app/board.ts'), testSource: 'it(...)' })
 
+  /** The fields a prompt says the run never had. */
+  const unavailableIn = (rendered: string): string[] =>
+    /Not available for this failure: (.*)\./.exec(rendered)?.[1]?.split(', ') ?? []
+
   it.each(CONTEXT_FIELDS)('can run without %s', (field) => {
     const bundle = assembleContext(full, { include: { [field]: false } })
     expect(bundle.omitted).toEqual([field])
@@ -551,9 +555,27 @@ describe('ablation', () => {
     const rendered = renderContext(
       assembleContext(input({ diff: gitDiff('a.ts') }), { include: { errorStack: false } }),
     )
-    expect(rendered).toContain('Withheld from this run on purpose (ablation): errorStack')
-    expect(rendered).toContain('Not available for this failure')
-    expect(rendered).not.toContain('errorSnippet, testSource, diffSummary')
+    expect(rendered).toContain('Withheld from this run on purpose (ablation): errorStack.')
+    // Named once, as withheld. The list of what the run never had is there, without it.
+    expect(unavailableIn(rendered)).toEqual([
+      'errorSnippet',
+      'testSource',
+      'runContext',
+      'sourceUnderTest',
+    ])
+  })
+
+  it.each(CONTEXT_FIELDS)('never says %s is both withheld and unavailable', (field) => {
+    // Once where the run had the field, and once where it had nothing to withhold.
+    for (const given of [full, input()]) {
+      const before = unavailableIn(renderContext(assembleContext(given)))
+      const after = unavailableIn(
+        renderContext(assembleContext(given, { include: { [field]: false } })),
+      )
+      expect(after).not.toContain(field)
+      // Nothing else moves between the two: the withheld field is the only variable.
+      expect(after).toEqual(before.filter((name) => name !== field))
+    }
   })
 
   it('can drop everything at once', () => {
@@ -564,6 +586,8 @@ describe('ablation', () => {
     const bundle = assembleContext(full, { include: nothing })
     expect(bundle.facts).toEqual([])
     expect(bundle.evidence.fields).toEqual([])
+    // The source under test is no ablation's to withhold. Triage is never given it.
+    expect(bundle.evidence.unavailable).toEqual(['sourceUnderTest'])
 
     // No signals section at all rather than an empty heading, which would read
     // as "we measured nothing" instead of "we sent nothing".

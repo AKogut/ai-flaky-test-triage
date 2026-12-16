@@ -16,7 +16,13 @@ import {
   type Transport,
 } from '@sentra/agents'
 import { ClassificationSchema } from '@sentra/contracts'
-import { DEFAULT_SAMPLES, listFixtures, loadPayload } from '@sentra/eval'
+import {
+  ABLATION_DEFAULTS,
+  ablationRun,
+  DEFAULT_SAMPLES,
+  listFixtures,
+  loadPayload,
+} from '@sentra/eval'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { RECORD_THRESHOLD, demoPipeline, loadBundle } from './demo.js'
 
@@ -26,6 +32,9 @@ import { RECORD_THRESHOLD, demoPipeline, loadBundle } from './demo.js'
  * Offline and free. It asks the agents to assemble the requests they would send
  * — triage for every fixture the eval scores, and all three for the demo run —
  * hashes them, and compares against the files on disk. No model is called.
+ *
+ * The ablation's requests join them once it has been recorded. Until then they
+ * are counted and said to be missing, and nothing fails: see `ablationExpectations`.
  *
  * Quiet when there is nothing to protect. A checkout without cassettes cannot
  * hold a stale one, so an empty directory is reported as empty and the exit code
@@ -131,6 +140,41 @@ export function withCorrections(
   })
 }
 
+/**
+ * The requests only the ablation makes: those `elsewhere` does not already expect.
+ *
+ * From the run `npm run eval:ablation` plans by default, so the check and the
+ * recording cannot disagree about what the study asks. Its full context is the
+ * dataset's own run, and so is every fixture a variant takes nothing from. Those
+ * answers are expected either way and say nothing about whether the ablation was
+ * recorded, so they are left out here.
+ *
+ * Recording it is a separate purchase, which may not have been made. `main`
+ * expects these once any of them is on disk. From then on they are like the rest:
+ * a study with some of its answers replays no better than a dataset with some.
+ */
+export function ablationExpectations(elsewhere: readonly Expectation[]): Expectation[] {
+  const seen = new Set(elsewhere.map(({ request }) => cassetteKey(request)))
+  return ablationRun(ABLATION_DEFAULTS)
+    .parts.flatMap(({ requests }) => requests)
+    .filter(({ request }) => {
+      const key = cassetteKey(request)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .map(({ label, request }) => ({ source: `ablation ${label}`, request }))
+}
+
+const notRecorded = (requests: number): string =>
+  [
+    `The agent's ablation is not recorded yet: none of its own ${String(requests)} request(s) has an answer`,
+    'here. That is allowed, and they are not counted above. Once one of them is recorded, this',
+    'check fails until all of them are. What recording them costs is free to ask:',
+    '',
+    '    npm run eval:ablation -- --estimate',
+  ].join('\n')
+
 export async function main(deps: CheckDeps = {}): Promise<number> {
   const read = deps.read ?? ((path: string) => readFileSync(path, 'utf8'))
   const log = deps.log ?? console.log
@@ -145,16 +189,22 @@ export async function main(deps: CheckDeps = {}): Promise<number> {
     return 0
   }
 
-  const wanted = [
+  const committed = [
     ...withCorrections(datasetExpectations(), onDisk),
     ...(await demoExpectations(read, onDisk)),
   ]
+  const ablation = ablationExpectations(committed)
+  const keys = new Set(onDisk.map(({ key }) => key))
+  const ablationRecorded = ablation.some(({ request }) => keys.has(cassetteKey(request)))
+
+  const wanted = ablationRecorded ? [...committed, ...withCorrections(ablation, onDisk)] : committed
   const report = compare(wanted, onDisk, {
     promptVersions: Object.values(CURRENT_PROMPT),
     model: MODEL_CONFIG.model,
   })
 
-  const text = render(report)
+  const text = [render(report), ...(ablationRecorded ? [] : ['', notRecorded(ablation.length)])]
+    .join('\n')
     .split('\n')
     .map((line) => (line === '' ? '' : `  ${line}`))
     .join('\n')

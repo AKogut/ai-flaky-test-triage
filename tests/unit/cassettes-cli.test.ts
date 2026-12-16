@@ -8,9 +8,11 @@ import {
   type ModelRequest,
   type Transport,
 } from '@sentra/agents'
+import { ABLATION_DEFAULTS, ablationRun } from '@sentra/eval'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { describe, expect, it, vi } from 'vitest'
 import {
+  ablationExpectations,
   datasetExpectations,
   demoExpectations,
   main as check,
@@ -60,6 +62,7 @@ const agentsAsked = (rows: readonly Expectation[]): string[] =>
 const committed = listCassettes()
 const dataset = datasetExpectations()
 const demo = await demoExpectations(read, committed)
+const ablation = ablationExpectations([...dataset, ...demo])
 
 /**
  * A complete set: every dataset request answered by a stand-in, and the demo by
@@ -186,6 +189,29 @@ describe('what the check expects of the demo', () => {
   })
 })
 
+/**
+ * The ablation is recorded by a command of its own, some time after the dataset
+ * or never. So its requests are known before they are expected.
+ */
+describe('what the check expects of the ablation', () => {
+  it('is what the study has to buy once the dataset is recorded', () => {
+    const answered = new Set(keysOf([...dataset, ...demo]))
+    const asked = ablationRun(ABLATION_DEFAULTS).parts.flatMap(({ requests }) =>
+      requests.map(({ request }) => cassetteKey(request)),
+    )
+    const own = new Set(asked.filter((key) => !answered.has(key)))
+    expect(new Set(keysOf(ablation))).toEqual(own)
+    expect(ablation).toHaveLength(own.size)
+    expect(ablation.length).toBeGreaterThan(0)
+  })
+
+  it('names the variant, the fixture and the sample', () => {
+    expect(ablation[0]?.source).toMatch(/^ablation No history: \S+ #0$/)
+    // The full context is the dataset's own run, so none of it is the ablation's.
+    expect(ablation.some(({ source }) => source.includes('Full context'))).toBe(false)
+  })
+})
+
 // Most of these build every expected request and then run the check, which
 // builds them again: 1s on an ordinary run, 7.4s on a busy machine.
 describe('the check', { timeout: 30_000 }, () => {
@@ -273,6 +299,75 @@ describe('the check', { timeout: 30_000 }, () => {
     const chain = withCorrections([{ source: 'eval a #0', request: first }], [rejected])
     expect(chain.map(({ source }) => source)).toEqual(['eval a #0', 'eval a #0, correction 1'])
     await failure([...others, rejected])
+  })
+
+  describe('and the ablation', () => {
+    const study = (): Cassette[] => ablation.map((row) => asCassette(row.request))
+
+    const passing = async (cassettes: Cassette[]): Promise<string> => {
+      const lines: string[] = []
+      const code = await check({ read, cassettes: () => cassettes, log: (m) => lines.push(m) })
+      expect(code).toBe(0)
+      return lines.join('')
+    }
+
+    it('passes while none of it is recorded, and says so', async () => {
+      const text = await passing(complete())
+      expect(text).toContain('present and current')
+      expect(text).toContain("The agent's ablation is not recorded yet")
+      expect(text).toContain(`none of its own ${String(ablation.length)} request(s)`)
+      expect(text).toContain('npm run eval:ablation -- --estimate')
+    })
+
+    it('counts it with the rest once all of it is recorded', async () => {
+      const text = await passing([...complete(), ...study()])
+      const expected = complete().length + ablation.length
+      expect(text).toContain(`All ${String(expected)} expected cassette(s)`)
+      expect(text).not.toContain('not recorded yet')
+    })
+
+    /** The state an interrupted recording leaves, and a fixture added after the study. */
+    it.each([
+      ['one answer is all there is', (): Cassette[] => study().slice(0, 1)],
+      ['one answer is all that is missing', (): Cassette[] => study().slice(1)],
+    ])('fails when %s, and asks for the ablation alone', async (_case, recorded) => {
+      const text = await failure([...complete(), ...recorded()])
+      expect(text).toContain(
+        `Missing — replay fails on these (${String(ablation.length - recorded().length)})`,
+      )
+      expect(text).toMatch(/ablation [^:]+: \S+ #\d/)
+      expect(text).toContain('SENTRA_RECORD=1 npm run eval:ablation -- --batch')
+      expect(text).not.toContain('cassettes:record')
+      expect(text).not.toContain('not recorded yet')
+    })
+
+    it('expects the correction behind an answer of it the schema rejected', async () => {
+      const [first, ...rest] = study()
+      const request = ablation[0]?.request
+      if (first === undefined || request === undefined) throw new Error('the ablation is empty')
+      const rejected = asCassette(request, { ...VALID, confidence: 7 })
+      const text = await failure([...complete(), ...rest, rejected])
+      expect(text).toMatch(/ablation No history: \S+ #0, correction 1/)
+
+      const second = withCorrections([{ source: 'x', request }], [rejected])[1]?.request
+      if (second === undefined) throw new Error('expected a correction')
+      await passing([...complete(), ...rest, rejected, asCassette(second)])
+    })
+
+    /**
+     * Only what the withheld variants are told has changed. The study has to be
+     * bought again, the dataset does not, and its old answers are in the way.
+     */
+    it('fails on answers to a wording it no longer uses, without asking for the dataset', async () => {
+      const old = ablation.map((row) =>
+        asCassette({ ...row.request, prompt: `${row.request.prompt}\nan older wording` }),
+      )
+      const text = await failure([...complete(), ...old])
+      expect(text).toContain(`nothing asks for them (${String(ablation.length)})`)
+      expect(text).toContain('Delete these files')
+      expect(text).toContain("The agent's ablation is not recorded yet")
+      expect(text).not.toContain('cassettes:record')
+    })
   })
 
   /**

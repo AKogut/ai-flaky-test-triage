@@ -383,7 +383,15 @@ export const UNTRUSTED_PREAMBLE = [
 // Assembly
 // ---------------------------------------------------------------------------
 
-export type UntrustedInput = Partial<Record<UntrustedField, string | undefined>>
+/**
+ * What the caller has for each field.
+ *
+ * Nothing at all, or an empty string, means the run had nothing to show, and the
+ * prompt says so. `null` means the caller is holding the field back, whatever the
+ * run had. That is the caller's to say, so this module does not name the field at
+ * all: "not available" would be a second and false answer to why it is missing.
+ */
+export type UntrustedInput = Partial<Record<UntrustedField, string | null | undefined>>
 
 export interface Evidence {
   text: string
@@ -408,7 +416,10 @@ export function assembleEvidence(
   caps: FieldCaps = {},
   budget: number = EVIDENCE_CHAR_BUDGET,
 ): Evidence {
-  const entries = FIELD_ORDER.map((field) => [field, input[field] ?? ''] as const)
+  const entries = FIELD_ORDER.flatMap((field) => {
+    const value = input[field]
+    return value === null ? [] : [[field, value ?? ''] as const]
+  })
   const unavailable = entries.filter(([, value]) => value === '').map(([field]) => field)
 
   const sanitised = entries
