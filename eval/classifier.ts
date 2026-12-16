@@ -11,7 +11,7 @@ import {
 import type { Classification, ClassificationInput } from '@sentra/contracts'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { classifyWithBaseline } from '@sentra/agents'
-import { contextFor, withhold, type InputName } from './variants.js'
+import { contextFor, withheldFrom, withhold, type InputName } from './variants.js'
 
 /**
  * Choosing which classifier the harness runs.
@@ -79,14 +79,18 @@ export interface ClassifierDeps {
    * the same argument. Each applies it the way it reads its input: the agent's
    * assembler drops the fields and says so in the prompt, and the baseline,
    * which reads the raw input, is handed it blanked. `variants.ts` has both.
+   * An input that carries none of it is classified on its full context.
    */
   withhold?: readonly InputName[]
   /**
-   * The run's ledger, when something built outside the seam has to read it:
-   * the spending cap behind an injected transport (`eval/paid-run.ts`). The
-   * token budget is still built here, on whichever ledger this is.
+   * The input-token ceiling, in place of `SENTRA_TOKEN_BUDGET`.
+   *
+   * For a run whose injected transport already holds the budget where requests
+   * are paid for (`eval/paid-run.ts`). The ledger here also counts answers read
+   * from recordings, and a budget charged for those would stop a run over
+   * tokens nobody is billed for.
    */
-  ledger?: UsageLedger
+  tokenLimit?: number
 }
 
 export function chooseClassifier(
@@ -110,9 +114,8 @@ export function chooseClassifier(
     deps.transport ??
     new CassetteTransport(mode === 'replay' ? unreachable() : new AnthropicTransport(), { mode })
 
-  const ledger = deps.ledger ?? new UsageLedger()
-  const budget = new TokenBudget(tokenBudget(env, mode), ledger)
-  const context = contextFor(withheld)
+  const ledger = new UsageLedger()
+  const budget = new TokenBudget(deps.tokenLimit ?? tokenBudget(env, mode), ledger)
 
   return {
     classify: async (input, sample) => {
@@ -121,7 +124,7 @@ export function chooseClassifier(
         system: prompt.system,
         promptVersion: prompt.version,
         budget,
-        context,
+        context: contextFor(withheldFrom(input, withheld)),
         sample,
       })
       return result.classification

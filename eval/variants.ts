@@ -214,7 +214,7 @@ export const INPUTS = {
     blankedAs: 'no diff',
     // The list of paths is the same information, so it goes with the diff.
     blank: ({ diff: _diff, changedPaths: _changedPaths, ...input }) => input,
-    present: (input) => (input.diff ?? '') !== '',
+    present: (input) => (input.diff ?? '') !== '' || (input.changedPaths ?? []).length > 0,
   },
 } as const satisfies Record<string, Input>
 
@@ -236,6 +236,27 @@ export function withhold(
 /** Whether withholding `names` takes anything away from this input. */
 export function carries(input: ClassificationInput, names: readonly InputName[]): boolean {
   return names.some((name) => INPUTS[name].present(input))
+}
+
+/**
+ * What a variant withholds from this one input: everything it names, or nothing
+ * at all when the input carries none of it.
+ *
+ * Withholding a diff from a failure that has none changes one thing, a line in
+ * the prompt saying a diff was withheld. That is not the variable, and it is a
+ * new request: the same question about the same evidence, recorded and paid for
+ * a second time. So that fixture is asked exactly what the full context asks,
+ * and its answer is the one already recorded.
+ *
+ * All or nothing, rather than only the inputs that are there. A variant that
+ * takes several things away says the same about every fixture it takes
+ * something from, instead of telling the model which of them existed.
+ */
+export function withheldFrom(
+  input: ClassificationInput,
+  names: readonly InputName[],
+): readonly InputName[] {
+  return carries(input, names) ? names : []
 }
 
 /** The assembler fields `names` feed, in the assembler's own order. */

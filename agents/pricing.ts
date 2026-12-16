@@ -23,12 +23,20 @@
  */
 export type Tier = 'standard' | 'batch'
 
-export interface Price {
+export interface Rates {
   inputPerMillion: number
   outputPerMillion: number
   /** The Message Batches price. Copied row by row rather than derived, like the rest. */
   batchInputPerMillion: number
   batchOutputPerMillion: number
+}
+
+export interface Price extends Rates {
+  /**
+   * What a whole request pays once its prompt is longer than `overTokens`, for a
+   * model priced by prompt length. Absent for a model with one price at any length.
+   */
+  longPrompt?: Rates & { overTokens: number }
 }
 
 /**
@@ -41,6 +49,11 @@ export interface Price {
  * computed as half of the standard ones. The discount is 50% for every row
  * today, and `pricing.test.ts` says so, but a table that derived them would
  * keep printing half the moment one model's batch price stopped being half.
+ *
+ * The `claude-sonnet-5-5` and `claude-haiku-5-5` rows were read from the same page
+ * on 2026-12-16, when every other row was checked again and had not changed.
+ * `claude-haiku-5-5` is the one model here priced by prompt length: "a request
+ * whose prompt is over 100,000 tokens pays higher prices", for all of its tokens.
  *
  * `claude-sonnet-5` was $3/$15 here: its launch price of $2/$10 was announced
  * as introductory, and the increase it was due to revert to was cancelled.
@@ -64,11 +77,30 @@ export const PRICES: Readonly<Record<string, Price>> = {
     batchInputPerMillion: 2.5,
     batchOutputPerMillion: 12.5,
   },
+  'claude-sonnet-5-5': {
+    inputPerMillion: 2,
+    outputPerMillion: 10,
+    batchInputPerMillion: 1,
+    batchOutputPerMillion: 5,
+  },
   'claude-sonnet-5': {
     inputPerMillion: 2,
     outputPerMillion: 10,
     batchInputPerMillion: 1,
     batchOutputPerMillion: 5,
+  },
+  'claude-haiku-5-5': {
+    inputPerMillion: 0.1,
+    outputPerMillion: 0.5,
+    batchInputPerMillion: 0.05,
+    batchOutputPerMillion: 0.25,
+    longPrompt: {
+      overTokens: 100_000,
+      inputPerMillion: 0.5,
+      outputPerMillion: 2.5,
+      batchInputPerMillion: 0.25,
+      batchOutputPerMillion: 1.25,
+    },
   },
   'claude-haiku-4-5': {
     inputPerMillion: 1,
@@ -78,6 +110,7 @@ export const PRICES: Readonly<Record<string, Price>> = {
   },
 }
 
+/** One request's tokens. Never a sum over several: a price can depend on how long one prompt was. */
 export interface Usage {
   model: string
   inputTokens: number
@@ -107,8 +140,11 @@ export function priceTokens(
   outputTokens: number,
   tier: Tier = 'standard',
 ): number | null {
-  const price = PRICES[model]
-  if (price === undefined) return null
+  const listed = PRICES[model]
+  if (listed === undefined) return null
+  const { longPrompt } = listed
+  const price =
+    longPrompt !== undefined && inputTokens > longPrompt.overTokens ? longPrompt : listed
   const [input, output] =
     tier === 'batch'
       ? [price.batchInputPerMillion, price.batchOutputPerMillion]

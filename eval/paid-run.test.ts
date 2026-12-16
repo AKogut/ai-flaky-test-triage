@@ -1,8 +1,10 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   AnthropicTransport,
+  cassetteFile,
+  cassetteKey,
   CassetteTransport,
   customIdOf,
   MODEL_CONFIG,
@@ -20,14 +22,27 @@ import {
 } from '@sentra/agents'
 import type * as Agents from '@sentra/agents'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { unreachable } from './classifier.js'
 import {
+  ablate,
+  ABLATION_STATE,
+  ablationRun,
+  main as ablationMain,
+  parseArgs as parseAblationArgs,
+  renderAblation,
+} from './ablation.js'
+import { unreachable } from './classifier.js'
+import { listFixtures, loadPayload } from './dataset.js'
+import {
+  batchStatePath,
   estimate,
+  evalRun,
   NeedsCredentialsError,
   planRun,
   prepareBatch,
   renderEstimate,
+  ReusingTransport,
   runEstimate,
+  splitRun,
   type PaidRunDeps,
 } from './paid-run.js'
 import {
@@ -39,6 +54,8 @@ import {
   renderReport,
   UsageError,
 } from './run-eval.js'
+import { inSlice } from './slices.js'
+import { carries, VARIANTS } from './variants.js'
 
 /**
  * The runs that cost money, run for free.
@@ -95,6 +112,11 @@ const agent = (over: Partial<typeof DEFAULTS> = {}) => ({
 })
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), 'sentra-paid-'))
+
+/** The development fixtures, as the payloads a run asks about. */
+const DEV = listFixtures()
+  .filter((name) => inSlice(name, 'dev'))
+  .map((name) => loadPayload(name).payload)
 
 // ---------------------------------------------------------------------------
 // A fake model, and a fake batch API in front of it
@@ -340,9 +362,11 @@ describe('the estimate', () => {
   })
 
   it('fails fast without credentials, with no fallback guess and no client built', async () => {
-    await expect(runEstimate(agent(), { env: {} })).rejects.toBeInstanceOf(NeedsCredentialsError)
+    await expect(runEstimate(evalRun(agent()), { env: {} })).rejects.toBeInstanceOf(
+      NeedsCredentialsError,
+    )
     await expect(
-      runEstimate(agent(), { env: { ...REPLAY, ANTHROPIC_API_KEY: 'x' } }),
+      runEstimate(evalRun(agent()), { env: { ...REPLAY, ANTHROPIC_API_KEY: 'x' } }),
     ).rejects.toThrow(/no fallback/)
   })
 
@@ -407,11 +431,13 @@ describe('a batched run', { timeout: 60_000 }, () => {
     const batchedDir = scratch()
     const batched = fakeApi()
     const store = memoryStore()
-    const prepared = await prepareBatch(options, deps(batched, { cassetteDir: batchedDir, store }))
+    const prepared = await prepareBatch(
+      evalRun(options),
+      deps(batched, { cassetteDir: batchedDir, store }),
+    )
     const evaluation = await evaluate(options, {
       env: RECORD,
       transport: prepared.transport,
-      ledger: prepared.ledger,
     })
     prepared.settle()
 
@@ -452,11 +478,10 @@ describe('a batched run', { timeout: 60_000 }, () => {
   it('prices the batch at half what the same answers cost synchronously', async () => {
     const options = agent()
     const synchronous = await evaluate(options, { env: LIVE, transport: fakeApi() })
-    const prepared = await prepareBatch(options, deps(fakeApi(), { env: LIVE }))
+    const prepared = await prepareBatch(evalRun(options), deps(fakeApi(), { env: LIVE }))
     const batched = await evaluate(options, {
       env: LIVE,
       transport: prepared.transport,
-      ledger: prepared.ledger,
     })
     expect(batched.cost.usd).toBeCloseTo(synchronous.cost.usd / 2, 10)
     expect(batched.cost.atStandardRate).toBeCloseTo(synchronous.cost.usd, 10)
@@ -531,7 +556,7 @@ describe('a batched run', { timeout: 60_000 }, () => {
   })
 
   it('refuses to run in replay, where there is nothing to batch', async () => {
-    await expect(prepareBatch(agent(), deps(fakeApi(), { env: REPLAY }))).rejects.toThrow(
+    await expect(prepareBatch(evalRun(agent()), deps(fakeApi(), { env: REPLAY }))).rejects.toThrow(
       /drop --batch to replay/,
     )
   })
@@ -611,6 +636,355 @@ describe('--max-usd', { timeout: 60_000 }, () => {
     expect(code).toBe(1)
     expect(errors.join('\n')).toMatch(/Raise SENTRA_TOKEN_BUDGET to at least/)
     expect(api.submitted).toEqual([])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// The ablation, paid for the same way
+// ---------------------------------------------------------------------------
+
+describe('the ablation, paid for the same way', { timeout: 120_000 }, () => {
+  const study = (...flags: string[]) => parseAblationArgs(['--n=1', ...flags])
+  const replayFrom = (dir: string): Transport =>
+    new CassetteTransport(unreachable(), { mode: 'replay', dir })
+
+  /** The full context, recorded the way `npm run eval` records it, and nothing else. */
+  async function recordedFullContext(): Promise<string> {
+    const dir = scratch()
+    await evaluate(agent(), {
+      env: RECORD,
+      transport: new CassetteTransport(fakeApi(), { mode: 'record', dir }),
+    })
+    return dir
+  }
+
+  /** Every variant, recorded. */
+  async function recordedStudy(): Promise<string> {
+    const dir = scratch()
+    await ablate(study(), deps(fakeApi(), { cassetteDir: dir }))
+    return dir
+  }
+
+  const keys = (requests: readonly ModelRequest[]): string[] => requests.map(cassetteKey).sort()
+
+  /** A report says how its model calls were made. Everything else in it is the same either way. */
+  const withoutMode = (report: string): string =>
+    report.replaceAll(/`(?:record|replay)`( on this run)?/g, '`mode`$1').replaceAll(/ +\|/g, ' |')
+
+  it('plans exactly the requests each variant makes, in its order', async () => {
+    for (const [index, variant] of VARIANTS.entries()) {
+      const asked: ModelRequest[] = []
+      await evaluate(agent(), {
+        env: REPLAY,
+        withhold: variant.withheld,
+        transport: {
+          countInputTokens: () => Promise.resolve(100),
+          send: (request) => {
+            asked.push(request)
+            return Promise.resolve(answer(request))
+          },
+        },
+      })
+      const part = ablationRun(study()).parts[index]
+      expect(part?.name).toBe(variant.name)
+      expect(part?.requests.map((p) => p.request)).toEqual(asked)
+    }
+  })
+
+  it('names the variant in each label, so an unanswered request can be placed', () => {
+    const labels = ablationRun(study()).parts.flatMap((part) => part.requests.map((p) => p.label))
+    expect(new Set(labels).size).toBe(labels.length)
+    expect(labels[0]).toMatch(/^Full context: \S+ #0$/)
+    expect(labels.at(-1)).toMatch(/^Error message only: \S+ #0$/)
+  })
+
+  it('keeps its batch ids apart from those of every slice of the main evaluation', () => {
+    const own = ablationRun(study()).statePath
+    expect(own).toBe(ABLATION_STATE)
+    for (const slice of ['dev', 'holdout', 'all'] as const) {
+      expect(batchStatePath(slice)).not.toBe(own)
+    }
+  })
+
+  describe('what it has to buy', () => {
+    it('buys nothing the full context already answers', async () => {
+      const { parts, pending, whole } = splitRun(ablationRun(study()), await recordedFullContext())
+      const inputs = planRun(agent()).length
+      expect(whole).toHaveLength(inputs * VARIANTS.length)
+      for (const [index, variant] of VARIANTS.entries()) {
+        // A fixture that carries nothing the variant withholds asks the question again.
+        const differs = DEV.filter((input) => carries(input, variant.withheld)).length
+        expect(parts[index], variant.name).toEqual({
+          name: variant.name,
+          requests: inputs,
+          recorded: inputs - differs,
+          repeated: 0,
+          send: differs,
+        })
+      }
+      expect(pending).toHaveLength(parts.reduce((sum, part) => sum + part.send, 0))
+      expect(pending.length).toBeLessThan(whole.length - inputs)
+    })
+
+    it('sends a request two variants share once when neither is recorded', () => {
+      const { parts, pending } = splitRun(ablationRun(study()), scratch())
+      const repeated = parts.reduce((sum, part) => sum + part.repeated, 0)
+      expect(parts.every((part) => part.recorded === 0)).toBe(true)
+      expect(parts[0]).toMatchObject({ repeated: 0, send: planRun(agent()).length })
+      expect(repeated).toBeGreaterThan(0)
+      const unique = new Set(pending.map((p) => cassetteKey(p.request)))
+      expect(unique.size).toBe(pending.length)
+    })
+
+    it('treats every request of the main evaluation as one to pay for', async () => {
+      // There a second recording is the point: it is how a scored run is repeated.
+      const { pending, parts } = splitRun(evalRun(agent()), await recordedFullContext())
+      expect(pending).toHaveLength(planRun(agent()).length)
+      expect(parts[0]).toMatchObject({ recorded: 0, send: pending.length })
+    })
+  })
+
+  describe('--estimate', () => {
+    it('counts only what is not recorded, sends nothing, and shows the split', async () => {
+      const dir = await recordedFullContext()
+      const { pending } = splitRun(ablationRun(study()), dir)
+      const api = fakeApi()
+      const lines: string[] = []
+      vi.spyOn(console, 'log').mockImplementation((m: unknown) => {
+        lines.push(String(m))
+      })
+
+      const code = await ablationMain(['--estimate', '--n=1'], deps(api, { cassetteDir: dir }))
+
+      expect(code).toBe(0)
+      expect(api.counts).toBe(pending.length)
+      expect(api.sent).toEqual([])
+      expect(api.submitted).toEqual([])
+      const text = lines.join('\n')
+      expect(text).toContain("Estimate for the agent's ablation, --n=1, the dev slice.")
+      expect(text).toMatch(/requests +recorded +repeated +to send/)
+      for (const { name } of VARIANTS) expect(text).toContain(`    ${name}`)
+      expect(text).toMatch(new RegExp(`total .* ${String(pending.length)}\\n`))
+      expect(text).toContain(`requests        ${String(pending.length)}\n`)
+    })
+
+    it('exits non-zero without credentials, and builds no client', async () => {
+      const errors: string[] = []
+      vi.spyOn(console, 'error').mockImplementation((m: unknown) => {
+        errors.push(String(m))
+      })
+      expect(await ablationMain(['--estimate'], { env: REPLAY })).toBe(1)
+      expect(errors.join('\n')).toMatch(/Nothing was counted, sent or spent/)
+    })
+  })
+
+  describe('--batch', () => {
+    it('buys only what is missing, in one batch, and replays to the report it printed', async () => {
+      const dir = await recordedFullContext()
+      const before = cassetteFiles(dir)
+      const { pending } = splitRun(ablationRun(study()), dir)
+      const api = fakeApi()
+      const store = memoryStore()
+
+      const paid = await ablate(study('--batch'), deps(api, { cassetteDir: dir, store }))
+
+      expect(api.submitted).toHaveLength(1)
+      expect(keys((api.submitted[0] ?? []).map((e) => e.request))).toEqual(
+        keys(pending.map((p) => p.request)),
+      )
+      expect(api.sent).toEqual([])
+      expect(paid.billed).toMatchObject({ dispatches: pending.length, batched: pending.length })
+      expect(store.state).toBeNull()
+
+      // The recordings it started from are untouched, and one is added per answer bought.
+      const after = cassetteFiles(dir)
+      expect(after).toMatchObject(before)
+      expect(Object.keys(after)).toHaveLength(Object.keys(before).length + pending.length)
+
+      const replayed = await ablate(study(), { env: REPLAY, transport: replayFrom(dir) })
+      expect(withoutMode(renderAblation(replayed))).toBe(withoutMode(renderAblation(paid)))
+    })
+
+    it('writes the same recordings a synchronous run writes', async () => {
+      const dir = scratch()
+      await ablate(study('--batch'), deps(fakeApi(), { cassetteDir: dir }))
+      expect(cassetteFiles(dir)).toEqual(cassetteFiles(await recordedStudy()))
+    })
+
+    it('has nothing to submit once every variant is recorded', async () => {
+      const dir = await recordedStudy()
+      const api = fakeApi()
+      const { billed } = await ablate(study('--batch'), deps(api, { cassetteDir: dir }))
+      expect(api.submitted).toEqual([])
+      expect(api.sent).toEqual([])
+      expect(billed).toMatchObject({ dispatches: 0, usd: 0 })
+    })
+
+    it('collects a batch it outwaited instead of submitting it again', async () => {
+      const dir = await recordedFullContext()
+      const api = fakeApi()
+      api.running = true
+      const store = memoryStore()
+      let t = 0
+      const errors: string[] = []
+      vi.spyOn(console, 'error').mockImplementation((m: unknown) => {
+        errors.push(String(m))
+      })
+      const out = join(scratch(), 'ablation.md')
+      const argv = ['--batch', '--n=1', '--wait=5', `--out=${out}`]
+      const paid = deps(api, {
+        cassetteDir: dir,
+        store,
+        now: () => t,
+        sleep: (ms) => {
+          t += ms
+          return Promise.resolve()
+        },
+      })
+
+      expect(await ablationMain(argv, paid)).toBe(1)
+      expect(errors.join('\n')).toMatch(/pass --wait=<minutes> \(this run waited 5\)/)
+      expect(store.state?.batches.map((b) => b.id)).toEqual(['msgbatch_1'])
+      expect(existsSync(out)).toBe(false)
+
+      api.running = false
+      expect(await ablationMain(argv, paid)).toBe(0)
+      expect(api.submitted).toHaveLength(1)
+      expect(existsSync(out)).toBe(true)
+      expect(store.state).toBeNull()
+    })
+
+    /**
+     * Killed while scoring, with the batch paid for and some of its answers
+     * already written down. Fewer requests are missing now than the batch
+     * carried, and it still has to be recognised as this run's own.
+     */
+    it('finishes a run killed half-way through scoring from the batch it already paid for', async () => {
+      const dir = await recordedFullContext()
+      const started = new Set(Object.keys(cassetteFiles(dir)))
+      const api = fakeApi()
+      const store = memoryStore()
+      const bought = splitRun(ablationRun(study()), dir).pending.length
+
+      // Everything but the settling: the batch is collected, and half of it recorded.
+      const prepared = await prepareBatch(
+        ablationRun(study('--batch')),
+        deps(api, { cassetteDir: dir, store }),
+      )
+      const noHistory = ablationRun(study()).parts[1]?.requests ?? []
+      for (const { request } of noHistory.slice(0, 10)) await prepared.transport.send(request)
+      const written = Object.keys(cassetteFiles(dir)).filter((file) => !started.has(file))
+      expect(written).toHaveLength(10)
+      expect(store.state?.batches).toHaveLength(1)
+
+      const { billed } = await ablate(
+        study('--batch', '--max-usd=100'),
+        deps(api, { cassetteDir: dir, store }),
+      )
+      expect(api.submitted).toHaveLength(1)
+      expect(api.sent).toEqual([])
+      // The whole batch, not the part of it this run read: the ceiling is on the run.
+      expect(billed?.dispatches).toBe(bought)
+      expect(store.state).toBeNull()
+      expect(cassetteFiles(dir)).toEqual(cassetteFiles(await recordedStudy()))
+    })
+
+    it('does not take over a batch that was submitted for another number of samples', async () => {
+      const store = memoryStore()
+      const api = fakeApi()
+      const dir = await recordedFullContext()
+      await prepareBatch(ablationRun(study('--batch')), deps(api, { cassetteDir: dir, store }))
+      await expect(
+        ablate(parseAblationArgs(['--batch', '--n=2']), deps(api, { cassetteDir: dir, store })),
+      ).rejects.toThrow(/batch/)
+      expect(api.submitted).toHaveLength(1)
+    })
+
+    it('refuses to run in replay, where there is nothing to batch', async () => {
+      await expect(ablate(study('--batch'), deps(fakeApi(), { env: REPLAY }))).rejects.toThrow(
+        /drop --batch to replay/,
+      )
+    })
+  })
+
+  describe('one request at a time', () => {
+    it('asks each question once, even in a live run that keeps no recordings', async () => {
+      const dir = scratch()
+      const api = fakeApi()
+      const { billed } = await ablate(study(), deps(api, { env: LIVE, cassetteDir: dir }))
+      const { pending } = splitRun(ablationRun(study()), dir)
+      expect(keys(api.sent)).toEqual(keys(pending.map((p) => p.request)))
+      expect(billed?.dispatches).toBe(pending.length)
+      expect(readdirSync(dir)).toEqual([])
+    })
+
+    /**
+     * One answer of a whole study is missing, so one request is all there is to
+     * pay for. A ceiling and a token budget just above that one have to let it
+     * through: what the recordings cost was paid long ago.
+     */
+    it('holds --max-usd and the token budget to what it buys, not to what it reads', async () => {
+      const dir = await recordedStudy()
+      const last = ablationRun(study()).parts.at(-1)?.requests.at(-1)?.request
+      if (last === undefined) throw new Error('the plan is empty')
+      rmSync(join(dir, cassetteFile(last)))
+      const api = fakeApi()
+
+      const { billed } = await ablate(
+        study('--max-usd=0.2'),
+        deps(api, { env: { ...RECORD, SENTRA_TOKEN_BUDGET: '1200' }, cassetteDir: dir }),
+      )
+      expect(keys(api.sent)).toEqual([cassetteKey(last)])
+      expect(billed).toMatchObject({ dispatches: 1 })
+      expect(billed?.usd).toBeLessThan(0.2)
+    })
+
+    it('refuses to start when what is missing does not fit under the ceiling', async () => {
+      const api = fakeApi()
+      const dir = await recordedFullContext()
+      await expect(ablate(study('--max-usd=0.5'), deps(api, { cassetteDir: dir }))).rejects.toThrow(
+        /could cost up to \$/,
+      )
+      expect(api.sent).toEqual([])
+    })
+
+    it('stops at the token budget, counted over everything the run pays for', async () => {
+      const api = fakeApi()
+      // Room for a handful. Each variant on its own would have been given it afresh.
+      await expect(
+        ablate(
+          study(),
+          deps(api, { env: { ...RECORD, SENTRA_TOKEN_BUDGET: '5000' }, cassetteDir: scratch() }),
+        ),
+      ).rejects.toThrow(/budget/)
+      expect(api.sent.length).toBeLessThan(5)
+    })
+  })
+
+  describe('recordings in front of what pays', () => {
+    const request = planRun(agent())[0]?.request
+    if (request === undefined) throw new Error('the plan is empty')
+    const refusing = (): Transport => ({
+      countInputTokens: () => Promise.reject(new Error('paid')),
+      send: () => Promise.reject(new Error('paid')),
+    })
+
+    it('pays for a miss once, and keeps the answer', async () => {
+      const api = fakeApi()
+      const transport = new ReusingTransport(replayFrom(scratch()), api)
+      const first = await transport.send(request)
+      expect(await transport.send(request)).toEqual(first)
+      expect(api.sent).toHaveLength(1)
+    })
+
+    it('does not pay to replace a recording it cannot read', async () => {
+      const dir = await recordedFullContext()
+      writeFileSync(join(dir, cassetteFile(request)), '{ "not": "a cassette" }')
+      const transport = new ReusingTransport(replayFrom(dir), refusing())
+      const failure = await transport.send(request).catch((error: unknown) => error)
+      expect(failure).toBeInstanceOf(Error)
+      expect((failure as Error).message).not.toBe('paid')
+    })
   })
 })
 

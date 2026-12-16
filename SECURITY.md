@@ -59,7 +59,8 @@ rather than a public issue. Expect an initial response within 7 days.
 
 One genuine egress path: source snippets and diff hunks from the checkout are sent to the
 Anthropic API during the agent stage. A best-effort secret-pattern scrub runs over that content
-first, but it is not a guarantee. No API key is configured on this repository, so its CI sends
-nothing. What has been sent came from a maintainer's machine: the golden dataset, the demo, three
-failures of #255 and seven of #344, all of them public. Anyone enabling the agent job on a private fork should understand this before adding an
+first, but it is not a guarantee. This repository's CI sends nothing unless a maintainer asks: the
+`Agent triage` step gets the API key only on a pull request labelled `triage: live`, or in a manual
+run with the `live_triage` input. What has been sent from a maintainer's machine is the golden
+dataset, the demo, three failures of #255 and seven of #344, all of them public. Anyone enabling the agent job on a private fork should understand this before adding an
 API key.

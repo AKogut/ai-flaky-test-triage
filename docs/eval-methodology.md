@@ -395,7 +395,8 @@ can afford to: both classifiers are scored from what is committed, with no model
 
 Scoring the agent is the one run here that costs money, so three flags decide what it costs before
 any of it is spent. None of them does anything in replay, and each refuses to run there rather than
-print a figure nobody measured. They only apply to `--classifier=agent`.
+print a figure nobody measured. They only apply to `--classifier=agent`. `npm run eval:ablation` takes
+the same three, and [what differs there](#paying-for-the-agents-study) is below.
 
 **`--estimate` comes first.** It builds every request the run would send, with the agent's own
 request builder, and counts each one with `count_tokens`. Counting is free, but it is still an API
@@ -501,7 +502,8 @@ harness. Every row is scored exactly as the headline is — the same fixtures, t
 samples, the same Wilson intervals — and the report adds what intervals cannot show at this size:
 how many predictions each variant moved, how many fixtures carry what it withholds, and a breakdown
 by quadrant and by bucket, since a field may only matter for the hard cases. Cost per variant sits
-beside accuracy, because a field is pruned on both.
+beside accuracy, because a field is pruned on both. It is stated at the standard rate however the
+answers were paid for, so a replay prints the same figure as the run that bought them.
 
 **What is withheld is an input, not an assembler field.** Three of the assembler's thirteen fields —
 the diff summary, its hunks and the derived diff signal — are views of one string, and no change to
@@ -512,7 +514,10 @@ classifiers' deprivation identical by construction.
 `agents/context.ts` drops the fields and names them in the prompt as withheld, never as missing,
 because "no stack trace was captured" and "we chose not to send one" are different inputs and only
 the second is the variable. With nothing withheld the prompt is byte-identical to the one
-`npm run eval` sends, so the full-context row replays the same cassettes. The baseline reads the raw
+`npm run eval` sends, so the full-context row replays the same cassettes. The same holds fixture by
+fixture: a variant tells the agent about an input only when the fixture carries it. Where there is
+no diff to withhold, "No diff" asks the full-context question, and the full-context answer is its
+answer. Asking again would measure sampling noise and charge for it. The baseline reads the raw
 input rather than a prompt, so there is nobody to tell; the input is blanked instead, to the value
 that carries no signal. "No history" is blanked to what the analyser emits on a cache miss — computed
 by `flakemetry-lib` itself, so the variant tests an input the pipeline really produces rather than
@@ -520,7 +525,58 @@ zeroes chosen for the occasion.
 
 **The held-out slice is never ablated.** An ablation is iteration by definition, and spending the
 held-out budget on it would leave nothing to confirm a result with. `--slice` is refused rather than
-accepted, and nothing the ablation does is written to `eval/holdout-log.json`.
+accepted, and nothing the ablation does is written to `eval/holdout-log.json`. Where an issue asks
+for the full dataset, as #79 does, the answer is for the development slice, and the report says so.
+
+### The verdict on history
+
+The history cache, the status sequence and the flakiness signal are machinery the project keeps for
+one purpose, so #79 asks whether they pay for themselves and sets the thresholds: a fall of 10 points
+or more in `determinism` accuracy without history justifies them, and a fall under 3 points means
+they do not pay for themselves. `historyVerdict` in `eval/ablation.ts` applies them, and the
+rule was written before the agent's study was paid for:
+
+- **Two readings have to agree.** The issue names both `determinism` accuracy and the lower bound of
+  its interval. They move by different amounts, so a result near a threshold could be read either
+  way afterwards. Both at 10 points or more is "justified", both under 3 is "does not pay", and
+  anything else is **undecided**.
+- **At this size "does not pay" needs almost no change at all.** One fixture of 31 is 3.2 points, so
+  a single net loss is already past the lower threshold. An undecided result is a statement about
+  the dataset, not a soft yes.
+- **The paired interval is printed beside the verdict**, because both rows score the same fixtures.
+  It says whether the change can be told apart from none, which the thresholds do not.
+- **The hard quadrant and the misleading-history bucket have their own columns.** The issue expects
+  history to matter most in the first. The second holds fixtures whose history points the wrong way,
+  so it is where removing history could help. It is three fixtures, and the report calls it a
+  direction rather than a rate.
+
+### Paying for the agent's study
+
+```bash
+npm run eval:ablation -- --estimate                                         # free; needs a key
+SENTRA_RECORD=1 npm run eval:ablation -- --batch --max-usd=<worst case>     # buys what is missing
+SENTRA_REPLAY=1 npm run eval:ablation                                       # the report that is committed
+```
+
+The flags mean what they mean [for the main evaluation](#paying-for-an-agent-run), with these
+differences:
+
+- **A recorded answer is never bought again.** `npm run eval` records again when told to record,
+  because that is how a scored run is repeated. The ablation reads the cassettes first and pays only
+  for a miss, so the full context costs nothing and neither does a fixture with nothing to withhold.
+  The estimate opens with a table of it: for each variant, how many requests it makes, how many are
+  recorded, how many repeat a request of an earlier variant, and how many are left to send. To buy an
+  answer again, delete its cassette.
+- **One batch, one ceiling, one token budget for the whole study.** `--max-usd` and
+  `SENTRA_TOKEN_BUDGET` hold everything the study pays for, and nothing it only reads.
+- **Its batch id has its own file**, `.sentra/batch-ablation.json`, so it can wait next to a batch of
+  the main evaluation. It is kept until every variant has been scored. A study stopped at any point,
+  half-way through recording included, is finished by the same command, from the same batch.
+- **`SENTRA_RECORD=1` matters more than usual.** Without it the run is live, its answers are not
+  kept, and the report cannot be replayed. The command warns before it starts.
+
+The report is committed from the replay, as `eval/report.md` is, because it names the mode its model
+calls ran in and CI regenerates it in replay.
 
 ### What runs today
 
@@ -539,19 +595,19 @@ source or the run context, so any accuracy those fields buy is accuracy the cont
 
 The conclusions in the report are written by the generator, under a blunter rule than the main report's: a
 difference counts only when the two intervals do not overlap, and anything less is called within noise
-in those words. At n = 31 that is most single-field effects. A paired test would detect smaller
-moves, since every row scores the same fixtures; the per-variant count of changed predictions is
-the paired measurement, reported rather than tested.
+in those words. At n = 31 that is most single-field effects. A paired comparison detects smaller
+moves, since every row scores the same fixtures: every variant has its count of changed predictions,
+and the one question with a threshold set in advance, history, has a paired interval as well.
 
 CI runs `npm run eval:ablation -- --classifier=baseline --check` in the evaluation job, the same
 freshness check `--gate` applies to `eval/report.md`, so the committed study cannot drift from the
 code and dataset that produce it. A change to the dataset regenerates all three reports, and a new or
 edited fixture needs the agent's answers recorded first.
 
-When the agent's variants are recorded (#78), three things move with them:
-the CI check switches to the default command, `npm run cassettes:record` gains an ablation pass, and
-`npm run cassettes:check` learns the ablation's requests — without that, every recorded ablation
-cassette would read as orphaned.
+When the agent's variants are recorded (#78), two things move with them: the CI check switches to the
+default command, and `npm run cassettes:check` learns the ablation's requests — without that, every
+recorded ablation cassette would read as orphaned. `npm run cassettes:record` does not change: the
+ablation records its own answers, and a new fixture's are bought by running it again.
 
 ## Development and held-out slices
 
