@@ -186,8 +186,8 @@ runs 1 and 2 on a fresh Linux and macOS runner every week (#85).
 
 1. `git clone` → `npm install` → `npm run demo` writes `report.md` with no API key and no other
    setup, on Linux and macOS, and the time from clone to output is measured and stated here.
-   Clone to `report.md` took **11 s on Linux and 22 s on macOS**, measured on 2026-12-15 in
-   [run 49550072006](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49550072006):
+   Clone to `report.md` took **15 s on Linux and 22 s on macOS**, measured on 2026-12-16 in
+   [run 49810762634](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49810762634):
    a full-history clone, `npm install` with no npm cache, and the demo, with Node 26 already
    installed. Newer numbers, if this date is old, are on the
    [workflow's runs](https://github.com/AKogut/ai-flaky-test-triage/actions/workflows/clean-clone.yml).
@@ -195,7 +195,7 @@ runs 1 and 2 on a fresh Linux and macOS runner every week (#85).
    suite carries specs that fail on purpose — but it writes `results.json` and `results-unit.json`.
    It needs the Playwright browser first: `npx playwright install chromium`, with `--with-deps` on
    a Linux machine that lacks its libraries. In the same run the whole job, clone to last step
-   with the browser download, took 1 min 30 s on Linux and 2 min 42 s on macOS.
+   with the browser download, took 2 min 27 s on Linux and 2 min 50 s on macOS.
 3. A pull request that touches a flaky spec gets exactly one comment, and pushing again updates it
    rather than adding another. [#353](https://github.com/AKogut/ai-flaky-test-triage/pull/353#issuecomment-7765743290)
    did, on 2026-12-16 (#75).

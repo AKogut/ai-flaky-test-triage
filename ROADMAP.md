@@ -240,8 +240,12 @@ release.
 macOS runner every week (#85); line 3 holds since #353 and line 4 since #38; line 5 is the release
 itself (#87). The releases so far are pre-1.0, v0.1.0 to v0.5.0.
 
-The rest has started. CI publishes the wiki from `wiki/` whenever a merge to `main` changes it (#82). The
-README shows a comment that CI posted with the agents' verdicts, root causes and suggested fixes (#83). The optional local Jaeger (#86) is done.
+Everything in this milestone before the release is done. CI publishes the wiki from `wiki/` whenever a merge to `main` changes
+it (#82). The README shows a comment that CI posted with the agents' verdicts, root causes and suggested fixes
+(#83), and fits in under 2,000 words (#377). The docs were checked against the code (#84), and a review of the
+whole repository opened eleven issues, which are closed (#370–#377, #383–#385). The
+[retrospective](docs/retrospective.md) says which of the project's assumptions held (#88). The optional local
+Jaeger (#86) is done.
 
 ---
 
