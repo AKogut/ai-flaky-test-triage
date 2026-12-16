@@ -3,7 +3,7 @@
   "scripts": [
     {
       "name": "help",
-      "description": "Annotated listing of every pipeline command and its status",
+      "description": "Every pipeline command and what it does",
       "milestone": "M0",
       "issue": 9
     },
