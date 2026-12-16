@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { REDACTED, SECRET_PATTERNS, redactSecrets, scrub } from './redact.js'
+import { REDACTED, SECRET_PATTERNS, redactSecrets, scrub, secretAcross } from './redact.js'
 
 describe('secret patterns', () => {
   it.each([
@@ -55,10 +55,19 @@ describe('secret patterns', () => {
     'TOKEN'.repeat(40_000),
     'a://b:'.repeat(30_000),
     'eyJ.'.repeat(50_000),
+    '-----BEGIN PRIVATE KEY-----'.repeat(35_000),
   ])('reads a hostile line in linear time', (text) => {
     const start = performance.now()
     redactSecrets(text)
+    secretAcross(text, text.length / 2)
     expect(performance.now() - start).toBeLessThan(1_000)
+  })
+
+  it('takes a private key that nothing closes out to the end', () => {
+    expect(redactSecrets('before\n-----BEGIN PRIVATE KEY-----\nMIIEow')).toEqual({
+      text: `before\n${REDACTED}`,
+      count: 1,
+    })
   })
 
   it('counts every replacement, because the count is what a report shows', () => {

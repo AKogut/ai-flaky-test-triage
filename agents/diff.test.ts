@@ -6,6 +6,7 @@ import { ClassificationInputSchema } from '@sentra/contracts'
 import { describe, expect, it, vi } from 'vitest'
 import { DIFF_CUT, DIFF_LIMIT, diffRange, fitDiff, readDiff } from './diff.js'
 import { GIT_TRUNCATED, openRepository, type GitReader } from './git.js'
+import { redactSecrets } from './redact.js'
 
 /**
  * Which diff a run reads, and what it does when git cannot answer.
@@ -162,6 +163,34 @@ describe('fitting the contract', () => {
     const cut = fitDiff('x'.repeat(1_000), 200)
     expect(cut.length).toBeLessThanOrEqual(200)
     expect(cut.endsWith(DIFF_CUT)).toBe(true)
+  })
+
+  /** The scrub runs later, on what is left, and half a key does not look like one. */
+  it.each([0, 40, 120, 500, 900])('takes a key out whole when the cut lands %i into it', (into) => {
+    const key = [
+      '+-----BEGIN RSA PRIVATE KEY-----',
+      ...Array.from({ length: 20 }, () => `+${'MIIEpAIBAAKCAQEA'.repeat(4)}`),
+      '+-----END RSA PRIVATE KEY-----',
+    ].join('\n')
+    const before = `diff --git a/x b/x\n+API_TOKEN=abcdefgh12345678\n${'+line\n'.repeat(200)}`
+    const limit = before.length + into + DIFF_CUT.length
+    const cut = fitDiff(`${before}${key}\n${'+more\n'.repeat(500)}`, limit)
+    expect(cut).not.toContain('MIIE')
+    expect(cut).not.toContain('PRIVATE KEY')
+    // What comes before the key is untouched, so the scrub still counts it.
+    expect(cut).toBe(`${before.trimEnd()}${DIFF_CUT}`)
+  })
+
+  it('keeps a key that ends before the cut, for the scrub to find and count', () => {
+    const key = '-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----'
+    const cut = fitDiff(`head\n${key}\n${'+more\n'.repeat(100)}`, 300)
+    expect(redactSecrets(cut).count).toBe(1)
+  })
+
+  it('cuts above both when one secret sits inside another', () => {
+    const nested = `password: "${'a'.repeat(60)}-----BEGIN PRIVATE KEY-----"\nMIIE\n-----END PRIVATE KEY-----`
+    const cut = fitDiff(`head\n${nested}\n${'+more\n'.repeat(100)}`, 110 + DIFF_CUT.length)
+    expect(cut).toBe(`head${DIFF_CUT}`)
   })
 
   /** The point of the cap: what the pipeline builds is an input the contract accepts. */
