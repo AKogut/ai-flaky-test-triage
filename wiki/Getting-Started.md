@@ -120,18 +120,19 @@ optimistic-update race is captured for the dataset rather than waited for.
 
 ## Where things end up
 
-| File                       | Written by                                           | Committed?                                         |
-| -------------------------- | ---------------------------------------------------- | -------------------------------------------------- |
-| `results.json`             | `npm run test:e2e`                                   | no                                                 |
-| `results-unit.json`        | `npm run test:unit`                                  | no                                                 |
-| `analysis.json`            | `flakemetry:analyze`                                 | no                                                 |
-| `report.md`                | `agents:analyze`, or `npm run demo`                  | no                                                 |
-| `otel-spans.json`          | `agents:analyze`; `--spans <path>` puts it elsewhere | no — CI uploads it in the `triage-report` artifact |
-| `eval/report.md`           | `npm run eval -- --classifier=agent`                 | **yes** — a regression shows up as a diff          |
-| `eval/baseline-report.md`  | `npm run eval`                                       | **yes** — the same, for the baseline               |
-| `eval/ablation.md`         | `npm run eval:ablation`                              | **yes** — CI fails when it is stale                |
-| `eval/model-tier.md`       | `npm run eval:model-tier`                            | **yes** — the same                                 |
-| `.flakemetry/history.json` | CI, on `main` only                                   | no — lives in the CI cache                         |
+| File                         | Written by                                           | Committed?                                          |
+| ---------------------------- | ---------------------------------------------------- | --------------------------------------------------- |
+| `results.json`               | `npm run test:e2e`                                   | no                                                  |
+| `results-unit.json`          | `npm run test:unit`                                  | no                                                  |
+| `analysis.json`              | `flakemetry:analyze`                                 | no                                                  |
+| `report.md`                  | `agents:analyze`, or `npm run demo`                  | no                                                  |
+| `otel-spans.json`            | `agents:analyze`; `--spans <path>` puts it elsewhere | no — CI uploads it in the `triage-report` artifact  |
+| `eval/report.md`             | `npm run eval -- --classifier=agent`                 | **yes** — a regression shows up as a diff           |
+| `eval/baseline-report.md`    | `npm run eval`                                       | **yes** — the same, for the baseline                |
+| `eval/ablation.md`           | `npm run eval:ablation`                              | **yes** — CI fails when it is stale                 |
+| `eval/model-tier.md`         | `npm run eval:model-tier`                            | **yes** — the same                                  |
+| `eval/model-tier-holdout.md` | `npm run eval:model-tier -- --slice=holdout`         | **yes** — and every run is logged, so run it rarely |
+| `.flakemetry/history.json`   | CI, on `main` only                                   | no — lives in the CI cache                          |
 
 ## Common questions
 

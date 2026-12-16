@@ -105,14 +105,18 @@ quotes.
 | Slice       |   n | Baseline, joint   | Agent, joint      | Difference             | Right by the agent alone | By the baseline alone |
 | ----------- | --: | ----------------- | ----------------- | ---------------------- | -----------------------: | --------------------: |
 | Development |  39 | 35.9% [22.7–51.6] | 84.6% [70.3–92.8] | +48.7pp [+26.2, +65.0] |                       22 |                     3 |
-| Held out    |  12 | 33.3% [13.8–60.9] | 91.7% [64.6–98.5] | +58.3pp [+19.7, +79.0] |                        7 |                     0 |
+| Held out    |  15 | 40.0% [19.8–64.3] | 80.0% [54.8–93.0] | +40.0pp [+5.0, +64.0]  |                        7 |                     1 |
 
 **Eight of the 39 came later.** #171 added them after the prompt was final, and nothing about the prompt
 changed. The agent gets all eight right and the baseline three. On the other 31 both score as they did:
 25 and 11. The comparison of the two prompts below is on those 31, because the first prompt was never
-asked about the new ones. The held-out row is from before #171 too. Three of its fixtures landed in that
-slice, so `eval/holdout-report.md` covers 12 of the 15 held-out fixtures until the slice is next consulted.
-[Their answers are recorded and not scored](#the-usage-budget).
+asked about the new ones.
+
+**The held-out figure fell when the slice grew.** Three of the fixtures from #171 landed there, and they were
+first scored on 2026-12-16, [together with the smaller model](#what-the-held-out-slice-said). Until then the row
+covered 12 fixtures and said 91.7% [64.6–98.5]. The same 12 still give the same 11 right. Of the three new ones the
+agent gets one and the baseline two. Nothing about the agent changed, and the new figure is well inside the old
+interval. The agent is still ahead of the baseline there, by a margin that only just excludes zero.
 
 **The difference has an interval of its own, and it is a paired one.** Both classifiers answer the
 same fixtures, so the evidence is in the ones where exactly one of them is right. Newcombe's hybrid
@@ -377,8 +381,7 @@ accuracy, which having a threshold assumes already.
 `agents:analyze` switches root cause and fix suggestion on with it — see
 [agent-design.md](agent-design.md#2-root-cause-agent). The gate checks that file against a fresh run as
 well as the report, because an edit there would change behaviour without changing a word anybody reads.
-`eval/holdout-report.md` still shows the value the earlier rule read: writing it again would spend a
-consultation, and nothing reads a threshold from it.
+`eval/holdout-report.md` shows 0.62, derived from its own 15 fixtures. Nothing reads that one.
 
 So a bigger dataset can move it without anybody choosing to. It was 0.60 over 31 fixtures. The eight that
 #171 added brought the answers at 0.55 to 73.9% right, over the target, and the threshold is 0.55 today.
@@ -791,11 +794,10 @@ of $0.08, because it writes about twice as much as the model in use. The numbers
 Because the result was a surprise, two things were checked. The 200 requests are the ones the model in use was
 sent, word for word, and none of the answers repeats the one recorded for that model.
 
-**The pipeline still runs on `claude-opus-5-5`.** Three things are in the way of a switch, and #397 is the
-issue for it:
+**The pipeline still runs on `claude-opus-5-5`.** This is the slice the choice was made on, so it could not settle
+a switch. [The held-out slice has confirmed the choice](#what-the-held-out-slice-said) since, and
+[the switch is a change of its own](#what-a-switch-needs) (#397). Two things seen here matter for it:
 
-- This is the slice the choice was made on. Confirming it is what the held-out slice is for, and
-  [the rule for that](#confirming-the-choice-on-held-out-fixtures) is written.
 - Its confidence says less: AUROC 0.739 against 0.887, and a calibration error of 0.284 against 0.219. The
   threshold that starts the root-cause agent is read from that ranking.
 - 14 of its 214 replies did not fit the schema and were asked for again, against 1 of 201. And nothing scores a
@@ -805,8 +807,9 @@ issue for it:
 
 `npm run eval:model-tier -- --slice=holdout` asks `claude-haiku-5-5`, the model the development slice spoke
 for, about the 15 held-out fixtures and compares it with the recorded answers of `claude-opus-5-5`. The
-question is #397: can triage move to the smaller model? **It has not been run.** Everything below was written
-first, and `confirmationOf` in `eval/model-tier.ts` applies it.
+question is #397: can triage move to the smaller model? **It was run once, on 2026-12-16, and
+[the answer](#what-the-held-out-slice-said) is a yes with nothing to spare.** The rest of this section stands as it
+was merged before that run (#401), and `confirmationOf` in `eval/model-tier.ts` applies it.
 
 **The rule: switch if the smaller model loses at most one fixture, net.** Net is the fixtures only the model
 in use gets right, minus those only the smaller one does. A fixture is right when the consensus of its five
@@ -881,6 +884,53 @@ on the development slice, where the answers are already recorded, and one thing 
 that slice. So every `app_code` verdict would start root cause, where 0.55 holds some of them back today, and a
 root-cause request [costs about as much](agent-design.md#what-a-failure-costs) as the triage request that the
 switch would make cheap.
+
+### What the held-out slice said
+
+Scored once, on 2026-12-16: 75 requests as one Message Batch and 3 schema corrections, billed $0.0479. The numbers are
+in `eval/model-tier-holdout.md`, which is generated.
+
+| Fixtures                                |   n | `claude-opus-5-5` | `claude-haiku-5-5` | Lost | Gained | Difference, paired    |
+| --------------------------------------- | --: | ----------------- | ------------------ | ---: | -----: | --------------------- |
+| **Held out**, which decides             |  15 | 80.0% [54.8–93.0] | 73.3% [48.0–89.1]  |    2 |      1 | −6.7pp [−31.9, +19.3] |
+| Development, where the model was chosen |  39 | 84.6% [70.3–92.8] | 92.3% [79.7–97.3]  |    0 |      3 | +7.7pp [−3.0, +20.0]  |
+| Both                                    |  54 | 83.3% [71.3–91.0] | 87.0% [75.6–93.6]  |    2 |      4 | +3.7pp [−6.5, +14.2]  |
+
+- **Confirmed, with nothing to spare.** A net loss of one is the limit. One more fixture lost and the outcome would
+  have been "undecided".
+- **This look alone shows little.** The table above says that a model 10 points worse would pass it half of the
+  time. The yes rests on both slices. Over the 54 fixtures the smaller model is two ahead, and the interval reaches
+  down to a loss of 6.5 points. Most of those fixtures are the ones that chose it, so even that leans its way.
+- **One reason given for the limit did not hold.** The model in use was expected to be ahead here by luck, because
+  it had 11 of the 12 scored by then. Over all 15 it has 80.0%, below its development figure, so the comparison
+  was not tilted against the smaller model. The limit is not changed after the fact. Its other reason stands: zero
+  would reject an equal model one time in three.
+- **In the hard quadrant it loses one of four**, and the model in use gets all four. Over both slices each of them
+  gets 14 of 15.
+
+Because the figure of the model in use was a surprise, the run was checked. Both models were sent the same 75
+requests, word for word. Every new answer names `claude-haiku-5-5`, and none repeats the one recorded for the other
+model. The 12 fixtures scored before give the same 11 right.
+
+### What a switch needs
+
+Nothing has been switched. The rule is about triage verdicts, and the change that moves them is still to be made
+(#397). It needs:
+
+- **#355 first.** [Its comparison](#source-for-an-end-to-end-failure) starts from triage verdicts, so its answers
+  have to be bought before the model behind them moves.
+- **A model for each agent.** There is one today, in `MODEL_CONFIG`, for all three. The study here also takes its
+  "model in use" from there, so it has to name both models before that constant moves.
+- **The published figures, measured again.** The development answers are recorded, so `eval/report.md`,
+  `eval/metrics.json` and the gate cost nothing. The ablation has 630 requests of its own: about $0.35 as a batch
+  and $1.39 at most. The demo has four verdicts, and a root cause and a fix for each `app_code` one, which quote it
+  and have to be asked again: about $0.20, at the price of the larger model.
+- **A decision about root cause.** With the threshold at 0.40 it would explain all 108 `app_code` answers in the 195
+  of the development slice. Today it explains 97 of 115. So triage gets 27 times cheaper and a failure does not: at
+  [the live prices](agent-design.md#what-a-failure-costs) and that mix of verdicts, about $0.08 instead of $0.13.
+  This is rough, because the prices of root cause and of a fix are from one request each.
+- **The held-out report, left alone until 2027-01-15.** Writing it for the new model is another consultation, and
+  the log has had its three for these 30 days.
 
 ### Paying for a model
 
@@ -1095,7 +1145,7 @@ fixtures from #171 were recorded without being scored: `saved-browser-profile-al
 `status-labels-read-in-capitals` and `task-stamped-with-yesterdays-date`. `npm run cassettes:check`
 wants a recording for every fixture, held out or not, and CI runs it in a required job, so without
 them no change could have merged. Their labels were already committed. No answer was compared with a
-label and no verdict was read, so the log has no entry for it, and the next consultation will score
+label and no verdict was read, so the log has no entry for it. The next consultation, later that day, scored
 these answers rather than ask again. It was done by a script that is not in the repository.
 `npm run eval` has no flag for it, for the reason above.
 

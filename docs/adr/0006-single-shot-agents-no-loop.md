@@ -80,7 +80,8 @@ better.
 
 - The calibration data Option C was waiting for exists. Confidence ranks answers well (AUROC 0.887) and is not
   the observed rate (calibration error 0.219). #81 then found nothing to escalate: a smaller model
-  lost no fixture to the one in use, in the hard quadrant or outside it. Option C has no case on this dataset.
+  lost no fixture to the one in use, in the hard quadrant or outside it. On the 15 held-out fixtures it lost two,
+  one of them in the hard quadrant, and gained one (#397). Option C still has no case on this dataset.
 - "There is nothing to discover" is true of triage, where the ablation found no field that was missing. It is
   weaker for the root-cause agent: the stack of an end-to-end failure names no application file, so the agent
   explains code it was not shown (#355). The answer tried there keeps this decision. The assembler chooses the

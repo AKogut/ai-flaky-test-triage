@@ -504,7 +504,8 @@ Recorded here rather than left to be re-derived, so a regression is a diff rathe
 │   ├── gate.ts                  # the CI thresholds
 │   ├── run-eval.ts              # npm run eval
 │   ├── ablation.ts              # npm run eval:ablation → ablation.md
-│   ├── model-tier.ts            # npm run eval:model-tier → model-tier.md
+│   ├── model-tier.ts            # npm run eval:model-tier → model-tier.md, and
+│   │                            #   model-tier-holdout.md for the held-out slice
 │   ├── report.md                # the committed result, with metrics.json
 │   ├── baseline-report.md       # the control on its own
 │   └── holdout-report.md        # the held-out slice
