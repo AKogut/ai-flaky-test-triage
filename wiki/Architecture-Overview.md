@@ -71,8 +71,8 @@ text. Neither can write anything. They run after every failure has its verdict, 
 costs explanations before it costs verdicts.
 
 **Report and comment.** One markdown document, posted once and edited in place on subsequent
-pushes. Its footer quotes the measured accuracy of whichever classifier ran — today, the
-baseline — so nobody reads it as ground truth.
+pushes. Its footer quotes the measured accuracy of whichever classifier ran, so nobody reads it as ground
+truth. That is the baseline, unless a maintainer asked for a live run.
 
 ## State between runs
 
@@ -82,7 +82,8 @@ with a fallback chain from branch history to `main` history.
 Two design points worth knowing:
 
 - **Only `main` writes.** Pull-request runs read history but never update it. This eliminates the
-  lost-update race between concurrent runs entirely rather than mitigating it.
+  lost-update race between concurrent runs entirely rather than mitigating it. A run on `main` that the next
+  push cancels still leaves a gap.
 - **Cache is not durable.** Eviction after seven days idle is normal. A missing history is an
   expected operating condition, not an error: every test looks new, the `determinism` axis degrades
   to within-run retry evidence, and the report says so rather than quietly getting worse.
@@ -95,13 +96,17 @@ The pipeline never fails a build because of its own problems. A red X caused by 
 rather than by the tests would train everyone to ignore the check, which is the one outcome that
 makes the whole project useless.
 
-So every failure mode degrades and announces itself: no credentials → baseline heuristic only, which
-is always the case on a fork PR and, until the repository has a key, on every CI run; API error → that
-one test is `unclassified`; budget exhausted → stop dispatching and say how
-many were dropped; no history → reduced confidence, stated.
+So a failure degrades and announces itself: no credentials → baseline heuristic only, which is always the case
+on a fork PR and is the default on every CI run; API error → that one test is `unclassified`; budget
+exhausted → stop dispatching and list what was dropped; no history → every test reads as new, and the report
+says so.
 
-The one exception is a malformed test report, which fails loudly. That one _should_ be noisy — it
-means a contract broke.
+The exception is input that cannot be trusted: a malformed test report, or none at all, fails its step loudly.
+That one _should_ be noisy — it means a contract broke. The build is still not red because of it.
+
+Each mode was triggered to see what it really does, and some did not do what these pages said. The table, with
+the test behind each row, is in
+[the architecture doc](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/architecture.md#failure-modes-and-degradation).
 
 ## What is deliberately absent
 

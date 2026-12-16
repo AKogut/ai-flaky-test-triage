@@ -74,3 +74,12 @@ be published. The harness exists; the multi-step variant does not yet.
 The ablation showing the multi-step variant beating single-shot on the hard quadrant
 (`app_code + intermittent`) by a margin that survives its confidence interval and justifies the
 cost multiple. Option C also becomes worth revisiting once calibration data exists from M3.
+
+**Updated after acceptance.** Checked in #84. The decision holds, and two of its assumptions are now known
+better.
+
+- The calibration data Option C was waiting for exists. Confidence ranks answers well (AUROC 0.887) and is not
+  the observed rate (calibration error 0.219). Whether that is enough to escalate on is #81, not decided here.
+- "There is nothing to discover" is true of triage, where the ablation found no field that was missing. It is
+  weaker for the root-cause agent: the stack of an end-to-end failure names no application file, so the agent
+  explains code it was not shown (#355).

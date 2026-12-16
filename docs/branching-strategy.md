@@ -37,6 +37,9 @@ chore/03-eslint-flat-config
 exp/61-multistep-agent-ablation
 ```
 
+Nothing checks the name. About half of the merged branches follow it, and those that do not are mostly CI,
+build and dataset work under a prefix the table does not list.
+
 | Prefix      | Use for                                        |
 | ----------- | ---------------------------------------------- |
 | `feat/`     | New capability                                 |
@@ -53,10 +56,10 @@ branches traceable to closed work.
 
 ### Protected and special branches
 
-| Branch     | Rule                                                                             |
-| ---------- | -------------------------------------------------------------------------------- |
-| `main`     | Protected. No direct pushes, no force-push, no deletion. PR + green CI required. |
-| `gh-pages` | Not used. `pages.yml` deploys the project site from a build artifact.            |
+| Branch     | Rule                                                                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`     | Protected. No direct pushes, no force-push, no deletion. PR + green CI required, with one exception: the ruleset lets a repository admin bypass it on a pull request. |
+| `gh-pages` | Not used. `pages.yml` deploys the project site from a build artifact.                                                                                                 |
 
 There is no machine-written branch. Run history lives in the Actions cache, and ADR-0004 rejected
 an orphan history branch because it would need a write-scoped token in CI.
@@ -120,37 +123,44 @@ with an eval delta in the PR body. Prompts are code.
 3. Prompt/agent changes include the before/after eval table in the description.
 4. No unresolved review threads.
 
-**Size.** Target under ~400 changed lines. Larger PRs get split unless the change is genuinely
-atomic (a schema migration, a generated lockfile).
+GitHub enforces 1 and 4. 2 and 3 are conventions, and they have slipped: about half of the merged pull requests
+use the template's three main sections, and four of the six that changed prompt text have no eval table,
+because they were merged before there was a scored run to compare with.
 
-**Merge strategy: squash only.** Merge commits and rebase-merge are disabled. One issue → one
-branch → one commit on `main`. The branch's messy history stays in the PR where it is useful and
+**Size.** Target under ~400 changed lines. Larger PRs get split unless the change is genuinely
+atomic (a schema migration, a generated lockfile). It is a target and not a limit: about a third of the merged
+pull requests are over it, recorded answers and generated files aside.
+
+**Merge strategy: squash only.** Merge commits and rebase-merge are disabled. One branch → one
+commit on `main`. The branch's messy history stays in the PR where it is useful and
 out of `main` where it is not. The squash subject must itself be a valid Conventional Commit,
 because release notes are generated from `main`'s history.
 
-**Draft PRs** are opened early and deliberately — CI runs, the eval delta becomes visible while
-the work is still cheap to change.
+**Draft PRs** are for work that gains from CI before it is finished — the eval delta becomes visible while
+the work is still cheap to change. Few have needed one.
 
 ### Who can merge
 
 Write access, and nothing else. GitHub enforces it; there is no repository convention here that
-could quietly drift.
+could quietly drift. What GitHub does not enforce is the admin's own restraint: the bypass above would let the
+maintainer merge on red.
 
-|                                    |                                                                                                            |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Accounts with write access         | one — [@AKogut](https://github.com/AKogut)                                                                 |
-| Direct pushes to `main`            | rejected; a pull request is required                                                                       |
-| Required status checks             | `Repository hygiene`, `PR title convention`, `Static analysis`, `Unit & contract tests`, `Evaluation gate` |
-| Branch must be current with `main` | no — required checks are not strict, so a branch behind `main` merges once its own checks pass             |
-| Merge strategy                     | squash only                                                                                                |
+|                                    |                                                                                                                             |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Accounts with write access         | one person, [@AKogut](https://github.com/AKogut), and one GitHub App, `kogut-agent`, which has merged 14 dependency updates |
+| Direct pushes to `main`            | rejected; a pull request is required                                                                                        |
+| Required status checks             | `Repository hygiene`, `PR title convention`, `Static analysis`, `Unit & contract tests`, `Evaluation gate`                  |
+| Branch must be current with `main` | no — required checks are not strict, so a branch behind `main` merges once its own checks pass                              |
+| Merge strategy                     | squash only                                                                                                                 |
 
 Approval from anyone without write access does not make a pull request mergeable. This is worth
 stating explicitly because the reverse — a repository where the rule is a norm rather than a
 setting — looks identical from the outside.
 
 `E2E tests`, `Flakiness analysis` and `Agent triage` run on every pull request and are
-deliberately **not** required. The E2E suite carries specs that fail on purpose, so its job records
-the outcome rather than failing on it; the two analysis jobs are `continue-on-error`, because a
+deliberately **not** required. The E2E suite carries specs that fail on purpose. Its job passes when only
+those fail, and goes red when any other spec fails, a spec never ran, or the report is missing. The two analysis
+jobs are `continue-on-error`, because a
 triage tool that can block a merge is one people learn to switch off. `Evaluation gate` joined the
 required set in #27, the change that made it run at all — a required check that never reports
 leaves every pull request waiting for a status that will not arrive.
@@ -220,8 +230,11 @@ notes.** `npm run --silent changelog -- --section v0.3.0` prints that one sectio
 Backlog → Ready → In progress → In review → Done
 ```
 
-- Every PR closes exactly one issue via `Closes #N`.
+- A PR closes one issue via `Closes #N`, not several. That is the aim and not a check: dependency updates have
+  no issue, and about half of the other merged pull requests close none either.
 - Issues carry one `type:` label, one `area:` label, one `priority:` label, and a milestone.
+- The state lives on the project board. The `status:` labels are not kept up: many closed issues still
+  say `status: backlog`.
 - `blocked` issues state what they are blocked on in the body.
 - Experiments (`type: experiment`) may close as "not adopted" with the finding recorded in the
   issue and, if it changed a decision, an ADR.
@@ -230,6 +243,6 @@ Backlog → Ready → In progress → In review → Done
 
 Non-obvious or reversible-at-cost decisions are recorded in `docs/adr/` using the
 [MADR](https://adr.github.io/madr/) format. An ADR is required when a change alters the agent
-architecture, the classification schema, the persistence approach, or a guardrail. The decision in an
+architecture, the classification schema, the labelling rules, the persistence approach, or a guardrail. The decision in an
 accepted ADR is never edited — it is superseded by a new ADR that links back. A correction of fact is added
 in place and marked as one.
