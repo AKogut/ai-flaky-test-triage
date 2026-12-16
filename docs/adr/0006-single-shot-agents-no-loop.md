@@ -86,4 +86,5 @@ better.
   weaker for the root-cause agent: the stack of an end-to-end failure names no application file, so the agent
   explains code it was not shown (#355). The answer tried there keeps this decision. The assembler chooses the
   files by a fixed rule, and the agent is told that they were chosen. It still cannot ask for another. That rule
-  is not in force until a comparison shows that it helps.
+  is not in force until a comparison shows that it helps. The answers for it were bought on 2026-12-16 and wait to
+  be marked.

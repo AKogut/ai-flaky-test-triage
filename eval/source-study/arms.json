@@ -1,0 +1,326 @@
+{
+  "69138516": {
+    "defect": "a created row is added twice",
+    "fixture": "added-task-listed-twice-after-a-refresh",
+    "arm": "before",
+    "sample": 0
+  },
+  "72242523": {
+    "defect": "midpoints run out",
+    "fixture": "fifty-fifth-swap-does-not-take",
+    "arm": "before",
+    "sample": 1
+  },
+  "0346e6aa": {
+    "defect": "a late answer undoes a move",
+    "fixture": "two-moved-rows-and-one-of-them-goes-back",
+    "arm": "before",
+    "sample": 2
+  },
+  "0703d3f1": {
+    "defect": "an old copy of a field is saved",
+    "fixture": "second-save-puts-the-old-description-back",
+    "arm": "before",
+    "sample": 2
+  },
+  "0d1a1048": {
+    "defect": "a late answer undoes a reopening",
+    "fixture": "reopened-task-flips-back-to-done",
+    "arm": "before",
+    "sample": 0
+  },
+  "121f8403": {
+    "defect": "the next title is cleared",
+    "fixture": "typed-title-wiped-when-the-first-one-lands",
+    "arm": "after",
+    "sample": 0
+  },
+  "1534f8dd": {
+    "defect": "a created row is added twice",
+    "fixture": "added-task-listed-twice-after-a-refresh",
+    "arm": "before",
+    "sample": 1
+  },
+  "19e54216": {
+    "defect": "a created row is added twice",
+    "fixture": "added-task-listed-twice-after-a-refresh",
+    "arm": "after",
+    "sample": 2
+  },
+  "1f417865": {
+    "defect": "an old copy of a field is saved",
+    "fixture": "second-save-puts-the-old-description-back",
+    "arm": "after",
+    "sample": 2
+  },
+  "24d32ca6": {
+    "defect": "a late answer undoes a move",
+    "fixture": "list-order-reverts-after-two-quick-moves",
+    "arm": "before",
+    "sample": 1
+  },
+  "26874eda": {
+    "defect": "a 413 is answered as a 500",
+    "fixture": "oversized-body-answered-with-a-500",
+    "arm": "before",
+    "sample": 0
+  },
+  "27f81c44": {
+    "defect": "a late answer undoes a move",
+    "fixture": "list-order-reverts-after-two-quick-moves",
+    "arm": "after",
+    "sample": 1
+  },
+  "2d4a8cf9": {
+    "defect": "the next title is cleared",
+    "fixture": "typed-title-wiped-when-the-first-one-lands",
+    "arm": "before",
+    "sample": 2
+  },
+  "358c58a9": {
+    "defect": "a refused title is cleared",
+    "fixture": "refused-title-is-gone-from-the-field",
+    "arm": "after",
+    "sample": 0
+  },
+  "3756cdaf": {
+    "defect": "a late answer undoes a move",
+    "fixture": "list-order-reverts-after-two-quick-moves",
+    "arm": "before",
+    "sample": 0
+  },
+  "37b7982d": {
+    "defect": "a 413 is answered as a 500",
+    "fixture": "oversized-body-answered-with-a-500",
+    "arm": "before",
+    "sample": 1
+  },
+  "3d711b4d": {
+    "defect": "a late answer undoes a reopening",
+    "fixture": "reopened-task-flips-back-to-done",
+    "arm": "after",
+    "sample": 2
+  },
+  "49efcb04": {
+    "defect": "the next title is cleared",
+    "fixture": "typed-title-wiped-when-the-first-one-lands",
+    "arm": "before",
+    "sample": 0
+  },
+  "4a8233b5": {
+    "defect": "a 413 is answered as a 500",
+    "fixture": "oversized-body-answered-with-a-500",
+    "arm": "after",
+    "sample": 0
+  },
+  "4ce5725a": {
+    "defect": "a refused title is cleared",
+    "fixture": "refused-title-is-gone-from-the-field",
+    "arm": "before",
+    "sample": 2
+  },
+  "566037cd": {
+    "defect": "midpoints run out",
+    "fixture": "fifty-fifth-swap-does-not-take",
+    "arm": "before",
+    "sample": 0
+  },
+  "5979e003": {
+    "defect": "the next title is cleared",
+    "fixture": "typed-title-wiped-when-the-first-one-lands",
+    "arm": "after",
+    "sample": 1
+  },
+  "59a80182": {
+    "defect": "an old copy of a field is saved",
+    "fixture": "second-save-puts-the-old-description-back",
+    "arm": "before",
+    "sample": 0
+  },
+  "5a1a3822": {
+    "defect": "a refused title is cleared",
+    "fixture": "refused-title-is-gone-from-the-field",
+    "arm": "after",
+    "sample": 1
+  },
+  "5ddac04c": {
+    "defect": "midpoints run out",
+    "fixture": "fifty-fifth-swap-does-not-take",
+    "arm": "after",
+    "sample": 0
+  },
+  "5de61e7c": {
+    "defect": "a created row is added twice",
+    "fixture": "added-task-listed-twice-after-a-refresh",
+    "arm": "after",
+    "sample": 0
+  },
+  "5e03c4d6": {
+    "defect": "a 413 is answered as a 500",
+    "fixture": "oversized-body-answered-with-a-500",
+    "arm": "after",
+    "sample": 1
+  },
+  "5eb1c39f": {
+    "defect": "a late answer undoes a move",
+    "fixture": "two-moved-rows-and-one-of-them-goes-back",
+    "arm": "after",
+    "sample": 1
+  },
+  "5f4397f0": {
+    "defect": "a late answer undoes a move",
+    "fixture": "two-moved-rows-and-one-of-them-goes-back",
+    "arm": "before",
+    "sample": 0
+  },
+  "60cced0f": {
+    "defect": "a late answer undoes a move",
+    "fixture": "two-moved-rows-and-one-of-them-goes-back",
+    "arm": "after",
+    "sample": 0
+  },
+  "6ec4d93f": {
+    "defect": "a late answer undoes a move",
+    "fixture": "two-moved-rows-and-one-of-them-goes-back",
+    "arm": "after",
+    "sample": 2
+  },
+  "86fa491b": {
+    "defect": "midpoints run out",
+    "fixture": "fifty-fifth-swap-does-not-take",
+    "arm": "after",
+    "sample": 1
+  },
+  "887c7ecf": {
+    "defect": "a 413 is answered as a 500",
+    "fixture": "oversized-body-answered-with-a-500",
+    "arm": "before",
+    "sample": 2
+  },
+  "9156d5c6": {
+    "defect": "an old copy of a field is saved",
+    "fixture": "second-save-puts-the-old-description-back",
+    "arm": "before",
+    "sample": 1
+  },
+  "98a8ea26": {
+    "defect": "a created row is added twice",
+    "fixture": "added-task-listed-twice-after-a-refresh",
+    "arm": "after",
+    "sample": 1
+  },
+  "a1e08026": {
+    "defect": "the next title is cleared",
+    "fixture": "typed-title-wiped-when-the-first-one-lands",
+    "arm": "after",
+    "sample": 2
+  },
+  "a989352c": {
+    "defect": "a late answer undoes a reopening",
+    "fixture": "reopened-task-flips-back-to-done",
+    "arm": "before",
+    "sample": 1
+  },
+  "a98fb21c": {
+    "defect": "a late answer undoes a move",
+    "fixture": "list-order-reverts-after-two-quick-moves",
+    "arm": "before",
+    "sample": 2
+  },
+  "ae4fb7d7": {
+    "defect": "a late answer undoes a reopening",
+    "fixture": "reopened-task-flips-back-to-done",
+    "arm": "after",
+    "sample": 1
+  },
+  "b3de337b": {
+    "defect": "midpoints run out",
+    "fixture": "fifty-fifth-swap-does-not-take",
+    "arm": "after",
+    "sample": 2
+  },
+  "ba62067d": {
+    "defect": "a late answer undoes a reopening",
+    "fixture": "reopened-task-flips-back-to-done",
+    "arm": "after",
+    "sample": 0
+  },
+  "cf67c2cf": {
+    "defect": "a late answer undoes a move",
+    "fixture": "list-order-reverts-after-two-quick-moves",
+    "arm": "after",
+    "sample": 2
+  },
+  "d007355a": {
+    "defect": "a late answer undoes a reopening",
+    "fixture": "reopened-task-flips-back-to-done",
+    "arm": "before",
+    "sample": 2
+  },
+  "d3fe0b5d": {
+    "defect": "a late answer undoes a move",
+    "fixture": "two-moved-rows-and-one-of-them-goes-back",
+    "arm": "before",
+    "sample": 1
+  },
+  "d72f351a": {
+    "defect": "the next title is cleared",
+    "fixture": "typed-title-wiped-when-the-first-one-lands",
+    "arm": "before",
+    "sample": 1
+  },
+  "ddf7ce0b": {
+    "defect": "an old copy of a field is saved",
+    "fixture": "second-save-puts-the-old-description-back",
+    "arm": "after",
+    "sample": 1
+  },
+  "e3610a7b": {
+    "defect": "an old copy of a field is saved",
+    "fixture": "second-save-puts-the-old-description-back",
+    "arm": "after",
+    "sample": 0
+  },
+  "e9843ada": {
+    "defect": "a refused title is cleared",
+    "fixture": "refused-title-is-gone-from-the-field",
+    "arm": "before",
+    "sample": 0
+  },
+  "ea11c96c": {
+    "defect": "a refused title is cleared",
+    "fixture": "refused-title-is-gone-from-the-field",
+    "arm": "after",
+    "sample": 2
+  },
+  "eb1e2fc8": {
+    "defect": "a refused title is cleared",
+    "fixture": "refused-title-is-gone-from-the-field",
+    "arm": "before",
+    "sample": 1
+  },
+  "eb9772a5": {
+    "defect": "midpoints run out",
+    "fixture": "fifty-fifth-swap-does-not-take",
+    "arm": "before",
+    "sample": 2
+  },
+  "f6ea214f": {
+    "defect": "a created row is added twice",
+    "fixture": "added-task-listed-twice-after-a-refresh",
+    "arm": "before",
+    "sample": 2
+  },
+  "f7308c0f": {
+    "defect": "a 413 is answered as a 500",
+    "fixture": "oversized-body-answered-with-a-500",
+    "arm": "after",
+    "sample": 2
+  },
+  "ff9d97f2": {
+    "defect": "a late answer undoes a move",
+    "fixture": "list-order-reverts-after-two-quick-moves",
+    "arm": "after",
+    "sample": 0
+  }
+}
