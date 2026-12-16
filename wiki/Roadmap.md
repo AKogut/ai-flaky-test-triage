@@ -65,8 +65,10 @@ the dataset grew to 39. There have been two prompts, and each was scored on the 
 
 One is answered:
 [history context earns its place](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-agents-study-found)
-([#79](https://github.com/AKogut/ai-flaky-test-triage/issues/79)). Two have not started, and each needs
-code of its own and live model calls. They may close as _not adopted_ — the finding is the deliverable:
+([#79](https://github.com/AKogut/ai-flaky-test-triage/issues/79)). Two have no result yet, and both need
+live model calls. They may close as _not adopted_ — the finding is the deliverable:
 
 - [Does a multi-step agent beat a single call on the hard quadrant?](https://github.com/AKogut/ai-flaky-test-triage/issues/80)
+  Not built.
 - [What does model capability tier actually buy?](https://github.com/AKogut/ai-flaky-test-triage/issues/81)
+  The harness and the rule it is judged by are on `main`; the answers are not bought.
