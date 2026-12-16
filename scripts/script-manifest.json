@@ -3,7 +3,7 @@
   "scripts": [
     {
       "name": "help",
-      "description": "Annotated listing of every pipeline command and its status",
+      "description": "Every pipeline command and what it does",
       "milestone": "M0",
       "issue": 9
     },
@@ -78,13 +78,6 @@
       "description": "Smaller models against the one in use \u2192 eval/model-tier.md",
       "milestone": "M9",
       "issue": 81
-    },
-    {
-      "name": "eval:model-tier",
-      "description": "Smaller models against the one in use \u2192 eval/model-tier.md",
-      "milestone": "M9",
-      "issue": 81,
-      "status": "implemented"
     },
     {
       "name": "demo",
