@@ -10,11 +10,11 @@
 | model                  | `claude-opus-5-5`                      |
 | prompt version         | `triage.v2`                            |
 | model answers          | recorded, in `agents/replay/cassettes` |
-| dataset                | 12 fixtures in `eval/golden-dataset`   |
-| dataset revision       | `b7da11106a1ae6a9`                     |
+| dataset                | 15 fixtures in `eval/golden-dataset`   |
+| dataset revision       | `cc29f47ae98f24de`                     |
 | slice                  | `holdout`                              |
 | samples per fixture    | 5                                      |
-| scored in the headline | 12 (0 excluded)                        |
+| scored in the headline | 15 (0 excluded)                        |
 
 There is deliberately **no generation timestamp** here. The report is committed, so
 `git log eval/holdout-report.md` already records when each set of numbers was produced — and a clock
@@ -31,32 +31,32 @@ and a label edit both move it, because both move the numbers.
 
 ## Headline
 
-| metric                 |          baseline |                 agent |                        delta |
-| ---------------------- | ----------------: | --------------------: | ---------------------------: |
-| **joint accuracy**     | 33.3% [13.8–60.9] | **91.7% [64.6–98.5]** | **+58.3pp [+19.7 to +79.0]** |
-| `owner` accuracy       | 66.7% [39.1–86.2] |   100.0% [75.8–100.0] |      +33.3pp [+2.2 to +60.9] |
-| `determinism` accuracy | 66.7% [39.1–86.2] |     91.7% [64.6–98.5] |      +25.0pp [−6.6 to +52.7] |
-| `owner` macro-F1       |             0.393 |                 1.000 |                       +0.607 |
-| `determinism` macro-F1 |             0.657 |                 0.916 |                       +0.259 |
+| metric                 |          baseline |                 agent |                       delta |
+| ---------------------- | ----------------: | --------------------: | --------------------------: |
+| **joint accuracy**     | 40.0% [19.8–64.3] | **80.0% [54.8–93.0]** | **+40.0pp [+5.0 to +64.0]** |
+| `owner` accuracy       | 66.7% [41.7–84.8] |     86.7% [62.1–96.3] |    +20.0pp [−10.5 to +46.7] |
+| `determinism` accuracy | 66.7% [41.7–84.8] |     93.3% [70.2–98.8] |     +26.7pp [−1.4 to +51.7] |
+| `owner` macro-F1       |             0.635 |                 0.880 |                      +0.245 |
+| `determinism` macro-F1 |             0.661 |                 0.933 |                      +0.273 |
 
-All figures over **n = 12**, the same fixtures for both. Accuracies carry 95% Wilson
+All figures over **n = 15**, the same fixtures for both. Accuracies carry 95% Wilson
 intervals. Deltas are in percentage points, with a 95% interval for a paired difference
 (Newcombe 1998, method 10). Macro-F1 has no interval here, so its delta is a point estimate.
 
 **The agent beats the baseline on joint accuracy.** The whole interval of the delta is above zero.
 
-On joint accuracy, both classifiers are right on 4 fixtures and neither is on 1.
-The agent alone is right on 7, the baseline alone on 0.
+On joint accuracy, both classifiers are right on 5 fixtures and neither is on 2.
+The agent alone is right on 7, the baseline alone on 1.
 
 ## Stability
 
 |                           |                                            |
 | ------------------------- | ------------------------------------------ |
 | samples per fixture       | 5                                          |
-| consensus joint accuracy  | 91.7% [64.6–98.5] n=12                     |
-| single-run joint accuracy | 86.7% ± 4.1% — what one comment gets       |
-| self-consistency          | 95.0% of samples agreed with the consensus |
-| fixtures that flipped     | 3 of 12                                    |
+| consensus joint accuracy  | 80.0% [54.8–93.0] n=15                     |
+| single-run joint accuracy | 78.7% ± 5.0% — what one comment gets       |
+| self-consistency          | 93.3% of samples agreed with the consensus |
+| fixtures that flipped     | 4 of 15                                    |
 
 Fixtures that gave more than one answer, least stable first. These are where a
 single-run number and a consensus number disagree, and where a reader of one PR
@@ -64,6 +64,7 @@ comment is being told something the next run would contradict.
 
 | fixture                                          | stability | labels seen                                               |
 | ------------------------------------------------ | --------: | --------------------------------------------------------- |
+| `task-stamped-with-yesterdays-date`              |     60.0% | `app_code/intermittent ×3`, `test_code/intermittent ×2`   |
 | `assertion-pins-reworded-empty-state`            |     80.0% | `test_code/deterministic ×4`, `app_code/deterministic ×1` |
 | `control-shows-earlier-state-after-quick-toggle` |     80.0% | `app_code/intermittent ×4`, `test_code/intermittent ×1`   |
 | `proxy-answers-a-data-request-with-a-login-page` |     80.0% | `environment/intermittent ×4`, `app_code/intermittent ×1` |
@@ -77,40 +78,36 @@ like any other and is counted here.
 
 |                                         |                             |
 | --------------------------------------- | --------------------------: |
-| model requests                          |                          60 |
-| input tokens                            |                      266975 |
-| output tokens                           |                       47655 |
-| total                                   |                     $1.0105 |
-| requests at the Message Batches rate    |                    60 of 60 |
-| the same tokens at the standard rate    |                     $2.0210 |
-| of which, on responses it could not use |                     $0.0000 |
-| per fixture                             | $0.0842 at 5 sample(s) each |
-| per classification                      |                     $0.0168 |
-| projected, 50-failure CI run            |                     $0.8421 |
+| model requests                          |                          76 |
+| input tokens                            |                      351324 |
+| output tokens                           |                       61002 |
+| total                                   |                     $2.6253 |
+| of which, on responses it could not use |                     $0.0493 |
+| per fixture                             | $0.1750 at 5 sample(s) each |
+| per classification                      |                     $0.0350 |
+| projected, 50-failure CI run            |                     $1.7502 |
 
 The projection is 50 classifications at this run's cost per classification, retries
-included — what `agents:analyze` spends on a pull request with that many failures, one triage
-call each, while root cause and fix suggestion are off.
+included — what `agents:analyze` spends on the verdicts of a pull request with that many
+failures, one triage call each. Root cause and fix suggestion add two more calls for every
+`app_code` verdict at or above the threshold below; what a failure costs with all three is in
+[docs/agent-design.md](../docs/agent-design.md#what-a-failure-costs).
 
-**Sent as a Message Batch**, so 60 of the 60 requests were billed at the batch
-rate, half the standard one. Anything else — a schema correction, a re-send — no batch could
-carry, and went at the standard rate. Every dollar figure above is the batch-rate bill, the
-projection included, though a pull request pays the standard rate: "the same tokens at the
-standard rate" is that price. It is also what a replay of this run reports, because a cassette
-records what the model said, not how the request was paid for.
+Replayed from cassettes, so this run sent nothing and was billed nothing. The tokens are
+the recorded responses’ own: what the same run costs live.
 
 ## Calibration
 
-**Confidence is weakly informative.** Confidence ranks predictions at AUROC 0.68 with an expected calibration error of 0.293. It orders predictions better than chance but the stated number is not the observed rate — treat it as a sortable hint, not a probability. The root-cause threshold derives to 0.40. At 60 predictions from a stratified dataset this is a direction, not a measurement.
+**Confidence is weakly informative.** Confidence ranks predictions at AUROC 0.71 with an expected calibration error of 0.282. It orders predictions better than chance but the stated number is not the observed rate — treat it as a sortable hint, not a probability. The root-cause threshold derives to 0.62. At 75 predictions from a stratified dataset this is a direction, not a measurement.
 
 |                              |                             |
 | ---------------------------- | --------------------------- |
-| predictions scored           | 60                          |
-| distinct confidence values   | 18                          |
-| discrimination (AUROC)       | 0.677 — 0.50 is a coin toss |
-| expected calibration error   | 0.293                       |
-| worst single bin             | 0.483                       |
-| derived root-cause threshold | 0.40                        |
+| predictions scored           | 75                          |
+| distinct confidence values   | 19                          |
+| discrimination (AUROC)       | 0.713 — 0.50 is a coin toss |
+| expected calibration error   | 0.282                       |
+| worst single bin             | 0.486                       |
+| derived root-cause threshold | 0.62                        |
 
 ### Reliability curve
 
@@ -120,39 +117,46 @@ two columns equal in every row. Empty bins are omitted; where the classifier nev
 
 | confidence | predictions | stated | observed |    gap |
 | ---------- | ----------: | -----: | -------: | -----: |
-| 0.4–0.5    |          13 |  0.433 |    0.846 | +0.413 |
-| 0.5–0.6    |           9 |  0.517 |    1.000 | +0.483 |
-| 0.6–0.7    |          10 |  0.610 |    0.400 | -0.210 |
-| 0.7–0.8    |           9 |  0.738 |    1.000 | +0.262 |
+| 0.4–0.5    |          16 |  0.428 |    0.688 | +0.259 |
+| 0.5–0.6    |          11 |  0.514 |    1.000 | +0.486 |
+| 0.6–0.7    |          16 |  0.606 |    0.313 | -0.294 |
+| 0.7–0.8    |          13 |  0.729 |    1.000 | +0.271 |
 | 0.8–0.9    |          19 |  0.820 |    1.000 | +0.180 |
 
 ### Deriving the threshold
 
 Each confidence value the classifier produced, with the accuracy of every prediction at
-or above it. The threshold is the lowest value clearing 70% over at least
-5 predictions — lower is better, because the point is to run the root-cause agent on
-everything it can be right about, and a higher bar buys accuracy by answering less often.
+or above it, and of the predictions at that value alone. The second is smoothed so that it
+never falls as confidence rises: a value with two or three predictions behind it is pooled
+with its neighbour rather than believed.
 
-| threshold | predictions at or above | accuracy |            |
-| --------: | ----------------------: | -------: | ---------- |
-|      0.40 |                      60 |    86.7% | **chosen** |
-|      0.42 |                      58 |    87.9% | eligible   |
-|      0.45 |                      54 |    87.0% | eligible   |
-|      0.50 |                      47 |    87.2% | eligible   |
-|      0.55 |                      41 |    85.4% | eligible   |
-|      0.60 |                      38 |    84.2% | eligible   |
-|      0.62 |                      30 |   100.0% | eligible   |
-|      0.68 |                      29 |   100.0% | eligible   |
-|      0.70 |                      28 |   100.0% | eligible   |
-|      0.74 |                      25 |   100.0% | eligible   |
-|      0.75 |                      24 |   100.0% | eligible   |
-|      0.77 |                      21 |   100.0% | eligible   |
-|      0.78 |                      20 |   100.0% | eligible   |
-|      0.80 |                      19 |   100.0% | eligible   |
-|      0.82 |                       8 |   100.0% | eligible   |
-|      0.84 |                       7 |   100.0% | eligible   |
-|      0.85 |                       6 |   100.0% | eligible   |
-|      0.86 |                       2 |   100.0% |            |
+The threshold is the lowest value where both clear 70%, over at least 5 predictions. The
+average above a value is not enough, because the confident answers carry it: lowering the
+threshold adds the verdicts at the new value and no others, so those have to be right often
+enough by themselves. Among the values that qualify lower is better — the point is to run
+the root-cause agent on everything it can be right about.
+
+| threshold | predictions at or above | accuracy | accuracy at this value |            |
+| --------: | ----------------------: | -------: | ---------------------: | ---------- |
+|      0.40 |                      75 |    78.7% |                  25.0% |            |
+|      0.42 |                      71 |    81.7% |                  64.9% |            |
+|      0.45 |                      66 |    81.8% |                  64.9% |            |
+|      0.50 |                      59 |    81.4% |                  64.9% |            |
+|      0.55 |                      51 |    78.4% |                  64.9% |            |
+|      0.60 |                      48 |    77.1% |                  64.9% |            |
+|      0.62 |                      34 |   100.0% |                 100.0% | **chosen** |
+|      0.68 |                      33 |   100.0% |                 100.0% | eligible   |
+|      0.70 |                      32 |   100.0% |                 100.0% | eligible   |
+|      0.72 |                      27 |   100.0% |                 100.0% | eligible   |
+|      0.74 |                      25 |   100.0% |                 100.0% | eligible   |
+|      0.75 |                      24 |   100.0% |                 100.0% | eligible   |
+|      0.77 |                      21 |   100.0% |                 100.0% | eligible   |
+|      0.78 |                      20 |   100.0% |                 100.0% | eligible   |
+|      0.80 |                      19 |   100.0% |                 100.0% | eligible   |
+|      0.82 |                       8 |   100.0% |                 100.0% | eligible   |
+|      0.84 |                       7 |   100.0% |                 100.0% | eligible   |
+|      0.85 |                       6 |   100.0% |                 100.0% | eligible   |
+|      0.86 |                       2 |   100.0% |                 100.0% |            |
 
 ## Per quadrant
 
@@ -160,14 +164,14 @@ everything it can be right about, and a higher bar buys accuracy by answering le
 | ------------------------------- | ------: | --------------------: | ----------------------: |
 | `app_code` + `deterministic`    |       4 | 3 — 75.0% [30.1–95.4] | 4 — 100.0% [51.0–100.0] |
 | **`app_code` + `intermittent`** |       4 |  1 — 25.0% [4.6–69.9] | 4 — 100.0% [51.0–100.0] |
-| `test_code` + `deterministic`   |       2 |   0 — 0.0% [0.0–65.8] | 2 — 100.0% [34.2–100.0] |
-| `test_code` + `intermittent`    |       1 |   0 — 0.0% [0.0–79.3] |     0 — 0.0% [0.0–79.3] |
+| `test_code` + `deterministic`   |       3 |  1 — 33.3% [6.1–79.2] |   2 — 66.7% [20.8–93.9] |
+| `test_code` + `intermittent`    |       2 |   0 — 0.0% [0.0–65.8] |     0 — 0.0% [0.0–65.8] |
 | `environment` + `deterministic` |       0 |                   n/a |                     n/a |
-| `environment` + `intermittent`  |       1 |   0 — 0.0% [0.0–79.3] | 1 — 100.0% [20.7–100.0] |
+| `environment` + `intermittent`  |       2 |  1 — 50.0% [9.5–90.5] | 2 — 100.0% [34.2–100.0] |
 
 Each cell is the number right, then the accuracy with its interval. The bold row is the hard
 quadrant — an `app_code` defect that does not reproduce on rerun. It is the case this project
-exists for, and 4 of the 12 fixtures here are in it.
+exists for, and 4 of the 15 fixtures here are in it.
 
 ## Confusion matrices
 
@@ -178,9 +182,9 @@ Rows are ground truth, columns are what the classifier said; the bold diagonal i
 | actual ↓ / predicted → | `app_code` | `test_code` | `environment` | **total** |
 | ---------------------- | ---------: | ----------: | ------------: | --------: |
 | `app_code`             |      **8** |           0 |             0 |         8 |
-| `test_code`            |          0 |       **3** |             0 |         3 |
-| `environment`          |          0 |           0 |         **1** |         1 |
-| **total**              |          8 |           3 |             1 |    **12** |
+| `test_code`            |          2 |       **3** |             0 |         5 |
+| `environment`          |          0 |           0 |         **2** |         2 |
+| **total**              |         10 |           3 |             2 |    **15** |
 
 ### `determinism`
 
@@ -188,19 +192,19 @@ Rows are ground truth, columns are what the classifier said; the bold diagonal i
 
 | actual ↓ / predicted → | `deterministic` | `intermittent` | **total** |
 | ---------------------- | --------------: | -------------: | --------: |
-| `deterministic`        |           **6** |              0 |         6 |
-| `intermittent`         |               1 |          **5** |         6 |
-| **total**              |               7 |              5 |    **12** |
+| `deterministic`        |           **7** |              0 |         7 |
+| `intermittent`         |               1 |          **7** |         8 |
+| **total**              |               8 |              7 |    **15** |
 
 ## Per class
 
 | axis          | class           | support | predicted | correct |           precision |              recall |    F1 |
 | ------------- | --------------- | ------: | --------: | ------: | ------------------: | ------------------: | ----: |
-| `owner`       | `app_code`      |       8 |         8 |       8 | 100.0% [67.6–100.0] | 100.0% [67.6–100.0] | 1.000 |
-| `owner`       | `test_code`     |       3 |         3 |       3 | 100.0% [43.9–100.0] | 100.0% [43.9–100.0] | 1.000 |
-| `owner`       | `environment`   |       1 |         1 |       1 | 100.0% [20.7–100.0] | 100.0% [20.7–100.0] | 1.000 |
-| `determinism` | `deterministic` |       6 |         7 |       6 |   85.7% [48.7–97.4] | 100.0% [61.0–100.0] | 0.923 |
-| `determinism` | `intermittent`  |       6 |         5 |       5 | 100.0% [56.6–100.0] |   83.3% [43.6–97.0] | 0.909 |
+| `owner`       | `app_code`      |       8 |        10 |       8 |   80.0% [49.0–94.3] | 100.0% [67.6–100.0] | 0.889 |
+| `owner`       | `test_code`     |       5 |         3 |       3 | 100.0% [43.9–100.0] |   60.0% [23.1–88.2] | 0.750 |
+| `owner`       | `environment`   |       2 |         2 |       2 | 100.0% [34.2–100.0] | 100.0% [34.2–100.0] | 1.000 |
+| `determinism` | `deterministic` |       7 |         8 |       7 |   87.5% [52.9–97.8] | 100.0% [64.6–100.0] | 0.933 |
+| `determinism` | `intermittent`  |       8 |         7 |       7 | 100.0% [64.6–100.0] |   87.5% [52.9–97.8] | 0.933 |
 
 `support` is how many fixtures genuinely are that class; `predicted` is how often the
 classifier reached for it. A class with support and no correct predictions has an F1 of 0 and
@@ -213,10 +217,10 @@ it.
 
 | provenance  |   n |               joint |               owner |         determinism |
 | ----------- | --: | ------------------: | ------------------: | ------------------: |
-| `captured`  |   1 |     0.0% [0.0–79.3] | 100.0% [20.7–100.0] |     0.0% [0.0–79.3] |
+| `captured`  |   4 |    25.0% [4.6–69.9] |   50.0% [15.0–85.0] |   75.0% [30.1–95.4] |
 | `synthetic` |  11 | 100.0% [74.1–100.0] | 100.0% [74.1–100.0] | 100.0% [74.1–100.0] |
 
-Captured fixtures score 100.0pp below synthetic ones on joint accuracy (1 against 11 fixtures). The two intervals overlap, so this is a difference between point estimates and not evidence of a difference between the populations. At these counts it cannot be read as one, and reporting it as one would be the exact error this section exists to catch.
+Captured fixtures score 75.0pp below synthetic ones on joint accuracy (4 against 11 fixtures). The intervals do not overlap. That is a real divergence, and it means the dataset-first ordering in ADR-0003 produced a classifier tuned to invented failures — a finding for the README rather than a comment.
 
 ### By difficulty bucket
 
@@ -226,8 +230,8 @@ Captured fixtures score 100.0pp below synthetic ones on joint accuracy (1 agains
 | `hard-quadrant`             |   4 | 100.0% [51.0–100.0] | 100.0% [51.0–100.0] | 100.0% [51.0–100.0] |
 | `misleading-history`        |   1 | 100.0% [20.7–100.0] | 100.0% [20.7–100.0] | 100.0% [20.7–100.0] |
 | `stale-test`                |   2 | 100.0% [34.2–100.0] | 100.0% [34.2–100.0] | 100.0% [34.2–100.0] |
-| `straightforward`           |   3 | 100.0% [43.9–100.0] | 100.0% [43.9–100.0] | 100.0% [43.9–100.0] |
-| `unsynchronised-test`       |   1 |     0.0% [0.0–79.3] | 100.0% [20.7–100.0] |     0.0% [0.0–79.3] |
+| `straightforward`           |   5 |   80.0% [37.6–96.4] |   80.0% [37.6–96.4] | 100.0% [56.6–100.0] |
+| `unsynchronised-test`       |   2 |     0.0% [0.0–65.8] |    50.0% [9.5–90.5] |    50.0% [9.5–90.5] |
 
 ### Excluded from the headline
 
@@ -241,12 +245,12 @@ This report scores the `holdout` slice.
 | --------------------------- | -----: | -----: | -------: |
 | `cross-file-state-leak`     |      1 |      1 |        0 |
 | `environment-as-regression` |      4 |      3 |        1 |
-| `hard-quadrant`             |     13 |      9 |        4 |
+| `hard-quadrant`             |     15 |     11 |        4 |
 | `misleading-history`        |      4 |      3 |        1 |
-| `stale-test`                |      8 |      6 |        2 |
-| `straightforward`           |     11 |      8 |        3 |
-| `unsynchronised-test`       |      3 |      2 |        1 |
-| **total**                   | **44** | **32** |   **12** |
+| `stale-test`                |      9 |      7 |        2 |
+| `straightforward`           |     17 |     12 |        5 |
+| `unsynchronised-test`       |      5 |      3 |        2 |
+| **total**                   | **55** | **40** |   **15** |
 
 A fixture's slice is a pure function of its name — the first 32 bits of its SHA-256, held out
 below 20%. Nothing about the rest of the dataset enters into it, so adding, removing or
@@ -254,7 +258,7 @@ renaming any other fixture cannot move it. That property is worth more than an e
 a fixture silently changing slice would invalidate every held-out number ever published, and
 would do it without any visible failure.
 
-The realised split is 12 of 44 — 27%, against a 20% target. That gap is
+The realised split is 15 of 55 — 27%, against a 20% target. That gap is
 ordinary binomial variance at this size, not a defect in the rule, and it narrows as the
 dataset grows towards the 60 fixtures the methodology targets.
 
@@ -265,7 +269,7 @@ number can be read to mean.
 
 ## Held-out usage
 
-Last evaluated: **2026-12-15** · 2 evaluation(s) in the last 30 days · limit 3
+Last evaluated: **2026-12-16** · 3 evaluation(s) in the last 30 days · limit 3
 
 Every run is appended to [`eval/holdout-log.json`](holdout-log.json), which is committed. A log kept
 outside version control would be advisory in the worst way — absent on a fresh clone, and
@@ -287,7 +291,10 @@ clearable by deleting a file nobody reviews.
 | `grouping-order-varies-with-key-insertion`       | `hard-quadrant`             | app_code / intermittent    | app_code / intermittent    | ✓   |  0.44 |
 | `name-lookup-matches-two-rows-after-an-add`      | `unsynchronised-test`       | test_code / intermittent   | test_code / deterministic  | ½   |  0.60 |
 | `proxy-answers-a-data-request-with-a-login-page` | `environment-as-regression` | environment / intermittent | environment / intermittent | ✓   |  0.43 |
+| `saved-browser-profile-already-in-use`           | `straightforward`           | environment / intermittent | environment / intermittent | ✓   |  0.69 |
+| `status-labels-read-in-capitals`                 | `straightforward`           | test_code / deterministic  | app_code / deterministic   | ½   |  0.60 |
 | `task-count-header-excludes-newest`              | `straightforward`           | app_code / deterministic   | app_code / deterministic   | ✓   |  0.84 |
+| `task-stamped-with-yesterdays-date`              | `unsynchronised-test`       | test_code / intermittent   | app_code / intermittent    | ½   |  0.44 |
 | `timestamps-serialised-without-an-offset`        | `misleading-history`        | app_code / deterministic   | app_code / deterministic   | ✓   |  0.68 |
 | `token-refresh-cancels-in-flight-save`           | `hard-quadrant`             | app_code / intermittent    | app_code / intermittent    | ✓   |  0.51 |
 

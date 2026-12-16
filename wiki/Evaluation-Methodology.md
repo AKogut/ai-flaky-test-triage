@@ -246,8 +246,11 @@ says how sure each of these is. Two rows vary the classifier rather than its inp
 [A multi-step agent](https://github.com/AKogut/ai-flaky-test-triage/issues/80) is not built.
 [A smaller model](https://github.com/AKogut/ai-flaky-test-triage/issues/81) has
 [a study of its own](https://github.com/AKogut/ai-flaky-test-triage/blob/main/eval/model-tier.md), and it did at
-least as well on these fixtures at 1/27 of the cost. The pipeline has not moved to it: that has to be
-[confirmed on the held-out slice](https://github.com/AKogut/ai-flaky-test-triage/issues/397) first.
+least as well on these fixtures at 1/27 of the cost. On the 15 held-out fixtures it lost two and gained one:
+73.3% [48.0–89.1] against 80.0% [54.8–93.0]. That
+[confirms the choice](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-held-out-slice-said)
+by a rule set in advance, with nothing to spare. The pipeline
+[has not moved to it yet](https://github.com/AKogut/ai-flaky-test-triage/issues/397).
 
 ## Threats to validity
 

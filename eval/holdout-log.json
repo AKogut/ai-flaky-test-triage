@@ -31,6 +31,19 @@
       "jointAccuracy": 0.9166666666666666,
       "classifier": "agent",
       "promptVersion": "triage.v2"
+    },
+    {
+      "date": "2026-12-16",
+      "datasetRevision": "cc29f47ae98f24de",
+      "slice": "holdout",
+      "n": 15,
+      "jointAccuracy": 0.8,
+      "classifier": "agent",
+      "promptVersion": "triage.v2",
+      "candidate": {
+        "model": "claude-haiku-5-5",
+        "jointAccuracy": 0.7333333333333333
+      }
     }
   ]
 }

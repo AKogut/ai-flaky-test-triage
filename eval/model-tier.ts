@@ -257,7 +257,7 @@ export function readingOf(
  * asked about any of them.
  *
  * One, and not zero, because the other side of the comparison is recorded and was
- * lucky: the model in use got 11 of the 12 fixtures scored so far, above its own
+ * lucky: the model in use got 11 of the 12 fixtures scored by then, above its own
  * rate on the development slice, so a model exactly as good can be expected to
  * fall a little short of it. One, and not two, because two would let through three
  * in four of the models that are ten points worse. `docs/eval-methodology.md` has

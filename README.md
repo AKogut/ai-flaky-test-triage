@@ -129,10 +129,11 @@ It did not win. Both classifiers answered the same fixtures, the agent five time
 | Slice       |   n | Baseline, both axes right | Agent, both axes right | Difference, paired     |
 | ----------- | --: | ------------------------- | ---------------------- | ---------------------- |
 | Development |  39 | 35.9% [22.7–51.6]         | 84.6% [70.3–92.8]      | +48.7pp [+26.2, +65.0] |
-| Held out    |  12 | 33.3% [13.8–60.9]         | 91.7% [64.6–98.5]      | +58.3pp [+19.7, +79.0] |
+| Held out    |  15 | 40.0% [19.8–64.3]         | 80.0% [54.8–93.0]      | +40.0pp [+5.0, +64.0]  |
 
-95% intervals. Each prompt was scored on the held-out slice once, after it was final. The row covers 12 of
-the 15 fixtures now in the slice, and at that size it confirms the direction, not the number.
+95% intervals. The held-out slice is scored rarely, and [every run is logged](eval/holdout-log.json). The agent
+had 91.7% [64.6–98.5] there over the first 12 fixtures and has 80.0% over 15, with nothing in it changed. At that
+size the slice confirms the direction, not the number.
 
 - **Where it wins** is the case the project exists for, a product race that looks like a flake: 10 of 11
   right, and the baseline 2. All 1,117 fragments it quoted as evidence are in the text it was shown.
@@ -142,8 +143,9 @@ the 15 fixtures now in the slice, and at that size it confirms the direction, no
 - **What it needs.** Without the diff it drops to 59.0%, without the history to 76.9%
   ([the ablation](eval/ablation.md)).
 - **What it may not need** is the larger model. `claude-haiku-5-5` lost none of these 39 fixtures to
-  `claude-opus-5-5` and gained three, at [1/27 of the cost](eval/model-tier.md). The pipeline has not moved to
-  it: that is to be confirmed on held-out fixtures first (#397).
+  `claude-opus-5-5` and gained three, at [1/27 of the cost](eval/model-tier.md). On the 15 held-out ones it lost
+  two and gained one, which [passes the test set in advance](eval/model-tier-holdout.md) with nothing to spare.
+  The pipeline has not moved to it yet (#397).
 - **What nobody scores:** root causes and suggested fixes. They are there to be read, not trusted.
 
 The author labelled the dataset, so the numbers rest on three things: a [baseline](agents/baseline.ts) of
