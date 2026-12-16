@@ -57,8 +57,31 @@ describe('costing a run', () => {
    * instead of quietly printing half.
    */
   it.each(Object.entries(PRICES))('prices %s at half its standard rate in a batch', (_m, price) => {
-    expect(price.batchInputPerMillion).toBe(price.inputPerMillion / 2)
-    expect(price.batchOutputPerMillion).toBe(price.outputPerMillion / 2)
+    for (const rates of price.longPrompt === undefined ? [price] : [price, price.longPrompt]) {
+      expect(rates.batchInputPerMillion).toBe(rates.inputPerMillion / 2)
+      expect(rates.batchOutputPerMillion).toBe(rates.outputPerMillion / 2)
+    }
+  })
+
+  /** The models the capability experiment (#81) compares with the pinned one. */
+  it('has a price for the smaller models of the same generation', () => {
+    expect(priceTokens('claude-sonnet-5-5', 1_000_000, 1_000_000)).toBeCloseTo(12, 10)
+    expect(priceTokens('claude-sonnet-5-5', 1_000_000, 1_000_000, 'batch')).toBeCloseTo(6, 10)
+    expect(priceTokens('claude-haiku-5-5', 100_000, 10_000)).toBeCloseTo(0.015, 10)
+    expect(priceTokens('claude-haiku-5-5', 100_000, 10_000, 'batch')).toBeCloseTo(0.0075, 10)
+  })
+
+  /**
+   * Haiku 5.5 charges five times as much once one prompt passes 100,000 tokens,
+   * and charges it for the whole request. Priced at the lower rate, a long
+   * prompt would pass a spending cap it does not fit.
+   */
+  it('prices a whole request at the long-prompt rate once its own prompt is over the limit', () => {
+    expect(priceTokens('claude-haiku-5-5', 100_001, 10_000)).toBeCloseTo(0.0750005, 10)
+    expect(priceTokens('claude-haiku-5-5', 100_001, 10_000, 'batch')).toBeCloseTo(0.03750025, 10)
+    // Two requests of 60,000 tokens are two short prompts, not one long one.
+    const short = { model: 'claude-haiku-5-5', inputTokens: 60_000, outputTokens: 0 }
+    expect(cost([short, short]).usd).toBeCloseTo(0.012, 10)
   })
 
   it('prices a batched response at the batch rate', () => {

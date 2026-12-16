@@ -19,6 +19,7 @@ import {
   VARIANTS,
   withhold,
   withheldFields,
+  withheldFrom,
   type InputName,
 } from './variants.js'
 
@@ -194,6 +195,12 @@ describe('carries', () => {
     expect(carries(withEverything, [])).toBe(false)
   })
 
+  it('counts a list of changed paths as a diff, because the prompt does', () => {
+    const { diff: _diff, ...input } = withEverything
+    expect(carries(input, ['diff'])).toBe(false)
+    expect(carries({ ...input, changedPaths: ['app/board.ts'] }, ['diff'])).toBe(true)
+  })
+
   it('is false for every input once that input has been withheld', () => {
     // Except the run outcome, which every result has: blanking it leaves a
     // neutral outcome rather than none.
@@ -201,6 +208,23 @@ describe('carries', () => {
     for (const name of INPUT_NAMES.filter((n) => n !== 'runOutcome')) {
       expect(carries(blanked, [name]), name).toBe(false)
     }
+  })
+})
+
+describe('withheldFrom', () => {
+  it('is everything the variant names, or nothing when the input carries none of it', () => {
+    expect(withheldFrom(withEverything, ['diff'])).toEqual(['diff'])
+    expect(withheldFrom(withEverything, ['runContext'])).toEqual([])
+    // Not only the one that is there: the model is not told which of them existed.
+    expect(withheldFrom(withEverything, ['diff', 'runContext'])).toEqual(['diff', 'runContext'])
+  })
+
+  it('leaves the prompt of an input with nothing to withhold exactly as it was', () => {
+    // Which is what lets the recorded full-context answer be used for it.
+    const prompt = (names: readonly InputName[]) =>
+      renderContext(assembleContext(withEverything, contextFor(names)))
+    expect(prompt(withheldFrom(withEverything, ['runContext']))).toBe(prompt([]))
+    expect(prompt(['runContext'])).not.toBe(prompt([]))
   })
 })
 

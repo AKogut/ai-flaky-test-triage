@@ -120,7 +120,7 @@ export function pairedDifference(
 
 export const jointCorrect = (j: Judgement): boolean => ownerCorrect(j) && determinismCorrect(j)
 const ownerCorrect = (j: Judgement): boolean => j.predicted.owner === j.actual.owner
-const determinismCorrect = (j: Judgement): boolean =>
+export const determinismCorrect = (j: Judgement): boolean =>
   j.predicted.determinism === j.actual.determinism
 
 export type Outcome = 'agent' | 'baseline' | 'undecided'
