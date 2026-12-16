@@ -5,29 +5,18 @@ import type { Task } from './api.js'
 /**
  * All of TaskFlow's state, and the only place a write happens.
  *
- * One hook rather than state scattered through the components, for a reason
- * specific to this project: the optimistic completion path is the seed of the
- * race in #46, and a race spread across three components is one nobody can
- * analyse. Here it is four lines and they are the same four lines every time.
+ * One hook rather than state scattered through the components: every write is
+ * here, and the components render what it holds.
  *
  * ## What is optimistic and what is not
  *
- * **Completion is**, because that is the interaction a user repeats and the one
- * where a round trip is felt. It paints first, sends, and rolls back that task —
- * not the whole list — if the server disagrees.
+ * **Completing and reordering are.** They are the interactions a user repeats,
+ * and the ones where a round trip is felt. They paint first and then send.
  *
- * **Create, edit and delete are not.** They apply the server's answer, and they
- * do it by patching local state with the response rather than refetching. A
- * refetch after a mutation races every other mutation in flight, and the issue
- * is explicit that these flows are the control group for the non-flaky specs in
- * #51: contaminating them would make every number in the evaluation harder to
- * read. There is exactly one deliberate race in this application and it is not
- * here.
+ * **Create, edit and delete are not.** They apply the server's answer, by
+ * patching local state with the response rather than refetching the list.
  *
- * Rolling back one field rather than restoring a snapshot of the list is the
- * same decision in miniature. A snapshot taken before the request and restored
- * after it would silently undo anything that happened in between — a create, a
- * rename — which is a data-loss bug wearing the costume of a rollback.
+ * `tests/e2e/README.md` covers this file. Read it before changing what the code does.
  */
 
 type Status = 'loading' | 'ready' | 'error'
@@ -73,7 +62,7 @@ export function useTasks(): Tasks {
   }, [])
 
   useEffect(() => {
-    // Floating on purpose: `useEffect` cannot take an async function, and every
+    // Not awaited: `useEffect` cannot take an async function, and every
     // rejection is already handled inside `reload`.
     void reload()
   }, [reload])
@@ -126,9 +115,7 @@ export function useTasks(): Tasks {
   )
 
   /**
-   * The optimistic one, and the only one.
-   *
-   * Paint, send, and put *this task's* status back if the server disagrees. The
+   * Paint, send, and put *this task's* status back if the server refuses. The
    * rollback names the field rather than restoring a remembered list, so a
    * create that landed while the request was in flight survives it.
    */
@@ -158,46 +145,8 @@ export function useTasks(): Tasks {
   }, [])
 
   /**
-   * Optimistic reorder — and the deliberate bug this application exists to have.
-   *
-   * ## What it does
-   *
-   * Move the row locally, send the index, then replace the list with whatever
-   * the server returns. The optimistic half is why a drag feels immediate; the
-   * reconciliation is what makes the client agree with the server about an order
-   * the server computes.
-   *
-   * ## The race, and the exact interleaving that triggers it
-   *
-   * Responses are applied in the order they **arrive**, and nothing checks that
-   * an arriving response is the newest one. So:
-   *
-   * 1. Drag A. The list paints order `A'`, request R1 goes out.
-   * 2. Drag B, before R1 has answered. The list paints order `B'`, request R2
-   *    goes out.
-   * 3. The server applies R1 then R2 and is now in the order the user intended.
-   * 4. **R1's response arrives after R2's.** The last `setState` wins, so the
-   *    list is replaced with the server's order *as of R1* — the second drag is
-   *    visibly undone, and a refresh brings it back, because the server had it
-   *    all along.
-   *
-   * ## Why it is still here
-   *
-   * On purpose, and this comment is the documentation the issue asks for. It is
-   * the failure the whole project is built to classify, and its label is in
-   * `tests/e2e/README.md` rather than here, because a diff of this file is part
-   * of what the classifier reads. A correctly written test catches it some
-   * of the time and passes the rest, which is precisely the shape a rerun-until-
-   * green culture ships to users.
-   *
-   * It is not reproducible on a normal machine: the two responses come back in
-   * microseconds and in order. `SENTRA_CHAOS=<seed>` (#47) delays the first more
-   * than the second and makes the interleaving happen every time, which is what
-   * separates emergent flakiness from a scripted sleep.
-   *
-   * **Do not fix this without deleting the fixtures that depend on it.** The
-   * one-line fix is a request sequence number, ignoring any response older than
-   * the newest sent.
+   * Move the row locally, send the index, then replace the list with the order
+   * the server returns.
    */
   const move = useCallback(
     async (id: number, index: number): Promise<void> => {

@@ -6,17 +6,11 @@ import { create, find, list, remove, reorder, update, type Db, type Task } from 
 /**
  * The TaskFlow API. Five routes, no service layer, no abstraction to speak of.
  *
- * Routes talk to the database module directly, which for an application this
- * size is not a shortcut but the honest shape: a layer whose every method
- * forwards one call is a layer that makes the code longer and the behaviour no
- * clearer.
+ * Routes talk to the database module directly. Validation is by schema and
+ * rejects unknown keys, so a client typo is a 400 rather than a silently ignored
+ * field. Every error has the same shape, so the client has one thing to render.
  *
- * Two things here are not throwaway, because the rest of the project depends on
- * them. Validation is by schema and rejects unknown keys, so a client typo is a
- * 400 rather than a silently ignored field — a test asserting on a field the
- * server never stored is a flaky test with a very boring cause. And every error
- * has the same shape, so the client has one thing to render and the E2E specs
- * have one thing to assert on.
+ * `tests/e2e/README.md` covers this file. Read it before changing what the code does.
  */
 
 export interface AppDeps {
@@ -31,15 +25,11 @@ export interface AppDeps {
    * Directory of the built client bundle, served from the same origin as the API.
    *
    * Absent in development, where Vite serves the client and proxies `/api` to
-   * here. Set for the end-to-end run, and that is not a shortcut: it collapses
-   * the topology to one process per Playwright worker, which is what makes a
-   * database per worker possible at all. A second process and a proxy hop would
-   * be two more things to rule out when a spec goes flaky, in the suite whose
-   * entire purpose is that its flakiness has exactly one explanation.
+   * here. Set for the end-to-end run: one process per Playwright worker is what
+   * makes a database per worker possible.
    *
    * No single-page fallback. TaskFlow's only route is `/`; the filter lives in a
-   * query parameter. A catch-all that rewrote unknown paths to `index.html`
-   * would turn a typo in a spec's `goto` into a passing page load.
+   * query parameter.
    */
   client?: string
 }
@@ -54,12 +44,7 @@ const CreateSchema = z
   })
   .strict()
 
-/**
- * At least one field, because `PATCH {}` is almost always a bug at the caller.
- *
- * Accepting it would touch `updated_at` and return 200, and the client would
- * conclude the write worked.
- */
+/** At least one field: an empty patch would touch `updated_at` and change nothing. */
 const PatchSchema = z
   .object({
     title: TitleSchema.optional(),
@@ -73,14 +58,8 @@ const PatchSchema = z
   })
 
 /**
- * A target **index**, not a position.
- *
- * The server computes the fractional position from its own current list. A
- * client sending a position would be sending one it computed from a list that
- * may already have moved, and the resulting order would depend on how stale that
- * read was — which is unpredictable rather than merely racy. An index computed
- * against a stale list is still surprising, and that surprise is documented in
- * `reorder`; it is at least a defined function of what the server holds.
+ * A target **index**, not a position. The server computes the position from its
+ * own current list.
  */
 const ReorderSchema = z
   .object({
@@ -104,38 +83,14 @@ export function createApp(deps: AppDeps): Express {
   app.use(express.json({ limit: '64kb' }))
 
   /**
-   * The delay goes on the **response**, not on the request.
+   * Holds each answer back by what the profile says. Off unless asked for.
    *
-   * This is the whole point of the layer and it was wrong until it was measured.
-   * Delaying before the handler changes the order the handlers run in, and for
-   * an index-based reorder that changes what the server computes — so the client
-   * and the server end up agreeing on an order the user did not ask for. That is
-   * a race, but it is not *this* application's race, and no refresh fixes it.
-   *
-   * Measured, with the delay before the handler and `SENTRA_CHAOS=284549`:
-   *
-   * ```
-   * R1 arrived + 406 ms -> Triage… | Draft… | Write…      (handler ran second)
-   * R2 arrived +  37 ms -> Draft… | Write… | … | Triage…  (handler ran first)
-   * server and client agree: true
-   * ```
-   *
-   * Delaying the response instead leaves the handlers in the order the client
-   * sent them — the server stays correct — and only changes when each answer
-   * gets back. That is the interleaving `useTasks.move` documents: the newest
-   * request landed last at the server, its response arrived first at the client,
-   * and the older response overwrote it. The list is wrong, the database is
-   * right, and a refresh brings it back. A client-side reconciliation bug, which
-   * is what this project is built to classify.
-   *
-   * Implemented by wrapping `end`, so a 204 with no body is delayed exactly like
-   * a JSON response. Wrapping `json` alone would have left `DELETE` immediate
-   * while `PROFILE` claimed otherwise — a profile that lies is worse than no
-   * profile.
+   * The delay goes on the response, after the handler has run, so requests are
+   * handled in the order they arrive. Wrapping `end` rather than `json` covers a
+   * 204 with no body too.
    *
    * `route` is the pattern rather than the path, so `/api/tasks/7/complete` and
-   * `/api/tasks/9/complete` share a profile instead of being two unknown routes
-   * that fall through to no delay at all.
+   * `/api/tasks/9/complete` share a profile.
    */
   if (chaos.enabled) {
     app.use((request, response, next) => {
@@ -172,12 +127,8 @@ export function createApp(deps: AppDeps): Express {
   })
 
   /**
-   * Registered before `/api/tasks/:id`, and that order is the whole of it.
-   *
-   * Express matches in declaration order, so the other way round `:id` captures
-   * the literal string "reorder", the handler fails to parse it as a number, and
-   * every reorder answers 404 — a routing bug that reads as a missing task. A
-   * test pins the order rather than the comment.
+   * Registered before `/api/tasks/:id`. Express matches in declaration order, so
+   * the other way round `:id` would capture the literal string "reorder".
    */
   app.patch('/api/tasks/reorder', (request, response) => {
     const parsed = ReorderSchema.safeParse(request.body)
@@ -185,8 +136,7 @@ export function createApp(deps: AppDeps): Express {
 
     const tasks = reorder(db, parsed.data.id, parsed.data.index, now())
     if (tasks === null) return notFound(response)
-    // The resulting list, not the moved row: a reordering client needs the order,
-    // and making it ask again is the request that races the next drag.
+    // The resulting list, not the moved row: a reordering client needs the order.
     response.json({ tasks })
   })
 
@@ -200,13 +150,7 @@ export function createApp(deps: AppDeps): Express {
     response.json({ task: updated })
   })
 
-  /**
-   * Its own route rather than `PATCH {status}`.
-   *
-   * The client's completion path is the one that races a title save, and giving
-   * it a distinct endpoint is what lets the chaos layer in #47 delay exactly
-   * that request without touching every other write.
-   */
+  /** Completing has a route of its own, so it can be given a delay of its own. */
   app.patch('/api/tasks/:id/complete', (request, response) => {
     const id = identifier(request)
     const updated = id === null ? null : update(db, id, { status: 'completed' }, now())
@@ -249,7 +193,7 @@ export function createApp(deps: AppDeps): Express {
  *
  * Derived here rather than read from Express, because middleware runs before
  * routing and `request.route` is not populated yet. Six patterns is few enough
- * to spell out, and a wrong guess costs a delay of zero rather than an error.
+ * to spell out, and a path that fits none costs a delay of zero rather than an error.
  */
 export function pattern(path: string): string {
   if (path === '/api/tasks/reorder') return '/api/tasks/reorder'
@@ -282,7 +226,7 @@ const notFound = (response: Response): void => {
 }
 
 /**
- * The field paths, so a 400 says what to change rather than that something is wrong.
+ * The field paths, so a 400 says what to change and not only that it was refused.
  *
  * An unrecognised key is reported per key rather than as one issue at the root,
  * which is where Zod puts it. `path: ""` with the offending name buried in a

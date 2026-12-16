@@ -54,11 +54,12 @@ export interface RootCauseInput extends ClassificationInput {
   /** The verdict this hypothesis elaborates on. */
   classification: Classification
   /**
-   * Source of the product code the failure ran through, nearest first.
+   * Source of the product code the failure ran through, nearest first, or of the
+   * code a rule chose when the stack names none. Each file says which it is.
    *
-   * Found by `implicatedSource` in `assembly.ts` from the stack and the test's
-   * own name, never from a path a model named: what this agent reads is settled
-   * before it says anything. Absent or empty, the prompt says it is unavailable.
+   * Found by `implicatedSource` in `assembly.ts`, never from a path a model named:
+   * what this agent reads is settled before it says anything. Absent or empty, the
+   * prompt says it is unavailable.
    */
   implicatedSource?: readonly SourceFile[]
 }

@@ -47,9 +47,13 @@ import { redactSecrets } from './redact.js'
  * Sized by what the field is worth rather than uniformly. A test title carries
  * one line of meaning and a 300-character cap loses nothing real; diff hunks are
  * where the answer usually is, so they get the largest share. The absolute
- * numbers are conservative — roughly 9k tokens of evidence at the sum — because
+ * numbers are conservative — roughly 13k tokens of evidence at the sum — because
  * the interesting cost here is not the bill but the fact that a prompt which
  * grows without limit is one nobody can reason about.
+ *
+ * `sourceUnderTest` is the largest, and only the two agents that explain a verdict
+ * are ever given it. It holds three whole files of this application. At 8,000 it
+ * cut the first of them, which is the one that matters most (#355).
  *
  * Overridable per call, which is what makes the ablation in #78 possible: "does
  * more diff context help?" is a question to answer with numbers, not a constant
@@ -63,7 +67,7 @@ export const FIELD_CAPS = {
   errorSnippet: 1_500,
   testSource: 6_000,
   runContext: 1_500,
-  sourceUnderTest: 8_000,
+  sourceUnderTest: 24_000,
   diffSummary: 2_000,
   diffHunks: 12_000,
 } as const satisfies Record<string, number>
@@ -95,7 +99,7 @@ export const MIN_CAP = 96
  * Both matter: the proof is the guarantee, the runtime check is what stops a
  * future override from quietly removing it.
  */
-export const EVIDENCE_CHAR_BUDGET = 40_000
+export const EVIDENCE_CHAR_BUDGET = 56_000
 
 export class EvidenceBudgetError extends Error {
   constructor(

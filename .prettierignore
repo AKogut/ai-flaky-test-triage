@@ -18,6 +18,7 @@ _site/
 # Recorded model responses. Reformatting them would change their content hash
 # and invalidate every cassette.
 agents/replay/cassettes/
+eval/source-study/answers/
 
 # Golden-dataset fixtures are byte-compared against reporter output; formatting
 # them would make them stop resembling the thing they are fixtures of.

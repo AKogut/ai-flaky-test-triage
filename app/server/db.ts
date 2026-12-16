@@ -3,20 +3,14 @@ import { dirname } from 'node:path'
 import Database from 'better-sqlite3'
 
 /**
- * TaskFlow's database. One file, one table, no migrations framework.
+ * TaskFlow's database. One file, one table, no migrations framework: no auth, no
+ * pagination, no soft deletes, and a schema that fits on a screen.
  *
- * TaskFlow is the system under test, not the product. It exists to produce
- * genuine async-UI flakiness for the pipeline to triage, and every hour spent
- * making it good software is an hour not spent on the part of the project that
- * carries the value. So: no auth, no pagination, no soft deletes, no service
- * layer, and a schema that fits on a screen.
+ * `better-sqlite3` rather than the built-in `node:sqlite`, which printed a warning
+ * on every start of Node 22, the floor when this was written. Moving to it is a
+ * change of its own.
  *
- * `better-sqlite3` rather than `node:sqlite`, which would have been one fewer
- * dependency. Node 22, the floor when this was written, prints an
- * ExperimentalWarning for the built-in on every process start. A warning on every
- * test run is noise, and noise on stderr is how people learn to stop reading
- * stderr. Node 24.15, a later floor, no longer printed it, so that reason is gone;
- * moving to the built-in is a change of its own, not part of a runtime bump.
+ * `tests/e2e/README.md` covers this file. Read it before changing what the code does.
  */
 
 export interface Task {
@@ -24,15 +18,7 @@ export interface Task {
   title: string
   description: string
   status: 'active' | 'completed'
-  /**
-   * Sort key, fractional on purpose.
-   *
-   * Reordering (#42) then means writing one row rather than renumbering the
-   * list, and a client that drops an item between two neighbours can compute the
-   * midpoint without asking. Ties are possible and are broken by `id` — which is
-   * not a detail: `position-collision-orders-by-insertion-id` in the golden
-   * dataset is a real failure this application is meant to be able to produce.
-   */
+  /** Sort key, fractional, so a move writes one row. `list` breaks a tie by `id`. */
   position: number
   createdAt: string
   updatedAt: string
@@ -69,9 +55,7 @@ export function open(path: string): Db {
 
   const db = new Database(path)
 
-  // Without this SQLite runs with foreign keys off and, more importantly here,
-  // with a rollback journal — WAL is what lets a read during a write return
-  // rather than block, which is the behaviour the flaky specs need to exist.
+  // Both are off by default. WAL lets a read during a write return rather than block.
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   db.exec(SCHEMA)
@@ -146,33 +130,10 @@ export function update(db: Db, id: number, patch: TaskPatch, now: string): Task 
 /**
  * Move a task so that it lands at `index` in the resulting list.
  *
- * Fractional insertion rather than renumbering: one row is written, and the
- * partial-update behaviour under a race is what makes the failure in #46
- * interesting rather than simulated.
- *
- * **The defined outcome under concurrency**, which the issue asks to be written
- * down rather than discovered:
- *
- * 1. Requests serialise — the handlers are synchronous and SQLite is
- *    single-writer — so the second reorder computes against the list the first
- *    one produced. Last write wins, applied to current state.
- * 2. That is *not* the same as last intent winning. Two clients that both read
- *    the list, then both say "put mine at index 2", produce a final order
- *    neither of them painted optimistically: the second index means something
- *    different once the first move has landed. This is the race #46 exists to
- *    reproduce, and it is a genuine product behaviour, not an injected one.
- * 3. Two moves to the same gap compute the same midpoint and store the same
- *    position. Order between them is then decided by `id`, not by who was later
- *    — so a client that moved a task *after* another can find it rendered
- *    before it.
- *
- * The known limit: each insertion into a gap halves it only when the inserted
- * task becomes a neighbour of the next one — dragging item after item to just
- * below the same row, which is an ordinary thing to do. After 52 of those the
- * midpoint equals the neighbour below and case 3 applies permanently. A
- * production system would renumber; this one is a demonstration app and would
- * rather have the collision. A test pins the 52, because a number in a comment
- * is a guess somebody later relies on.
+ * Fractional insertion rather than renumbering: the moved row takes the midpoint
+ * of its new neighbours, and one row is written. Requests serialise, because the
+ * handlers are synchronous and SQLite has a single writer, so each move is
+ * computed against the list the one before it left.
  */
 export function reorder(db: Db, id: number, index: number, now: string): Task[] | null {
   if (find(db, id) === null) return null
@@ -203,8 +164,7 @@ export function remove(db: Db, id: number): boolean {
 export function clear(db: Db): void {
   db.exec('DELETE FROM tasks')
   // AUTOINCREMENT keeps its high-water mark in sqlite_sequence, so a seeded
-  // database would otherwise hand out different ids on every reseed and no
-  // fixture could name a row.
+  // database would otherwise hand out different ids on every reseed.
   db.exec("DELETE FROM sqlite_sequence WHERE name = 'tasks'")
 }
 

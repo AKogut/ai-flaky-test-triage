@@ -24,6 +24,14 @@ file.
 One way in is left. The diff is evidence too, and a pull request that edits this page puts the
 edited lines in it. Do not read a live verdict from such a pull request as a result.
 
+## Why it is not in the application either
+
+The comments in `app/` used to explain the defects as well: which function has one, the exact order of
+events that shows it, and the one-line fix. The root-cause agent can be given the application's source
+(#355), and it would have copied the answer instead of finding it. So a comment in `app/` says what the
+code does, and [the last section of this page](#what-the-application-does-not-say-about-itself) holds
+the rest. `tests/unit/spec-vocabulary.test.ts` holds the application to a word list, as it does the specs.
+
 ## `after-a-restart.spec.ts`
 
 **Label:** `environment` + `intermittent`
@@ -306,7 +314,7 @@ The first test lists the board it expects to open on, title by title. The list i
 shipped it — five rows, the fifth under the name #169 later gave it. #158 added a sixth, "Review the
 release checklist", completed, and did it on purpose: it is the second row whose title begins
 "Review the", which is the ambiguity `find-by-name.spec.ts` exists to demonstrate, and
-`app/client/App.tsx` documents the decision.
+[the seed's section](#the-seeded-rows) documents the decision.
 
 A spec written before #158 would hold exactly this list today. #169's rename would have reached it,
 because a rename is a search and replace across the suite; a new row is not something a search and
@@ -471,7 +479,7 @@ On the screen it often ends up done. This spec fails intermittently, and the tes
 ### Where it comes from
 
 `toggle` in `app/client/useTasks.ts` is the application's one optimistic write besides reordering.
-Its documentation is about the failure path — put this task's status back if the server disagrees,
+Its comment is about the failure path — put this task's status back if the server refuses,
 by field rather than by snapshot — and that path is careful. The success path is one line:
 
 ```ts
@@ -488,9 +496,8 @@ newest request. So:
 4. **The completion's response arrives last**, carrying `completed`, and replaces the row. The
    screen says "Done"; the database says otherwise; a reload corrects it.
 
-It is the same shape as the reorder defect `useTasks.move` documents on purpose, in a different
-function, and nothing documents it. The hook's own header says there is exactly one deliberate race
-in the application, and this is not it. Nobody designed it; writing a correct spec for an ordinary
+It is the same shape as the reorder defect in `useTasks.move`, in a different function. That one was
+left in on purpose and this one was not. Nobody designed it; writing a correct spec for an ordinary
 interaction found it.
 
 ### Why it is intermittent
@@ -1235,3 +1242,90 @@ What it does not accept is a row the seed does not define.
 The failure message names the row and says nothing about where it came from, which is both what an
 author who did not know would write and what keeps the captured fixture honest. An earlier version
 said "nothing here put it there" — true, writable without knowing the cause, and most of the answer.
+
+## What the application does not say about itself
+
+These notes were comments in `app/`. They are here for the reason [given above](#why-it-is-not-in-the-application-either):
+a reader of the source would learn from them what is wrong, where and why.
+
+### The one race that was designed
+
+TaskFlow exists to fail in ways that can be explained. One race was put there on purpose, in `move` in
+`app/client/useTasks.ts`, and [its spec](#reorder-quick-successionspects) has the exact interleaving. It is
+why all state lives in one hook: a race spread across three components is one nobody can analyse. The
+one-line fix is a request sequence number that ignores any response older than the newest sent. Do not apply it
+without deleting the fixtures that depend on it.
+
+Create, edit and delete are not optimistic, and they patch the list with the answer instead of loading it
+again. A reload after a write would race every other write in flight, and these flows are the control group.
+For the same reason `app/client/api.ts` has no retry: a client that quietly repeats a failed write turns a
+race into an occasional double write. The other defects on this page were not designed. Correct specs found
+them.
+
+### What two moves at once are defined to do
+
+`reorder` in `app/server/db.ts` serialises requests: the handlers are synchronous and SQLite has a single
+writer, so the second move is computed against the list the first one left.
+
+- That is not the same as the last intent winning. Two clients that read the list and both say "put mine at
+  index 2" get an order neither of them painted, because the second index means something else once the
+  first move has landed.
+- Two moves into the same gap compute the same midpoint and store the same position. The order between them
+  is then decided by `id`, not by who was later. `position-collision-orders-by-insertion-id` in the golden
+  dataset is that failure.
+- Moving item after item to just below the same row halves the gap each time, and after 52 of them the
+  midpoint equals the neighbour. A production system would renumber. `app/server/api.test.ts` pins the 52.
+
+### The injected latency
+
+`SENTRA_CHAOS=<seed>` makes `app/server/chaos.ts` hold back the server's answers. It is the difference between
+a failure that is scripted and one that emerges: nothing is injected into a spec, only the order in which
+answers to the client's own requests arrive. Reordering has the widest range because its race needs two
+answers further apart than two clicks.
+
+The delay is on the response, not on the request, and it was wrong until it was measured. A delay before
+the handler changes the order the handlers run in, so the server computes another order and the client
+agrees with it. With the delay there and `SENTRA_CHAOS=284549`:
+
+```
+R1 arrived + 406 ms -> Triage… | Draft… | Write…      (handler ran second)
+R2 arrived +  37 ms -> Draft… | Write… | … | Triage…  (handler ran first)
+server and client agree: true
+```
+
+Delaying the response leaves the server correct, and the older answer reaches the client last. The list is
+wrong, the database is right, and a refresh brings it back. The wrapper is around `end`, because wrapping
+`json` alone left `DELETE` immediate while the profile said otherwise.
+
+**The seed that shows the reorder race is 284549**, and it was measured rather than chosen. The generator
+advances once per delayed request, so the delays a pair of moves gets depend on how many requests came before
+them. `npm run dev` loads the list twice, because React StrictMode runs effects twice in development, and a
+production build loads it once. The first seed documented, 37, worked for neither. This one gives 397 ms then
+199 ms after one load, and 199 ms then 1 ms after two, so two moves less than about 198 ms apart are answered
+in the wrong order either way. It was checked in a browser, and `app/server/chaos.test.ts` pins both sequences.
+
+### How elements are found
+
+Structural containers have a `data-testid`, and breaking that contract quietly is
+`locator-still-uses-retired-test-id` in the golden dataset. Buttons and inputs have none on purpose: they are
+found by role and name, and rewording a label moves the selector, which is
+`button-lookup-uses-superseded-label`. An id on every button would make the application easier to test and
+remove the thing this repository is about. Deleting is confirmed in the page and not with `window.confirm`,
+which Playwright has to intercept by name and which would add a second source of failures that come and go.
+
+### The seeded rows
+
+The seed is the same every time, timestamps included, so that no failure is the seed's own. Two details of it
+are there for [`find-by-name.spec.ts`](#find-by-namespects):
+
+- **Two rows are completed.** Every row renders the same status label, so a text locator matches four "To do"
+  and two "Done" under no filter, and two "Done" and nothing else under `?filter=completed`.
+- **Two titles begin "Review the".** A locator made from part of a title matches two rows under one filter and
+  one under another.
+
+A Playwright locator that matches more than one element fails in strict mode, so a spec written against one
+filter fails under another, and timing has nothing to do with it.
+
+No title may hold a word from the label vocabulary. An assertion on the list prints every title into the
+failure message, and the dataset's leakage check reads it. One row was called "Triage the flaky board spec",
+and no fixture that printed the list could be used. `tests/unit/seed-vocabulary.test.ts` checks it.

@@ -403,6 +403,38 @@ and the runner: none of the seven failures [measured above](#what-a-failure-cost
 file. The prompt then says the source is unavailable, and the agent works from the diff, the test and
 the error.
 
+### When the stack names no application file
+
+**This is written and not in force.** `root-cause.v1` and `fix-suggestion.v1` are the current prompts, and
+they call every file they are shown code the failure ran through. Under them an end-to-end failure still
+gets no source. The second versions can say that a file was chosen, and they wait for
+[a comparison](eval-methodology.md#source-for-an-end-to-end-failure) that has not been paid for yet (#355).
+
+The rule is in `agents/application-source.ts`. No model takes part in it.
+
+1. **What it goes by.** The strings the test uses to reach the application: the labels, test ids and names
+   in its locators, and the routes it calls. The application holds the same strings.
+2. **Where it starts.** If the error names a locator, the file that holds the most of the locator strings.
+   Otherwise the file that holds the most of the routes. Each falls back to the other. On a tie, the file that
+   leads to the most other files, then the first by path.
+3. **What it adds.** The files that one imports, then the files those import, three in all. A type-only import
+   is not followed. A later file that would not fit whole is passed over.
+4. **When nothing matches,** it sends nothing, and the prompt says that the source is not available.
+
+Only JavaScript and TypeScript under `app/` can be chosen, and no test, declaration,
+configuration or build output. It is an allow-list because this repository holds the answers to its own failures, in
+`tests/e2e/README.md` and in `eval/`. The files are read through the same checkout as the traced ones: nothing
+outside it, no link followed, redacted, fenced and capped. The comments in `app/` used to explain the defects.
+They are in `tests/e2e/README.md` now, and a test holds `app/` to a word list.
+
+**The agent is told that a chosen file was chosen.** The measured signals say `traced` or `chosen, not traced`,
+outside the fence, where no file can write. Beside each path is the reason: `holds "Move up" from the test`,
+or `imported by app/client/App.tsx`. Both prompts say that nothing shows the failure ran through a chosen file.
+
+On the nine captured application failures of the development slice, the three files include the one with the
+defect every time. The rule was written with those nine in view, so this says that it works here and not that it
+works elsewhere. It adds about 7,700 input tokens to a request, or $0.03, for each of the two agents.
+
 **Output:**
 
 ```ts
@@ -426,7 +458,8 @@ makes uncertainty visible in the report rather than buried in a number.
 **Runs for:** every root-cause output. It has no threshold of its own, so it runs exactly when the
 root-cause agent does.
 
-**Input:** the triage verdict, the hypothesis, the same evidence bundle and the same source.
+**Input:** the triage verdict, the hypothesis, the same evidence bundle and the same source, described in the
+same words. It is never told more about where a file came from than the root-cause agent was.
 
 **Output:**
 

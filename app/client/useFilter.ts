@@ -5,14 +5,11 @@ import type { Task } from './api.js'
  * Which tasks the list shows, and the query string that says so.
  *
  * No router. One query parameter, read once on mount and written on every
- * change, is the whole feature — and a routing library would be another
- * dependency to rule out when a test goes flaky, which is the standing argument
- * against every dependency in this application.
+ * change, is the whole feature.
  *
  * `replaceState` rather than `pushState`. A history entry per filter click needs
  * a `popstate` listener to be worth anything, and without one the back button
- * appears to do nothing — a worse bug than having no history entry, and a
- * genuinely confusing one to hit in a Playwright spec that calls `goBack()`.
+ * appears to do nothing.
  */
 
 export const FILTERS = ['all', 'active', 'completed'] as const

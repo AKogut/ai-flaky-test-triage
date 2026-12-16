@@ -348,11 +348,37 @@ export interface Fact {
 export interface SourceFile {
   path: string
   text: string
+  /**
+   * How it was found. Absent for a prompt that does not tell the two apart, and
+   * such a prompt is given traced files only. See `implicatedSource` in `assembly.ts`.
+   */
+  found?: {
+    /** The run led to it. False is a rule's guess, and the agent has to know that. */
+    traced: boolean
+    /** In words, next to its path: `imported by app/client/App.tsx`. */
+    why: string
+  }
 }
 
 /** The files as one untrusted block, each under its path. Empty when there are none. */
 const renderSource = (files: readonly SourceFile[]): string =>
-  files.map(({ path, text }) => `===== ${path}\n${text}`).join('\n\n')
+  files
+    .map(({ path, text, found }) =>
+      [`===== ${path}${found === undefined ? '' : ` (${found.why})`}`, text].join('\n'),
+    )
+    .join('\n\n')
+
+/**
+ * Whether the source was traced or chosen, for the part of the message nobody
+ * in the repository can write. The reason beside each path is inside the fence,
+ * where a file could print a heading of its own.
+ */
+const SOURCE_ORIGIN = {
+  traced: 'traced — the stack, or the test’s file name, leads to these files',
+  chosen:
+    'chosen, not traced — the stack names no application file, so a fixed rule picked these by the ' +
+    'strings the test uses. The failure may not run through them',
+} as const
 
 export interface ContextBundle {
   /** Strings from the repository. Fenced by `sanitise.ts` before a model sees them. */
@@ -474,6 +500,13 @@ export function assembleContext(
         value: `${String(derived.changedPaths)} (${String(derived.changedProductPaths)} outside tests)`,
       },
     )
+  }
+  const [nearest] = source
+  if (nearest?.found !== undefined) {
+    facts.push({
+      label: 'how the source under test was found',
+      value: nearest.found.traced ? SOURCE_ORIGIN.traced : SOURCE_ORIGIN.chosen,
+    })
   }
 
   return {

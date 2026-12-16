@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { checkoutAt, isApplicationSource } from '@sentra/agents'
 import { DeterminismSchema, OwnerSchema } from '@sentra/contracts'
-import { LEAK_TERMS } from '@sentra/eval'
+import { LEAK_TERMS, listFixtures } from '@sentra/eval'
 
 /**
- * A test's source is part of the evidence, so it must not name the answer.
+ * What the agents read as evidence must not name the answer: the source of a test,
+ * and the source of the application.
  *
  * `agents:analyze` gives the model the source of the test that failed, with its
  * comments. The specs that fail on purpose used to open with a comment naming
@@ -18,6 +20,10 @@ import { LEAK_TERMS } from '@sentra/eval'
  * The golden dataset has the same rule and `eval/hygiene.ts` holds it, against
  * the same word list. That check reads the fixtures, which are captured without
  * their comments, so it could never have seen this.
+ *
+ * The application is the same case, one agent later. Root cause can be given its
+ * source (#355), and its comments used to say which function has the defect, in
+ * what order the events have to come, and what the one-line fix is.
  *
  * The pipeline's own tests, in `agents/`, `eval/` and beside them, are left out.
  * Labels are what they test, and they cannot be written without them.
@@ -102,5 +108,67 @@ describe('the source of a test', () => {
     const argued = '/** This spec fails about a third of the time, and the test is not at fault. */'
     expect(found(argued, LEAK_TERMS)).toEqual([])
     expect(found(comments(argued), ARGUMENT_TERMS)).not.toEqual([])
+  })
+})
+
+describe('the source of the application', () => {
+  const application = (
+    checkoutAt(root, {
+      exists: existsSync,
+      read: (path) => readFileSync(path, 'utf8'),
+    }).files?.() ?? []
+  ).filter(isApplicationSource)
+
+  /** `environment` is a server's ordinary word for what `process.env` holds. */
+  const LABELS = LEAK_TERMS.filter((term) => !term.test('environment'))
+
+  /**
+   * Words a comment needs before it can say that the code under it is wrong.
+   *
+   * Not `fail`, which the specs may not use. Here it is the name of what the error
+   * handling is for.
+   */
+  const CONFESSION_TERMS: readonly RegExp[] = [
+    /\b(?:bug|defect|fault|wrong)\b/i,
+    /\bfix(?:e[sd])?\b/i,
+    /\bdeliberate(?:ly)?\b/i,
+    /\bon purpose\b/i,
+    /\brac(?:es|ed|ing|y)\b/i,
+    /\binterleav/i,
+    /\bout of order\b/i,
+    /\bknown limit\b/i,
+    /\b(?:fixtures?|golden dataset)\b/i,
+  ]
+
+  it('is found, with the files that hold the defects', () => {
+    expect(application).toEqual(
+      expect.arrayContaining([
+        'app/client/App.tsx',
+        'app/client/useTasks.ts',
+        'app/server/app.ts',
+        'app/server/db.ts',
+      ]),
+    )
+  })
+
+  it.each(application)('%s names no label and no fixture', (path) => {
+    const source = read(path)
+    expect(found(source, LABELS)).toEqual([])
+    expect(
+      listFixtures(join(root, 'eval/golden-dataset')).filter((n) => source.includes(n)),
+    ).toEqual([])
+  })
+
+  it.each(application)('%s does not say what is wrong with it', (path) => {
+    expect(found(comments(read(path)), CONFESSION_TERMS)).toEqual([])
+  })
+
+  /** Three sentences `app/` really held. */
+  it.each([
+    'Optimistic reorder — and the deliberate bug this application exists to have.',
+    'The one-line fix is a request sequence number, ignoring any response older than the newest sent.',
+    'The known limit: each insertion into a gap halves it',
+  ])('would have been caught when it said: %s', (sentence) => {
+    expect(found(sentence, CONFESSION_TERMS)).not.toEqual([])
   })
 })
