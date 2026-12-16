@@ -82,6 +82,23 @@ export function redactSecrets(text: string): Redaction {
 }
 
 /**
+ * Where the first secret that runs across `at` begins, or null when none does.
+ *
+ * For whoever cuts a text before the scrub has seen it. Half a private key no
+ * longer matches its pattern, and would be sent as it is.
+ */
+export function secretAcross(text: string, at: number): number | null {
+  let start: number | null = null
+  for (const pattern of SECRET_PATTERNS) {
+    for (const { index, 0: secret } of text.matchAll(pattern)) {
+      if (index >= at) break
+      if (index + secret.length > at && (start === null || index < start)) start = index
+    }
+  }
+  return start
+}
+
+/**
  * Redact every string in a value, recursively.
  *
  * Keys are left alone: a key name is not a secret, and rewriting one would
