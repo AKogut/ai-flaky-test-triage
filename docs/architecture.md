@@ -38,11 +38,11 @@ flowchart LR
     APP --> TESTS
     TESTS -->|results.json| FM
     FM -->|analysis.json| TRIAGE
-    TRIAGE -.->|"app_code + confident<br/>(off until #336)"| RC
-    RC -.-> FIX
+    TRIAGE -->|"app_code + confident"| RC
+    RC --> FIX
     TRIAGE --> REPORT
-    RC -.-> REPORT
-    FIX -.-> REPORT
+    RC --> REPORT
+    FIX --> REPORT
 
     DATASET --> TRIAGE
     DATASET --> BASELINE
@@ -306,10 +306,15 @@ Up to three single-shot LLM calls, described in [agent-design.md](agent-design.m
 scratchpad, no tool use beyond the structured-output schema. The orchestrator handles fan-out,
 concurrency limit, token budget, retries, and partial failure.
 
-Today only the first runs. Root cause and fix suggestion are implemented, and `agents:analyze`
-passes them a threshold of `null` — off — until it reads the one `eval/report.md` derives (#336).
+Triage runs on every failure. Root cause and fix suggestion run on the `app_code` verdicts at or above
+the confidence threshold in `eval/metrics.json`, which counts only when it was derived for the triage
+prompt in use; otherwise both stay off and the log says so. They are also given the source of the code
+the failure ran through, which triage is not. `agents/assembly.ts` picks it, and `npm run demo` and
+`cassettes:check` put their runs together with the same code.
+
 Without credentials the triage call is replaced by the baseline heuristic, which is every CI run so
-far, and the report says which classifier produced it. `SENTRA_LIVE=1` says that credentials exist
+far, and the report says which classifier produced it. The other two agents have no baseline, so they do
+not run. `SENTRA_LIVE=1` says that credentials exist
 where the environment cannot show them, which is the case after `ant auth login`.
 
 [`docs/assets/agent-report.md`](assets/agent-report.md) is a report the agent wrote, on seven failures

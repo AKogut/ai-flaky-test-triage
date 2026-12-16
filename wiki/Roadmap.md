@@ -36,9 +36,8 @@ are in [`ROADMAP.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/R
 current one is in the status banner on [Home](Home). They are not copied here, because a second copy
 of a status is the one that goes stale.
 
-M3 met its criterion when the agent was scored against the baseline. M7 is still short of its own:
-root cause and fix suggestion have no recorded answers, so its integration test cannot run in replay
-mode yet ([#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336)).
+M3 met its criterion when the agent was scored against the baseline. M7 met its own when root cause and
+fix suggestion got recorded answers, and its integration test could run on them in replay mode.
 
 ## The milestone that decides the project
 

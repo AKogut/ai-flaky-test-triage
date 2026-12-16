@@ -3,7 +3,9 @@ import { cassetteKey, type Cassette } from './cassettes.js'
 import { compare, isStale, render, type Expectation } from './staleness.js'
 import type { ModelRequest } from './transport.js'
 
-const CURRENT = { promptVersion: 'triage.v1', model: 'claude-opus-5' }
+/** One of the prompts in use, and the one these requests are made under. */
+const TRIAGE = 'triage.v1'
+const CURRENT = { promptVersions: [TRIAGE, 'root-cause.v1'], model: 'claude-opus-5' }
 
 const request = (over: Partial<ModelRequest> = {}): ModelRequest => ({
   model: CURRENT.model,
@@ -13,7 +15,7 @@ const request = (over: Partial<ModelRequest> = {}): ModelRequest => ({
   prompt: 'a failure',
   schemaName: 'classification',
   jsonSchema: { type: 'object', properties: {} },
-  promptVersion: CURRENT.promptVersion,
+  promptVersion: TRIAGE,
   ...over,
 })
 
@@ -90,6 +92,17 @@ describe('comparing what is asked for against what is recorded', () => {
     expect(report.missing).toHaveLength(1)
   })
 
+  /** Each agent has a version of its own, and all of them are current at once. */
+  it('knows the current version of every agent, not just the first', () => {
+    const rows = [
+      recorded({ promptVersion: 'root-cause.v1', prompt: 'a question nobody asks' }),
+      recorded({ promptVersion: 'root-cause.v0' }),
+    ]
+    const report = compare([], rows, CURRENT)
+    expect(report.orphaned.map((row) => row.promptVersion)).toEqual(['root-cause.v1'])
+    expect(report.stale.map((row) => row.promptVersion)).toEqual(['root-cause.v0'])
+  })
+
   it('treats each sample index as its own request', () => {
     const report = compare(
       [expect_({ sample: 0 }), expect_({ sample: 1 })],
@@ -131,6 +144,15 @@ describe('the message', () => {
     ]) {
       expect(render(report)).toContain('npm run cassettes:record')
     }
+  })
+
+  /** Recording everything would pay for the dataset again and replace its answers. */
+  it('asks for the demo alone when only the demo is missing answers', () => {
+    const demo = expect_({ prompt: 'a root cause' }, 'demo root_cause request')
+    const dataset = expect_({ prompt: 'a fixture' }, 'eval a #0')
+    const command = 'npm run cassettes:record -- --demo'
+    expect(render(compare([demo], [], CURRENT))).toContain(command)
+    expect(render(compare([demo, dataset], [], CURRENT))).not.toContain(command)
   })
 
   it('reports the three kinds separately', () => {

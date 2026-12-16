@@ -30,5 +30,6 @@
     "correct": 2
   },
   "selfConsistency": null,
-  "costPerFixtureUsd": null
+  "costPerFixtureUsd": null,
+  "rootCauseThreshold": null
 }

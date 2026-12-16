@@ -165,14 +165,15 @@ the expensive root-cause agent runs, so if it carries no information the gate is
 The harness bins predictions by stated confidence, measures observed accuracy per bin, and reports a
 reliability curve plus Expected Calibration Error. Two consequences:
 
-- If calibration is reasonable, the threshold is **read off the curve** at the point where observed
-  accuracy crosses the target — not guessed.
+- If calibration is reasonable, the threshold is **read off the curve**, at the lowest confidence where
+  the answers given at that confidence reach the target by themselves — not guessed. The average of
+  everything above is not enough, because very confident answers can carry weak ones.
 - If ECE shows confidence is noise, the honest move is to drop the field and gate on something else.
   That result would be published, not worked around.
 
-The agent's curve supports a threshold, and `eval/report.md` shows how it was read off. Nothing feeds it
-to the pipeline yet: `agents:analyze` runs with the threshold unset, which keeps the root-cause and
-fix-suggestion agents off until [#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336).
+The agent's curve supports a threshold, and `eval/report.md` shows how it was read off. The pipeline reads
+it from `eval/metrics.json`, and runs root cause and fix suggestion on the `app_code` verdicts that reach
+it. When that file describes another triage prompt, both stay off.
 
 ## What the report contains
 

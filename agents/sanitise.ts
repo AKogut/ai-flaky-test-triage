@@ -481,7 +481,7 @@ const FIELD_NAMES: Record<UntrustedField, string> = {
  * know that will weigh it as though it were complete.
  *
  * Only what was taken out of a field the run had. A field it never had is not
- * listed: `sourceUnderTest` is empty on every run, so the note would sit under
+ * listed: triage is never given `sourceUnderTest`, so the note would sit under
  * every finding, and the gaps that change how far to trust a verdict, no diff
  * and no history, are notices at the top of the report.
  */

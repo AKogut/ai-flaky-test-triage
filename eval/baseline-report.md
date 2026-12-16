@@ -86,17 +86,23 @@ two columns equal in every row. Empty bins are omitted; where the classifier nev
 ### Deriving the threshold
 
 Each confidence value the classifier produced, with the accuracy of every prediction at
-or above it. The threshold is the lowest value clearing 70% over at least
-5 predictions — lower is better, because the point is to run the root-cause agent on
-everything it can be right about, and a higher bar buys accuracy by answering less often.
+or above it, and of the predictions at that value alone. The second is smoothed so that it
+never falls as confidence rises: a value with two or three predictions behind it is pooled
+with its neighbour rather than believed.
 
-| threshold | predictions at or above | accuracy |     |
-| --------: | ----------------------: | -------: | --- |
-|      0.35 |                      31 |    35.5% |     |
-|      0.50 |                      29 |    37.9% |     |
-|      0.60 |                      16 |    50.0% |     |
-|      0.65 |                       5 |    60.0% |     |
-|      0.70 |                       3 |    66.7% |     |
+The threshold is the lowest value where both clear 70%, over at least 5 predictions. The
+average above a value is not enough, because the confident answers carry it: lowering the
+threshold adds the verdicts at the new value and no others, so those have to be right often
+enough by themselves. Among the values that qualify lower is better — the point is to run
+the root-cause agent on everything it can be right about.
+
+| threshold | predictions at or above | accuracy | accuracy at this value |     |
+| --------: | ----------------------: | -------: | ---------------------: | --- |
+|      0.35 |                      31 |    35.5% |                   0.0% |     |
+|      0.50 |                      29 |    37.9% |                  23.1% |     |
+|      0.60 |                      16 |    50.0% |                  45.5% |     |
+|      0.65 |                       5 |    60.0% |                  50.0% |     |
+|      0.70 |                       3 |    66.7% |                  66.7% |     |
 
 ## Per quadrant
 

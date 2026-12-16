@@ -63,7 +63,8 @@ export interface Staleness {
 export function compare(
   expectations: readonly Expectation[],
   onDisk: readonly Cassette[],
-  current: { promptVersion: string; model: string },
+  /** The prompt version each agent runs under, and the model they share. */
+  current: { promptVersions: readonly string[]; model: string },
 ): Staleness {
   const wanted = new Map(
     expectations.map((expectation) => [cassetteKey(expectation.request), expectation]),
@@ -88,7 +89,7 @@ export function compare(
       model: cassette.model,
     }
     const sameEra =
-      cassette.promptVersion === current.promptVersion && cassette.model === current.model
+      current.promptVersions.includes(cassette.promptVersion) && cassette.model === current.model
     ;(sameEra ? orphaned : stale).push(extra)
   }
 
@@ -108,9 +109,21 @@ export const isStale = (report: Staleness): boolean =>
 export const RECORD_COMMAND = 'npm run cassettes:record'
 
 /**
+ * The same command, for the demo alone.
+ *
+ * When only answers the demo needs are missing, recording everything would pay
+ * for the whole dataset again and replace the answers its published numbers rest
+ * on. So that is not the remedy to print.
+ */
+const remedy = ({ missing }: Staleness): string =>
+  missing.length > 0 && missing.every(({ source }) => source.startsWith('demo '))
+    ? `${RECORD_COMMAND} -- --demo`
+    : RECORD_COMMAND
+
+/**
  * What went wrong and the one command that fixes it.
  *
- * Every branch ends with the same command on purpose. A maintenance check that
+ * Every branch ends with a command on purpose. A maintenance check that
  * explains a problem and leaves the reader to work out the remedy is a check
  * they learn to skim.
  */
@@ -164,7 +177,7 @@ export function render(report: Staleness): string {
     )
   }
 
-  lines.push('Re-record with:', '', `    ${RECORD_COMMAND}`, '', 'and commit what it writes.')
+  lines.push('Re-record with:', '', `    ${remedy(report)}`, '', 'and commit what it writes.')
   return lines.join('\n')
 }
 

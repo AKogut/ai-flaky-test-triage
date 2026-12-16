@@ -68,10 +68,10 @@ export type Agent = 'triage' | 'root-cause' | 'fix-suggestion'
  * automatically means adding a file changes what every future number is measured
  * against, which is the sort of thing that should require a line in a diff.
  *
- * `triage` is required by the type: the pipeline has no meaning without it, and
- * making it optional would buy a runtime guard for a state that cannot exist.
+ * Every agent is required by the type. All three run, and making one optional
+ * would buy a runtime guard for a state that cannot exist.
  */
-export const CURRENT_PROMPT: { triage: string } & Partial<Record<Agent, string>> = {
+export const CURRENT_PROMPT: Readonly<Record<Agent, string>> = {
   triage: 'triage.v2',
   'root-cause': 'root-cause.v1',
   'fix-suggestion': 'fix-suggestion.v1',

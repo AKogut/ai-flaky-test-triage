@@ -9,6 +9,7 @@ import {
   renderContext,
   type ContextBundle,
   type ContextOptions,
+  type SourceFile,
 } from './context.js'
 import {
   callModel,
@@ -33,9 +34,8 @@ import type { Transport } from './transport.js'
  * guess — `null` means the agent does not run at all. The point of running only
  * above a threshold is that the verdict being elaborated on has been *shown* to
  * be right most of the time, and a guessed threshold gives that sentence nothing
- * behind it. The first scored run (#38) produced a calibration and a threshold;
- * the pipeline still passes `null` until it reads that number from the committed
- * metrics and the agent has recorded answers of its own (#336).
+ * behind it. The pipeline reads the number from the committed metrics, and
+ * passes `null` when they are about another triage prompt (`measuredThreshold`).
  *
  * **It drops paths the checkout does not have.** A model that names
  * `src/board/reconcile.ts` because the name fits is producing a finding-shaped
@@ -52,8 +52,14 @@ import type { Transport } from './transport.js'
 export interface RootCauseInput extends ClassificationInput {
   /** The verdict this hypothesis elaborates on. */
   classification: Classification
-  /** Source of the files the stack implicates, keyed by repository-relative path. */
-  implicatedSource?: Record<string, string>
+  /**
+   * Source of the product code the failure ran through, nearest first.
+   *
+   * Found by `implicatedSource` in `assembly.ts` from the stack and the test's
+   * own name, never from a path a model named: what this agent reads is settled
+   * before it says anything. Absent or empty, the prompt says it is unavailable.
+   */
+  implicatedSource?: readonly SourceFile[]
 }
 
 export interface RootCauseDeps {
@@ -117,7 +123,7 @@ export function rootCauseOptions(
   input: RootCauseInput,
   deps: Pick<RootCauseDeps, 'system' | 'promptVersion' | 'context' | 'label'>,
 ): { options: CallOptions<RootCause>; bundle: ContextBundle } {
-  const bundle = assembleContext(input, deps.context ?? {})
+  const bundle = assembleContext(input, deps.context ?? {}, input.implicatedSource)
   return {
     bundle,
     options: {

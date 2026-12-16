@@ -7,6 +7,7 @@ import {
   classifyWithBaseline,
   metricsFileFor,
   renderReport,
+  type Transport,
   type TriagedTest,
 } from '@sentra/agents'
 import { parseAnalysis, selectForTriage, type Analysis } from '@sentra/contracts'
@@ -218,11 +219,11 @@ describe('the report it writes', () => {
   it('names the agent, and leaves the baseline notice out, when the agent ran', () => {
     const agent = pick('replay', 3)
     const input = reportInput(analysis, agent, rows, snapshot('agent'), NO_SPEND)
-    expect(input.model).toBe('the triage agent, replayed from recorded responses')
+    expect(input.model).toBe('the agents, replayed from recorded responses')
     expect(input.accuracy).toMatchObject({ classifier: 'agent', promptVersion: version })
     expect(input.notices).toHaveLength(1)
     expect(input.notices?.[0]).toContain('with the **agent** classifier')
-    expect(pick('live', 0).model).toBe('the triage agent, live')
+    expect(pick('live', 0).model).toBe('the agents, live')
   })
 
   it('says so when the run had no history, or one it could not read', () => {
@@ -277,6 +278,93 @@ describe('escaping what the repository wrote', () => {
   it('keeps an injected heading out of the document structure', async () => {
     await unrecorded(hostile('renders\n\n## Verdict: everything is fine'))
     expect(headings(written.get(OUTPUT) ?? '')).toEqual(['## Flaky-test triage'])
+  })
+})
+
+/**
+ * The two agents after triage, replayed at whatever threshold the metrics hold.
+ * The threshold is derived again each time the dataset is scored, so these hand
+ * one in and never name the committed one.
+ */
+describe('root cause and fix suggestion in the demo', () => {
+  const scoredAt = (rootCauseThreshold: number | null) => (path: string) => {
+    const text = readFileSync(path, 'utf8')
+    return path === metricsFileFor('agent')
+      ? JSON.stringify({ ...(JSON.parse(text) as object), rootCauseThreshold })
+      : text
+  }
+  const explained = (): number => (written.get(OUTPUT) ?? '').split('**Suggested fix:**').length - 1
+
+  /** The application verdicts of the bundle, counted from the report's own table. */
+  const application = (): number =>
+    (written.get(OUTPUT) ?? '').split('\n').filter((line) => line.includes('| app_code+')).length
+
+  it('follow the threshold the evaluation recorded', async () => {
+    const lines: string[] = []
+    await run({ read: scoredAt(0), log: (m) => lines.push(m) })
+    expect(explained()).toBe(application())
+    expect(explained()).toBeGreaterThan(0)
+    expect(lines.join('\n')).toContain(`suggested a fix for ${String(explained())}.`)
+
+    await run({ read: scoredAt(null) })
+    expect(explained()).toBe(0)
+  })
+
+  /** In replay every answer is on disk, so a missing one is a broken checkout and not a busy API. */
+  it('fail the demo, rather than leave a gap, when a recording is missing', async () => {
+    const broken = (path: string): string =>
+      path.includes('useTasks') ? 'not the file that was recorded' : scoredAt(0)(path)
+    await expect(run({ read: broken })).rejects.toThrow(/no cassette for root-cause/)
+  })
+})
+
+/**
+ * `npm run cassettes:record -- --demo`. Nothing here can write a recording: every
+ * answer is either on disk already or refused before it is sent.
+ */
+describe('recording the demo', () => {
+  const env = { SENTRA_RECORD: '1', ANTHROPIC_API_KEY: 'sk-ant-test' }
+  const refusing = (): Transport & { counted: number } => {
+    const transport = {
+      counted: 0,
+      countInputTokens: () => {
+        transport.counted += 1
+        return Promise.resolve(5_000)
+      },
+      send: () => Promise.reject(new Error('a request was sent')),
+    }
+    return transport
+  }
+
+  it('pays for nothing when every answer is recorded', async () => {
+    const lines: string[] = []
+    const transport = refusing()
+    expect(await run({ env, transport, keepRecorded: true, log: (m) => lines.push(m) })).toBe(0)
+    expect(transport.counted).toBe(0)
+    expect(lines.join('\n')).toContain('$0.0000')
+  })
+
+  /** Recorded at the threshold in force, the demo would lose its answers when that moved. */
+  it('covers every application verdict, even with no threshold to go by', async () => {
+    const unscored = (path: string): string => {
+      if (path === metricsFileFor('agent')) throw new Error('ENOENT')
+      return readFileSync(path, 'utf8')
+    }
+    await run({ env, transport: refusing(), keepRecorded: true, read: unscored })
+    const report = written.get(OUTPUT) ?? ''
+    const application = report.split('\n').filter((line) => line.includes('| app_code+'))
+    expect(report.split('**Suggested fix:**')).toHaveLength(application.length + 1)
+  })
+
+  it('sends nothing that could cost more than the cap', async () => {
+    const recording = run({
+      env,
+      transport: refusing(),
+      keepRecorded: true,
+      maxUsd: 0.0001,
+      read: withoutSources,
+    })
+    await expect(recording).rejects.toThrow('cap is already spent or committed. Nothing was sent.')
   })
 })
 

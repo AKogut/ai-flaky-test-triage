@@ -14,10 +14,12 @@
 
 No loops. No scratchpads. No self-critique passes. No tools beyond the structured-output schema.
 
-All three are implemented. Only triage runs today. The threshold the other two wait for is read off
-a calibration curve; the first scored run drew one, and wiring it in is
-[#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336). Until then `agents:analyze` leaves
-it unset and they stay off.
+The confidence threshold is read off a calibration curve by the evaluation, and the pipeline takes it from the
+committed metrics. It belongs to the triage prompt it was derived for: under any other prompt the last two
+agents stay off. They also see something triage does not, the source of the files the stack trace names.
+
+Nothing scores a root cause or a suggested fix. The dataset labels verdicts, so the accuracy in a report's
+footer covers the verdicts alone, and the footer says so.
 
 ## Why there is no agent loop
 
@@ -47,9 +49,8 @@ structural rather than aspirational:
   the validation error appended. The model cannot return prose where an enum is expected.
 - **Sanitisation.** Test titles, error messages, source, and diff hunks are attacker-influenced on a
   fork PR. They are length-capped, delimited, escaped, and introduced as data.
-- **Replay.** The model's answers to the golden dataset and the demo run are recorded, so the demo
-  and the evaluation gate replay the agent with no key. The integration tests drive the agents
-  through a scripted transport instead. A cassette miss is a loud error, never a silent
+- **Replay.** The model's answers to the golden dataset and the demo run are recorded, so the demo,
+  the evaluation gate and the pipeline's integration test replay the agents with no key. A cassette miss is a loud error, never a silent
   fall-through to a live call.
 - **Telemetry.** `agents:analyze` writes OpenTelemetry spans to `otel-spans.json` with a file
   exporter: one root span per run and one per model call, including calls that were refused, ran
@@ -88,8 +89,8 @@ output is often "the real problem is that nothing tests this path".
 ## Orchestration
 
 The orchestrator takes the failing and newly flaky tests from `analysis.json`, sorts them most
-ambiguous first, triages them under a concurrency limit, sends `app_code` above the threshold on to
-root cause and fix suggestion, and assembles `report.md`. The sequence, with its defaults, is in
+ambiguous first, triages all of them under a concurrency limit, then sends the `app_code` verdicts above
+the threshold on to root cause and fix suggestion, and assembles `report.md`. The sequence, with its defaults, is in
 [`docs/agent-design.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/agent-design.md#orchestration).
 
 The sort order is the non-obvious part. Work is ordered by ambiguity so that if the budget runs out,
@@ -97,7 +98,7 @@ the cases dropped are the ones a heuristic could have handled anyway. Processing
 spend the budget alphabetically, which is the same as spending it at random.
 
 Individual failures are isolated: one test's API error produces one `unclassified` row, not a dead
-pipeline. A tool for analysing CI failures that becomes unavailable when CI is unhealthy would be a
+pipeline, and a root cause that fails leaves its verdict standing and says it is missing. A tool for analysing CI failures that becomes unavailable when CI is unhealthy would be a
 poor joke.
 
 ## Prompt injection

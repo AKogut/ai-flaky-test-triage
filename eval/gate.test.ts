@@ -27,6 +27,7 @@ const at = (lower: number, over: Partial<MetricsSnapshot> = {}): MetricsSnapshot
   hardQuadrant: { point: 0.33, lower: 0.1, upper: 0.7, support: 6, correct: 2 },
   selfConsistency: null,
   costPerFixtureUsd: null,
+  rootCauseThreshold: null,
   ...over,
 })
 
@@ -344,6 +345,7 @@ describe('the cost check, against an agent run', { timeout: 30_000 }, () => {
       datasetRevision: run.datasetRevision,
       selfConsistency: null,
       costPerFixtureUsd: gatedCost(run),
+      rootCauseThreshold: run.threshold.value,
     })
 
   const gate = (run: Evaluation, mainCost: number) =>
@@ -436,6 +438,7 @@ describe('the snapshot', () => {
       datasetRevision: evaluation.datasetRevision,
       selfConsistency: null,
       costPerFixtureUsd: null,
+      rootCauseThreshold: evaluation.threshold.value,
     },
   )
 
@@ -453,6 +456,12 @@ describe('the snapshot', () => {
     // the gate skips on null while it would fail on zero.
     expect(current.selfConsistency).toBeNull()
     expect(current.costPerFixtureUsd).toBeNull()
+  })
+
+  /** Snapshots on main from before the field existed are still read as a reference. */
+  it('reads a snapshot with no threshold as having derived none', () => {
+    const { rootCauseThreshold: _dropped, ...older } = at(0.2, { rootCauseThreshold: 0.8 })
+    expect(MetricsSnapshotSchema.parse(older).rootCauseThreshold).toBeNull()
   })
 
   it('matches the file on disk, so the gate reads current numbers', () => {

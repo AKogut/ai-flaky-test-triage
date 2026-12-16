@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { scrub } from './redact.js'
@@ -196,9 +196,11 @@ export class CassetteMissError extends Error {
         `Expected: ${file}`,
         '',
         'Replay never falls through to a live call — a silent fallthrough turns a free,',
-        'deterministic run into a surprise bill and an intermittent test. Re-record with:',
+        'deterministic run into a surprise bill and an intermittent test. Re-record the',
+        'golden dataset, or the demo, with:',
         '',
         '    SENTRA_RECORD=1 npm run eval -- --classifier=agent',
+        '    npm run cassettes:record -- --demo',
         '',
         'and commit the cassette it writes.',
       ].join('\n'),
@@ -212,6 +214,16 @@ export interface CassetteOptions {
   dir?: string
   /** Injected so a recording test does not have to reason about the clock. */
   today?: () => string
+  /**
+   * In `record` mode, answer from disk where an answer is recorded and pay only
+   * for the rest.
+   *
+   * Recording asks every question again by default, because a set of answers that
+   * belong together should come from one run. That is the wrong default for an
+   * agent added to a run whose other answers are current: asking those again
+   * would change verdicts that published numbers rest on, and pay for it.
+   */
+  keepRecorded?: boolean
 }
 
 /**
@@ -237,13 +249,23 @@ export class CassetteTransport implements Transport {
     return this.options.mode
   }
 
+  /** Whether the answer comes from disk, and nothing is sent. */
+  private replays(request: ModelRequest): boolean {
+    if (this.mode === 'replay') return true
+    return (
+      this.mode === 'record' &&
+      this.options.keepRecorded === true &&
+      existsSync(join(this.dir, cassetteFile(request)))
+    )
+  }
+
   async countInputTokens(request: ModelRequest): Promise<number> {
-    if (this.mode === 'replay') return this.load(request).inputTokens
+    if (this.replays(request)) return this.load(request).inputTokens
     return this.inner.countInputTokens(request)
   }
 
   async send(request: ModelRequest): Promise<ModelResponse> {
-    if (this.mode === 'replay') {
+    if (this.replays(request)) {
       const cassette = this.load(request)
       return {
         raw: cassette.response.raw,

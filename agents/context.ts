@@ -290,15 +290,33 @@ const withoutDependencies = (stack: string): string =>
     .filter((line) => !/[\\/]node_modules[\\/]/.test(line))
     .join('\n')
 
+/** Product files the failing stack names, nearest frame first. */
+function productFrames(subject: AnalysedTest): string[] {
+  const stack = withoutDependencies(subject.result.error?.stack ?? '')
+  return stackPaths(stack)
+    .filter((path) => !isTestPath(path))
+    .sort((a, b) => stack.indexOf(a) - stack.indexOf(b))
+}
+
+/**
+ * The product code a failure ran through, as far as the run itself says: the
+ * files its stack names, then the implementation its test is named after.
+ *
+ * Paths as they were printed, so an absolute one is still absolute-looking. Use
+ * `samePath` to compare them, and `locate` in `assembly.ts` to open one.
+ */
+export function coveredPaths(subject: AnalysedTest): string[] {
+  const sibling = siblingImplementation(subject.result.file)
+  return [...productFrames(subject), ...(sibling === null ? [] : [sibling])]
+}
+
 /** `paths` is every path the commit changes. A list from a diff that was cut makes `no` a guess. */
 export function diffSignal(subject: AnalysedTest, paths: readonly string[]): DiffSignal {
   const testFile = subject.result.file
   const product = paths.filter((path) => !isTestPath(path))
 
-  const inStack = stackPaths(withoutDependencies(subject.result.error?.stack ?? '')).filter(
-    (path) => !isTestPath(path),
-  )
-  const covered = [...inStack, siblingImplementation(testFile) ?? ''].filter((path) => path !== '')
+  const inStack = productFrames(subject)
+  const covered = coveredPaths(subject)
   const touches = product.some((path) => covered.some((c) => samePath(path, c)))
 
   return {
@@ -329,6 +347,16 @@ export interface Fact {
   value: string
 }
 
+/** One file of the repository, as it is in the checkout. */
+export interface SourceFile {
+  path: string
+  text: string
+}
+
+/** The files as one untrusted block, each under its path. Empty when there are none. */
+const renderSource = (files: readonly SourceFile[]): string =>
+  files.map(({ path, text }) => `===== ${path}\n${text}`).join('\n\n')
+
 export interface ContextBundle {
   /** Strings from the repository. Fenced by `sanitise.ts` before a model sees them. */
   evidence: Evidence
@@ -347,10 +375,14 @@ export interface ContextBundle {
  * while a field an ablation switched off is listed in `omitted` and appears
  * nowhere in the prompt at all. Telling a model "no stack trace" when the truth
  * is "we chose not to send it" would make the ablation measure the wrong thing.
+ *
+ * `source` is for the two agents that explain a verdict. Triage passes none and
+ * its prompt says the field is unavailable, which is true of what it was shown.
  */
 export function assembleContext(
   input: ClassificationInput,
   options: ContextOptions = {},
+  source: readonly SourceFile[] = [],
 ): ContextBundle {
   const { result, signal } = input.subject
   const diff = input.diff ?? ''
@@ -369,6 +401,7 @@ export function assembleContext(
     errorSnippet: has('errorSnippet') ? result.error?.snippet : undefined,
     testSource: has('testSource') ? input.testSource : undefined,
     runContext: has('runContext') ? renderRunContext(input.runContext) : undefined,
+    sourceUnderTest: renderSource(source),
     diffSummary: has('diffSummary') ? summariseDiff(paths) : undefined,
     diffHunks: has('diffHunks') ? diff : undefined,
   }

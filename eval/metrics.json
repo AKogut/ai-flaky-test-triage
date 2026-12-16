@@ -30,5 +30,6 @@
     "correct": 8
   },
   "selfConsistency": 0.9677419354838711,
-  "costPerFixtureUsd": 0.16500449999999997
+  "costPerFixtureUsd": 0.16500449999999997,
+  "rootCauseThreshold": 0.6
 }

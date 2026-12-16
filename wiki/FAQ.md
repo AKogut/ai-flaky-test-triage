@@ -36,7 +36,7 @@ Once ground truth stops being reproducible, every metric built on it is decorati
 
 Yes. `npm run demo` classifies a bundled CI run offline and free, with the agent answering from
 recorded responses, and `npm run eval -- --classifier=agent` scores it on the golden dataset the same
-way. The test suite drives the agents through a scripted transport, so it needs no key either.
+way. The test suite uses the same recordings or a scripted transport, so it needs no key either.
 
 You need a key to ask the model something nobody has recorded: a failure of your own, or a changed
 prompt. Without one, `npm run agents:analyze` uses the baseline heuristic and says so. If you signed in

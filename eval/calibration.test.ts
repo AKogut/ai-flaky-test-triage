@@ -114,11 +114,52 @@ describe('deriving the threshold', () => {
   it('picks the lowest value that clears the target with support behind it', () => {
     const derived = deriveThreshold([
       ...group(0.9, 6, 6), // 100% here
-      ...group(0.7, 6, 4), // 83% at or above 0.7
-      ...group(0.4, 6, 0), // 56% at or above 0.4
+      ...group(0.7, 6, 5), // 83% at 0.7, 92% at or above it
+      ...group(0.4, 6, 0), // 0% at 0.4, 61% at or above it
     ])
     expect(derived.value).toBe(0.7)
     expect(derived.countAbove).toBe(12)
+  })
+
+  /**
+   * What the first rule got wrong (#336). Twenty right answers above a value lift
+   * the average at or above it over the target whatever is at it, and the rule
+   * then chose the lowest confidence the classifier ever stated.
+   */
+  it('does not let confident answers carry the weak ones below them', () => {
+    const derived = deriveThreshold([...group(0.9, 20, 20), ...group(0.45, 6, 2)])
+    const weak = derived.sweep.find((row) => row.threshold === 0.45)
+    expect(weak?.accuracy).toBeGreaterThan(TARGET_ACCURACY)
+    expect(weak?.accuracyAt).toBeCloseTo(1 / 3)
+    expect(weak?.eligible).toBe(false)
+    expect(derived.value).toBe(0.9)
+  })
+
+  it('needs the average above a value too, not only the verdicts at it', () => {
+    // 80% at 0.5, and everything more confident than that is worse.
+    const derived = deriveThreshold([...group(0.9, 10, 4), ...group(0.5, 5, 4)])
+    expect(derived.value).toBeNull()
+  })
+
+  /** Two predictions at a value, one of them wrong, is not evidence that the value is bad. */
+  it('pools a value that did worse than the one below it, rather than believing it', () => {
+    const { sweep } = deriveThreshold([
+      ...group(0.9, 4, 4),
+      ...group(0.8, 2, 1), // 50% alone
+      ...group(0.7, 8, 7), // 87.5% alone, so the two share 8 of 10
+      ...group(0.5, 5, 1),
+    ])
+    expect(sweep.map((row) => row.accuracyAt)).toEqual([0.2, 0.8, 0.8, 1])
+  })
+
+  it('never lets the accuracy at a value fall as confidence rises', () => {
+    const { sweep } = deriveThreshold([
+      ...group(0.9, 3, 0),
+      ...group(0.8, 3, 1),
+      ...group(0.7, 3, 2),
+      ...group(0.6, 3, 3),
+    ])
+    expect(sweep.map((row) => row.accuracyAt)).toEqual([0.5, 0.5, 0.5, 0.5])
   })
 
   /**

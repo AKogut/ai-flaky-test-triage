@@ -10,6 +10,7 @@ import {
   CONTEXT_FIELDS,
   assembleContext,
   changedPaths,
+  coveredPaths,
   diffSignal,
   RUN_CONTEXT_NEIGHBOURS,
   renderContext,
@@ -461,6 +462,63 @@ describe('assembling', () => {
 // ---------------------------------------------------------------------------
 // Ablation
 // ---------------------------------------------------------------------------
+
+describe('the code a failure ran through', () => {
+  const covered = (stack: string, file = 'app/board.spec.ts'): string[] => {
+    const { subject } = input()
+    return coveredPaths({
+      ...subject,
+      result: { ...subject.result, file, error: { message: 'x', stack } },
+    })
+  }
+
+  it('is the product files in the stack, nearest first, then the one the test is named after', () => {
+    const stack = [
+      '    at save (app/store.ts:8:2)',
+      '    at click (app/button.ts:3:1)',
+      '    at app/board.spec.ts:20:5',
+    ].join('\n')
+    expect(covered(stack)).toEqual(['app/store.ts', 'app/button.ts', 'app/board.ts'])
+  })
+
+  it('does not count a dependency', () => {
+    expect(covered('    at run (/r/node_modules/vite/client.ts:1:1)')).toEqual(['app/board.ts'])
+  })
+})
+
+describe('source for the agents that explain a verdict', () => {
+  const files = [
+    { path: 'app/board.ts', text: 'export const board = 1' },
+    { path: 'app/store.ts', text: 'const token = "abcdefghijkl"' },
+  ]
+
+  it('is fenced with the rest of the evidence, each file under its path', () => {
+    const text = renderContext(assembleContext(input(), {}, files))
+    const start = text.indexOf('===== app/board.ts\nexport const board = 1')
+    expect(start).toBeGreaterThan(text.indexOf('BEGIN UNTRUSTED DATA'))
+    expect(start).toBeLessThan(text.lastIndexOf('END UNTRUSTED DATA'))
+    expect(text).toContain('===== app/store.ts')
+  })
+
+  it('has its secrets redacted like any other field', () => {
+    const text = renderContext(assembleContext(input(), {}, files))
+    expect(text).not.toContain('abcdefghijkl')
+  })
+
+  it('is cut like any other field, from the end, so the nearest file survives', () => {
+    const long = [...files.slice(0, 1), { path: 'app/long.ts', text: 'x\n'.repeat(20_000) }]
+    const text = renderContext(assembleContext(input(), {}, long))
+    expect(text).toContain('export const board = 1')
+    expect(text.length).toBeLessThan(20_000)
+  })
+
+  /** Triage passes none, and what it is told must stay true. */
+  it('is said to be unavailable when none is given', () => {
+    const unavailable = /Not available for this failure: .*sourceUnderTest/
+    expect(renderContext(assembleContext(input()))).toMatch(unavailable)
+    expect(renderContext(assembleContext(input(), {}, files))).not.toMatch(unavailable)
+  })
+})
 
 describe('ablation', () => {
   const full = input({ diff: gitDiff('app/board.ts'), testSource: 'it(...)' })

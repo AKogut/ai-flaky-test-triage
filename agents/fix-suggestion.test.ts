@@ -154,6 +154,16 @@ describe('what it is told', () => {
     expect(transport.sent[0]?.prompt).toContain("another model's, not a measurement")
   })
 
+  /** The same source the hypothesis was built on, so a patch can quote real lines. */
+  it('is given the source of the code the failure ran through', async () => {
+    const transport = stub()
+    const source = [{ path: 'app/board.ts', text: 'export const reconcile = () => 0' }]
+    await suggestFix(input({ implicatedSource: source }), deps(transport))
+    expect(transport.sent[0]?.prompt).toContain(
+      '===== app/board.ts\nexport const reconcile = () => 0',
+    )
+  })
+
   it('passes on the stated alternative when there is one', async () => {
     const transport = stub()
     await suggestFix(

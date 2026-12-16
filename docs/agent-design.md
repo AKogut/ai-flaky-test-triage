@@ -21,8 +21,8 @@ the transport. Between them:
 - **Replay/record.** A decorator around the transport, so replay has no opinion about the SDK and
   the SDK adapter has none about replay. `SENTRA_REPLAY=1` serves from
   `agents/replay/cassettes/`; `SENTRA_RECORD=1` writes there; with no credentials replay is the
-  default. The golden dataset and the demo run are recorded, so the demo and the evaluation gate
-  replay the agent with no key. `agents:analyze` without credentials runs the baseline instead, because a
+  default. The golden dataset is recorded for triage and the demo run for all three agents, so the demo,
+  the evaluation gate and the pipeline's integration test replay them with no key. `agents:analyze` without credentials runs the baseline instead, because a
   real failure is a question nobody recorded. **A replay miss
   throws** — in replay the inner transport is unreachable, not
   merely unused, and a test proves it by wrapping one that fails on any call. A silent fallthrough
@@ -180,6 +180,32 @@ The input count that the budget, the cap and the estimate all use comes from `co
 the body that is sent minus `max_tokens`. That includes the `output_config` response format, which
 the count used to leave out.
 
+### What a failure costs
+
+About **$0.06** when it stops at triage, and about **$0.19** when all three agents handle it. Measured
+on 2026-12-16 with `agents:analyze`, live, on the seven end-to-end failures of
+[CI run 49568877670](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49568877670):
+
+| Agent          | Requests | Input tokens  | Output tokens | Cost per request                 |
+| -------------- | -------: | ------------- | ------------- | -------------------------------- |
+| Triage         |        7 | 10,270–11,029 | 288–1,181     | $0.047–$0.068, $0.060 on average |
+| Root cause     |        1 | 11,309        | 924           | $0.064                           |
+| Fix suggestion |        1 | 11,039        | 1,220         | $0.069                           |
+
+The run cost $0.55. Two of the seven verdicts were `app_code`, and one of those was confident enough to
+explain, so the last two rows are one request each: a size, not an average. The model was
+`claude-opus-5-5`, priced from `agents/pricing.ts`.
+
+Almost all of the input is the rubric and the evidence, which is why the three agents cost about the
+same. The default `--budget` of 200,000 input tokens is about 18 requests of this size, or $1.10.
+Verdicts are paid for first, so a run with more failures than that spends all of it on triage and
+explains none.
+
+`eval/report.md` gives a lower figure per classification, because the fixtures of the golden dataset are
+smaller than a real failure with its whole diff.
+
+### Costs that are not counted
+
 Two costs are still invisible, and
 [operational limitations](limitations-and-guardrails.md#operational-limitations) lists them: the
 declined hop of a server-side fallback, and a request that timed out after the server had
@@ -336,12 +362,27 @@ network, so the loop, the schema check, the ledger and the recordings are the sy
 threshold is read off the calibration curve, not picked by hand — see
 [eval-methodology.md](eval-methodology.md#4-confidence-calibration).
 
-**Implemented, and off.** `eval/report.md` now derives a threshold, 0.45, but nothing feeds it to the
-pipeline yet (#336). `agents:analyze` passes `null`, and `null` means the agent does not run at all
-rather than running on a guessed default.
+**The evaluation switches it on, and nothing else does.** `npm run eval` writes the threshold it derived
+to `eval/metrics.json`, as `rootCauseThreshold`, and `agents:analyze` reads it from there. There is no
+flag and no default. A threshold says that verdicts this confident were shown to be right often enough,
+and that was shown about one prompt. So when the metrics belong to another triage prompt, or the
+evaluation supported no threshold, the agent does not run, and the log says why. A new triage prompt
+switches it off until that prompt is scored, and the run that scores it switches it on again.
 
-**Input:** the triage verdict and the same evidence bundle. The prompt also has a place for the source of
-the files the stack trace implicates, but nothing fills it yet ([#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336)).
+**Input:** the triage verdict, the same evidence bundle, and the source of the product code the failure
+ran through. `agents/assembly.ts` chooses the files without asking a model: the product files the stack
+names, nearest frame first, then the file the test is named after, three at most. These are the two
+sources behind the "diff touches the code under test" signal, so the prompt cannot call a file
+implicated in one place and leave it out in another.
+
+A stack trace is text that the pull request's own code printed. A frame is therefore matched to a file by
+the longest tail of its path that exists in the checkout, and nothing outside the checkout is opened. The
+source is redacted, fenced and capped like every other field.
+
+Often there is no source to send. An end-to-end test fails in the browser, and its stack names the spec
+and the runner: none of the seven failures [measured above](#what-a-failure-costs) named an application
+file. The prompt then says the source is unavailable, and the agent works from the diff, the test and
+the error.
 
 **Output:**
 
@@ -363,10 +404,10 @@ makes uncertainty visible in the report rather than buried in a number.
 
 ## 3. Fix-suggestion agent
 
-**Runs for:** every root-cause output. It has no threshold of its own, so it is off for exactly as
-long as the root-cause agent is.
+**Runs for:** every root-cause output. It has no threshold of its own, so it runs exactly when the
+root-cause agent does.
 
-**Input:** the triage verdict, the hypothesis and the same evidence bundle.
+**Input:** the triage verdict, the hypothesis, the same evidence bundle and the same source.
 
 **Output:**
 
@@ -398,12 +439,17 @@ analysis.json
     so budget goes to ambiguous cases first
   → concurrency-limited fan-out (default 4)
   → triage each
-  → for app_code above threshold: root cause → fix suggestion (off: the threshold is null)
+  → then, for each app_code verdict at or above the threshold: root cause → fix suggestion
   → assemble report.md
 ```
 
+**Every verdict comes before any hypothesis.** In a single pass a small budget would go on explaining
+the first failures while the last ones went unclassified, and a verdict on every test is worth more than
+an essay on half of them.
+
 Failures of individual agent calls are isolated: one test's API error produces an
-`unclassified` row, not a dead pipeline.
+`unclassified` row, not a dead pipeline. A root cause or a fix that fails costs its finding that part and
+nothing else. The verdict stands, and the finding says what is missing and why.
 
 **Report structure** (`report.md`):
 
@@ -412,12 +458,12 @@ Failures of individual agent calls are isolated: one test's API error produces a
    not be read or was too long).
 2. A table of every failure, one row each: test, quadrant, confidence, one-line reason.
 3. A section for each finding the table could not hold: a reason or a test name that was cut to fit its
-   row, what was cut or redacted from the evidence, and the hypothesis, alternative, fix suggestion and
-   risks once root cause is switched on. `app_code` sections are open.
+   row, what was cut or redacted from the evidence, the hypothesis, alternative, fix suggestion and
+   risks, or why a finding that should have them does not. `app_code` sections are open.
 4. The other sections are collapsed, in `<details>`.
 5. A collapsed flaky-debt section, when there is any: each failure that predates the run, with the
    date it became unstable. Truncation drops it before any finding.
-6. Footer: model, prompt version, token count, cost, the measured accuracy of whichever
+6. Footer: model, the prompt version of each agent that took part, token count, cost, the measured accuracy of whichever
    classifier produced the report — the baseline's, today — and a link to the methodology. **The
    report states the classifier's own measured accuracy inline**, so nobody reads it as ground
    truth.

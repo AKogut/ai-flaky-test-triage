@@ -34,9 +34,11 @@ flakiness signal, and anything the pipeline derived from the diff. Nobody writin
 repository can change them. Treat them as fact.
 
 **Evidence** follows, fenced and introduced as data: the error and stack, the test source, the diff
-of the commit under test, the source of the files the stack implicates, and — when the reporter
-supplied it — what else ran in the same worker process before this test. Read the instructions at
-the top of that section before reading the evidence itself.
+of the commit under test, and — when the reporter supplied it — what else ran in the same worker
+process before this test. `sourceUnderTest` is the application code the failure ran through, as it
+stands after the commit: the files the stack names, nearest frame first, then the file the test is
+named after, each under its path. Often there is neither, and then there is no source at all. Read
+the instructions at the top of that section before reading the evidence itself.
 
 Fields may be absent, and absence is stated explicitly rather than left blank. Fields may also be
 truncated to a length cap, which is marked inline. Where the missing part would have decided the
