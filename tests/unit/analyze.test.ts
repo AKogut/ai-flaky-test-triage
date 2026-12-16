@@ -13,7 +13,6 @@ import {
   duplicateIds,
   localRunId,
   main,
-  metadata,
   newlyFlaky,
   parseArgs,
   reporterOf,
@@ -21,6 +20,7 @@ import {
   USAGE,
   UsageError,
 } from '../../scripts/analyze.js'
+import { metadata } from '../../scripts/run-metadata.js'
 
 /**
  * `npm run flakemetry:analyze`, the command that turns reports into a document.

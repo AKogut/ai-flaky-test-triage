@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { z } from 'zod'
 import type { RunMetadata, TestResult, TestRun } from '@sentra/contracts'
-import { metadata, unresolvedPaths, validate } from './e2e.js'
+import { unresolvedPaths, validate } from './e2e.js'
+import { metadata } from './run-metadata.js'
 
 /**
  * `npx tsx scripts/e2e-summary.ts` — the E2E job's verdict on its own run.
