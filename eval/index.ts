@@ -30,3 +30,6 @@ export { DEFAULT_SAMPLES } from './run-eval.js'
 
 /** For the same check, and as narrowly: what the ablation asks the agent, and nothing that runs it. */
 export { ABLATION_DEFAULTS, ablationRun } from './ablation.js'
+
+/** And what the model tier study asks, for the same reason. */
+export { CANDIDATE_MODELS, tierRun, type CandidateModel } from './model-tier.js'

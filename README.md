@@ -290,6 +290,7 @@ npm run eval                                         # the baseline alone → ev
 | `npm run capture`            | M5        | Turn a real Playwright report into golden-dataset payloads                              |
 | `npm run eval`               | M2        | Golden-dataset evaluation, the baseline by default; --classifier=agent → eval/report.md |
 | `npm run eval:ablation`      | M9        | Context-ablation study → eval/ablation.md                                               |
+| `npm run eval:model-tier`    | M9        | Smaller models against the one in use → eval/model-tier.md                              |
 | `npm run demo`               | M3        | Full pipeline with no credentials, from recorded model responses                        |
 
 Every script here runs today, and `npm run help` prints this table from the terminal. A script that is
@@ -348,6 +349,7 @@ Nothing needs it, and CI never starts it.
 │   ├── gate.ts                  # the CI thresholds
 │   ├── run-eval.ts              # npm run eval
 │   ├── ablation.ts              # npm run eval:ablation → ablation.md
+│   ├── model-tier.ts            # npm run eval:model-tier → model-tier.md
 │   ├── report.md                # the committed result, with metrics.json
 │   ├── baseline-report.md       # the control on its own
 │   └── holdout-report.md        # the held-out slice
