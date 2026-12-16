@@ -473,10 +473,10 @@ describe('the snapshot', () => {
 })
 
 describe('reading a reference', () => {
-  it('returns null for a ref that has no snapshot', () => {
-    expect(
+  it('throws for a ref git does not know, which is not a ref without a snapshot', () => {
+    expect(() =>
       readReferenceSnapshot(METRICS_PATHS.baseline.dev, 'refs/tags/definitely-not-a-real-ref'),
-    ).toBeNull()
+    ).toThrow(/git does not know `refs\/tags\/definitely-not-a-real-ref`/)
   })
 
   it('returns null for a path that does not exist on the ref', () => {
