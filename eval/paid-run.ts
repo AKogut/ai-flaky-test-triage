@@ -24,6 +24,7 @@ import {
   priceTokens,
   resolveMode,
   triageOptions,
+  withModel,
   withTransientRetry,
   type BatchOutcome,
   type BatchResult,
@@ -65,8 +66,9 @@ import { contextFor, withheldFrom, type InputName } from './variants.js'
  * there rather than pretending to, because a free run that claims to have
  * estimated or capped something has measured nothing.
  *
- * Two commands pay this way, `npm run eval` and `npm run eval:ablation`. Each
- * describes what it would send as a `PaidRun`, and everything below takes that.
+ * Three commands pay this way: `npm run eval`, `npm run eval:ablation` and `npm
+ * run eval:model-tier`. Each describes what it would send as a `PaidRun`, and
+ * everything below takes that.
  */
 
 // ---------------------------------------------------------------------------
@@ -88,14 +90,17 @@ import { contextFor, withheldFrom, type InputName } from './variants.js'
  * fixtures unless `--slice` says so — and then `main` logs the consultation the
  * way it logs every other one.
  *
- * `withheld` is an ablation variant's, taken the way the classifier seam takes
- * it. Empty is the run `npm run eval` makes.
+ * `withheld` is an ablation variant's and `model` the model tier study's, each
+ * taken the way the classifier seam takes it. Neither is the run `npm run eval`
+ * makes.
  */
 export function planRun(
   options: Pick<Options, 'slice' | 'samples'>,
   withheld: readonly InputName[] = [],
+  model: string = MODEL_CONFIG.model,
 ): PlannedRequest[] {
   const prompt = loadPrompt(CURRENT_PROMPT.triage)
+  const config = withModel(model)
   const plan: PlannedRequest[] = []
 
   for (const name of listFixtures().filter((n) => inSlice(n, options.slice))) {
@@ -108,7 +113,7 @@ export function planRun(
         context,
         sample,
       })
-      plan.push({ label: `${name} #${String(sample)}`, request: buildRequest(call) })
+      plan.push({ label: `${name} #${String(sample)}`, request: buildRequest(call, config) })
     }
   }
   return plan
@@ -140,7 +145,22 @@ export interface PaidRun {
   waitMinutes: number
   /** Where the ids of its batches are saved. One file per run that can be in flight on its own. */
   statePath: string
+  /**
+   * The model every request of the run asks. Absent is `MODEL_CONFIG.model`.
+   *
+   * One per run, because a run has one estimate and the estimate has one price
+   * list and one expected length of an answer.
+   */
+  model?: string
+  /**
+   * A model whose recorded answers to the same questions stand in for the
+   * expected output, while this run's own model has none recorded. Absent, the
+   * expected cost of such a run is not known, and the estimate says so.
+   */
+  expectLike?: string
 }
+
+const modelOf = (run: Pick<PaidRun, 'model'>): string => run.model ?? MODEL_CONFIG.model
 
 /** `npm run eval -- --classifier=agent`, as a run to pay for. */
 export function evalRun(options: Options): PaidRun {
@@ -253,8 +273,12 @@ export interface Estimate {
   maxTokens: number
   /** Counted by `count_tokens`, request by request. */
   inputTokens: number
-  /** Output per request in recorded runs of this prompt on this model, when there are any. */
-  observed: { cassettes: number; meanOutputTokens: number } | null
+  /**
+   * Output per request in recorded runs of this prompt on this model, when there
+   * are any. With `like`, in that model's answers to the same questions instead:
+   * an assumption about this model, not a measurement of it.
+   */
+  observed: { cassettes: number; meanOutputTokens: number; like?: string } | null
   usd: Record<Tier, { expected: number | null; worst: number }>
 }
 
@@ -262,6 +286,10 @@ export interface EstimateDeps {
   count: (request: ModelRequest) => Promise<number>
   cassettes: readonly Cassette[]
   sleep?: (ms: number) => Promise<void>
+  /** The run's model, for a run with no request left to read it from. */
+  model?: string
+  /** See `PaidRun.expectLike`. */
+  expectLike?: string
 }
 
 /**
@@ -273,7 +301,8 @@ export interface EstimateDeps {
  * `max_tokens` for every request — thinking is on and counts as output, so
  * this is the figure the cap is held to. The expected case is the mean output
  * of the recorded runs of this prompt on this model, and is absent rather than
- * invented when there are none.
+ * invented when there are none. A run on a model nobody has recorded can name
+ * another to stand in, and then the estimate says whose answers it used.
  *
  * A model with no price is an error here rather than a zero, for the reason
  * `agents/pricing.ts` gives.
@@ -282,7 +311,13 @@ export async function estimate(
   requests: readonly ModelRequest[],
   deps: EstimateDeps,
 ): Promise<Estimate> {
-  const model = requests[0]?.model ?? MODEL_CONFIG.model
+  const model = requests[0]?.model ?? deps.model ?? MODEL_CONFIG.model
+  const other = requests.find((request) => request.model !== model)
+  if (other !== undefined) {
+    throw new Error(
+      `one estimate is for one model, and this run asks both ${model} and ${other.model}`,
+    )
+  }
   const promptVersion = requests[0]?.promptVersion ?? CURRENT_PROMPT.triage
   const sleep = deps.sleep ?? defaultSleep
 
@@ -300,18 +335,10 @@ export async function estimate(
     )
   }
 
-  const recorded = deps.cassettes.filter(
-    (c) => c.promptVersion === promptVersion && c.model === model,
-  )
   const observed =
-    recorded.length === 0
-      ? null
-      : {
-          cassettes: recorded.length,
-          meanOutputTokens: Math.round(
-            recorded.reduce((sum, c) => sum + c.response.usage.outputTokens, 0) / recorded.length,
-          ),
-        }
+    meanOutput(
+      deps.cassettes.filter((c) => c.promptVersion === promptVersion && c.model === model),
+    ) ?? standIn(requests, deps)
 
   const total = (tier: Tier, output: (request: ModelRequest) => number): number =>
     requests.reduce((sum, request, i) => {
@@ -338,6 +365,23 @@ export async function estimate(
     observed,
     usd: { standard: at('standard'), batch: at('batch') },
   }
+}
+
+function meanOutput(
+  recorded: readonly Cassette[],
+): { cassettes: number; meanOutputTokens: number } | null {
+  if (recorded.length === 0) return null
+  const total = recorded.reduce((sum, c) => sum + c.response.usage.outputTokens, 0)
+  return { cassettes: recorded.length, meanOutputTokens: Math.round(total / recorded.length) }
+}
+
+/** What `expectLike` wrote when asked exactly these questions, and only these. */
+function standIn(requests: readonly ModelRequest[], deps: EstimateDeps): Estimate['observed'] {
+  const like = deps.expectLike
+  if (like === undefined) return null
+  const asked = new Set(requests.map((request) => cassetteKey({ ...request, model: like })))
+  const mean = meanOutput(deps.cassettes.filter(({ key }) => asked.has(key)))
+  return mean === null ? null : { ...mean, like }
 }
 
 export interface EstimateContext {
@@ -369,7 +413,10 @@ export function renderEstimate(estimate: Estimate, context: EstimateContext): st
     `    input tokens    ${number(estimate.inputTokens)}, counted by count_tokens request by request`,
     observed === null
       ? `    output tokens   expected: not known — no cassette is recorded for this prompt on this model yet`
-      : `    output tokens   expected: ${number(observed.meanOutputTokens)} a request, the mean over ${number(observed.cassettes)} recorded cassette(s)`,
+      : observed.like === undefined
+        ? `    output tokens   expected: ${number(observed.meanOutputTokens)} a request, the mean over ${number(observed.cassettes)} recorded cassette(s)`
+        : `    output tokens   expected: ${number(observed.meanOutputTokens)} a request, what ${observed.like} wrote over ${number(observed.cassettes)} of the same question(s).\n` +
+          `                    An assumption: no answer of ${estimate.model} is recorded, and it may write more or less`,
     `                    worst case: ${number(estimate.maxTokens)} a request, every request at max_tokens (MODEL_CONFIG.maxTokens)`,
     '',
     `    ${''.padEnd(16)}${cell('expected', 12)}${cell('worst case', 14)}`,
@@ -424,7 +471,11 @@ class Payments {
   readonly ledger = new UsageLedger()
   private readonly budget: TokenBudget
 
-  constructor(limit: number) {
+  constructor(
+    limit: number,
+    /** What the run asked for, whatever answered. */
+    private readonly requestModel: string,
+  ) {
     this.budget = new TokenBudget(limit, this.ledger)
   }
 
@@ -490,7 +541,7 @@ class Payments {
   private note(billed: BilledResponse, result: DispatchResult): void {
     this.ledger.record({
       promptVersion: CURRENT_PROMPT.triage,
-      requestModel: MODEL_CONFIG.model,
+      requestModel: this.requestModel,
       model: billed.model,
       result,
       ...billed.usage,
@@ -620,7 +671,7 @@ export async function runEstimate(run: PaidRun, deps: PaidRunDeps = {}): Promise
   }
   const live = connect(deps)
   const { pending, parts } = splitRun(run, deps.cassetteDir)
-  return renderEstimate(await price(pending, live, deps), {
+  return renderEstimate(await price(pending, live, deps, run), {
     heading: `Estimate for ${run.name}.`,
     ...described(run, parts),
     maxUsd: run.maxUsd,
@@ -657,7 +708,7 @@ export async function prepareSynchronous(
   const live = connect(deps)
   const { pending, parts } = splitRun(run, deps.cassetteDir)
   const budget = tokenBudget(env)
-  const payments = new Payments(budget)
+  const payments = new Payments(budget, modelOf(run))
 
   if (run.maxUsd === null) {
     log(`\n${renderParts(parts)}\n`)
@@ -668,7 +719,7 @@ export async function prepareSynchronous(
     }
   }
 
-  const figures = await price(pending, live, deps)
+  const figures = await price(pending, live, deps, run)
   log(
     `\n${renderEstimate(figures, {
       heading: `Before a synchronous run under --max-usd=${String(run.maxUsd)}.`,
@@ -718,7 +769,7 @@ export async function prepareBatch(run: PaidRun, deps: PaidRunDeps = {}): Promis
   const live = connect(deps)
   const { whole, pending, parts } = splitRun(run, deps.cassetteDir)
   const budget = tokenBudget(env)
-  const payments = new Payments(budget)
+  const payments = new Payments(budget, modelOf(run))
   const store = storeForRun(deps.store ?? fileStore(run.statePath), whole, pending)
   const cap = run.maxUsd === null ? null : new SpendCap(run.maxUsd, () => payments.usd)
   if (run.reuse) log(`\n${renderParts(parts)}\n`)
@@ -727,10 +778,10 @@ export async function prepareBatch(run: PaidRun, deps: PaidRunDeps = {}): Promis
     transport: payments.batches(live),
     store,
     maxWaitMs: run.waitMinutes * 60_000,
-    model: MODEL_CONFIG.model,
+    model: modelOf(run),
     promptVersion: whole[0]?.request.promptVersion ?? CURRENT_PROMPT.triage,
     admit: async (entries) => {
-      const figures = await price(entries, live, deps)
+      const figures = await price(entries, live, deps, run)
       const alreadyBilledInput = payments.ledger.inputTokens
       log(
         `\n${renderEstimate(figures, {
@@ -833,12 +884,15 @@ const price = (
   requests: readonly { request: ModelRequest }[],
   live: Transport,
   deps: PaidRunDeps,
+  run: Pick<PaidRun, 'model' | 'expectLike'>,
 ): Promise<Estimate> =>
   estimate(
     requests.map(({ request }) => request),
     {
       count: (request) => live.countInputTokens(request),
       cassettes: (deps.cassettes ?? listCassettes)(),
+      model: modelOf(run),
+      ...(run.expectLike !== undefined && { expectLike: run.expectLike }),
       ...(deps.sleep !== undefined && { sleep: deps.sleep }),
     },
   )

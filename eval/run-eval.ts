@@ -83,7 +83,7 @@ import {
 // Options
 // ---------------------------------------------------------------------------
 
-/** What a run is allowed to cost, and how. The same four flags on `eval` and `eval:ablation`. */
+/** What a run is allowed to cost, and how. The same four flags on every command that can pay. */
 export interface PaidOptions {
   /** Send the run as one Message Batch, at half the price (`eval/paid-run.ts`). */
   batch: boolean
@@ -1230,10 +1230,8 @@ export async function buildReport(evaluation: Evaluation): Promise<string> {
 // CLI
 // ---------------------------------------------------------------------------
 
-/** The help for the flags both commands take, so the two cannot describe them differently. */
-export const PAID_USAGE = `  Runs that cost money (--classifier=agent with credentials; none of these runs in replay):
-
-    --estimate                    count every request with count_tokens and price the run,
+/** The help for the flags every paid command takes, so no two can describe them differently. */
+export const PAID_FLAGS_USAGE = `    --estimate                    count every request with count_tokens and price the run,
                                   synchronous and batched; sends nothing to the model
     --batch                       send the run as one Message Batch, at half the price;
                                   re-run the same command to collect a batch it left running
@@ -1241,6 +1239,10 @@ export const PAID_USAGE = `  Runs that cost money (--classifier=agent with crede
                                   send no request that would take the bill past it
     --wait=<minutes>              how long --batch waits before leaving the batch id
                                   saved and stopping          (default: ${String(PAID_DEFAULTS.waitMinutes)})`
+
+export const PAID_USAGE = `  Runs that cost money (--classifier=agent with credentials; none of these runs in replay):
+
+${PAID_FLAGS_USAGE}`
 
 /**
  * Built from the same constants `parseArgs` applies, so the help cannot claim a

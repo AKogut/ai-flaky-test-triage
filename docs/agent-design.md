@@ -76,8 +76,9 @@ batch submission turns them off. Nor is there a timeout of the project's own. Wh
 
 ### The model is pinned, and refusals are not papered over
 
-The model ID lives in `MODEL_CONFIG` and nowhere else, so "which model produced this number" has
-one answer per commit. `.github/dependabot.yml` ignores the SDK for the same reason: a model change
+The model ID the pipeline uses lives in `MODEL_CONFIG` and nowhere else, so "which model produced this
+number" has one answer per commit. The one study that asks other models,
+[the model tier](eval-methodology.md#the-model-tier), names each of them in its own report. `.github/dependabot.yml` ignores the SDK for the same reason: a model change
 moves every figure in `eval/report.md` and belongs in a reviewable commit with an eval run attached.
 
 Server-side model fallback on a refusal is **off by default** and on for the PR-comment path

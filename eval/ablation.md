@@ -224,11 +224,11 @@ assembler fields each one takes out of the agent's prompt.
 
 The rest of the methodology's table varies the classifier rather than its input.
 
-| variant                  | question it answers                                                                                  | status                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Baseline heuristic       | Is the LLM needed at all?                                                                            | run — the classifier the baseline control ablates, and a row in the agent's study |
-| Multi-step agent variant | Does a loop beat one call? ([#80](https://github.com/AKogut/ai-flaky-test-triage/issues/80))         | not built — a different agent, not a different input                              |
-| Smaller model            | What does the capability tier buy? ([#81](https://github.com/AKogut/ai-flaky-test-triage/issues/81)) | not built — a different model, not a different input                              |
+| variant                  | question it answers                                                                                  | status                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Baseline heuristic       | Is the LLM needed at all?                                                                            | run — the classifier the baseline control ablates, and a row in the agent's study   |
+| Multi-step agent variant | Does a loop beat one call? ([#80](https://github.com/AKogut/ai-flaky-test-triage/issues/80))         | not built — a different agent, not a different input                                |
+| Smaller model            | What does the capability tier buy? ([#81](https://github.com/AKogut/ai-flaky-test-triage/issues/81)) | a study of its own, `eval/model-tier.md` — a different model, not a different input |
 
 ### How a withheld input reaches each classifier
 

@@ -130,6 +130,7 @@ optimistic-update race is captured for the dataset rather than waited for.
 | `eval/report.md`           | `npm run eval -- --classifier=agent`                 | **yes** — a regression shows up as a diff          |
 | `eval/baseline-report.md`  | `npm run eval`                                       | **yes** — the same, for the baseline               |
 | `eval/ablation.md`         | `npm run eval:ablation`                              | **yes** — CI fails when it is stale                |
+| `eval/model-tier.md`       | `npm run eval:model-tier`                            | **yes** — the same                                 |
 | `.flakemetry/history.json` | CI, on `main` only                                   | no — lives in the CI cache                         |
 
 ## Common questions

@@ -424,6 +424,14 @@ jobs:
           SENTRA_REPLAY: '1'
         run: npm run eval:ablation -- --check
 
+      # The same for the model tier study. A model nobody has recorded is a row
+      # that says so, not a failure.
+      - name: Committed model tier study matches a fresh run
+        if: ${{ !cancelled() }}
+        env:
+          SENTRA_REPLAY: '1'
+        run: npm run eval:model-tier -- --check
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -434,6 +442,7 @@ jobs:
             eval/baseline-report.md
             eval/baseline-metrics.json
             eval/ablation.md
+            eval/model-tier.md
           retention-days: 30
 
   # ---------------------------------------------------------------------------
