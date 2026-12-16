@@ -16,23 +16,57 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
+_No user-facing changes since v1.0.0._
+
+## v1.0.0 — 2026-12-16
+
 ### Features
 
+- **agents:** root cause and fix suggestion run on confident verdicts ([#352](https://github.com/AKogut/ai-flaky-test-triage/pull/352))
+- **eval:** a smaller model loses nothing, at 1/27 of the cost ([#398](https://github.com/AKogut/ai-flaky-test-triage/pull/398))
+- **eval:** estimate, cap and batch the agent's ablation ([#350](https://github.com/AKogut/ai-flaky-test-triage/pull/350))
+- **eval:** ready the agent's ablation to be recorded ([#357](https://github.com/AKogut/ai-flaky-test-triage/pull/357))
+- **eval:** score a smaller model by a rule set before it answers ([#386](https://github.com/AKogut/ai-flaky-test-triage/pull/386))
 - **eval:** score the triage agent against the baseline ([#338](https://github.com/AKogut/ai-flaky-test-triage/pull/338))
+- **eval:** the ablation says what the agent's context is worth ([#367](https://github.com/AKogut/ai-flaky-test-triage/pull/367))
+- **eval:** the agent clears the accuracy floor on 39 fixtures ([#365](https://github.com/AKogut/ai-flaky-test-triage/pull/365))
 - **prompts:** triage.v2, with a rule for stale tests ([#339](https://github.com/AKogut/ai-flaky-test-triage/pull/339))
 
 ### Fixes
 
+- **agents:** a cut diff no longer hides changed files ([#349](https://github.com/AKogut/ai-flaky-test-triage/pull/349))
+- **agents:** a cut never leaves half a private key in the prompt ([#387](https://github.com/AKogut/ai-flaky-test-triage/pull/387))
+- **agents:** a measured signal is right or it is an error ([#381](https://github.com/AKogut/ai-flaky-test-triage/pull/381))
 - **agents:** a signed-in run triages with the agent ([#341](https://github.com/AKogut/ai-flaky-test-triage/pull/341))
+- **agents:** a suggested fix lists its risks one per line ([#368](https://github.com/AKogut/ai-flaky-test-triage/pull/368))
+- **agents:** nothing a model or a stranger writes shapes the report ([#379](https://github.com/AKogut/ai-flaky-test-triage/pull/379))
+- **agents:** one agent's text cannot pass for a part of the next prompt ([#393](https://github.com/AKogut/ai-flaky-test-triage/pull/393))
 - **agents:** send a response schema the API accepts ([#333](https://github.com/AKogut/ai-flaky-test-triage/pull/333))
+- **agents:** the report says when evidence was cut ([#348](https://github.com/AKogut/ai-flaky-test-triage/pull/348))
+- **agents:** the token budget is the ceiling it says it is ([#389](https://github.com/AKogut/ai-flaky-test-triage/pull/389))
+- **agents:** when the API does not answer, the baseline does ([#390](https://github.com/AKogut/ai-flaky-test-triage/pull/390))
+- **ci:** nothing is lost quietly while nobody is watching ([#380](https://github.com/AKogut/ai-flaky-test-triage/pull/380))
+- **ci:** the comment describes the last push, and its notices are true ([#388](https://github.com/AKogut/ai-flaky-test-triage/pull/388))
+- **ci:** the first run works in any folder and never costs money ([#378](https://github.com/AKogut/ai-flaky-test-triage/pull/378))
 - **eval:** record cassettes for a sign-in profile ([#330](https://github.com/AKogut/ai-flaky-test-triage/pull/330))
+- **flakemetry:** the run history is a third smaller ([#369](https://github.com/AKogut/ai-flaky-test-triage/pull/369))
 - **server:** bind to 127.0.0.1, so no other program answers ([#344](https://github.com/AKogut/ai-flaky-test-triage/pull/344))
 - **tests:** no unit test can reach the model ([#332](https://github.com/AKogut/ai-flaky-test-triage/pull/332))
 - **tests:** specs no longer tell the agent their answer ([#342](https://github.com/AKogut/ai-flaky-test-triage/pull/342))
 
 ### Documentation
 
+- a new example in the README, and docs that match the code ([#346](https://github.com/AKogut/ai-flaky-test-triage/pull/346))
 - bring the docs in line with the Pages site and flaky debt ([#322](https://github.com/AKogut/ai-flaky-test-triage/pull/322))
+- **docs:** the clean clone, measured after the review ([#395](https://github.com/AKogut/ai-flaky-test-triage/pull/395))
+- **docs:** the docs say what the code was seen to do ([#382](https://github.com/AKogut/ai-flaky-test-triage/pull/382))
+- **docs:** the README fits a thirty-second reader ([#392](https://github.com/AKogut/ai-flaky-test-triage/pull/392))
+- **docs:** the README shows a comment CI posted with all three agents ([#356](https://github.com/AKogut/ai-flaky-test-triage/pull/356))
+- **docs:** what the numbers showed about our own assumptions ([#394](https://github.com/AKogut/ai-flaky-test-triage/pull/394))
+
+### Tests
+
+- **e2e:** two specs press Move up through the shared helper ([#353](https://github.com/AKogut/ai-flaky-test-triage/pull/353))
 
 ## v0.5.0 — 2026-12-06
 
