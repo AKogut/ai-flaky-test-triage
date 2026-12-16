@@ -113,8 +113,7 @@ larger diff than a fixture.
 - **The model reads at most 12,000 characters of a diff.** A longer one loses its middle. One over 20,000
   has already lost its end by then: it is cut to that length first, in the order git prints files, not by
   what matters to the test. The measured signals are computed from every changed file, so they hold. The
-  finding's section says how much was cut. The notice at the top of the report appears only past 20,000,
-  and it names that number, which is more than the model read.
+  finding's section says how much was cut. The notice at the top of the report appears only past 20,000.
 - **A comment can give the answer away.** The agent reads the failing test's source, comments included. A
   comment that explains a known failure hands it the verdict, and the report then looks better than the
   classifier is. This repository's own specs did that until #340, and a test now keeps the labels out of them.
@@ -161,13 +160,9 @@ into a prompt.
   write history replaces the unusable file, so the next one starts clean.
 - **Comment upsert relies on a marker.** If a user deletes the bot comment, the next run posts a
   fresh one. Harmless, occasionally confusing.
-- **A fixed pull request keeps its old comment.** When nothing failed there is no `report.md`, and the
-  comment step runs only when there is one. So after a push that fixes everything, the comment from the
-  push before still lists the failures. This is read from the workflow and has not been seen on a pull
-  request.
-- **A very long report loses its end for good.** GitHub takes 65,536 characters in a comment, so
-  `report.md` is cut to fit. With 400 failures, 354 kept their row. The notice in the report says that
-  the full version is in the workflow artifact, and that is wrong: the artifact holds the same cut file.
+- **A very long report is cut in the comment.** GitHub takes 65,536 characters in one. With 400 failures,
+  354 kept their row. The whole report is `report-full.md` in the `triage-report` artifact, which is kept
+  for 30 days.
 - **Non-determinism in the eval gate.** Asked again, the model would not answer every fixture the same way,
   so the classifier's own eval is mildly flaky. That is why the gate uses a confidence lower bound
   and five samples per fixture. In CI it replays recorded answers, so it is stable there and says
