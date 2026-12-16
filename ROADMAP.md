@@ -215,12 +215,12 @@ figures from it. The report carries cost per fixture and a 50-failure projection
 cost check is enforced whenever a model ran.
 
 The ablation harness (#78) exists: `npm run eval:ablation` runs every context variant in the
-methodology and writes `eval/ablation.md`. What that file holds today is the baseline control,
-because the agent's variants need model calls of their own and none are recorded yet — so the exit
-criterion's "justified by the numbers" is still the agent's to answer. The command can now estimate,
-cap and batch those calls, and it buys only the answers that are not recorded already. The three
-experiments built on the harness (#79–#81) have no results yet, and each needs those calls. The second
-triage prompt (#335) is done. It took the agent from 21 to 25 of the 31 development fixtures there were then.
+methodology and writes `eval/ablation.md`. What that file holds today is the baseline control, because
+the agent's variants need model calls of their own and none are recorded yet — so the exit criterion's
+"justified by the numbers" is still the agent's to answer. The command can now estimate, cap and batch
+those calls, and it buys only the answers that are not recorded already. The three experiments built
+on the harness (#79–#81) have no results yet, and each needs those calls. The second triage prompt
+(#335) is done. It took the agent from 21 to 25 of the 31 development fixtures there were then.
 
 ## M10 — Documentation, wiki & v1.0
 

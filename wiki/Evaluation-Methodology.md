@@ -106,8 +106,8 @@ merely hard, or badly written. Failing on precisely the intended axis is what se
 adversarial dataset from a difficult one.
 
 `straightforward` is the control on the control: the baseline gets every synthetic one right, so the
-failures above are properties of the fixtures rather than of the code being measured. It gets
-about half of the captured ones, for want of the product diff its ownership rule keys on — a finding about
+failures above are properties of the fixtures rather than of the code being measured. It gets about
+half of the captured ones, for want of the product diff its ownership rule keys on — a finding about
 provenance, not a broken control.
 
 ### Development and held-out slices

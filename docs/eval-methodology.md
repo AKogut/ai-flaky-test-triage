@@ -108,7 +108,8 @@ quotes.
 changed. The agent gets all eight right and the baseline three. On the other 31 both score as they did:
 25 and 11. The comparison of the two prompts below is on those 31, because the first prompt was never
 asked about the new ones. The held-out row is from before #171 too. Three of its fixtures landed in that
-slice, and they have not been scored.
+slice, so `eval/holdout-report.md` covers 12 of the 15 held-out fixtures until the slice is next consulted.
+[Their answers are recorded and not scored](#the-usage-budget).
 
 **The difference has an interval of its own, and it is a paired one.** Both classifiers answer the
 same fixtures, so the evidence is in the ones where exactly one of them is right. Newcombe's hybrid
@@ -618,9 +619,9 @@ rule was written before the agent's study was paid for:
   its interval. They move by different amounts, so a result near a threshold could be read either
   way afterwards. Both at 10 points or more is "justified", both under 3 is "does not pay", and
   anything else is **undecided**.
-- **At this size "does not pay" needs almost no change at all.** One fixture of 39 is 2.6 points, so
-  a single net loss is still under the lower threshold and a second one is past it. An undecided result is a statement about
-  the dataset, not a soft yes.
+- **At this size "does not pay" needs almost no change at all.** One fixture of 39 is 2.6 points, so a
+  single net loss is still under the lower threshold and a second one is past it. An undecided result
+  is a statement about the dataset, not a soft yes.
 - **The paired interval is printed beside the verdict**, because both rows score the same fixtures.
   It says whether the change can be told apart from none, which the thresholds do not.
 - **The hard quadrant and the misleading-history bucket have their own columns.** The issue expects
@@ -748,6 +749,15 @@ report after a formatting change teaches nobody anything and in a strict sense s
 budget — but the tool cannot tell that from a real consultation, and any flag meaning "this one
 does not count" is a flag for never counting. Erring towards over-counting costs an occasional
 early warning; erring the other way costs the mechanism.
+
+**Recording is not scoring, and it has happened once.** On 2026-12-16 the answers for three held-out
+fixtures from #171 were recorded without being scored: `saved-browser-profile-already-in-use`,
+`status-labels-read-in-capitals` and `task-stamped-with-yesterdays-date`. `npm run cassettes:check`
+wants a recording for every fixture, held out or not, and CI runs it before anything else, so without
+them no change could have merged. Their labels were already committed. No answer was compared with a
+label and no verdict was read, so the log has no entry for it, and the next consultation will score
+these answers rather than ask again. It was done by a script that is not in the repository.
+`npm run eval` has no flag for it, for the reason above.
 
 ## Threats to validity
 

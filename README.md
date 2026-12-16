@@ -375,15 +375,16 @@ times on each:
 | Development |  39 | 35.9% [22.7–51.6] | 84.6% [70.3–92.8] | +48.7pp [+26.2, +65.0] |
 | Held out    |  12 | 33.3% [13.8–60.9] | 91.7% [64.6–98.5] | +58.3pp [+19.7, +79.0] |
 
-The held-out row was scored before the dataset last grew. Three of the 15 fixtures in that slice are newer
-and have not been scored.
+The held-out row was scored before the dataset last grew, and covers 12 of the 15 fixtures now in that
+slice. The answers for the other three are recorded and have not been scored.
 
 These are the second prompt's numbers. Eight of the development fixtures were added after it was final
 (#171). On the 31 before them it scored 80.6% and the first prompt 67.7%, and on the held-out slice
 91.7% and 83.3%. The first prompt's misses on the development slice showed what to change: a rule for
-stale tests, and two facts the pipeline stated more firmly than it knew them. Each prompt was scored on the held-out slice once, after it was final.
-At 12 fixtures that confirms the direction, not the size. The second prompt leads the first on both
-slices, by 12.9pp [−5.7, +30.7] and 8.3pp [−22.7, +38.2], and neither interval excludes zero.
+stale tests, and two facts the pipeline stated more firmly than it knew them. Each prompt was scored
+on the held-out slice once, after it was final. At 12 fixtures that confirms the direction, not the
+size. The second prompt leads the first on both slices, by 12.9pp [−5.7, +30.7] and 8.3pp [−22.7,
++38.2], and neither interval excludes zero.
 
 **Where it wins** is the case the project exists for: a product race that looks like a flake. The
 agent gets 10 of those 11 development fixtures right and the baseline 2. It also invented no
@@ -405,7 +406,8 @@ failures, the agent got all eight, and the lower bound is now 70.3%. It did not 
 of 35, 82.9% [67.3–91.9], which clears the floor as well.
 
 Scoring both slices cost $3.67 as Message Batches. At the standard rate a CI run with 50 failures
-costs about $1.63. CI triage here still runs the baseline, because the repository has no API key.
+costs about $1.63. CI triage here runs the baseline unless a maintainer asks for a live run with the
+label `triage: live`, because every live run costs money.
 
 An AI classifier that reports its own accuracy on data its author wrote is measuring nothing.
 Three things keep the numbers meaningful:
