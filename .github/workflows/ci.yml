@@ -1,6 +1,7 @@
 name: CI
 
 # The entire pipeline lives in this one workflow. Nothing here runs outside a job.
+# It has no schedule on purpose: keep-history.yml says why.
 #
 # Each job is gated on a capability flag computed by the `hygiene` job from files
 # that exist in the checkout. A job activates by itself the moment the milestone

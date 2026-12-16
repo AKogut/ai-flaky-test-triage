@@ -1,0 +1,45 @@
+name: Keep history
+
+# Reads the run history so that GitHub does not delete it.
+#
+# The history lives in the Actions cache (ADR-0004), and GitHub drops an entry
+# that nothing has read for 7 days. One quiet week would make every test look new.
+# Twice a week, because once a week is exactly that long.
+#
+# Not a schedule in ci.yml, which would be simpler. After 60 days without activity
+# in the repository GitHub switches a workflow with a schedule off, all of it, and
+# pull requests would then wait for required checks that never start. Here the
+# most that can be lost is the history.
+
+on:
+  schedule:
+    - cron: '37 3 * * 1,4'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  read:
+    name: Read the run history
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Restore it, which counts as a read
+        id: history
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # The path is part of what identifies an entry, so it is ci.yml's.
+          path: .flakemetry/history.json
+          # Never written, so this always falls through to the newest entry of main.
+          key: history-main-read-${{ github.run_id }}
+          restore-keys: history-main-
+
+      - name: Say what was there
+        env:
+          KEY: ${{ steps.history.outputs.cache-matched-key }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo '::warning::There is no run history to keep. The next CI run on main starts a new one.'
+          else
+            echo "::notice::Read $KEY"
+          fi

@@ -256,3 +256,51 @@ describe('what the job says out loud', () => {
     expect(reporting).toMatch(/::warning::/)
   })
 })
+
+/**
+ * The one way the cache is lost that no restore key prevents: nobody reads it
+ * for 7 days, and GitHub drops it. A quiet repository does exactly that, so
+ * `keep-history.yml` reads it on a schedule.
+ */
+describe('a quiet week', () => {
+  const EVICTED_AFTER_DAYS = 7
+  const keeper = parse(readFileSync(join(root, '.github/workflows/keep-history.yml'), 'utf8')) as {
+    on: { schedule: { cron: string }[] }
+    jobs: Record<string, Job>
+  }
+  const restores = (from: Record<string, Job>): (Record<string, string> | undefined)[] =>
+    Object.values(from)
+      .flatMap((job) => job.steps ?? [])
+      .filter((step) => step.uses?.startsWith('actions/cache/restore@') === true)
+      .map((step) => step.with)
+
+  it('is never as long as the cache lives unread', () => {
+    const days = keeper.on.schedule
+      .flatMap(({ cron }) => {
+        const [, , dayOfMonth, month, dayOfWeek = ''] = cron.split(' ')
+        // Any other form would need a calendar to say how far apart its runs are.
+        expect([dayOfMonth, month], cron).toEqual(['*', '*'])
+        expect(dayOfWeek, cron).toMatch(/^[0-6](,[0-6])*$/)
+        return dayOfWeek.split(',').map(Number)
+      })
+      .sort((a, b) => a - b)
+
+    const gaps = days.map((day, i) => (days[i + 1] ?? (days[0] ?? 0) + 7) - day)
+    expect(Math.max(...gaps)).toBeLessThan(EVICTED_AFTER_DAYS)
+  })
+
+  /** A wrong path or prefix is a miss, and a miss is green: it would keep nothing and say so in a log. */
+  it('reads the entry that CI on main writes', () => {
+    const [read] = restores(keeper.jobs)
+    const [saved] = stepsUsing('actions/cache/save@')
+    expect(read?.path).toBe(saved?.step.with?.path)
+    expect(saved?.step.with?.key).toBe('history-main-${{ github.run_id }}')
+    expect(read?.['restore-keys']).toBe('history-main-')
+  })
+
+  /** GitHub switches a scheduled workflow off after 60 idle days, and all of its triggers with it. */
+  it('never switches off the checks a pull request needs', () => {
+    const { on } = parse(workflow) as { on: Record<string, unknown> }
+    expect(Object.keys(on)).not.toContain('schedule')
+  })
+})
