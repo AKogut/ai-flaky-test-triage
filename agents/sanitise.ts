@@ -140,6 +140,19 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+function escapeMarkers(text: string): { text: string; count: number } {
+  let count = 0
+  const escaped = MARKERS.reduce(
+    (current, marker) =>
+      current.replace(marker, () => {
+        count += 1
+        return ESCAPED_MARKER
+      }),
+    text,
+  )
+  return { text: escaped, count }
+}
+
 /* eslint-disable no-control-regex -- matching control characters is the point of this module: the rule assumes they are a typo, and here they are the input. */
 
 // ---------------------------------------------------------------------------
@@ -268,16 +281,7 @@ export function sanitiseField(
   const normalised = normalise(raw)
   const redaction = redactSecrets(normalised.text)
 
-  let markersEscaped = 0
-  const escaped = MARKERS.reduce(
-    (text, marker) =>
-      text.replace(marker, () => {
-        markersEscaped += 1
-        return ESCAPED_MARKER
-      }),
-    redaction.text,
-  )
-
+  const { text: escaped, count: markersEscaped } = escapeMarkers(redaction.text)
   const capped = truncate(escaped, cap)
 
   return {
@@ -292,6 +296,18 @@ export function sanitiseField(
       markersEscaped,
     },
   }
+}
+
+/**
+ * What an earlier agent wrote, for a prompt that states it outside the fence.
+ *
+ * A contributor did not write it, but the model that did has read what a
+ * contributor wrote, and can repeat it. So it gets the treatment a field gets, and
+ * one line: it can then neither close a block nor open what looks like another.
+ * The cap is the schema's, which the answer has already passed.
+ */
+export function sanitiseAnswer(raw: string): string {
+  return escapeMarkers(redactSecrets(normalise(raw).text).text).text.replace(/\s*\n\s*/g, ' ')
 }
 
 /**

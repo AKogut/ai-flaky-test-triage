@@ -20,6 +20,7 @@ import {
   type ModelConfig,
   type TokenBudget,
 } from './model-client.js'
+import { sanitiseAnswer } from './sanitise.js'
 import type { Transport } from './transport.js'
 
 /**
@@ -165,8 +166,9 @@ export async function rootCause(
 /**
  * The verdict, stated as a measured signal rather than fenced as evidence.
  *
- * The pipeline computed it, so a contributor cannot forge it — the same
- * reasoning that puts the flakiness score above the fence in `context.ts`. It is
+ * The labels come from a closed list and the confidence is a number, so a
+ * contributor cannot forge them. The reasoning is prose from a model that has read
+ * what a contributor wrote, so it goes through `sanitiseAnswer` first. It is
  * appended after the bundle rather than woven into it because `assembleContext`
  * is shared with triage, where there is no verdict yet.
  */
@@ -177,7 +179,7 @@ function verdict(classification: Classification): string {
     `- owner: ${classification.owner}`,
     `- determinism: ${classification.determinism}`,
     `- confidence: ${classification.confidence.toFixed(2)}`,
-    `- reasoning: ${classification.reasoning}`,
+    `- reasoning: ${sanitiseAnswer(classification.reasoning)}`,
   ].join('\n')
 }
 

@@ -20,6 +20,7 @@ import {
   type TokenBudget,
 } from './model-client.js'
 import type { RootCauseInput } from './root-cause.js'
+import { sanitiseAnswer } from './sanitise.js'
 import type { Transport } from './transport.js'
 
 /**
@@ -109,8 +110,9 @@ export async function suggestFix(
 /**
  * The verdict and the hypothesis, above the fence.
  *
- * Both were produced by this pipeline, so a contributor cannot forge them —
- * unlike everything inside the evidence block. The hypothesis is another model's
+ * Both were produced by this pipeline. The labels are from closed lists, and the
+ * prose is from a model that has read what a contributor wrote, so it goes through
+ * `sanitiseAnswer` and cannot pass for a part of the prompt. The hypothesis is another model's
  * output rather than a measurement, which is why it says so: a suggestion built
  * on a wrong hypothesis should be readable as such afterwards.
  */
@@ -120,11 +122,11 @@ function findings(classification: Classification, cause: RootCause): string {
     '',
     `- classified as: ${classification.owner} / ${classification.determinism} (confidence ${classification.confidence.toFixed(2)})`,
     `- mechanism: ${cause.mechanism}`,
-    `- hypothesis (another model's, not a measurement): ${cause.hypothesis}`,
+    `- hypothesis (another model's, not a measurement): ${sanitiseAnswer(cause.hypothesis)}`,
     ...(cause.alternativeHypothesis === undefined
       ? []
-      : [`- stated alternative: ${cause.alternativeHypothesis}`]),
-    `- implicated files (verified to exist): ${cause.implicatedFiles.join(', ') || 'none'}`,
-    `- implicated symbols: ${cause.implicatedSymbols.join(', ') || 'none'}`,
+      : [`- stated alternative: ${sanitiseAnswer(cause.alternativeHypothesis)}`]),
+    `- implicated files (verified to exist): ${sanitiseAnswer(cause.implicatedFiles.join(', ')) || 'none'}`,
+    `- implicated symbols: ${sanitiseAnswer(cause.implicatedSymbols.join(', ')) || 'none'}`,
   ].join('\n')
 }
