@@ -305,6 +305,12 @@ describe('a run with no model', () => {
     expect(report).not.toContain('unclassified')
   })
 
+  /** The usual case in CI: there is a key, and nobody asked this run to spend with it (#351). */
+  it('says why the model was skipped when nobody asked for a live run', async () => {
+    const report = (await run([], { env: {} })).written['report.md'] ?? ''
+    expect(report).toContain('only when a maintainer asks')
+  })
+
   /** Named for what a fork PR reader needs to know, not for the missing variable. */
   it('says why the model was skipped, in terms of forks', async () => {
     const report = (await run([], { env: {} })).written['report.md'] ?? ''
