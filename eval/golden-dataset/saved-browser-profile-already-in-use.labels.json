@@ -1,0 +1,10 @@
+{
+  "name": "saved-browser-profile-already-in-use",
+  "owner": "environment",
+  "determinism": "intermittent",
+  "justification": "The tempting answer is test_code, and it has a real argument: the profile directory is a constant in the spec, the file runs its tests in parallel, and a directory per worker would be a change to that file. Rule 1 still comes first and fires. The browser the test needed did not launch, because another one held the lock on the same profile, so no page existed and no assertion ran, and the rubric applies that regardless of anything else. A launch failure says nothing about whether the test is a valid detector, because it never got to detect anything. Intermittent: the launch is refused only when the two tests that share the profile overlap, and that depends on when each worker got to them. It failed on one of four captured runs.",
+  "ruleApplied": "rule-1-no-assertion-reached",
+  "provenance": "captured",
+  "bucket": "straightforward",
+  "lowConfidenceGroundTruth": false
+}

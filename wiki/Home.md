@@ -86,7 +86,7 @@ Three things, all of which are measured rather than claimed:
 2. **An adversarial dataset.** The fixtures deliberately over-weight cases designed to defeat the
    obvious shortcuts — real races that look like flakes, environment noise inside a suspicious
    diff, tests that have been flaky for months and today fail for a new reason.
-3. **Reported uncertainty.** The dataset is 44 fixtures, heading for 60, and even at 60 the lower
+3. **Reported uncertainty.** The dataset is 55 fixtures, heading for 60, and even at 60 the lower
    bound of a 95% interval around 90% accuracy sits ten points below it. Model output is
    non-deterministic, with no sampling controls to pretend otherwise. Every accuracy figure ships with its confidence interval, and
    the CI gate fires on the lower bound.

@@ -163,12 +163,12 @@ describe('the committed dataset split', () => {
   )
   const held = composition.reduce((n, row) => n + row.holdout, 0)
 
-  it('holds out 12 of 44', () => {
-    // Pinned. 27% against a 20% target is ordinary binomial variance at n=44
-    // (sd ≈ 2.7 on an expected 8.8), not a defect in the rule. If this number
-    // moves without a fixture being added, the rule changed. The five #171
-    // added all landed in dev, which is a one-in-three outcome at 80% each.
-    expect(held).toBe(12)
+  it('holds out 15 of 55', () => {
+    // Pinned. 27% against a 20% target is ordinary binomial variance at n=55
+    // (sd ≈ 3.0 on an expected 11), not a defect in the rule. If this number
+    // moves without a fixture being added, the rule changed. Of the
+    // eleven #171 added last, eight landed in dev and three here.
+    expect(held).toBe(15)
   })
 
   it('holds out nothing from the newest bucket, which the rule does not promise', () => {
@@ -182,7 +182,7 @@ describe('the committed dataset split', () => {
   })
 
   it('leaves enough in the development slice to iterate against', () => {
-    expect(composition.reduce((n, row) => n + row.dev, 0)).toBe(32)
+    expect(composition.reduce((n, row) => n + row.dev, 0)).toBe(40)
   })
 })
 
