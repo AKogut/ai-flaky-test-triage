@@ -33,7 +33,7 @@ import {
 
 const root = new URL('../..', import.meta.url).pathname
 const playwrightReport = readFileSync(
-  join(root, 'tests/fixtures/reporters/playwright-1.65.1.json'),
+  join(root, 'tests/fixtures/reporters/playwright-1.65.2.json'),
   'utf8',
 )
 const vitestReport = readFileSync(join(root, 'tests/fixtures/reporters/vitest-5.1.2.json'), 'utf8')
