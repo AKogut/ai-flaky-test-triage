@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { DeterminismSchema, OwnerSchema } from '@sentra/contracts'
 import { LEAK_TERMS } from '@sentra/eval'
@@ -22,7 +23,7 @@ import { LEAK_TERMS } from '@sentra/eval'
  * Labels are what they test, and they cannot be written without them.
  */
 
-const root = new URL('../..', import.meta.url).pathname
+const root = fileURLToPath(new URL('../..', import.meta.url))
 const read = (path: string): string => readFileSync(join(root, path), 'utf8')
 const tracked = (...patterns: string[]): string[] =>
   execFileSync('git', ['ls-files', ...patterns], { cwd: root, encoding: 'utf8' })

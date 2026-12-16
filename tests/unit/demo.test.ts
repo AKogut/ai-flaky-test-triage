@@ -12,7 +12,7 @@ import {
 } from '@sentra/agents'
 import { parseAnalysis, selectForTriage, type Analysis } from '@sentra/contracts'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
-import { DEMO_DIR, main, OUTPUT, pick, reportInput } from '../../scripts/demo.js'
+import { DEMO_DIR, demoMode, main, OUTPUT, pick, reportInput } from '../../scripts/demo.js'
 
 /**
  * The demo, exercised the way a stranger runs it.
@@ -386,9 +386,26 @@ describe('which classifier the demo can run', () => {
     expect(pick('replay', 0).why).toContain('no recorded responses were found')
   })
 
-  it('says plainly when a run will cost money', () => {
-    expect(pick('live', 0).why).toContain('costs money')
-    expect(pick('record', 0).why).toContain('costs money')
+  it('says plainly when a run will cost money, and what asked for it', () => {
+    expect(pick('live', 0).why).toMatch(/SENTRA_LIVE=1 is set.*costs money/)
+    expect(pick('record', 0).why).toMatch(/SENTRA_RECORD=1 is set.*costs money/)
+  })
+
+  /** The README says no key and no network. A key exported for other work must not change that. */
+  it.each(['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'])(
+    'replays for a reader who has %s exported',
+    async (name) => {
+      expect(demoMode({ [name]: 'sk-ant-test' })).toBe('replay')
+      const log = vi.fn()
+      expect(await run({ env: { [name]: 'sk-ant-test' }, log })).toBe(0)
+      expect(log.mock.calls.flat().join('\n')).toContain('no network, no key, no cost')
+    },
+  )
+
+  it('is paid for only when the run asks for it by name', () => {
+    expect(demoMode({ SENTRA_LIVE: '1' })).toBe('live')
+    expect(demoMode({ SENTRA_RECORD: '1' })).toBe('record')
+    expect(() => demoMode({ SENTRA_LIVE: '1', SENTRA_REPLAY: '1' })).toThrow(/exactly one/)
   })
 })
 

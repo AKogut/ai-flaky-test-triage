@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { DeterminismSchema, OwnerSchema, ProvenanceSchema } from '@sentra/contracts'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
@@ -17,7 +18,7 @@ import { parse } from 'yaml'
  * that breaks one fails the unit job before it is published.
  */
 
-const root = new URL('../..', import.meta.url).pathname
+const root = fileURLToPath(new URL('../..', import.meta.url))
 const WIKI = join(root, 'wiki')
 const REPO = 'https://github.com/AKogut/ai-flaky-test-triage'
 

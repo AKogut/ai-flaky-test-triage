@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { build, OUT_DIR, pages, SITE_URL, STYLESHEET, type Inputs } from '../../scripts/site.js'
@@ -13,7 +14,7 @@ import { build, OUT_DIR, pages, SITE_URL, STYLESHEET, type Inputs } from '../../
  * stale without a red run anywhere. Both are read here rather than trusted.
  */
 
-const root = new URL('../..', import.meta.url).pathname
+const root = fileURLToPath(new URL('../..', import.meta.url))
 const read = (path: string): string => readFileSync(join(root, path), 'utf8')
 const FILE = '.github/workflows/pages.yml'
 
