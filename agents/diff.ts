@@ -1,4 +1,5 @@
 import { GIT_TRUNCATED, type GitReader } from './git.js'
+import { secretAcross } from './redact.js'
 
 /**
  * The change under test, read once per run, for every classifier to see.
@@ -83,10 +84,19 @@ function pathList(names: string): string[] {
   return names.split('\0').filter((path) => path !== '')
 }
 
-/** Cut at a line boundary, under the contract's limit, with the cut marked. */
+/**
+ * Cut at a line boundary, under the contract's limit, with the cut marked.
+ *
+ * And never inside a secret. This runs before the scrub in `sanitise.ts`, which
+ * could not recognise the half that was left, so the cut moves up to the line
+ * the secret starts on and all of it goes.
+ */
 export function fitDiff(diff: string, limit = DIFF_LIMIT): string {
   if (diff.length <= limit) return diff
   const room = limit - DIFF_CUT.length
   const boundary = diff.lastIndexOf('\n', room)
-  return diff.slice(0, boundary > 0 ? boundary : room) + DIFF_CUT
+  let end = boundary > 0 ? boundary : room
+  for (let start = secretAcross(diff, end); start !== null; start = secretAcross(diff, end))
+    end = Math.max(0, diff.lastIndexOf('\n', start))
+  return diff.slice(0, end) + DIFF_CUT
 }

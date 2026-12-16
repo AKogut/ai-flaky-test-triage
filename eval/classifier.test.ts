@@ -161,6 +161,27 @@ describe('withholding an input', () => {
   })
 })
 
+/** The model tier study's variable (#81), taken at the same seam. */
+describe('asking another model', () => {
+  it('changes the model in the request, and nothing else', async () => {
+    const [plain, other] = [stub(), stub()]
+    await chooseClassifier('agent', { env: REPLAY_ENV, transport: plain }).classify(payload(), 2)
+    await chooseClassifier('agent', {
+      env: REPLAY_ENV,
+      transport: other,
+      model: 'claude-haiku-5-5',
+    }).classify(payload(), 2)
+    expect(plain.sent).toHaveLength(1)
+    expect(other.sent).toEqual(plain.sent.map((r) => ({ ...r, model: 'claude-haiku-5-5' })))
+  })
+
+  it('changes nothing for the baseline, which asks none', async () => {
+    expect(
+      await chooseClassifier('baseline', { model: 'claude-haiku-5-5' }).classify(payload(), 0),
+    ).toEqual(await chooseClassifier('baseline').classify(payload(), 0))
+  })
+})
+
 /**
  * Called directly, because the whole point of this transport is that nothing
  * calls it. If replay ever did fall through, this is the difference between a

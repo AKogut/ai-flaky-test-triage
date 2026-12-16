@@ -37,6 +37,7 @@
     "docs:status:check": "tsx scripts/status-banner.ts --check",
     "eval": "tsx eval/run-eval.ts",
     "eval:ablation": "tsx eval/ablation.ts",
+    "eval:model-tier": "tsx eval/model-tier.ts",
     "eval:lint": "tsx eval/hygiene.ts",
     "flakemetry:analyze": "tsx scripts/analyze.ts",
     "format": "prettier --write .",

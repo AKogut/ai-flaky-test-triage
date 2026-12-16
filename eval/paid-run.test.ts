@@ -54,6 +54,15 @@ import {
   renderReport,
   UsageError,
 } from './run-eval.js'
+import {
+  buildModelTier,
+  CANDIDATE_MODELS,
+  compareModels,
+  main as tierMain,
+  parseArgs as parseTierArgs,
+  tierRun,
+  tierStatePath,
+} from './model-tier.js'
 import { inSlice } from './slices.js'
 import { carries, VARIANTS } from './variants.js'
 
@@ -314,6 +323,61 @@ describe('the estimate', () => {
     // Each: 1,000 in at $4/M and 500 out at $20/M.
     expect(figures.usd.standard.expected).toBeCloseTo(2 * 0.014, 10)
     expect(figures.usd.batch.expected).toBeCloseTo(0.014, 10)
+  })
+
+  it('refuses a run that asks two models, which no one price describes', async () => {
+    const mixed = two.map((r, i) => (i === 0 ? r : { ...r, model: 'claude-haiku-5-5' }))
+    await expect(
+      estimate(mixed, { count: () => Promise.resolve(1), cassettes: [] }),
+    ).rejects.toThrow(/one estimate is for one model/)
+  })
+
+  describe('for a model nobody has recorded', () => {
+    const small = two.map((r) => ({ ...r, model: 'claude-haiku-5-5' }))
+    /** What the model in use wrote when asked the first question, and something else. */
+    const answered = [
+      ...two.slice(0, 1).map((r) => ({ ...recorded(700), key: cassetteKey(r) })),
+      { ...recorded(9_999), key: 'another question' },
+    ]
+    const count = () => Promise.resolve(1_000)
+
+    it('says the expected cost is not known, unless told whose answers to go by', async () => {
+      expect((await estimate(small, { count, cassettes: answered })).observed).toBeNull()
+    })
+
+    it('goes by what the other model wrote to the same questions, and says it is assumed', async () => {
+      const figures = await estimate(small, {
+        count,
+        cassettes: answered,
+        expectLike: MODEL_CONFIG.model,
+      })
+      expect(figures.observed).toEqual({
+        cassettes: 1,
+        meanOutputTokens: 700,
+        like: MODEL_CONFIG.model,
+      })
+      // Each: 1,000 in at $0.10/M and 700 out at $0.50/M. Its price, not the other model's.
+      expect(figures.usd.standard.expected).toBeCloseTo(2 * 0.00045, 10)
+
+      const text = renderEstimate(figures, {
+        heading: 'x',
+        composition: 'y',
+        maxUsd: null,
+        budget: 1,
+      })
+      expect(text).toContain(`what ${MODEL_CONFIG.model} wrote over 1 of the same question(s)`)
+      expect(text).toContain('An assumption: no answer of claude-haiku-5-5 is recorded')
+    })
+
+    it('goes by its own answers as soon as there are any', async () => {
+      const own = { ...recorded(300), model: 'claude-haiku-5-5' }
+      const { observed } = await estimate(small, {
+        count,
+        cassettes: [...answered, own],
+        expectLike: MODEL_CONFIG.model,
+      })
+      expect(observed).toEqual({ cassettes: 1, meanOutputTokens: 300 })
+    })
   })
 
   it('waits out a rate limit on count_tokens, as a dispatch would', async () => {
@@ -984,6 +1048,189 @@ describe('the ablation, paid for the same way', { timeout: 120_000 }, () => {
       const failure = await transport.send(request).catch((error: unknown) => error)
       expect(failure).toBeInstanceOf(Error)
       expect((failure as Error).message).not.toBe('paid')
+    })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// The model tier study, paid for the same way
+// ---------------------------------------------------------------------------
+
+describe('the model tier study, paid for the same way', { timeout: 120_000 }, () => {
+  const [mid, small] = CANDIDATE_MODELS
+  const buying = (...flags: string[]) => parseTierArgs([`--model=${small}`, ...flags])
+  const planned = tierRun(small).parts.flatMap(({ requests }) => requests)
+  const ENOUGH = { ...RECORD, SENTRA_TOKEN_BUDGET: '10000000' }
+
+  /** The model in use, recorded the way `npm run eval` records it. */
+  async function recordedReference(): Promise<string> {
+    const dir = scratch()
+    await evaluate(agent({ samples: 5 }), {
+      env: ENOUGH,
+      transport: new CassetteTransport(fakeApi(), { mode: 'record', dir }),
+    })
+    return dir
+  }
+
+  const keys = (requests: readonly ModelRequest[]): string[] => requests.map(cassetteKey).sort()
+  const submitted = (api: ReturnType<typeof fakeApi>): ModelRequest[] =>
+    api.submitted.flatMap((entries) => entries.map(({ request }) => request))
+
+  it('buys the answers of the model it was told to, and of no other', async () => {
+    const dir = await recordedReference()
+    const before = cassetteFiles(dir)
+    const api = fakeApi()
+    const store = memoryStore()
+
+    const { study, billed } = await compareModels(
+      buying('--batch', '--max-usd=100'),
+      deps(api, { env: ENOUGH, cassetteDir: dir, store }),
+    )
+
+    expect(api.submitted).toHaveLength(1)
+    expect(keys(submitted(api))).toEqual(keys(planned.map(({ request }) => request)))
+    expect(api.sent).toEqual([])
+    expect(billed).toMatchObject({ dispatches: planned.length, batched: planned.length })
+    expect(store.state).toBeNull()
+    expect(study.candidates.map(({ model, evaluation }) => [model, evaluation !== null])).toEqual([
+      [mid, false],
+      [small, true],
+    ])
+
+    // The recordings of the model in use are read and left alone.
+    const after = cassetteFiles(dir)
+    expect(after).toMatchObject(before)
+    expect(Object.keys(after)).toHaveLength(Object.keys(before).length + planned.length)
+
+    // A checkout with no credentials gets the same report from what was recorded.
+    const replayed = await compareModels(parseTierArgs([]), { env: REPLAY, cassetteDir: dir })
+    expect(replayed.billed).toBeNull()
+    expect(await buildModelTier(replayed.study)).toBe(await buildModelTier(study))
+
+    // Asked again, it has nothing left to buy.
+    const again = fakeApi()
+    const second = await compareModels(
+      buying('--batch'),
+      deps(again, { env: ENOUGH, cassetteDir: dir }),
+    )
+    expect(again.submitted).toEqual([])
+    expect(again.sent).toEqual([])
+    expect(second.billed).toMatchObject({ dispatches: 0, usd: 0 })
+  })
+
+  it('bills the model that was asked, at its own price', async () => {
+    const { billed } = await compareModels(
+      buying('--batch'),
+      deps(fakeApi(), { env: ENOUGH, cassetteDir: await recordedReference() }),
+    )
+    const cost = planned.reduce((sum, { request }) => {
+      const { inputTokens, outputTokens } = answer(request).usage
+      return sum + ((inputTokens * 0.1 + outputTokens * 0.5) / 1_000_000) * 0.5
+    }, 0)
+    expect(billed?.usd).toBeCloseTo(cost, 10)
+  })
+
+  it('pays for one missing answer and nothing else, one request at a time', async () => {
+    const dir = await recordedReference()
+    await compareModels(buying(), deps(fakeApi(), { env: ENOUGH, cassetteDir: dir }))
+    const last = planned.at(-1)?.request
+    if (last === undefined) throw new Error('the plan is empty')
+    rmSync(join(dir, cassetteFile(last)))
+
+    const api = fakeApi()
+    const { billed } = await compareModels(
+      buying('--max-usd=0.01'),
+      deps(api, { env: { ...RECORD, SENTRA_TOKEN_BUDGET: '1200' }, cassetteDir: dir }),
+    )
+    expect(keys(api.sent)).toEqual([cassetteKey(last)])
+    expect(billed).toMatchObject({ dispatches: 1 })
+  })
+
+  it('refuses a ceiling the worst case does not fit, and spends nothing', async () => {
+    const api = fakeApi()
+    const out = join(scratch(), 'model-tier.md')
+    expect(
+      await tierMain(
+        [`--model=${small}`, '--batch', '--max-usd=0.05', `--out=${out}`],
+        deps(api, { env: ENOUGH, cassetteDir: await recordedReference() }),
+      ),
+    ).toBe(1)
+    expect(api.submitted).toEqual([])
+    expect(api.sent).toEqual([])
+    expect(existsSync(out)).toBe(false)
+  })
+
+  it('refuses a token budget the run would outgrow, before anything is sent', async () => {
+    const api = fakeApi()
+    await expect(
+      compareModels(
+        buying('--batch'),
+        deps(api, {
+          env: { ...RECORD, SENTRA_TOKEN_BUDGET: '1000' },
+          cassetteDir: await recordedReference(),
+        }),
+      ),
+    ).rejects.toThrow(/SENTRA_TOKEN_BUDGET/)
+    expect(api.submitted).toEqual([])
+  })
+
+  it('writes the report, and says what was billed outside it', async () => {
+    const lines: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((m: unknown) => {
+      lines.push(String(m))
+    })
+    const out = join(scratch(), 'model-tier.md')
+    expect(
+      await tierMain(
+        [`--model=${small}`, '--batch', `--out=${out}`],
+        deps(fakeApi(), { env: ENOUGH, cassetteDir: await recordedReference() }),
+      ),
+    ).toBe(0)
+    expect(lines.join('\n')).toContain(`Buying the missing answers of ${small}`)
+    expect(lines.join('\n')).toMatch(/Billed for this run: .*\$/)
+    expect(readFileSync(out, 'utf8')).not.toContain('Billed')
+  })
+
+  it('keeps the batch of each model apart, and apart from every other run', () => {
+    const others = [batchStatePath('dev'), batchStatePath('all'), ABLATION_STATE]
+    const own = CANDIDATE_MODELS.map(tierStatePath)
+    expect(new Set([...own, ...others]).size).toBe(own.length + others.length)
+  })
+
+  describe('--estimate', () => {
+    const estimated = async (
+      argv: string[],
+      over: PaidRunDeps = {},
+    ): Promise<{ text: string; api: ReturnType<typeof fakeApi>; code: number }> => {
+      const lines: string[] = []
+      vi.spyOn(console, 'log').mockImplementation((m: unknown) => {
+        lines.push(String(m))
+      })
+      const api = fakeApi()
+      const code = await tierMain(['--estimate', ...argv], deps(api, over))
+      return { text: lines.join('\n'), api, code }
+    }
+
+    it('counts the questions of one model, and sends none of them', async () => {
+      const { text, api, code } = await estimated([`--model=${small}`])
+      expect(code).toBe(0)
+      expect(api.counts).toBe(planned.length)
+      expect([...api.sent, ...submitted(api)]).toEqual([])
+      expect(text).toContain(`Estimate for the model tier study, ${small}`)
+      expect(text).not.toContain(mid)
+    })
+
+    it('does every candidate when none is named, each at its own price', async () => {
+      const { text, api } = await estimated([])
+      expect(api.counts).toBe(planned.length * CANDIDATE_MODELS.length)
+      expect([...api.sent, ...submitted(api)]).toEqual([])
+      for (const model of CANDIDATE_MODELS) expect(text).toContain(`the model tier study, ${model}`)
+    })
+
+    it('fails in replay rather than guessing', async () => {
+      const { api, code } = await estimated([], { env: REPLAY })
+      expect(code).toBe(1)
+      expect(api.counts).toBe(0)
     })
   })
 })

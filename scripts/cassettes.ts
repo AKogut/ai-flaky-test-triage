@@ -8,6 +8,7 @@ import {
   isStale,
   listCassettes,
   MODEL_CONFIG,
+  modelTierSource,
   render,
   runPipeline,
   triageOptions,
@@ -19,9 +20,12 @@ import { ClassificationSchema } from '@sentra/contracts'
 import {
   ABLATION_DEFAULTS,
   ablationRun,
+  CANDIDATE_MODELS,
   DEFAULT_SAMPLES,
   listFixtures,
   loadPayload,
+  tierRun,
+  type CandidateModel,
 } from '@sentra/eval'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { RECORD_THRESHOLD, demoPipeline, loadBundle } from './demo.js'
@@ -33,8 +37,9 @@ import { RECORD_THRESHOLD, demoPipeline, loadBundle } from './demo.js'
  * — triage for every fixture the eval scores, and all three for the demo run —
  * hashes them, and compares against the files on disk. No model is called.
  *
- * The ablation's requests join them once it has been recorded. Until then they
- * are counted and said to be missing, and nothing fails: see `ablationExpectations`.
+ * The requests of the two studies, the ablation and the model tier, join them
+ * once they have been recorded. Until then they are counted and said to be
+ * missing, and nothing fails: see `ablationExpectations` and `tierExpectations`.
  *
  * Quiet when there is nothing to protect. A checkout without cassettes cannot
  * hold a stale one, so an empty directory is reported as empty and the exit code
@@ -166,6 +171,28 @@ export function ablationExpectations(elsewhere: readonly Expectation[]): Expecta
     .map(({ label, request }) => ({ source: `ablation ${label}`, request }))
 }
 
+/**
+ * What the model tier study asks one model, from the run `npm run eval:model-tier`
+ * buys.
+ *
+ * Each model is a purchase of its own and is expected on the same terms as the
+ * ablation: once any answer of it is on disk, all of them are. The model in use
+ * is not here, because its answers are the dataset's.
+ */
+export const tierExpectations = (model: CandidateModel): Expectation[] =>
+  tierRun(model)
+    .parts.flatMap(({ requests }) => requests)
+    .map(({ label, request }) => ({ source: modelTierSource(model, label), request }))
+
+const tierNotRecorded = (models: readonly CandidateModel[]): string =>
+  [
+    `The model tier study has no answer of ${models.join(' or ')} here. That is`,
+    'allowed, model by model. Once one answer of a model is recorded, this check fails until all of',
+    'them are. What recording them costs is free to ask:',
+    '',
+    '    npm run eval:model-tier -- --estimate',
+  ].join('\n')
+
 const notRecorded = (requests: number): string =>
   [
     `The agent's ablation is not recorded yet: none of its own ${String(requests)} request(s) has an answer`,
@@ -195,15 +222,29 @@ export async function main(deps: CheckDeps = {}): Promise<number> {
   ]
   const ablation = ablationExpectations(committed)
   const keys = new Set(onDisk.map(({ key }) => key))
-  const ablationRecorded = ablation.some(({ request }) => keys.has(cassetteKey(request)))
+  const recorded = (asked: readonly Expectation[]): boolean =>
+    asked.some(({ request }) => keys.has(cassetteKey(request)))
+  const ablationRecorded = recorded(ablation)
 
-  const wanted = ablationRecorded ? [...committed, ...withCorrections(ablation, onDisk)] : committed
+  const tiers = CANDIDATE_MODELS.map((model) => ({ model, asked: tierExpectations(model) }))
+  const unrecordedTiers = tiers.filter(({ asked }) => !recorded(asked)).map(({ model }) => model)
+
+  const wanted = [
+    ...committed,
+    ...[ablation, ...tiers.map(({ asked }) => asked)]
+      .filter(recorded)
+      .flatMap((asked) => withCorrections(asked, onDisk)),
+  ]
   const report = compare(wanted, onDisk, {
     promptVersions: Object.values(CURRENT_PROMPT),
-    model: MODEL_CONFIG.model,
+    models: [MODEL_CONFIG.model, ...CANDIDATE_MODELS],
   })
 
-  const text = [render(report), ...(ablationRecorded ? [] : ['', notRecorded(ablation.length)])]
+  const text = [
+    render(report),
+    ...(ablationRecorded ? [] : ['', notRecorded(ablation.length)]),
+    ...(unrecordedTiers.length === 0 ? [] : ['', tierNotRecorded(unrecordedTiers)]),
+  ]
     .join('\n')
     .split('\n')
     .map((line) => (line === '' ? '' : `  ${line}`))

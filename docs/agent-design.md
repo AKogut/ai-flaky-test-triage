@@ -76,8 +76,9 @@ batch submission turns them off. Nor is there a timeout of the project's own. Wh
 
 ### The model is pinned, and refusals are not papered over
 
-The model ID lives in `MODEL_CONFIG` and nowhere else, so "which model produced this number" has
-one answer per commit. `.github/dependabot.yml` ignores the SDK for the same reason: a model change
+The model ID the pipeline uses lives in `MODEL_CONFIG` and nowhere else, so "which model produced this
+number" has one answer per commit. The one study that asks other models,
+[the model tier](eval-methodology.md#the-model-tier), names each of them in its own report. `.github/dependabot.yml` ignores the SDK for the same reason: a model change
 moves every figure in `eval/report.md` and belongs in a reviewable commit with an eval run attached.
 
 Server-side model fallback on a refusal is **off by default** and on for the PR-comment path
@@ -514,9 +515,9 @@ escape, cap** — and the order is the design:
 2. **Redact.** A secret-pattern scrub, shared with the cassette writer so there is one list rather
    than two. Before the cap, never after: truncating first can slice a credential past its own
    pattern, leaving a partial key in the prompt and a redaction count of zero to say all was well.
-   One cut does come earlier: `agents/diff.ts` shortens a diff to 20,000 characters, at a line boundary,
-   before this step sees it. A credential on one line survives that whole and is caught. A private key
-   that lies across the cut has lost its last line, which the pattern needs, and is not.
+   One cut does come earlier: `agents/diff.ts` shortens a diff to 20,000 characters before this step sees
+   it. That cut is made at a line boundary and never inside a secret. If one lies across it, the diff ends
+   on the line before.
 3. **Escape.** The three markers the harness owns — the two fences and the truncation notice — are
    replaced wherever they occur in content, case-insensitively. No input can close its own block
    and continue as though it were the harness talking, and no input can fake a notice that
