@@ -5,6 +5,7 @@ import {
   UsageLedger,
   resolveMode,
   triage,
+  withModel,
   type Mode,
   type Transport,
 } from '@sentra/agents'
@@ -83,6 +84,13 @@ export interface ClassifierDeps {
    */
   withhold?: readonly InputName[]
   /**
+   * The model the agent asks, in place of `MODEL_CONFIG.model` — the variable of
+   * the model tier study (#81). Everything else about the request stays what the
+   * config says. Absent changes nothing, not even a cassette key. The baseline
+   * asks no model, so it ignores this.
+   */
+  model?: string
+  /**
    * The input-token ceiling, in place of `SENTRA_TOKEN_BUDGET`.
    *
    * For a run whose injected transport already holds the budget where requests
@@ -124,6 +132,7 @@ export function chooseClassifier(
         system: prompt.system,
         promptVersion: prompt.version,
         budget,
+        ...(deps.model !== undefined && { config: withModel(deps.model) }),
         context: contextFor(withheldFrom(input, withheld)),
         sample,
       })

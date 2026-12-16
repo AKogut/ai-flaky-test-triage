@@ -63,8 +63,11 @@ export interface Staleness {
 export function compare(
   expectations: readonly Expectation[],
   onDisk: readonly Cassette[],
-  /** The prompt version each agent runs under, and the model they share. */
-  current: { promptVersions: readonly string[]; model: string },
+  /**
+   * The prompt version each agent runs under, and the models in use: the one the
+   * agents share, and those the model tier study asks.
+   */
+  current: { promptVersions: readonly string[]; models: readonly string[] },
 ): Staleness {
   const wanted = new Map(
     expectations.map((expectation) => [cassetteKey(expectation.request), expectation]),
@@ -89,7 +92,8 @@ export function compare(
       model: cassette.model,
     }
     const sameEra =
-      current.promptVersions.includes(cassette.promptVersion) && cassette.model === current.model
+      current.promptVersions.includes(cassette.promptVersion) &&
+      current.models.includes(cassette.model)
     ;(sameEra ? orphaned : stale).push(extra)
   }
 
@@ -112,22 +116,35 @@ export const RECORD_COMMAND = 'npm run cassettes:record'
 export const ABLATION_RECORD_COMMAND =
   'SENTRA_RECORD=1 npm run eval:ablation -- --batch --max-usd=<worst case>'
 
+/** So does the model tier study, one model at a time. */
+export const modelTierRecordCommand = (model: string): string =>
+  `SENTRA_RECORD=1 npm run eval:model-tier -- --model=${model} --batch --max-usd=<worst case>`
+
+/** Who asks, for a request of the model tier study: which model is part of the answer. */
+const MODEL_TIER_SOURCE = /^model-tier (\S+): /
+export const modelTierSource = (model: string, label: string): string =>
+  `model-tier ${model}: ${label}`
+
 /**
  * The commands that record what is missing, and nothing else.
  *
  * Recording the dataset pays for all of it again and replaces the answers its
  * published numbers rest on, so it is not the remedy when only answers of the
- * demo or the ablation are missing. The dataset goes first: the ablation reuses
+ * demo or of a study are missing. The dataset goes first: the ablation reuses
  * its answers.
  */
 function remedies({ missing }: Staleness): string[] {
   const from = (asker: string): number =>
     missing.filter(({ source }) => source.startsWith(`${asker} `)).length
-  const [demo, ablation] = [from('demo'), from('ablation')]
-  const dataset = missing.length - demo - ablation
+  const [demo, ablation, tier] = [from('demo'), from('ablation'), from('model-tier')]
+  const models = new Set(
+    missing.flatMap(({ source }) => MODEL_TIER_SOURCE.exec(source)?.slice(1) ?? []),
+  )
+  const dataset = missing.length - demo - ablation - tier
   return [
     ...(dataset > 0 ? [RECORD_COMMAND] : demo > 0 ? [`${RECORD_COMMAND} -- --demo`] : []),
     ...(ablation > 0 ? [ABLATION_RECORD_COMMAND] : []),
+    ...[...models].sort().map(modelTierRecordCommand),
   ]
 }
 
