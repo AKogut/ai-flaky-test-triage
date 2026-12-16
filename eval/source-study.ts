@@ -279,8 +279,56 @@ async function answerTo(question: Question, transport: Transport): Promise<RootC
 // ---------------------------------------------------------------------------
 
 /** Only `after` is shown paths in `app/`, so a path would say which arm is speaking. */
-export const masked = (text: string): string =>
-  text.replace(/[\w./-]{1,200}\.[cm]?[jt]sx?\b(?::\d+)*/g, '[file]')
+const withoutPaths = (text: string): string =>
+  text
+    .replace(/[\w./-]{1,200}\.[cm]?[jt]sx?\b(?::\d+)*/g, '[file]')
+    .replace(/\b(?:app|tests|agents|eval|docs)\/[\w./-]*\w/g, '[file]')
+
+const EVIDENCE = '[evidence]'
+const GIVEN = '(?:shown|provided|supplied|given|available|unavailable|seen)'
+/** Words for evidence that name no code. Anything else in such a sentence is a name, and stays. */
+const NOUNS =
+  '(?:(?:app|application|implementation|server|client|helper|test|commit|source|diff|no|and|or|the|`?add`?(?:\\(\\))?)(?:, | ))*(?:source|diff|helper)'
+const TALK_OF_EVIDENCE = new RegExp(
+  [
+    // `No app source or diff was shown`, `the helper source was not provided`
+    `\\b(?:there is no|with no|no|I saw no) ${NOUNS}\\b(?: (?:is|was|were) ${GIVEN})?`,
+    `\\bthe ${NOUNS} (?:is|was|were) (?:not )?${GIVEN}`,
+    // `Neither the save handler nor …` and what is said of them at the end
+    `\\b(?:no|neither)\\b(?=[^.;:]* (?:is|was|were) ${GIVEN})`,
+    `(?:neither of )?(?:which|whose source|that)(?: I)? (?:is|was|were) (?:not )?${GIVEN}`,
+    `(?:I was |source |is |was |were )?not (?:${GIVEN}|traced|chosen)(?: here| from the stack)?`,
+    '(?:is|was|were) (?:shown|provided|supplied)(?=[.,;])|\\bI was (?:shown|given)',
+    '(?:the )?(?:shown|chosen) (?:files?|code|source)|(?:the )?(?:files?|code|source) (?:shown|chosen)',
+    '(?:source was )?\\b(?:chosen|traced)(?: here| rather than traced)?|\\bunseen|(?<=\\[file\\] )shown',
+    'I cannot trace this(?: end to end)?|this cannot be traced|not (?=\\[evidence\\])',
+    // What would settle it: the names of the files stay
+    '(?:confirming|distinguishing|telling)\\b[^.;:]*? needs|to confirm, (?:I would need|look at)|that would need',
+    '(?:is|are) the files? (?:that would (?:settle|decide) \\w+|needed(?: to confirm)?)',
+    '(?:is|are|would be) needed(?: to (?:confirm|tell [^.;:]*? apart))?',
+    'would (?:settle|decide|confirm)(?: (?:it|this|which|between))?\\b',
+  ].join('|'),
+  'gi',
+)
+
+/**
+ * What an answer says about the evidence it had, as one word for both arms.
+ *
+ * Most answers say whether they were shown the source, and that names the arm.
+ * Only those words are covered. The code an answer names stays, because a name
+ * decides `place`, and so does what follows, as in `[evidence], so this is
+ * inferred`, because whether a claim is worded as a guess decides `false`.
+ */
+const withoutEvidence = (text: string): string =>
+  text
+    .replace(
+      /\([^()]*\b(?:shown|traced|chosen|provided|supplied|seen)\b[^()]*\)/gi,
+      `(${EVIDENCE})`,
+    )
+    .replace(TALK_OF_EVIDENCE, EVIDENCE)
+    .replace(/\[evidence\](?:(?:[;:,]|,? and|,? but|,? or)? \[evidence\])+/g, EVIDENCE)
+
+export const masked = (text: string): string => withoutEvidence(withoutPaths(text))
 
 export function renderSheet(
   answers: readonly (Pick<Question, 'id' | 'defect' | 'fixture'> & { answer: RootCause | null })[],
@@ -289,6 +337,8 @@ export function renderSheet(
     '# The answers of the source study, without their arms',
     '',
     `Mark each one in \`${SCORES}\` by the rules in \`docs/eval-methodology.md\`, before opening \`${ARMS_FILE}\`.`,
+    '',
+    `\`[file]\` stands for a path. \`${EVIDENCE}\` stands for what the answer says it was or was not shown, in both arms.`,
   ]
   for (const [defect, { cause, place, spec, fixtures }] of Object.entries(DEFECTS)) {
     lines.push('', `## ${defect}`, '', `- **cause:** ${cause}`, `- **place:** ${place}`)
@@ -546,7 +596,11 @@ async function writeSheet(dir: string): Promise<void> {
   if (!existsSync(join(dir, SCORES))) {
     json(
       SCORES,
-      sorted.map(({ id }) => [id, { cause: null, place: null, false: null }]),
+      // In the order of the sheet, so a person can go down both at once.
+      Object.values(DEFECTS)
+        .flatMap(({ fixtures }) => fixtures)
+        .flatMap((fixture) => sorted.filter((question) => question.fixture === fixture))
+        .map(({ id }) => [id, { cause: null, place: null, false: null }]),
     )
   }
 }

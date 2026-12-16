@@ -16,6 +16,7 @@ import {
   readScores,
   renderSheet,
   signTest,
+  STUDY_DIR,
   STUDY_SAMPLES,
   studyRun,
   type Arm,
@@ -130,6 +131,71 @@ describe('the sheet', () => {
     expect(masked('see db.ts, ./App.tsx:10:2 and move() in useTasks')).toBe(
       'see [file], [file] and move() in useTasks',
     )
+    expect(masked('the helpers in tests/e2e, and PATCH /api/tasks/reorder')).toBe(
+      'the helpers in [file], and PATCH /api/tasks/reorder',
+    )
+  })
+
+  /** Most answers say whether they were shown the source, and that is the arm. */
+  it.each([
+    ['No app source or diff was shown, so this is inferred.', '[evidence], so this is inferred.'],
+    [
+      'A race in useTasks (traced by reading the chosen source).',
+      'A race in useTasks ([evidence]).',
+    ],
+    ['The source was chosen, not traced.', 'The [evidence].'],
+    ['I cannot trace this: there is no app source.', '[evidence].'],
+  ])('covers what an answer says it was shown: %s', (said, covered) => {
+    expect(masked(said)).toBe(covered)
+  })
+
+  /** A name decides `place`, and a guess worded as a guess decides `false`. */
+  it.each([
+    [
+      'The reorder handler was not shown, so I cannot tell whether it merges.',
+      'The reorder handler [evidence], so I cannot tell whether it merges.',
+    ],
+    [
+      "The form's save handler is needed to confirm whether the reset sits there.",
+      "The form's save handler [evidence] whether the reset sits there.",
+    ],
+    [
+      'The fault is in the update handler, which I was not shown and which replaces the record.',
+      'The fault is in the update handler, [evidence] and which replaces the record.',
+    ],
+  ])('keeps the code that is named and what is said of it: %s', (said, covered) => {
+    expect(masked(said)).toBe(covered)
+  })
+
+  it.each([
+    'The error is shown in the banner, and the field is empty.',
+    'create() appends the row with no check for an existing id.',
+    'The client never confirms that the answer is the newest one.',
+  ])('leaves a claim about the application alone: %s', (claim) => {
+    expect(masked(claim)).toBe(claim)
+  })
+})
+
+/** Holds before the marks, after them, and after the prompts or the application have changed. */
+describe('the sheet in the repository', () => {
+  const read = (file: string): string => readFileSync(join(STUDY_DIR, file), 'utf8')
+  const ids = (file: string): string[] =>
+    Object.keys(JSON.parse(read(file)) as Record<string, unknown>).toSorted()
+
+  it('has every answer once, and a place for the marks of each', () => {
+    const shown = [...read('sheet.md').matchAll(/^#### ([0-9a-f]{8})$/gm)].map(([, id]) => id)
+    expect(shown).toHaveLength(54)
+    expect(shown.toSorted()).toEqual(ids('arms.json'))
+    expect(ids('scores.json')).toEqual(ids('arms.json'))
+  })
+
+  it('shows no path and no prompt version', () => {
+    const answers = read('sheet.md')
+      .split('\n')
+      .filter((line) => /^(?:> |- (?:symbols|alternative):)/.test(line))
+    expect(answers.length).toBeGreaterThan(100)
+    expect(answers.filter((line) => masked(line) !== line)).toEqual([])
+    expect(answers.filter((line) => /\b(?:app|tests)\/|\.tsx?\b|\.v[12]\b/.test(line))).toEqual([])
   })
 })
 
@@ -286,7 +352,13 @@ describe('the command', () => {
 
     expect(await main(['--sheet'], {}, dir)).toBe(0)
     const sheet = readFileSync(join(dir, 'sheet.md'), 'utf8')
-    expect(sheet.match(/^#### [0-9a-f]{8}$/gm)).toHaveLength(54)
+    const ids = [...sheet.matchAll(/^#### ([0-9a-f]{8})$/gm)].map(([, id]) => id ?? '')
+    expect(ids).toHaveLength(54)
+    // The marks are in the order of the sheet. Their text, because an object puts a key of digits first.
+    const lines = readFileSync(join(dir, 'scores.json'), 'utf8')
+    const ordinary = ids.filter((id) => !/^\d+$/.test(id))
+    const positions = ordinary.map((id) => lines.indexOf(id))
+    expect(positions).toEqual(positions.toSorted((a, b) => a - b))
 
     // Every mark is still blank, and a blank is not a zero.
     expect(await main([], {}, dir)).toBe(1)

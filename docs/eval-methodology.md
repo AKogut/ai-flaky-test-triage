@@ -918,7 +918,7 @@ Nothing has been switched. The rule is about triage verdicts, and the change tha
 (#397). It needs:
 
 - **#355 first.** [Its comparison](#source-for-an-end-to-end-failure) starts from triage verdicts, so its answers
-  have to be bought before the model behind them moves.
+  had to be bought before the model behind them moves. They were, on 2026-12-16, and the sheet is written from them.
 - **A model for each agent.** There is one today, in `MODEL_CONFIG`, for all three. The study here also takes its
   "model in use" from there, so it has to name both models before that constant moves.
 - **The published figures, measured again.** The development answers are recorded, so `eval/report.md`,
@@ -972,8 +972,15 @@ fixture will need an answer from each recorded model too.
 
 ## Source for an end-to-end failure
 
-**Not run yet.** Everything in this section was written and committed before any answer was bought. What it
-found will be added below it.
+**Answered, and not marked yet.** The 54 answers were bought on 2026-12-16, as one Message Batch, for $1.58.
+They wait in `eval/source-study/sheet.md` for a person to mark them, so there is no result. How they are marked and
+what would change the prompts was committed before any of them was bought, and has not changed since. What the
+marks say will be added below.
+
+One thing was changed after the purchase and before any mark: what the sheet covers. Most answers say whether they
+were shown the source, and that names the arm. The sheet now puts `[evidence]` over those words, in both arms, and
+keeps every name and every "so this is inferred" around them. Its other files give the arms away as well: do not
+open `arms.json` or `answers/` while marking.
 
 The question is #355: does the root-cause agent explain an end-to-end failure better when it is shown
 application files that [a rule chose](agent-design.md#when-the-stack-names-no-application-file)? The dataset
@@ -1042,15 +1049,16 @@ Anything else leaves the first versions in force, and is written down here all t
 
 ### Paying for it
 
-| Step                                  | Requests | Expected | Worst case |
-| ------------------------------------- | -------: | -------: | ---------: |
-| The study, as one Message Batch       |       54 |    $1.66 |      $5.33 |
-| The study, sent synchronously         |       54 |    $3.32 |     $10.65 |
-| The demo, recorded again for a switch |        4 |    $0.21 |      $0.74 |
+| Step                                  | Requests | Expected | Worst case |    Billed |
+| ------------------------------------- | -------: | -------: | ---------: | --------: |
+| The study, as one Message Batch       |       54 |    $1.66 |      $5.33 |     $1.58 |
+| The study, sent synchronously         |       54 |    $3.32 |     $10.65 |  not used |
+| The demo, recorded again for a switch |        4 |    $0.21 |      $0.74 | not spent |
 
 The study was counted with `count_tokens` on 2026-12-16: 503,160 input tokens, 5,461 a request before and 13,174
 after. The expected cost assumes answers as long as the two recorded ones of `root-cause.v1`, 1,215 tokens. The
-demo's row is arithmetic from the sizes of its four recorded requests, and was not counted.
+demo's row is arithmetic from the sizes of its four recorded requests, and was not counted. The bill has 55 requests:
+one answer did not fit its schema and was asked for again, at the synchronous rate.
 
 ```bash
 # Free. Counts every request and sends nothing.
