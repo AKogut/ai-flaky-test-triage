@@ -199,7 +199,7 @@ type History = {
    order.
 6. The oldest entries beyond the cap are dropped. The cap defaults to 50 runs per test — several
    times the scoring half-life, so the cap does not shape the score. It does not bound the file by
-   itself, because a deleted test is never dropped: on 2026-12-16 the file was 26 MB for 3,624 tests,
+   itself, because a deleted test is never dropped: on 2026-12-16 the file was 16 MB for 3,628 tests,
    and 0.1 MB once compressed in the cache.
 
 `flakyWithinRun` is retained per entry because it cannot be recovered from `status`. A test that
@@ -256,9 +256,8 @@ the exact double-counting the id exists to prevent.
 
 ### 3. `analysis.json` → agent inputs
 
-The orchestrator takes every test that failed, timed out or was flaky within this run, and a skipped test that
-was on a failure streak with a flakiness score (`selectForTriage` in `contracts/analysis.ts`). For each it
-assembles a **context bundle**:
+The orchestrator takes every test that failed, timed out or was flaky within this run, and never a skipped one
+(`selectForTriage` in `contracts/analysis.ts`). For each it assembles a **context bundle**:
 
 | Field                                        | Source                                   | Why the agent needs it                                                                          |
 | -------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -364,9 +363,9 @@ fork.
 **Concurrency hazard:** two PR runs finishing at once both read the same history and both write.
 The loser's update is lost. Mitigations, in order of preference: (a) only the `main` branch job
 writes history, PR jobs read-only; (b) merge-on-write rather than overwrite; (c) accept it and
-document it. Option (a) is what ships — see ADR-0004. It settles the race between two writers. It does
-not save the history of a `main` run that the next push cancelled, which is a
-[limitation](limitations-and-guardrails.md#operational-limitations).
+document it. Option (a) is what ships — see ADR-0004. It settles the race between two writers. A
+`main` run that was replaced while it waited still leaves a
+[gap](limitations-and-guardrails.md#operational-limitations).
 
 ## Failure modes and degradation
 

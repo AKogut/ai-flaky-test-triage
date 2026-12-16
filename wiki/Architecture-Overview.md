@@ -82,8 +82,8 @@ with a fallback chain from branch history to `main` history.
 Two design points worth knowing:
 
 - **Only `main` writes.** Pull-request runs read history but never update it. This eliminates the
-  lost-update race between concurrent runs entirely rather than mitigating it. A run on `main` that the next
-  push cancels still leaves a gap.
+  lost-update race between concurrent runs entirely rather than mitigating it. A run on `main` that
+  is replaced while it waits still leaves a gap.
 - **Cache is not durable.** Eviction after seven days idle is normal. A missing history is an
   expected operating condition, not an error: every test looks new, the `determinism` axis degrades
   to within-run retry evidence, and the report says so rather than quietly getting worse.

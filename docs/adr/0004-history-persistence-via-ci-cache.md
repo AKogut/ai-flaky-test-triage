@@ -89,8 +89,8 @@ attractive at that point, and the guardrail trade-off would need explicit re-arg
 **Updated after acceptance.** Three facts, checked in #84. The decision holds.
 
 - "Eliminate the lost-update race entirely" is true of two jobs that write. A run on `main` that a newer push
-  cancels writes nothing, and its results are lost: 24 of 134 runs between 2026-08-18 and 2026-12-16 were
-  cancelled, and 21 of those never recorded a result.
+  cancelled wrote nothing, and its results were lost: 24 of 134 runs between 2026-08-18 and 2026-12-16 were
+  cancelled, and 21 of those never recorded a result. Since #375 a run in progress finishes.
 - `keep-history.yml` now reads the cache twice a week, so that a quiet week does not evict it (#359).
 - Option C's cost was a write-scoped `contents` token. `wiki.yml` has one now, on `main` only. The CI workflow
   still has none.

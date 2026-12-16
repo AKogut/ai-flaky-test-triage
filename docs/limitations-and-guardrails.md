@@ -142,13 +142,14 @@ into a prompt.
 
 - **Cache write contention.** Concurrent runs can lose a history update. Mitigation: only the
   `main` job writes history; PR jobs read. Documented in ADR-0004.
-- **A cancelled run leaves no history.** A push to `main` cancels the CI run of the push before it. Of 134
+- **The history has gaps.** Until #375 a push to `main` cancelled the CI run of the push before it. Of 134
   runs on `main` between 2026-08-18 and 2026-12-16, 24 were cancelled, and in 21 of them no history was
-  written. The history is a sample of the merges, with gaps where several landed close together.
+  written. A run in progress now finishes. GitHub keeps one waiting run behind it, so three merges within
+  the few minutes of one run still lose the middle one.
 - **Deleted tests stay in the history.** The cap limits the runs kept for each test, and nothing removes a
-  test that was deleted or renamed. On 2026-12-16 the file held 3,624 tests where the run had 3,463. It was
-  26 MB, past the 25 MB at which CI warns that the cache may stop persisting. The cache entry itself was
-  0.1 MB, because it is compressed, so that warning comes far too early.
+  test that was deleted or renamed. On 2026-12-16 the file held 3,628 tests where the run had 3,463. It is
+  16 MB, and 0.1 MB compressed in the cache. CI warns at 25 MB that the cache may stop persisting, but it
+  measures the uncompressed file, so that warning would come far too early.
 - **Cache eviction.** GitHub evicts caches after 7 days of no access and at a 10 GB repo cap. `keep-history.yml`
   reads it twice a week, so that a quiet week does not cost the history.
   History is not durable storage.
