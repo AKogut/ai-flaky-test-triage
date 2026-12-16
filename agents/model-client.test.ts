@@ -206,6 +206,24 @@ describe('transient failures', () => {
     expect(sleep).toHaveBeenCalledWith(125)
   })
 
+  /** Coming back sooner is refused again, and spends one of four tries on it. */
+  it.each([
+    [20_000, 20_125],
+    [3_600_000, 60_125],
+  ])('waits as long as the API asks, %i ms, within reason', async (retryAfterMs, waited) => {
+    const sleep = vi.fn(() => Promise.resolve())
+    const limited = new TransportError(
+      'rate-limit',
+      'slow',
+      429,
+      undefined,
+      undefined,
+      retryAfterMs,
+    )
+    await call({ transport: scripted([limited, ok()]), sleep, random: () => 0.25 })
+    expect(sleep).toHaveBeenCalledWith(waited)
+  })
+
   it('gives up after the configured number of attempts', async () => {
     const transport = scripted([server(), server(), server(), server()])
     await expect(call({ transport })).rejects.toThrow(/upstream fell over/)
@@ -245,6 +263,34 @@ describe('the token budget', () => {
     const budget = new TokenBudget(100)
     await expect(call({ transport, budget })).rejects.toThrow(BudgetExceededError)
     expect(transport.sent).toHaveLength(0)
+  })
+
+  /** Billed like an answer, and retried. Four of them used to fit through one admission. */
+  it('holds when no reply can be read', async () => {
+    const unreadable = () =>
+      new TransportError('server', 'not JSON', undefined, undefined, {
+        model: MODEL_CONFIG.model,
+        usage: { inputTokens: 100, outputTokens: 40 },
+      })
+    const transport = scripted([unreadable(), unreadable(), unreadable(), unreadable()])
+    const budget = new TokenBudget(250)
+    await expect(call({ transport, budget })).rejects.toThrow(BudgetExceededError)
+    expect(transport.sent).toHaveLength(2)
+    expect(budget.ledger.inputTokens).toBe(200)
+    expect(budget.spent).toBe(200)
+  })
+
+  it('keeps the place of a call that waits out a rate limit, which was not billed', async () => {
+    const budget = new TokenBudget(100)
+    let refusedMeanwhile = false
+    const sleep = (): Promise<void> => {
+      refusedMeanwhile = budget.remaining === 0
+      return Promise.resolve()
+    }
+    const limited = new TransportError('rate-limit', 'slow down', 429)
+    await call({ transport: scripted([limited, ok()]), budget, sleep })
+    expect(refusedMeanwhile).toBe(true)
+    expect(budget.spent).toBe(100)
   })
 
   /** A limit of `NaN` is one no dispatch ever exceeds, so it is refused where it is set. */

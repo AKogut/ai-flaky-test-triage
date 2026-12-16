@@ -134,6 +134,10 @@ export class BudgetExceededError extends Error {
  *
  * The holds are what keep concurrent calls honest: two calls admitted at once
  * each see the other's count, not a ledger neither has written to yet.
+ *
+ * A retry is admitted again. The try before it may have been billed, because a
+ * reply nobody could read costs what a good one does, and a budget asked once
+ * per call let a call spend four times what it was let through for.
  */
 export class TokenBudget {
   private held = 0
@@ -441,16 +445,20 @@ export async function callModel<T>(
         counters,
         { sleep, random },
       )
-      const release = budget.reserve(inputTokens)
+      let release = budget.reserve(inputTokens)
+      // Released and taken again in one step, so a call that waits out a rate
+      // limit keeps its place, and one whose last try was billed may lose it.
+      const readmitted = (): Promise<ModelResponse> => {
+        release()
+        release = budget.reserve(inputTokens)
+        return send(sending)
+      }
 
       let parsed: ReturnType<typeof options.schema.safeParse>
       let response: ModelResponse
       try {
         counters.attempts += 1
-        response = await withTransientRetry(() => send(sending), config, counters, {
-          sleep,
-          random,
-        })
+        response = await withTransientRetry(readmitted, config, counters, { sleep, random })
         parsed = options.schema.safeParse(response.raw)
         note({
           model: response.model,
@@ -517,6 +525,8 @@ function unanswered(error: unknown): Omit<Dispatch, 'promptVersion' | 'requestMo
  * Full jitter rather than a fixed multiplier: a fleet that all backs off by the
  * same curve re-collides at every step, which is how one rate limit becomes a
  * synchronised herd. `random()` is injected so the schedule is assertable.
+ * When the API says how long to wait, that is the least this waits, up to a
+ * minute: coming back sooner is refused again and spends a try.
  *
  * Exported for the one caller outside `callModel` that dispatches on its own:
  * the evaluation's cost estimate, which counts every request of a run before
@@ -542,10 +552,14 @@ export async function withTransientRetry<T>(
 
       counters.transientFailures += 1
       const ceiling = Math.min(config.backoffCapMs, config.backoffBaseMs * 2 ** attempt)
-      await deps.sleep(Math.floor(deps.random() * ceiling))
+      const asked = Math.min(RETRY_AFTER_CAP_MS, failure.retryAfterMs ?? 0)
+      await deps.sleep(asked + Math.floor(deps.random() * ceiling))
     }
   }
 }
+
+/** Longer than this and the run is better off reporting the failure. */
+const RETRY_AFTER_CAP_MS = 60_000
 
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
