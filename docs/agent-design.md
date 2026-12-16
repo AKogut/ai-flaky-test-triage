@@ -376,8 +376,9 @@ sources behind the "diff touches the code under test" signal, so the prompt cann
 implicated in one place and leave it out in another.
 
 A stack trace is text that the pull request's own code printed. A frame is therefore matched to a file by
-the longest tail of its path that exists in the checkout, and nothing outside the checkout is opened. The
-source is redacted, fenced and capped like every other field.
+the longest tail of its path that exists in the checkout, and nothing outside the checkout is opened. A
+symbolic link is never followed (`agents/checkout.ts`): its path stays inside while the file can be
+anywhere, the job's environment included. The source is redacted, fenced and capped like every other field.
 
 Often there is no source to send. An end-to-end test fails in the browser, and its stack names the spec
 and the runner: none of the seven failures [measured above](#what-a-failure-costs) named an application

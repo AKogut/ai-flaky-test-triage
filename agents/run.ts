@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { parseAnalysis, type Analysis } from '@sentra/contracts'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { measuredAccuracy, measuredThreshold, metricsFileFor } from './accuracy.js'
-import { agentsOn, inputsFrom, promptsBehind, type Checkout } from './assembly.js'
+import { agentsOn, inputsFrom, promptsBehind } from './assembly.js'
 import { CassetteTransport, listCassettes, resolveMode } from './cassettes.js'
 import { classifyWithBaseline } from './baseline.js'
+import { checkoutAt } from './checkout.js'
 import { readDiff } from './diff.js'
 import { openRepository, type GitReader } from './git.js'
 import { NO_SPEND, spendLine, UsageLedger } from './ledger.js'
@@ -272,10 +273,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   )
   const scored = accuracy === undefined ? {} : { accuracy }
 
-  const checkout: Checkout = {
-    exists: (path) => exists(join(process.cwd(), path)),
-    read: (path) => read(join(process.cwd(), path)),
-  }
+  const checkout = checkoutAt(process.cwd(), { exists, read })
   const { inputFor, sourceFor } = inputsFrom(analysis, change, checkout)
 
   // Opened only once there is work: a run with nothing to triage writes
