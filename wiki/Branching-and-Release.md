@@ -70,9 +70,9 @@ the run.
 
 ## Releases
 
-SemVer tags cut from `main`. Pre-1.0 the public surface is the CLI script contract and the
+SemVer tags cut from `main`. The public surface is the CLI script contract and the
 `analysis.json` / fixture schemas; both are consumed by committed data, so changing them is
-breaking.
+breaking and raises the major version.
 
 Release notes carry the generated changelog **plus the current headline evaluation numbers**. That
 is unusual and deliberate: the version number describes the software, the accuracy figure describes

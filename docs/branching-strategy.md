@@ -202,8 +202,9 @@ covered by a test; is it the smallest change that works.
 
 [Semantic Versioning](https://semver.org/) on tags: `v0.3.0`, `v1.0.0`.
 
-Pre-1.0, the public surface is the CLI script contract and the `analysis.json` / fixture schemas.
-`v1.0.0` ships when the Definition of Done in the README is met end to end.
+The public surface is the CLI script contract and the `analysis.json` / fixture schemas. Since 1.0.0 a breaking
+change to either raises the major version. `v1.0.0` shipped when the Definition of Done in the README was met end
+to end. A change of the classifier's accuracy is not part of the version: the release notes state it.
 
 Releases are cut from `main` by tagging. `CHANGELOG.md` is generated from Conventional Commits by
 `npm run changelog`: one section per release tag, newest first, each holding the commits since the
@@ -233,8 +234,8 @@ Backlog → Ready → In progress → In review → Done
 - A PR closes one issue via `Closes #N`, not several. That is the aim and not a check: dependency updates have
   no issue, and about half of the other merged pull requests close none either.
 - Issues carry one `type:` label, one `area:` label, one `priority:` label, and a milestone.
-- The state lives on the project board. The `status:` labels are not kept up: many closed issues still
-  say `status: backlog`.
+- The state lives on the project board. The `status:` labels repeat it on open issues, and a closed
+  issue has none.
 - `blocked` issues state what they are blocked on in the body.
 - Experiments (`type: experiment`) may close as "not adopted" with the finding recorded in the
   issue and, if it changed a decision, an ADR.

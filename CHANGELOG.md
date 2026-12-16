@@ -207,6 +207,5 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ---
 
-Pre-1.0, the public surface is the CLI script contract and the `analysis.json` and fixture schemas.
-Pre-1.0 tags mark points worth pointing at; progress between them is tracked as milestones — see
-[`ROADMAP.md`](ROADMAP.md).
+The public surface is the CLI script contract and the `analysis.json` and fixture schemas. Tags before 1.0
+mark points worth pointing at, and the milestones between them are in [`ROADMAP.md`](ROADMAP.md).

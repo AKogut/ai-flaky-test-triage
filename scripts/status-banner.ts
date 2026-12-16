@@ -118,9 +118,9 @@ export function renderBanner(milestones: Milestone[]): string {
   if (active === undefined) {
     if (done.length === total && total > 0) {
       return [
-        `> **All ${String(total)} milestones complete.** The Definition of Done below holds end to`,
-        `> end on a clean clone. See [\`eval/report.md\`](${REPO}/blob/main/eval/report.md) for how well the classifier`,
-        `> actually performs.`,
+        `> **Released, and in maintenance.** All ${String(total)} milestones are complete, and the`,
+        `> [Definition of Done](${REPO}#definition-of-done) holds end to end on a clean clone. See`,
+        `> [\`eval/report.md\`](${REPO}/blob/main/eval/report.md) for how well the classifier actually performs.`,
       ].join('\n')
     }
     throw new Error('ROADMAP.md has no milestone marked "in progress"')
