@@ -21,23 +21,44 @@ import {
 import { markdownTable } from './confusion.js'
 import { DATASET_DIR } from './dataset.js'
 import { formatProportion, proportion } from './metrics.js'
-import { planRun, prepareRun, runEstimate, type PaidRun, type PaidRunDeps } from './paid-run.js'
 import {
+  planRun,
+  prepareRun,
+  runEstimate,
+  splitRun,
+  type PaidRun,
+  type PaidRunDeps,
+} from './paid-run.js'
+import {
+  artefactsOf,
   DEFAULT_SAMPLES,
   DEFAULTS,
   evaluate,
   failureMessage,
   indent,
+  logEntry,
+  METRICS_PATHS,
   PAID_DEFAULTS,
   PAID_FLAGS_USAGE,
   refuseMisplacedPaidFlags,
+  REPORT_PATHS,
   takePaidFlag,
+  usageOf,
   UsageError,
   type EvaluatedFixture,
   type Evaluation,
   type PaidOptions,
 } from './run-eval.js'
-import type { SliceSelector } from './slices.js'
+import {
+  appendHoldoutRun,
+  HOLDOUT_LOG,
+  overuse,
+  overuseWarning,
+  readHoldoutLog,
+  type HoldoutRun,
+  type Overuse,
+  type Slice,
+} from './slices.js'
 
 /**
  * `npm run eval:model-tier` — the golden dataset once per model, and
@@ -64,11 +85,13 @@ import type { SliceSelector } from './slices.js'
  * not be in the report. `--estimate`, `--batch`, `--max-usd` and `--wait` are the
  * flags the other paid commands have, through the same `paid-run.ts`.
  *
- * ## Development slice only
+ * ## The held-out slice confirms, and does not choose
  *
- * Choosing a model is iteration, like an ablation. The issue asks for the full
- * dataset; the held-out slice is for confirming a choice once it has been made,
- * so the slice is fixed here and `--slice` is refused.
+ * Choosing a model is iteration, like an ablation, so the study above reads the
+ * development slice and nothing else. `--slice=holdout` is the other half (#397):
+ * the one model that was chosen there, against the one in use, on the fixtures
+ * the choice has not seen. It has a rule of its own, `confirmationOf`, a report of
+ * its own, and one entry in the held-out log for the two models it scores.
  */
 
 // ---------------------------------------------------------------------------
@@ -87,11 +110,18 @@ export const CANDIDATE_MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5'] as con
 
 export type CandidateModel = (typeof CANDIDATE_MODELS)[number]
 
-/** Neither is an option. See the module comment. */
-export const TIER_SLICE: SliceSelector = 'dev'
+/** Where a model is chosen. The held-out slice only confirms: see the module comment. */
+export const TIER_SLICE: Slice = 'dev'
+/** Not an option: the model is the only variable. */
 export const TIER_SAMPLES = DEFAULT_SAMPLES.agent
 
 export const MODEL_TIER_PATH = 'eval/model-tier.md'
+
+/**
+ * The candidate the development slice spoke for, and the only one the held-out
+ * slice is asked about. A model with no result there has no choice to confirm.
+ */
+export const CHOSEN_MODEL: CandidateModel = 'claude-haiku-5-5'
 
 /** The groups of fixtures the question is about, each with every fixture the headline scores in it. */
 export const GROUPS = {
@@ -218,6 +248,51 @@ export function readingOf(
 }
 
 // ---------------------------------------------------------------------------
+// The rule for the switch (#397)
+// ---------------------------------------------------------------------------
+
+/**
+ * How many held-out fixtures the chosen model may lose, net of those it gains,
+ * and still take over. Written down, with what each outcome means, before it was
+ * asked about any of them.
+ *
+ * One, and not zero, because the other side of the comparison is recorded and was
+ * lucky: the model in use got 11 of the 12 fixtures scored so far, above its own
+ * rate on the development slice, so a model exactly as good can be expected to
+ * fall a little short of it. One, and not two, because two would let through three
+ * in four of the models that are ten points worse. `docs/eval-methodology.md` has
+ * the error rates, and a test derives them.
+ */
+export const SWITCH_RULE = { maxNetLoss: 1 } as const
+
+/**
+ * - `confirmed`: a net loss within the limit, and every gain. Triage can move. It
+ *   says that a second look saw no large loss, not that the models are equal.
+ * - `undecided`: a larger net loss that the paired interval cannot tell from
+ *   chance. Triage stays, because the change has to earn its place and the model
+ *   in use does not.
+ * - `refuted`: a larger net loss, and an interval wholly below zero. Triage stays,
+ *   and the development slice was wrong about this model.
+ */
+export type Confirmation = 'confirmed' | 'undecided' | 'refuted'
+
+export const netLoss = ({
+  onlyAgent: gained,
+  onlyBaseline: lost,
+}: Pick<PairedDifference, 'onlyAgent' | 'onlyBaseline'>): number => lost - gained
+
+/** The rule, on the held-out difference alone. Counts, so no rounding can decide it. */
+export function confirmationOf(
+  heldOut: Pick<PairedDifference, 'n' | 'onlyAgent' | 'onlyBaseline' | 'interval'>,
+): Confirmation {
+  if (heldOut.n === 0) {
+    throw new Error('the rule is about held-out fixtures, and there are none to read it on')
+  }
+  if (netLoss(heldOut) <= SWITCH_RULE.maxNetLoss) return 'confirmed'
+  return heldOut.interval.upper < 0 ? 'refuted' : 'undecided'
+}
+
+// ---------------------------------------------------------------------------
 // What the price list decides before anything is bought
 // ---------------------------------------------------------------------------
 
@@ -256,6 +331,8 @@ export function priceBound(
 // ---------------------------------------------------------------------------
 
 export interface ModelTierOptions extends PaidOptions {
+  /** `dev` compares every candidate. `holdout` confirms the chosen one, and is logged. */
+  slice: Slice
   /** The candidate whose missing answers this run may pay for. Null is none of them. */
   model: CandidateModel | null
   /** Verify the committed report matches a fresh run. Writes nothing. */
@@ -264,6 +341,7 @@ export interface ModelTierOptions extends PaidOptions {
 }
 
 export const MODEL_TIER_DEFAULTS: ModelTierOptions = {
+  slice: TIER_SLICE,
   model: null,
   check: false,
   out: MODEL_TIER_PATH,
@@ -298,9 +376,13 @@ export function parseArgs(argv: string[]): ModelTierOptions {
         options.out = value
         break
       case 'slice':
-        throw new UsageError(
-          'the model tier study runs on the development slice only. Choosing a model is iteration, and the held-out slice is for confirming a choice — see docs/eval-methodology.md',
-        )
+        if (value !== 'dev' && value !== 'holdout') {
+          throw new UsageError(
+            `--slice must be dev | holdout, got "${value ?? ''}". A model is chosen on the development slice and confirmed on the held-out one; scoring both at once would do neither — see docs/eval-methodology.md`,
+          )
+        }
+        options.slice = value
+        break
       case 'n':
       case 'samples':
         throw new UsageError(
@@ -319,10 +401,23 @@ export function parseArgs(argv: string[]): ModelTierOptions {
   if (options.check && options.model !== null) {
     throw new UsageError('--model names what to pay for, and --check replays and spends nothing')
   }
+  const candidates = options.slice === 'holdout' ? [CHOSEN_MODEL] : CANDIDATE_MODELS
   if (options.model === null && !options.estimate && (options.batch || options.maxUsd !== null)) {
     throw new UsageError(
-      `one model is paid for at a time: name it with --model=${CANDIDATE_MODELS.join('|')}`,
+      `one model is paid for at a time: name it with --model=${candidates.join('|')}`,
     )
+  }
+  if (options.slice === 'holdout') {
+    if (options.model !== null && options.model !== CHOSEN_MODEL) {
+      throw new UsageError(
+        `the held-out slice confirms a choice, and the development slice chose ${CHOSEN_MODEL}; there is no choice of ${options.model} to confirm`,
+      )
+    }
+    if (options.out !== MODEL_TIER_DEFAULTS.out) {
+      throw new UsageError(
+        `--out cannot be combined with --slice=holdout: it is logged as a consultation wherever the report goes, so there is no trial run of it`,
+      )
+    }
   }
   return options
 }
@@ -332,24 +427,28 @@ export function parseArgs(argv: string[]): ModelTierOptions {
 // ---------------------------------------------------------------------------
 
 /**
- * Where a batched purchase keeps its batch ids: a file per model, so two models
- * can be waited for at once and neither can be handed the other's batch.
+ * Where a batched purchase keeps its batch ids: a file per model and slice, so two
+ * purchases can be waited for at once and neither can be handed the other's batch.
  */
-export const tierStatePath = (model: CandidateModel): string =>
-  `.sentra/batch-model-tier-${model}.json`
+export const tierStatePath = (model: CandidateModel, slice: Slice = TIER_SLICE): string =>
+  `.sentra/batch-model-tier-${slice === TIER_SLICE ? '' : `${slice}-`}${model}.json`
 
-/** One candidate's answers, as a run to pay for. */
-export function tierRun(model: CandidateModel, options: PaidOptions = PAID_DEFAULTS): PaidRun {
-  const requests = planRun({ slice: TIER_SLICE, samples: TIER_SAMPLES }, [], model)
+/** One candidate's answers on one slice, as a run to pay for. */
+export function tierRun(
+  model: CandidateModel,
+  options: PaidOptions = PAID_DEFAULTS,
+  slice: Slice = TIER_SLICE,
+): PaidRun {
+  const requests = planRun({ slice, samples: TIER_SAMPLES }, [], model)
   return {
-    name: `the model tier study, ${model}, --n=${String(TIER_SAMPLES)}, the ${TIER_SLICE} slice`,
+    name: `the model tier study, ${model}, --n=${String(TIER_SAMPLES)}, the ${slice} slice`,
     composition: `${String(requests.length / TIER_SAMPLES)} fixtures × ${String(TIER_SAMPLES)} samples`,
     parts: [{ name: model, requests }],
     reuse: true,
     batch: options.batch,
     maxUsd: options.maxUsd,
     waitMinutes: options.waitMinutes,
-    statePath: tierStatePath(model),
+    statePath: tierStatePath(model, slice),
     model,
     expectLike: MODEL_CONFIG.model,
   }
@@ -368,6 +467,26 @@ export interface TierStudy {
   candidates: Candidate[]
 }
 
+/** One model over one slice, as `npm run eval` scores it. */
+const scoreModel = (model: string, slice: Slice, transport: Transport): Promise<Evaluation> =>
+  evaluate(
+    {
+      ...DEFAULTS,
+      classifier: 'agent',
+      samples: TIER_SAMPLES,
+      slice,
+      out: REPORT_PATHS.agent[slice],
+    },
+    {
+      // The transport decides what is paid for, and holds the token budget over
+      // that. Nothing below it may reach for a key of its own.
+      env: { SENTRA_REPLAY: '1' },
+      transport,
+      tokenLimit: Number.MAX_SAFE_INTEGER,
+      model,
+    },
+  )
+
 /**
  * Every model over the development slice, each through the transport it is given.
  *
@@ -378,17 +497,7 @@ export interface TierStudy {
  */
 export async function runTiers(transportFor: (model: string) => Transport): Promise<TierStudy> {
   const score = (model: string): Promise<Evaluation> =>
-    evaluate(
-      { ...DEFAULTS, classifier: 'agent', samples: TIER_SAMPLES, slice: TIER_SLICE },
-      {
-        // The transport decides what is paid for, and holds the token budget over
-        // that. Nothing below it may reach for a key of its own.
-        env: { SENTRA_REPLAY: '1' },
-        transport: transportFor(model),
-        tokenLimit: Number.MAX_SAFE_INTEGER,
-        model,
-      },
-    )
+    scoreModel(model, TIER_SLICE, transportFor(model))
 
   const reference = await score(MODEL_CONFIG.model)
   const candidates: Candidate[] = []
@@ -404,7 +513,11 @@ export async function runTiers(transportFor: (model: string) => Transport): Prom
 }
 
 /** Why a run that names a model to pay for may not start, or null when it may. */
-function refusal(model: CandidateModel, mode: ReturnType<typeof resolveMode>): string | null {
+function refusal(
+  { slice }: Pick<ModelTierOptions, 'slice'>,
+  model: CandidateModel,
+  mode: ReturnType<typeof resolveMode>,
+): string | null {
   if (mode === 'record') return null
   return [
     `--model=${model} buys the answers of ${model} that are not recorded, and that takes`,
@@ -413,9 +526,11 @@ function refusal(model: CandidateModel, mode: ReturnType<typeof resolveMode>): s
     }`,
     'Nothing was sent or spent. What it would cost is free to ask:',
     '',
-    `    SENTRA_RECORD=1 npm run eval:model-tier -- --model=${model} --estimate`,
+    `    SENTRA_RECORD=1 npm run eval:model-tier --${sliceFlag(slice)} --model=${model} --estimate`,
   ].join('\n')
 }
+
+const sliceFlag = (slice: Slice): string => (slice === TIER_SLICE ? '' : ` --slice=${slice}`)
 
 /** The study, after buying what `options.model` is missing. `billed` is null when nothing could be. */
 export async function compareModels(
@@ -739,6 +854,392 @@ function renderHowToRead(reference: Evaluation): string {
 }
 
 // ---------------------------------------------------------------------------
+// The confirmation on held-out fixtures (#397)
+// ---------------------------------------------------------------------------
+
+/** What one consultation writes. */
+export interface ConfirmationFiles {
+  report: string
+  log: string
+  /** The held-out report of the model in use, which the same look scores again. */
+  inUse: { report: string; metrics: string }
+}
+
+export const CONFIRMATION_FILES: ConfirmationFiles = {
+  report: 'eval/model-tier-holdout.md',
+  log: HOLDOUT_LOG,
+  inUse: { report: REPORT_PATHS.agent.holdout, metrics: METRICS_PATHS.agent.holdout },
+}
+
+export interface TierDeps extends PaidRunDeps {
+  /** For tests, which may not consult the held-out slice: what to score and write instead. */
+  consult?: { slice: Slice; files: ConfirmationFiles }
+}
+
+/** The two models on the same fixtures. */
+interface Pair {
+  reference: Evaluation
+  candidate: Evaluation
+}
+
+export interface ConfirmationStudy {
+  model: CandidateModel
+  heldOut: Pair
+  /** Where the model was chosen. For the reader: the rule does not see it. */
+  development: Pair
+}
+
+/**
+ * Buy what the chosen model is missing, and score it against the model in use.
+ *
+ * Nothing is scored until every answer is on disk, so a run that cannot finish has
+ * read no verdict and leaves nothing to log. The check comes before the purchase
+ * as well: an answer bought with nothing to compare it to would be wasted.
+ *
+ * What is scored is always read back from the recordings, whether it was bought a
+ * minute ago or not. So the paid run writes the report that a replay checks.
+ */
+export async function confirmChoice(
+  options: ModelTierOptions,
+  deps: TierDeps = {},
+): Promise<{ study: ConfirmationStudy; billed: Spend | null }> {
+  const slice = deps.consult?.slice ?? 'holdout'
+  const inUse = MODEL_CONFIG.model
+
+  // Everything this run does not buy has to be there already.
+  for (const of of [slice, TIER_SLICE]) {
+    refuseUnrecorded(inUse, of, deps)
+    if (options.model === null || of !== slice) refuseUnrecorded(CHOSEN_MODEL, of, deps)
+  }
+
+  let billed: Spend | null = null
+  if (options.model !== null) {
+    const prepared = await prepareRun(tierRun(CHOSEN_MODEL, options, slice), deps)
+    if (prepared !== null) {
+      // The loop that scores is also the one that asks: it knows when an answer does
+      // not fit the schema and has to be asked for again. Its result is dropped here.
+      await scoreModel(CHOSEN_MODEL, slice, prepared.transport)
+      prepared.settle()
+      billed = prepared.paid.spend
+    }
+  }
+
+  const dir = deps.cassetteDir === undefined ? {} : { dir: deps.cassetteDir }
+  const recorded = new CassetteTransport(unreachable(), { mode: 'replay', ...dir })
+  const pair = async (of: Slice): Promise<Pair> => ({
+    reference: await scoreModel(inUse, of, recorded),
+    candidate: await scoreModel(CHOSEN_MODEL, of, recorded),
+  })
+  return {
+    study: { model: CHOSEN_MODEL, heldOut: await pair(slice), development: await pair(TIER_SLICE) },
+    billed,
+  }
+}
+
+/** Stop unless every first answer of a model on a slice is on disk. Reads no answer and no label. */
+function refuseUnrecorded(model: string, slice: Slice, deps: PaidRunDeps): void {
+  const requests = planRun({ slice, samples: TIER_SAMPLES }, [], model)
+  const { pending } = splitRun(
+    { parts: [{ name: model, requests }], reuse: true },
+    deps.cassetteDir,
+  )
+  if (pending.length === 0) return
+  throw new Error(
+    [
+      `${String(pending.length)} of the ${String(requests.length)} answers of ${model} on the ${slice} slice are not recorded, so there is`,
+      'nothing to compare. No fixture was scored, so this was not a consultation and is not logged.',
+      ...(model === CHOSEN_MODEL
+        ? [
+            '',
+            'What buying them would cost is free to ask:',
+            '',
+            `    SENTRA_RECORD=1 npm run eval:model-tier --${sliceFlag(slice)} --model=${model} --estimate`,
+          ]
+        : []),
+    ].join('\n'),
+  )
+}
+
+/** When the two models were scored, and how much the slice had been used by then. */
+export interface Consultation {
+  date: string
+  usage: Overuse
+}
+
+/**
+ * The last entry of the log that scored the chosen model, or null.
+ *
+ * Usage is counted on the day of the entry and not on the day the report is read.
+ * A count that moved with the clock would make the committed file stale by itself.
+ */
+export function consultationIn(runs: readonly HoldoutRun[]): Consultation | null {
+  const at = runs.findLastIndex(({ candidate }) => candidate?.model === CHOSEN_MODEL)
+  const entry = runs[at]
+  if (entry === undefined) return null
+  return { date: entry.date, usage: overuse(runs.slice(0, at + 1), new Date(entry.date)) }
+}
+
+const netOf = (heldOut: PairedDifference): string => {
+  const net = netLoss(heldOut)
+  if (net === 0) return 'no net loss'
+  return net > 0 ? `a net loss of ${String(net)}` : `a net gain of ${String(-net)}`
+}
+
+const confirmCommand = (...flags: string[]): string =>
+  ['npm run eval:model-tier -- --slice=holdout', ...flags].join(' ')
+
+const ISSUE_397 = `[#397](${REPO}/issues/397)`
+
+const OUTCOME: Record<Confirmation, { label: string; meaning: string }> = {
+  confirmed: {
+    label: 'Confirmed',
+    meaning:
+      `Triage can move to ${code(CHOSEN_MODEL)}. What the development slice said about it holds on fixtures that had no part in the choice. ` +
+      'No large loss was seen in either look. That does not show that the two models are equally good.',
+  },
+  undecided: {
+    label: 'Undecided',
+    meaning:
+      `Triage stays on ${code(MODEL_CONFIG.model)}. The loss is past the limit, and it may still be chance. ` +
+      'Asking about the same fixtures again cannot settle that. New held-out fixtures can.',
+  },
+  refuted: {
+    label: 'Refuted',
+    meaning:
+      `Triage stays on ${code(MODEL_CONFIG.model)}. The smaller model does worse here by more than chance explains, ` +
+      'so the development slice was wrong about it.',
+  },
+}
+
+export function renderConfirmation(study: ConfirmationStudy, consultation: Consultation): string {
+  const { model, heldOut, development } = study
+  const judged = (pairs: readonly Pair[], side: keyof Pair) =>
+    pairs.flatMap((pair) => judgementsIn(pair[side], 'all'))
+  const over = (...pairs: Pair[]): PairedDifference =>
+    pairedDifference(judged(pairs, 'candidate'), judged(pairs, 'reference'), jointCorrect)
+
+  const decides = over(heldOut)
+  const { n, onlyAgent: gained, onlyBaseline: lost } = decides
+  const { label, meaning } = OUTCOME[confirmationOf(decides)]
+  const allowed = SWITCH_RULE.maxNetLoss
+  const floor = signedPoints(pairedInterval(n, 0, 0, 0).lower)
+
+  const modelRow = (name: string, evaluation: Evaluation): string[] => [
+    name,
+    right(evaluation, 'all'),
+    `${(evaluation.sampling.meanJoint * 100).toFixed(1)}%`,
+    `${(evaluation.sampling.selfConsistency * 100).toFixed(1)}%`,
+    String(evaluation.cost.dispatches - evaluation.fixtures.length * TIER_SAMPLES),
+    costPerFixture(evaluation),
+  ]
+  const differenceRow = (name: string, d: PairedDifference): string[] => [
+    name,
+    String(d.n),
+    String(d.both),
+    String(d.onlyBaseline),
+    String(d.onlyAgent),
+    String(d.neither),
+    `${signedPoints(d.point)} [${signedPoints(d.interval.lower)} to ${signedPoints(d.interval.upper)}]`,
+  ]
+
+  return [
+    '# Does the smaller model hold on held-out fixtures?',
+    '',
+    `> Generated by \`SENTRA_REPLAY=1 ${confirmCommand()}\`. Do not edit by hand. Running it again`,
+    '> consults the held-out slice again, and is logged as that.',
+    '',
+    `The question is ${ISSUE_397}. ${code(model)} was chosen on the development slice, where it did as well as`,
+    `${code(MODEL_CONFIG.model)} ([\`${MODEL_TIER_PATH}\`](model-tier.md)). Here both answer fixtures that had no part in`,
+    'writing the prompt or in choosing the model.',
+    '',
+    '## Answer',
+    '',
+    `**${label}.** Of the ${String(n)} fixtures, the model in use alone gets ${String(lost)} right and the smaller one alone gets ${String(gained)}: ${netOf(decides)}.`,
+    `The rule allows a net loss of ${String(allowed)}. ${meaning}`,
+    '',
+    `**The rule.** Switch if the net loss is at most ${String(allowed)} fixture. Past that, the answer is no if the interval of the`,
+    'difference lies below zero, and undecided if it does not. Either way triage stays. The rule and these',
+    'three meanings were merged before the smaller model was asked about any of these fixtures.',
+    '',
+    '## Result',
+    '',
+    markdownTable(
+      [
+        'model',
+        'joint accuracy',
+        'a single run',
+        'self-consistency',
+        'asked again',
+        'cost / fixture',
+      ],
+      [
+        modelRow(`**${code(MODEL_CONFIG.model)}**, in use`, heldOut.reference),
+        modelRow(code(model), heldOut.candidate),
+      ],
+      ['left', 'right', 'right', 'right', 'right', 'right'],
+    ),
+    '',
+    `Joint accuracy is the consensus of ${String(TIER_SAMPLES)} samples over **n = ${String(n)}** fixtures, with a 95% Wilson interval. A single`,
+    'run is what a pull request gets. "Asked again" counts the answers that did not fit the schema. Cost is for',
+    `all ${String(TIER_SAMPLES)} samples, at the standard rate however the answers were bought.`,
+    '',
+    markdownTable(
+      ['fixtures', 'n', 'both right', 'lost', 'gained', 'neither', 'difference'],
+      [
+        differenceRow('**held out**, which decides', decides),
+        differenceRow('development, where the model was chosen', over(development)),
+        differenceRow('both slices', over(heldOut, development)),
+      ],
+      ['left', 'right', 'right', 'right', 'right', 'right', 'right'],
+    ),
+    '',
+    `**What ${String(n)} fixtures can show.** One of them is ${((1 / n) * 100).toFixed(1)} points. Even if both models got every one right, the 95%`,
+    `interval of the difference would reach down to ${floor}. So a yes rests on two looks, this one and the`,
+    'development slice, and not on this one alone.',
+    '',
+    '## Provenance',
+    '',
+    markdownTable(
+      ['', ''],
+      [
+        ['model in use', code(MODEL_CONFIG.model)],
+        ['candidate', code(model)],
+        [
+          'prompt version',
+          code(heldOut.reference.classifier.promptVersion ?? CURRENT_PROMPT.triage),
+        ],
+        ['effort', `${code(MODEL_CONFIG.effort)}, sent to both`],
+        ['dataset revision', code(heldOut.reference.datasetRevision)],
+        ['slice', code(heldOut.reference.options.slice)],
+        ['samples per fixture', String(TIER_SAMPLES)],
+        ['scored', `${String(n)} (${String(heldOut.reference.fixtures.length - n)} excluded)`],
+        [
+          'consulted',
+          `${consultation.date}, evaluation ${String(consultation.usage.within)} in ${String(consultation.usage.windowDays)} days, where the limit is ${String(consultation.usage.limit)}`,
+        ],
+      ],
+      ['left', 'left'],
+    ),
+    '',
+    'Both models were scored in one consultation, so',
+    `[\`${HOLDOUT_LOG}\`](holdout-log.json) has one entry for the two. The same look wrote the`,
+    `[held-out report](holdout-report.md) of the model in use.`,
+    '',
+    '## How to read this',
+    '',
+    '**`lost` and `gained` are the evidence.** `lost` counts the fixtures only the model in use gets right, and',
+    '`gained` those only the smaller one does. The interval is for a paired difference (Newcombe 1998, method 10).',
+    '',
+    '**The last row is context.** It has the narrowest interval, and most of its fixtures are the ones that chose the',
+    'model, so it leans that way and decides nothing.',
+    '',
+    '**No fixture is named.** The rule needs a count. A list of what the smaller model missed would be the',
+    'start of a prompt written for these fixtures.',
+    '',
+    '**It says nothing about the other two agents**, or about what the stated confidence is worth. The threshold for',
+    'root cause is read from the development slice.',
+    '',
+    `\`SENTRA_REPLAY=1 ${confirmCommand('--check')}\` verifies this file and is not logged. CI does not`,
+    'run it, because writing a stale file again would cost a consultation. Full methodology:',
+    '[`docs/eval-methodology.md`](../docs/eval-methodology.md#confirming-the-choice-on-held-out-fixtures).',
+    '',
+  ].join('\n')
+}
+
+export const buildConfirmation = (
+  study: ConfirmationStudy,
+  consultation: Consultation,
+): Promise<string> => format(renderConfirmation(study, consultation), { parser: 'markdown' })
+
+/** `--slice=holdout`, after the options have been read. */
+async function confirmMain(options: ModelTierOptions, deps: TierDeps): Promise<number> {
+  const files = deps.consult?.files ?? CONFIRMATION_FILES
+
+  let runs: HoldoutRun[]
+  let checked: Consultation | null = null
+  let result: Awaited<ReturnType<typeof confirmChoice>>
+  try {
+    // Before anything is paid for or scored: afterwards it is too late to learn
+    // that the log this belongs in cannot be read.
+    runs = readHoldoutLog(files.log)
+    if (options.check) {
+      checked = consultationIn(runs)
+      if (checked === null) {
+        throw new Error(
+          `${files.log} has no evaluation of ${CHOSEN_MODEL}, so there is no report to check.\n` +
+            'Scoring it here would be a consultation that nobody logged.',
+        )
+      }
+    }
+    if (options.model !== null) {
+      const refused = refusal(options, options.model, resolveMode(deps.env ?? process.env))
+      if (refused !== null) throw new Error(refused)
+      console.log(
+        `\n  Buying the missing held-out answers of ${options.model}. This costs money, and scoring them` +
+          '\n  is a consultation of the held-out slice.\n',
+      )
+    }
+    result = await confirmChoice(options, deps)
+  } catch (error) {
+    console.error(
+      `\n  The confirmation could not finish, and nothing was logged.\n\n${indent(failureMessage(error, options))}\n`,
+    )
+    return 1
+  }
+
+  // Said before anything else can stop the command: the money is spent either way.
+  if (result.billed !== null) console.log(`  ${billedLine(result.billed)}\n`)
+  const { study } = result
+
+  if (checked !== null) {
+    if (readCommitted(files.report) === (await buildConfirmation(study, checked))) {
+      console.log(`\n  ${files.report} is up to date.\n`)
+      return 0
+    }
+    console.error(
+      [
+        '',
+        `  ${files.report} does not match what this run produces.`,
+        '',
+        '  Either it was edited by hand, or the dataset, a price or a recording changed since the slice was',
+        '  consulted. Writing it again is another consultation, and is logged as one:',
+        '',
+        `    SENTRA_REPLAY=1 ${confirmCommand()}`,
+        '',
+      ].join('\n'),
+    )
+    return 1
+  }
+
+  const { reference, candidate } = study.heldOut
+  const entry: HoldoutRun = {
+    ...logEntry(reference, 'holdout'),
+    candidate: { model: study.model, jointAccuracy: candidate.metrics.joint.point },
+  }
+  const logged = [...runs, entry]
+  const consultation = consultationIn(logged)
+  if (consultation === null) throw new Error('the entry just made is not in the log')
+  reference.holdout = usageOf(logged)
+
+  // Everything is built before anything is written. An entry with no report behind
+  // it would have to be made again, and the log would count one look as two.
+  const inUse = await artefactsOf(reference)
+  const report = await buildConfirmation(study, consultation)
+  appendHoldoutRun(entry, files.log)
+  writeFileSync(files.report, report)
+  writeFileSync(files.inUse.report, inUse.report)
+  writeFileSync(files.inUse.metrics, inUse.metrics)
+
+  const warning = overuseWarning(consultation.usage)
+  if (warning !== null) console.warn(`\n${indent(warning)}\n`)
+  console.log(
+    `\n  Wrote ${files.report}, ${files.inUse.report} and ${files.inUse.metrics}.` +
+      `\n  Logged one evaluation in ${files.log}: ${String(consultation.usage.within)} in ${String(consultation.usage.windowDays)} days, where the limit is ${String(consultation.usage.limit)}.\n`,
+  )
+  return 0
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
@@ -750,6 +1251,10 @@ const USAGE = `
     --out=<path>                  where to write              (default: ${MODEL_TIER_PATH})
     --model=<id>                  buy what is not recorded of this model, and score it; needs
                                   SENTRA_RECORD=1             (${CANDIDATE_MODELS.join(' | ')})
+    --slice=dev|holdout           dev compares the candidates. holdout scores ${CHOSEN_MODEL},
+                                  the one chosen there, against the model in use and writes
+                                  ${CONFIRMATION_FILES.report}. Every such run is logged
+                                  as a consultation, except --check        (default: ${TIER_SLICE})
 
   With --model, or --estimate on its own for every candidate:
 
@@ -758,7 +1263,7 @@ ${PAID_FLAGS_USAGE}
   An answer that is already recorded is never paid for again, and the model in use is only
   ever read from its recordings.
 
-  Always the development slice, at ${String(TIER_SAMPLES)} samples per fixture.
+  Always ${String(TIER_SAMPLES)} samples per fixture.
 `
 
 function readCommitted(path: string): string | null {
@@ -769,7 +1274,7 @@ function readCommitted(path: string): string | null {
   }
 }
 
-export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<number> {
+export async function main(argv: string[], deps: TierDeps = {}): Promise<number> {
   let options: ModelTierOptions
   try {
     options = parseArgs(argv)
@@ -780,8 +1285,9 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
 
   if (options.estimate) {
     try {
-      for (const model of options.model === null ? CANDIDATE_MODELS : [options.model]) {
-        console.log(`\n${await runEstimate(tierRun(model, options), deps)}\n`)
+      const every = options.slice === 'holdout' ? [CHOSEN_MODEL] : CANDIDATE_MODELS
+      for (const model of options.model === null ? every : [options.model]) {
+        console.log(`\n${await runEstimate(tierRun(model, options, options.slice), deps)}\n`)
       }
       return 0
     } catch (error) {
@@ -790,10 +1296,12 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
     }
   }
 
+  if (options.slice === 'holdout') return confirmMain(options, deps)
+
   let result: Awaited<ReturnType<typeof compareModels>>
   try {
     if (options.model !== null) {
-      const refused = refusal(options.model, resolveMode(deps.env ?? process.env))
+      const refused = refusal(options, options.model, resolveMode(deps.env ?? process.env))
       if (refused !== null) throw new Error(refused)
       console.log(`\n  Buying the missing answers of ${options.model}. This costs money.\n`)
     }

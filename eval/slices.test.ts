@@ -249,6 +249,13 @@ describe('the held-out usage log', () => {
     expect(raw).toContain('\n  "runs"')
   })
 
+  it('keeps two models scored in one look as one entry', () => {
+    const path = tempLog()
+    const candidate = { model: 'claude-small', jointAccuracy: 0.8 }
+    expect(appendHoldoutRun(run({ candidate }), path)).toHaveLength(1)
+    expect(readHoldoutLog(path)[0]?.candidate).toEqual(candidate)
+  })
+
   it('refuses a run with a malformed date', () => {
     expect(() => appendHoldoutRun(run({ date: '11/08/2026' }), tempLog())).toThrow()
   })

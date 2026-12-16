@@ -739,8 +739,9 @@ Models API and the API documentation on 2026-12-16). Three things follow from th
   parameters. Five samples measure the variance instead.
 - **The same effort is not the same amount of thinking.** What `high` means is set per model. A candidate
   might do better at another level, and that would be a second variable and another run.
-- **The development slice only.** #81 asks for the full dataset. Choosing a model is iteration, so
-  `--slice` is refused here for the reason the ablation refuses it.
+- **The development slice only.** #81 asks for the full dataset. Choosing a model is iteration, and the
+  ablation stays off the held-out slice for the same reason. `--slice=holdout` is for
+  [confirming the choice](#confirming-the-choice-on-held-out-fixtures), and it has a rule of its own.
 
 ### The rule for a second tier
 
@@ -793,11 +794,93 @@ sent, word for word, and none of the answers repeats the one recorded for that m
 **The pipeline still runs on `claude-opus-5-5`.** Three things are in the way of a switch, and #397 is the
 issue for it:
 
-- This is the slice the choice was made on. Confirming it is what the held-out slice is for.
+- This is the slice the choice was made on. Confirming it is what the held-out slice is for, and
+  [the rule for that](#confirming-the-choice-on-held-out-fixtures) is written.
 - Its confidence says less: AUROC 0.739 against 0.887, and a calibration error of 0.284 against 0.219. The
   threshold that starts the root-cause agent is read from that ranking.
 - 14 of its 214 replies did not fit the schema and were asked for again, against 1 of 201. And nothing scores a
   root cause or a suggested fix, so nothing is known about those two agents on a smaller model.
+
+### Confirming the choice on held-out fixtures
+
+`npm run eval:model-tier -- --slice=holdout` asks `claude-haiku-5-5`, the model the development slice spoke
+for, about the 15 held-out fixtures and compares it with the recorded answers of `claude-opus-5-5`. The
+question is #397: can triage move to the smaller model? **It has not been run.** Everything below was written
+first, and `confirmationOf` in `eval/model-tier.ts` applies it.
+
+**The rule: switch if the smaller model loses at most one fixture, net.** Net is the fixtures only the model
+in use gets right, minus those only the smaller one does. A fixture is right when the consensus of its five
+samples is right on both axes, as everywhere here.
+
+| Result                                                                 | Outcome       | What it means                                                                                                                                                                  |
+| ---------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| a net loss of one or less, or a gain                                   | **confirmed** | Triage can move. The second look saw no large loss. It does not show that the models are equally good.                                                                         |
+| a net loss of two or more, and the interval reaches zero               | **undecided** | Triage stays, because the change has to earn its place. The same fixtures are not asked again, since that would be fishing for an answer. New held-out fixtures can decide it. |
+| a net loss of two or more, and the whole paired interval is below zero | **refuted**   | Triage stays. The development slice was wrong about this model.                                                                                                                |
+
+With 15 fixtures it takes a net loss of at least four for the third row, and more often five. A run that
+cannot get an answer to every question gives no outcome at all, and then triage stays too.
+
+**Why one, and not zero or two.** One fixture is 6.7 points, so the limit is coarse whatever it is. This is how
+often each limit would let a model through. It assumes that the two models differ on one fixture in ten when they
+are equally good, and that a worse model also gains one fixture in 40:
+
+| The smaller model is, in truth | Limit 0 | **Limit 1** | Limit 2 |
+| ------------------------------ | ------: | ----------: | ------: |
+| as good                        |     68% |     **90%** |     98% |
+| 10 points worse                |     25% |     **52%** |     77% |
+| 20 points worse                |      7% |     **20%** |     40% |
+| 30 points worse                |      2% |      **6%** |     15% |
+
+- **Zero would reject a model that is just as good one time in three.** The comparison is also tilted against
+  the smaller model. The answers of the model in use are fixed, and it got 11 of the 12 scored so far, above
+  its 84.6% [70.3–92.8] on the development slice. A model exactly as good can be expected to fall a little
+  short of that.
+- **Two would let through three in four of the models that are 10 points worse.**
+- **One still lets through half of those, so it could not stand alone.** It does not have to. The same model
+  was three fixtures ahead on the development slice, and a model 10 points worse would do that well in fewer
+  than two tries in a thousand. What this run can find is a large loss that the development slice hid: it
+  stops a model 30 points worse 94 times in 100.
+
+No condition was added for cost, confidence or the hard quadrant. The cost is known, 1/27. The `hard-quadrant`
+bucket has four held-out fixtures, and a ranking by confidence needs more wrong answers than this slice is likely
+to give. Both were measured on the development slice.
+
+**All 15 fixtures count, for both models.** The model in use was scored on 12 of them. The other three came
+with #171, and [its answers to them were recorded and not scored](#the-usage-budget). Leaving them out would
+mean choosing the test set after the dataset was known, and would make a small sample smaller. Their labels
+were committed before any model was asked, and the answers are to the same prompt. So they are scored here for
+the first time, together with the rest, and the model in use is not asked again. Its held-out figure will move
+from 12 fixtures to 15 in the same run, whichever way that goes.
+
+**Scoring two models is one consultation.** The log counts how often somebody looked at the slice, and this is
+one look. One command scores both and writes one entry, with the accuracy of the model in use and, under
+`candidate`, of the smaller one. That makes three evaluations in 30 days, with the two of 2026-12-15. The
+harness warns past three. The same look writes three files, so that nobody has to look again for any of them:
+
+- `eval/model-tier-holdout.md`, the comparison and its outcome. It names no fixture;
+- `eval/holdout-report.md` and `eval/holdout-metrics.json`, for the model in use, now over all 15.
+
+Nothing is scored until every answer is recorded, so a purchase that stops half-way has read no verdict and is
+not logged. `--check` verifies the comparison and is not logged either, like `--gate`. It refuses when the log has no
+such consultation, because then it would be the first look. CI does not run it: a wording changed in the
+report would turn the check red, and writing the file again would cost a consultation.
+
+```bash
+SENTRA_LIVE=1 npm run eval:model-tier -- --slice=holdout --estimate      # free; needs a sign-in or a key
+SENTRA_RECORD=1 SENTRA_TOKEN_BUDGET=500000 npm run eval:model-tier -- --slice=holdout --model=claude-haiku-5-5 --batch --max-usd=0.2
+SENTRA_REPLAY=1 npm run eval:model-tier -- --slice=holdout --check       # free, and not logged
+```
+
+The estimate of 2026-12-16 is $0.04 as a batch, and $0.17 at most, for 75 requests and 346,780 input tokens.
+It expects 1,376 output tokens a request, what this model wrote on the development slice.
+
+**A yes is not the switch.** It is about the verdicts of one agent. The change itself still has to pass the gate
+on the development slice, where the answers are already recorded, and one thing there is known. The
+[threshold](#4-confidence-calibration) derived for `claude-haiku-5-5` is 0.40, the lowest confidence it stated on
+that slice. So every `app_code` verdict would start root cause, where 0.55 holds some of them back today, and a
+root-cause request [costs about as much](agent-design.md#what-a-failure-costs) as the triage request that the
+switch would make cheap.
 
 ### Paying for a model
 
@@ -884,8 +967,8 @@ set by how convenient it looks. The unbiased one is used; the result is reported
 
 A held-out set consulted freely is a development set with extra steps. `eval/holdout-log.json`
 records every evaluation and is committed, so the record cannot be quietly reset by deleting a file
-nobody reviews. The exception is a run with `--gate`: it repeats an evaluation that is already in the log, over
-recorded answers, and is not logged again. Past **three evaluations in 30 days** the harness warns, in the terminal and in the
+nobody reviews. The exception is a run with `--gate`, or `--check` for the model tier: it repeats an evaluation
+that is already in the log, over recorded answers, and is not logged again. Past **three evaluations in 30 days** the harness warns, in the terminal and in the
 report itself.
 
 `--slice=all` counts as a consultation. It reads the held-out fixtures just as surely as asking for
@@ -897,6 +980,10 @@ report after a formatting change teaches nobody anything and in a strict sense s
 budget — but the tool cannot tell that from a real consultation, and any flag meaning "this one
 does not count" is a flag for never counting. Erring towards over-counting costs an occasional
 early warning; erring the other way costs the mechanism.
+
+A run that scores two models in one look is one entry. There is one such command,
+[the confirmation of a smaller model](#confirming-the-choice-on-held-out-fixtures), and its entry carries both
+accuracies.
 
 **Recording is not scoring, and it has happened once.** On 2026-12-16 the answers for three held-out
 fixtures from #171 were recorded without being scored: `saved-browser-profile-already-in-use`,

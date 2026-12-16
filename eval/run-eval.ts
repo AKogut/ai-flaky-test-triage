@@ -60,6 +60,7 @@ import {
   overuseWarning,
   readHoldoutLog,
   sliceComposition,
+  type HoldoutRun,
   type Overuse,
   type SliceComposition,
   type SliceSelector,
@@ -1205,6 +1206,57 @@ export async function buildReport(evaluation: Evaluation): Promise<string> {
   return format(renderReport(evaluation), { parser: 'markdown' })
 }
 
+/** A consultation of the held-out slice, as the log records it. */
+export const logEntry = (
+  evaluation: Evaluation,
+  slice: Exclude<SliceSelector, 'dev'>,
+): HoldoutRun => ({
+  date: isoDate(new Date()),
+  datasetRevision: evaluation.datasetRevision,
+  slice,
+  n: evaluation.metrics.n,
+  jointAccuracy: evaluation.metrics.joint.point,
+  classifier: evaluation.options.classifier,
+  promptVersion: evaluation.classifier.promptVersion,
+})
+
+/** What the log says about the slice today, for a report that scored it. */
+export const usageOf = (runs: readonly HoldoutRun[]): HoldoutContext => ({
+  lastEvaluated: lastEvaluated(runs),
+  overuse: overuse(runs, new Date()),
+})
+
+/** What a scored run leaves behind: the report, and the numbers the gate reads beside it. */
+export async function artefactsOf(
+  evaluation: Evaluation,
+): Promise<{ report: string; current: MetricsSnapshot; metrics: string }> {
+  const { options } = evaluation
+  const current = snapshot(
+    evaluation.metrics,
+    quadrantBreakdown(
+      evaluation.fixtures.filter((f) => !f.labels.lowConfidenceGroundTruth).map((f) => f.judgement),
+    ),
+    {
+      classifier: options.classifier,
+      promptVersion: evaluation.classifier.promptVersion,
+      slice: options.slice,
+      datasetRevision: evaluation.datasetRevision,
+      // Null rather than 1 when nothing was sampled. A single run of a
+      // deterministic classifier agrees with itself trivially, and recording
+      // that as a perfect score would let the self-consistency floor pass on
+      // evidence nobody gathered.
+      selfConsistency: evaluation.sampling.samples > 1 ? evaluation.sampling.selfConsistency : null,
+      costPerFixtureUsd: gatedCost(evaluation),
+      rootCauseThreshold: evaluation.threshold.value,
+    },
+  )
+  return {
+    report: await buildReport(evaluation),
+    current,
+    metrics: `${JSON.stringify(current, null, 2)}\n`,
+  }
+}
+
 // ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
@@ -1300,22 +1352,12 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
   // when the report was written, and counting a verification as a consultation
   // would let CI exhaust the budget on work nobody chose to do.
   if (consultsHoldout(options.slice) && !options.gate) {
-    const runs = appendHoldoutRun({
-      date: isoDate(new Date()),
-      datasetRevision: evaluation.datasetRevision,
-      slice: options.slice,
-      n: evaluation.metrics.n,
-      jointAccuracy: evaluation.metrics.joint.point,
-      classifier: options.classifier,
-      promptVersion: evaluation.classifier.promptVersion,
-    })
-    evaluation.holdout = { lastEvaluated: lastEvaluated(runs), overuse: overuse(runs, new Date()) }
+    evaluation.holdout = usageOf(appendHoldoutRun(logEntry(evaluation, options.slice)))
   } else if (consultsHoldout(options.slice)) {
-    const runs = readHoldoutLog()
-    evaluation.holdout = { lastEvaluated: lastEvaluated(runs), overuse: overuse(runs, new Date()) }
+    evaluation.holdout = usageOf(readHoldoutLog())
   }
 
-  const report = await buildReport(evaluation)
+  const { report, current, metrics } = await artefactsOf(evaluation)
 
   const warning = evaluation.holdout ? overuseWarning(evaluation.holdout.overuse) : null
   if (warning !== null) {
@@ -1326,27 +1368,6 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
         .join('\n  ')}\n`,
     )
   }
-
-  const current = snapshot(
-    evaluation.metrics,
-    quadrantBreakdown(
-      evaluation.fixtures.filter((f) => !f.labels.lowConfidenceGroundTruth).map((f) => f.judgement),
-    ),
-    {
-      classifier: options.classifier,
-      promptVersion: evaluation.classifier.promptVersion,
-      slice: options.slice,
-      datasetRevision: evaluation.datasetRevision,
-      // Null rather than 1 when nothing was sampled. A single run of a
-      // deterministic classifier agrees with itself trivially, and recording
-      // that as a perfect score would let the self-consistency floor pass on
-      // evidence nobody gathered.
-      selfConsistency: evaluation.sampling.samples > 1 ? evaluation.sampling.selfConsistency : null,
-      costPerFixtureUsd: gatedCost(evaluation),
-      rootCauseThreshold: evaluation.threshold.value,
-    },
-  )
-  const metrics = `${JSON.stringify(current, null, 2)}\n`
 
   if (options.gate) {
     const committed = readCommitted(options.out)

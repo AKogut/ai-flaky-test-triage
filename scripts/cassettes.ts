@@ -21,6 +21,7 @@ import {
   ABLATION_DEFAULTS,
   ablationRun,
   CANDIDATE_MODELS,
+  CHOSEN_MODEL,
   DEFAULT_SAMPLES,
   listFixtures,
   loadPayload,
@@ -177,12 +178,18 @@ export function ablationExpectations(elsewhere: readonly Expectation[]): Expecta
  *
  * Each model is a purchase of its own and is expected on the same terms as the
  * ablation: once any answer of it is on disk, all of them are. The model in use
- * is not here, because its answers are the dataset's.
+ * is not here, because its answers are the dataset's. The held-out answers of the
+ * chosen model are one more purchase (#397), on the same terms.
  */
-export const tierExpectations = (model: CandidateModel): Expectation[] =>
-  tierRun(model)
+export const tierExpectations = (
+  model: CandidateModel,
+  slice: 'dev' | 'holdout' = 'dev',
+): Expectation[] => {
+  const purchase = slice === 'dev' ? model : `${model} --slice=${slice}`
+  return tierRun(model, undefined, slice)
     .parts.flatMap(({ requests }) => requests)
-    .map(({ label, request }) => ({ source: modelTierSource(model, label), request }))
+    .map(({ label, request }) => ({ source: modelTierSource(purchase, label), request }))
+}
 
 const tierNotRecorded = (models: readonly CandidateModel[]): string =>
   [
@@ -192,6 +199,13 @@ const tierNotRecorded = (models: readonly CandidateModel[]): string =>
     '',
     '    npm run eval:model-tier -- --estimate',
   ].join('\n')
+
+const confirmationNotRecorded = [
+  `The model tier study has not asked ${CHOSEN_MODEL} about the held-out fixtures. That is`,
+  'allowed, on the same terms. What recording its answers costs is free to ask:',
+  '',
+  '    npm run eval:model-tier -- --slice=holdout --estimate',
+].join('\n')
 
 const notRecorded = (requests: number): string =>
   [
@@ -228,10 +242,11 @@ export async function main(deps: CheckDeps = {}): Promise<number> {
 
   const tiers = CANDIDATE_MODELS.map((model) => ({ model, asked: tierExpectations(model) }))
   const unrecordedTiers = tiers.filter(({ asked }) => !recorded(asked)).map(({ model }) => model)
+  const confirmation = tierExpectations(CHOSEN_MODEL, 'holdout')
 
   const wanted = [
     ...committed,
-    ...[ablation, ...tiers.map(({ asked }) => asked)]
+    ...[ablation, ...tiers.map(({ asked }) => asked), confirmation]
       .filter(recorded)
       .flatMap((asked) => withCorrections(asked, onDisk)),
   ]
@@ -244,6 +259,7 @@ export async function main(deps: CheckDeps = {}): Promise<number> {
     render(report),
     ...(ablationRecorded ? [] : ['', notRecorded(ablation.length)]),
     ...(unrecordedTiers.length === 0 ? [] : ['', tierNotRecorded(unrecordedTiers)]),
+    ...(recorded(confirmation) ? [] : ['', confirmationNotRecorded]),
   ]
     .join('\n')
     .split('\n')
