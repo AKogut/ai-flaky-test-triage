@@ -178,12 +178,8 @@ into a prompt.
   a key that is rejected, or an API that is down, every test is listed as `unclassified` and the baseline
   is not asked, so a run with a broken key says less than a run with none.
 - **An API that does not answer holds the job.** There is no timeout of the project's own on a request, so the
-  SDK's default of ten minutes applies. The SDK tries three times, the pipeline tries four times on top of
-  that, and the job has no `timeout-minutes`. One call could hang for about two hours. This was triggered
-  with a 60 ms timeout, not waited for, and has not been seen in CI.
-- **Retries are undercounted.** The SDK's own retries are in no ledger entry and no span. A rate limit that
-  never clears is reported as 4 requests and is 12. The cost is still right, because a rate limit is not
-  billed.
+  SDK's default of ten minutes applies, and the job has no `timeout-minutes`. With four tries, one call could
+  hang for about 40 minutes. This is arithmetic and has not been seen in CI.
 - **A model fallback is only partly accounted for.** On the PR-comment path a refused call can be
   answered by a second model inside the same request. The call's span carries both the requested
   and the answering model, and its tokens and cost are the answering attempt's. A declined attempt

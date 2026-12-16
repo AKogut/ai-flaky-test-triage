@@ -55,24 +55,25 @@ until the first call site that forgets, and then stops holding silently.
 
 ### Retries are classified, not counted
 
-| Failure                                  | Retried                       | Why                                                                 |
-| ---------------------------------------- | ----------------------------- | ------------------------------------------------------------------- |
-| Schema violation                         | yes, with the errors appended | The model can correct itself once it sees what was wrong            |
-| Rate limit (429)                         | yes, after backing off        | The request is fine; the timing is not                              |
-| Server fault (5xx) or connection failure | yes, after backing off        | Nothing about the request caused it                                 |
-| Malformed request (4xx)                  | **no**                        | Sending it again produces the same 4xx                              |
-| Refusal                                  | **no**                        | A decision, not a fault — asking again buys the same answer         |
-| A reply with no text, or not JSON        | yes, after backing off        | Classed as a server fault. The same prompt is sent and billed again |
-| Anything unclassified                    | **no**                        | Retrying what nobody has categorised is how a bug becomes a bill    |
+| Failure                                            | Retried                       | Why                                                                                                  |
+| -------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Schema violation                                   | yes, with the errors appended | The model can correct itself once it sees what was wrong                                             |
+| Rate limit (429)                                   | yes, after backing off        | The request is fine; the timing is not                                                               |
+| Server fault (5xx, 408, 409) or connection failure | yes, after backing off        | Nothing about the request caused it                                                                  |
+| Malformed request (any other 4xx)                  | **no**                        | Sending it again produces the same 4xx                                                               |
+| Refusal                                            | **no**                        | A decision, not a fault — asking again buys the same answer                                          |
+| A reply with no text, or not JSON                  | yes, after backing off        | Classed as a server fault. The same prompt is sent and billed again. One cut at `max_tokens` says so |
+| Anything unclassified                              | **no**                        | Retrying what nobody has categorised is how a bug becomes a bill                                     |
 
 Backoff is exponential with **full jitter**. A fleet that backs off on an identical curve
 re-collides at every step, which is how one rate limit becomes a synchronised herd.
 
-**There is a second retry layer under this one.** The table is `callModel`'s, up to four tries. The SDK
-client below it keeps its own default of two retries, for 408, 409, 429, 5xx and connection failures, so
-one call can be twelve HTTP requests. The SDK's retries are in no ledger entry, counter or span, and only
-batch submission turns them off. Nor is there a timeout of the project's own. What that costs is under
-[operational limitations](limitations-and-guardrails.md#operational-limitations).
+When the API says how long to wait, that is the least the pipeline waits, up to a minute.
+
+**There is one retry layer.** The SDK has a loop of its own, and it is off for these calls: under this table
+it made one call twelve requests, and eight of them were in no ledger entry. Each retry also asks the token
+budget again, because the try before it may have been billed. There is no timeout of the project's own. What
+that costs is under [operational limitations](limitations-and-guardrails.md#operational-limitations).
 
 ### The model is pinned, and refusals are not papered over
 

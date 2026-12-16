@@ -35,6 +35,8 @@ const from = (status: number): Error =>
 describe('classifying SDK errors', () => {
   it.each([
     [429, 'rate-limit'],
+    [408, 'server'],
+    [409, 'server'],
     [500, 'server'],
     [503, 'server'],
     [529, 'server'],

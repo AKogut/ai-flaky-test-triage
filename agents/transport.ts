@@ -158,7 +158,9 @@ export function classify(error: unknown): TransportError {
     // `status` is loosely typed on the SDK error; narrowed here rather than
     // trusted, because it decides whether the call is retried.
     const status = typeof error.status === 'number' ? error.status : 0
-    const kind: FailureKind = status >= 500 || status === 0 ? 'server' : 'client'
+    // 408 and 409 are the two 4xx that are about the moment and not the request.
+    const passing = status >= 500 || status === 0 || status === 408 || status === 409
+    const kind: FailureKind = passing ? 'server' : 'client'
     return new TransportError(kind, error.message, status, error)
   }
 
