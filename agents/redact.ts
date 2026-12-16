@@ -41,7 +41,9 @@ export const SECRET_PATTERNS: readonly RegExp[] = [
   // A JWT: two JSON objects in base64url, then the signature.
   /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
   /\bxox[baprs]-[A-Za-z0-9-]{10,}/g,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+  // To the end of the text when nothing closes it: half a key is still a key. It
+  // also means an opening never fails to match, so a text full of them is read once.
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
 
   /**
    * A quoted value assigned to a suspiciously named key.
