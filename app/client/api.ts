@@ -1,14 +1,8 @@
 /**
  * Everything that talks to the server, in one module.
  *
- * `fetch` and nothing else — no client library, no cache, no query framework.
- * Every dependency here is a dependency somebody has to understand when a test
- * goes flaky, and the entire premise of this application is that its flakiness
- * is explicable.
- *
- * One deliberate omission: there is no retry. A client that quietly retries a
- * failed write turns a race into an occasional double-write, which is a harder
- * failure to reason about and a less honest one to hand a triage agent.
+ * `fetch` and nothing else: no client library, no cache, no query framework. And
+ * no retry, so a write that was sent once is stored at most once.
  */
 
 export interface Task {
@@ -50,7 +44,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { 'content-type': 'application/json', ...init.headers },
     })
   } catch {
-    // A network failure has no status and no body. Status 0 is deliberate: it
+    // A network failure has no status and no body. Status 0
     // cannot collide with a real one, so a caller checking `status === 500` is
     // never accidentally right about a request that never arrived.
     throw new ApiError(0, 'unreachable', 'the server could not be reached')

@@ -20,6 +20,7 @@ import {
   stackPaths,
   type ContextField,
 } from './context.js'
+import { FIELD_CAPS } from './sanitise.js'
 
 const fixture = (name: string): ClassificationInput =>
   FixturePayloadSchema.parse(
@@ -509,7 +510,8 @@ describe('source for the agents that explain a verdict', () => {
     const long = [...files.slice(0, 1), { path: 'app/long.ts', text: 'x\n'.repeat(20_000) }]
     const text = renderContext(assembleContext(input(), {}, long))
     expect(text).toContain('export const board = 1')
-    expect(text.length).toBeLessThan(20_000)
+    expect(text).not.toContain('x\n'.repeat(15_000))
+    expect(text.length).toBeLessThan(FIELD_CAPS.sourceUnderTest + 10_000)
   })
 
   /** Triage passes none, and what it is told must stay true. */
@@ -517,6 +519,38 @@ describe('source for the agents that explain a verdict', () => {
     const unavailable = /Not available for this failure: .*sourceUnderTest/
     expect(renderContext(assembleContext(input()))).toMatch(unavailable)
     expect(renderContext(assembleContext(input(), {}, files))).not.toMatch(unavailable)
+  })
+
+  describe('when it says how each file was found', () => {
+    const told = (traced: boolean, why = 'imported by app/client/App.tsx'): string =>
+      renderContext(
+        assembleContext(
+          input(),
+          {},
+          files.map((file) => ({ ...file, found: { traced, why } })),
+        ),
+      )
+    const measured = (text: string): string => text.slice(0, text.indexOf('BEGIN UNTRUSTED DATA'))
+
+    it('puts the reason beside the path, inside the fence', () => {
+      expect(told(false)).toContain('===== app/board.ts (imported by app/client/App.tsx)\nexport')
+      expect(measured(told(false))).not.toContain('imported by app/client/App.tsx')
+    })
+
+    /** Outside the fence, where no file of the repository can write a line of its own. */
+    it('states among the measured signals whether it was traced or chosen', () => {
+      expect(measured(told(true))).toMatch(/how the source under test was found\W+traced — /)
+      expect(measured(told(false))).toMatch(
+        /how the source under test was found\W+chosen, not traced — /,
+      )
+    })
+
+    /** The prompts in force were published before there was anything to tell apart. */
+    it('says nothing about it for files that do not say', () => {
+      const text = renderContext(assembleContext(input(), {}, files))
+      expect(text).not.toContain('how the source under test was found')
+      expect(text).toContain('===== app/board.ts\n')
+    })
   })
 })
 
@@ -719,7 +753,7 @@ describe('what else ran in this worker', () => {
    * full complement of neighbours, and fails if it moves.
    *
    * 587 characters for ten neighbours — roughly 150 tokens — against a
-   * 1500-character cap and a 40,000-character evidence budget. Cheap, which is
+   * 1500-character cap and a 56,000-character evidence budget. Cheap, which is
    * the argument for trying it at all; whether it is *worth* it is a question
    * for the ablation, not for this file.
    */

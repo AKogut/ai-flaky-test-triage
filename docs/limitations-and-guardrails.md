@@ -28,7 +28,7 @@ landing last, leave the list showing the server's order as of the _first_ drag â
 visibly undone, and a refresh brings it back because the server had it all along.
 
 It is `app_code` + `intermittent`, the hard quadrant, and it is the failure this whole project is
-built to classify. Documented in `app/client/useTasks.ts` with the exact interleaving, pinned by a
+built to classify. Documented in `tests/e2e/README.md` with the exact interleaving, pinned by a
 test that fails if somebody fixes it, and reproducible on demand under `SENTRA_CHAOS` (#47) rather
 than by a sleep in a spec. The point is that the classifier has to work it out from a trace, not
 that the bug is a secret.
@@ -49,7 +49,10 @@ is off by default, and a test asserts that too.
   timeline. If the evidence is not in the report, the diff, or the source, it does not exist.
 - **It often explains code it was not shown.** The root-cause agent is given the source of the files a
   stack trace names, and an end-to-end failure names none: its stack stops at the spec. The agent then
-  works from the diff, the test and the error, and its prompt tells it that the source is missing.
+  works from the diff, the test and the error, and its prompt tells it that the source is missing. A rule
+  that chooses application files for such a failure is written and is not in force, because nobody has
+  measured yet whether it helps ([agent-design.md](agent-design.md#when-the-stack-names-no-application-file),
+  #355). Even then a chosen file is a guess, and the defect can be in a file that was not chosen.
 - **It cannot see history it was not given.** History lives in a CI cache. A cache miss (first run
   on a branch, eviction, expiry) means every test looks new, and the `determinism` axis degrades
   to within-run retry evidence only. The context bundle says so in those words rather than leaving

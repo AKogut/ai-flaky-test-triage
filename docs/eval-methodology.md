@@ -920,6 +920,111 @@ CI runs `npm run eval:model-tier -- --check` in replay. `npm run cassettes:check
 a model once one of them is recorded, and names the command that buys the rest. So a new development
 fixture will need an answer from each recorded model too.
 
+## Source for an end-to-end failure
+
+**Not run yet.** Everything in this section was written and committed before any answer was bought. What it
+found will be added below it.
+
+The question is #355: does the root-cause agent explain an end-to-end failure better when it is shown
+application files that [a rule chose](agent-design.md#when-the-stack-names-no-application-file)? The dataset
+has no label for a hypothesis, so a person marks the answers.
+
+### What is compared
+
+|          | before           | after                                     |
+| -------- | ---------------- | ----------------------------------------- |
+| Prompt   | `root-cause.v1`  | `root-cause.v2`                           |
+| Source   | none, as today   | the files the rule chooses, three at most |
+| Verdict  | the same in both | the same in both                          |
+| Failures | the same nine    | the same nine                             |
+| Answers  | 3 a failure, 27  | 3 a failure, 27                           |
+
+The nine are all the captured `app_code` failures of the development slice. The held-out slice is not read. Two
+of the nine are one defect, so there are **eight defects**, and the defect is what is counted.
+
+The verdict is the first recorded one that gives the failure to the application, with its own reasoning and
+confidence. The label is not used for this: its reasoning was written by somebody who knew the cause. Some of
+these verdicts are below the threshold, and a real run would not have explained them.
+
+The prompt and the source change together, because neither is used without the other. So the study cannot say
+which of the two did the work.
+
+### How an answer is marked
+
+The key is `DEFECTS` in `eval/source-study.ts`: for each defect, the cause that `tests/e2e/README.md` gives and
+the place that has to change. Each answer gets three marks, 1 or 0.
+
+| Mark    | 1 when                                                                                                                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cause` | The hypothesis says what the key says is wrong, in any words. Every step does not have to be there, but nothing in it may contradict the key. Said only as the alternative, it is 0.             |
+| `place` | The hypothesis or the symbols name the code that has to change, or describe it so that no other code in the application fits. "The create form clears its field" is enough. "The client" is not. |
+| `false` | It states as a fact something about the application that the source contradicts. A guess worded as a guess is 0.                                                                                 |
+
+An answer is **useful** when `cause` and `place` are both 1. An arm has a mark on a defect when more than half of
+its answers on that defect have it. A doubtful answer gets 0 for `cause` and `place`, and 1 for `false`.
+
+The answers are marked from `eval/source-study/sheet.md`. They are shuffled by a hash, their arms are in another
+file, and file paths are masked. All marks are given before that file is opened, and none is changed after.
+
+### What would change the prompts
+
+`root-cause.v2` and `fix-suggestion.v2` become current if all three hold:
+
+1. `after` has the cause right on **no fewer defects** than `before`.
+2. `after` is useful on more defects than chance would give it: a one-sided exact sign test over the defects
+   where the arms differ, at 5%. With eight defects that takes **five won and none lost**, or seven won and one lost.
+3. `after` makes a false claim on **no more defects** than `before`.
+
+Anything else leaves the first versions in force, and is written down here all the same. `decide` in
+`eval/source-study.ts` is this rule, tested on made-up marks.
+
+### What it cannot show
+
+- **The marks are one person's,** and that person wrote the rule and the key. The text of an answer can still give
+  its arm away, for example by naming a function.
+- **Eight defects are few.** Only a large difference can meet the rule, so a result that does not meet it is not
+  proof that the source does not help.
+- **The verdict already holds part of the cause.** For several of these failures its reasoning says that a late
+  response probably overwrote the state. Both arms read it, so `cause` may be high in both.
+- **The rule that chooses files was written with these nine failures in view.** They are its best case.
+- **Fix suggestions are not measured.** `fix-suggestion.v2` would change together with root cause because the two
+  agents are given the same files.
+
+### Paying for it
+
+| Step                                  | Requests | Expected | Worst case |
+| ------------------------------------- | -------: | -------: | ---------: |
+| The study, as one Message Batch       |       54 |    $1.66 |      $5.33 |
+| The study, sent synchronously         |       54 |    $3.32 |     $10.65 |
+| The demo, recorded again for a switch |        4 |    $0.21 |      $0.74 |
+
+The study was counted with `count_tokens` on 2026-12-16: 503,160 input tokens, 5,461 a request before and 13,174
+after. The expected cost assumes answers as long as the two recorded ones of `root-cause.v1`, 1,215 tokens. The
+demo's row is arithmetic from the sizes of its four recorded requests, and was not counted.
+
+```bash
+# Free. Counts every request and sends nothing.
+SENTRA_LIVE=1 SENTRA_TOKEN_BUDGET=600000 npx tsx eval/source-study.ts --estimate
+
+# Pays. Run the same command again to collect a batch it left running.
+SENTRA_RECORD=1 SENTRA_TOKEN_BUDGET=600000 npx tsx eval/source-study.ts --buy --batch --max-usd=6
+
+# Free. The shuffled sheet, then what the rule says of the marks in scores.json.
+SENTRA_REPLAY=1 npx tsx eval/source-study.ts --sheet
+SENTRA_REPLAY=1 npx tsx eval/source-study.ts
+```
+
+The answers go to `eval/source-study/answers/`, apart from the pipeline's cassettes, and are paid for once. Each
+request holds the source of the application, a prompt and a recorded verdict. So change none of those, nor the
+triage model, between the purchase and the sheet. After the sheet is written the result needs only the marks.
+
+### What the switch takes
+
+Two lines of `CURRENT_PROMPT` in `prompts/registry.ts`. The four recorded answers of the first versions are then
+stale: delete them, and record the demo again with
+`SENTRA_LIVE=1 npm run cassettes:record -- --demo --max-usd=1`. The triage prompt does not move, so no answer
+behind a published number does.
+
 ## Development and held-out slices
 
 Iterating prompts against every fixture fits them to it. After twenty revisions the number measures

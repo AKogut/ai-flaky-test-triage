@@ -68,4 +68,40 @@ describe('the checkout on disk', () => {
     expect(checkout().exists('app/missing.ts')).toBe(false)
     expect(checkout().exists('app/dangling.ts')).toBe(false)
   })
+
+  describe('its list of application files', () => {
+    const put = (path: string, text = ''): void => {
+      mkdirSync(join(root, path, '..'), { recursive: true })
+      writeFileSync(join(root, path), text)
+    }
+
+    it('is what is under the application, in path order, and nothing beside it', () => {
+      for (const path of [
+        'app/server/db.ts',
+        'app/a.ts',
+        'tests/e2e/README.md',
+        'eval/x.ts',
+        'y.ts',
+      ])
+        put(path)
+      expect(checkout().files?.()).toEqual(['app/a.ts', 'app/board.ts', 'app/server/db.ts'])
+    })
+
+    it('leaves out what was built, installed or hidden', () => {
+      for (const dir of ['node_modules/x', 'dist', 'dist-bundle', 'build', 'coverage', '.cache'])
+        put(`app/client/${dir}/index.js`)
+      expect(checkout().files?.()).toEqual(['app/board.ts'])
+    })
+
+    it('follows no link, to a file or to a directory', () => {
+      put('tests/e2e/board.ts', 'the answers')
+      symlinkSync(join(root, 'tests/e2e/board.ts'), join(root, 'app/answers.ts'))
+      symlinkSync(join(root, 'tests'), join(root, 'app/tests'))
+      expect(checkout().files?.()).toEqual(['app/board.ts'])
+    })
+
+    it('is empty in a repository that keeps its application somewhere else', () => {
+      expect(checkoutAt(join(root, '.git'), disk).files?.()).toEqual([])
+    })
+  })
 })

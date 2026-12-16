@@ -83,4 +83,6 @@ better.
   lost no fixture to the one in use, in the hard quadrant or outside it. Option C has no case on this dataset.
 - "There is nothing to discover" is true of triage, where the ablation found no field that was missing. It is
   weaker for the root-cause agent: the stack of an end-to-end failure names no application file, so the agent
-  explains code it was not shown (#355).
+  explains code it was not shown (#355). The answer tried there keeps this decision. The assembler chooses the
+  files by a fixed rule, and the agent is told that they were chosen. It still cannot ask for another. That rule
+  is not in force until a comparison shows that it helps.

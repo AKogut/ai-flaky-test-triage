@@ -116,7 +116,7 @@ describe('the source behind a failure', () => {
   it('is the product files the stack names, nearest frame first', () => {
     const files = checkout({ 'app/z-store.ts': 'store', 'app/a-board.ts': 'board' })
     const source = implicatedSource(failing(frames('app/z-store.ts', 'app/a-board.ts')), files)
-    expect(source).toEqual([
+    expect(source.map(({ path, text }) => ({ path, text }))).toEqual([
       { path: 'app/z-store.ts', text: 'store' },
       { path: 'app/a-board.ts', text: 'board' },
     ])
@@ -161,6 +161,95 @@ describe('the source behind a failure', () => {
 
   it('is empty when the run names no file that is here', () => {
     expect(implicatedSource(failing(frames('app/gone.ts')), checkout({}))).toEqual([])
+  })
+})
+
+/**
+ * An end-to-end failure: the stack stops at the spec. Under the prompts that call
+ * every file they are shown code the failure ran through, it still gets nothing.
+ */
+describe('the source behind a failure whose stack names no product file', () => {
+  const V1 = {
+    ...CURRENT_PROMPT,
+    'root-cause': 'root-cause.v1',
+    'fix-suggestion': 'fix-suggestion.v1',
+  }
+  const V2 = { ...V1, 'root-cause': 'root-cause.v2', 'fix-suggestion': 'fix-suggestion.v2' }
+
+  const SPEC = "await page.getByLabel('New task').fill('Milk')"
+  const files = {
+    'app/Page.tsx': "import { useList } from './useList.js'\n<label>New task</label>",
+    'app/useList.ts': 'export const useList = () => []',
+    'tests/e2e/board.ts': "getByLabel('New task')",
+    'tests/e2e/README.md': "getByLabel('New task') fails because of useList",
+  }
+  const searchable = (held: Record<string, string> = files): Checkout => ({
+    ...checkout(held),
+    files: () => Object.keys(held),
+  })
+  const endToEnd = failing(frames('tests/e2e/board.spec.ts'))
+
+  it('is chosen, and says so, under prompts that tell the two apart', () => {
+    expect(implicatedSource(endToEnd, searchable(), SPEC, V2)).toEqual([
+      {
+        path: 'app/Page.tsx',
+        text: files['app/Page.tsx'],
+        found: { traced: false, why: 'holds "New task" from the test' },
+      },
+      {
+        path: 'app/useList.ts',
+        text: files['app/useList.ts'],
+        found: { traced: false, why: 'imported by app/Page.tsx' },
+      },
+    ])
+  })
+
+  it.each([
+    ['both are old', V1],
+    ['only root cause is new', { ...V1, 'root-cause': 'root-cause.v2' }],
+    ['only fix suggestion is new', { ...V1, 'fix-suggestion': 'fix-suggestion.v2' }],
+  ])('is not sent when %s', (_name, prompts) => {
+    expect(implicatedSource(endToEnd, searchable(), SPEC, prompts)).toEqual([])
+  })
+
+  it('is not looked for when the stack does name one', () => {
+    const traced = failing(frames('app/useList.ts'))
+    expect(implicatedSource(traced, searchable(), SPEC, V2)).toEqual([
+      {
+        path: 'app/useList.ts',
+        text: files['app/useList.ts'],
+        found: { traced: true, why: 'named in the stack' },
+      },
+    ])
+    expect(implicatedSource(traced, searchable(), SPEC, V1)).toEqual([
+      { path: 'app/useList.ts', text: files['app/useList.ts'] },
+    ])
+  })
+
+  it('says when a file is there for the name of the test', () => {
+    const unit = failing('', 'app/useList.test.ts')
+    expect(implicatedSource(unit, searchable(), '', V2).map(({ found }) => found)).toEqual([
+      { traced: true, why: 'the test is named after it' },
+    ])
+  })
+
+  /** `board.spec.ts` is beside `board.ts`, which holds locators and is no product code. */
+  it.each([
+    ['old', V1],
+    ['new', V2],
+  ])('is never the helper beside the spec, under %s prompts', (_name, prompts) => {
+    const found = implicatedSource(endToEnd, searchable(), SPEC, prompts)
+    expect(found.map(({ path }) => path)).not.toContain('tests/e2e/board.ts')
+  })
+
+  it('is what the checkout lists inside itself, and nothing else', () => {
+    const { exists, read } = searchable()
+    const listing: Checkout = {
+      exists,
+      read,
+      files: () => ['app/Page.tsx', '../notes.ts', '/etc/hosts.ts', 'app/../tests/e2e/board.ts'],
+    }
+    expect(confined(listing).files?.()).toEqual(['app/Page.tsx'])
   })
 })
 

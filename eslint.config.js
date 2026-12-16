@@ -219,6 +219,7 @@ export default tseslint.config(
       // The pure modules that exist today as single files. Listed rather than
       // matched by a wildcard over `agents/`, because the transport and the
       // cassette store read and write on purpose.
+      'agents/application-source.ts',
       'agents/assembly.ts',
       'agents/context.ts',
       'agents/sanitise.ts',

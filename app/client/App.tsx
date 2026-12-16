@@ -4,56 +4,23 @@ import { FILTERS, useFilter, visible, type Filter } from './useFilter.js'
 import { useTasks, type Tasks } from './useTasks.js'
 
 /**
- * TaskFlow's UI. `fetch`, `useState`, and CSS.
+ * TaskFlow's UI. `fetch`, `useState`, and CSS: no component library, no
+ * state-management library, no design system.
  *
- * No component library, no state-management library, no design system. The
- * application exists to produce flakiness that is *explicable*, and every
- * dependency is one more thing somebody has to rule out when a test starts
- * failing intermittently.
+ * All state and every write live in `useTasks`; these components render it.
  *
- * All state and every write live in `useTasks`; these components render it. That
- * split is not architecture for its own sake — the optimistic completion path is
- * the seed of the race in #46, and a race spread across three components is one
- * nobody can analyse.
- *
- * ## Which elements get a `data-testid`, and why
- *
- * This is a decision rather than an oversight, and it is worth writing down
- * because the golden dataset contains failures that only exist if it is made
- * this way.
+ * ## Which elements get a `data-testid`
  *
  * **Structural containers get one.** `task-list`, `task-item`, `empty-state`,
- * `error-state`, `loading-state`, `create-form`, `write-error`. These are the
- * things a spec needs to find in order to say anything at all, and a spec that
- * finds its subject by walking the DOM breaks on every layout change for no
- * useful reason. A test id here is a contract: renaming one is a deliberate act,
- * and `locator-still-uses-retired-test-id` in the golden dataset is exactly the
- * failure of breaking that contract quietly.
+ * `error-state`, `loading-state`, `create-form`, `write-error`. A test id here is
+ * a contract, and renaming one changes it.
  *
- * **Interactive controls deliberately do not.** Buttons and inputs are found by
- * their accessible role and name — which is how a user finds them, and which is
- * genuinely fragile: rewording a label moves the selector.
- * `button-lookup-uses-superseded-label` is that failure, and #53 needs a
- * realistically fragile selector to exist rather than a contrived one. Giving
- * every button an id would make the application easier to test and would delete
- * the thing this repository is about.
+ * **Interactive controls do not.** Buttons and inputs are found by their
+ * accessible role and name, which is how a user finds them.
  *
- * **Text content never gets one.** A title is data; asserting on it is
- * asserting on the fixture, and that is the point.
+ * **Text content never gets one.** A title is data.
  *
- * ## The list can legitimately show duplicate text, and that is deliberate
- *
- * Every row renders the same status label — "To do" or "Done" — so how many
- * elements a text locator matches depends on the filter. Under `?filter=all` the
- * seed shows four "To do" and two "Done"; under `?filter=completed` it shows two
- * "Done" and no "To do" at all. The seed also contains two tasks whose titles
- * begin "Review the", so a locator built from a partial title matches two rows
- * under one filter and one under another.
- *
- * A Playwright locator that resolves to more than one element fails in strict
- * mode. So a spec written against one filter, run under another, fails for
- * reasons that have nothing to do with timing — which is exactly the flakiness a
- * timing-focused classifier misreads, and exactly what #53 needs to exist.
+ * `tests/e2e/README.md` covers this file. Read it before changing what the code does.
  */
 
 export function App(): React.JSX.Element {
@@ -164,16 +131,9 @@ function CreateForm({ onCreate }: { onCreate: Tasks['create'] }): React.JSX.Elem
     event.preventDefault()
     if (title.trim() === '') return
 
-    // `busy` disables the submit button while the request is in flight, and that
-    // is the whole of the guard: HTML blocks implicit submission — Enter in the
-    // field — when the default button is disabled, so both paths are covered by
-    // one flag. An early return on `busy` here looked like a second layer and was
-    // unreachable; a guard that guards nothing is worse than none, because it
-    // reads as protection.
-    //
-    // It earns its place either way: a form that submits twice is a data bug
-    // that presents as a flaky test counting rows, and these flows are the
-    // control group for #51.
+    // `busy` disables the submit button while the request is in flight. HTML blocks
+    // implicit submission, Enter in the field, when the default button is
+    // disabled, so one flag covers both ways to submit.
     setBusy(true)
     await onCreate(title.trim())
     setBusy(false)
@@ -210,8 +170,7 @@ function CreateForm({ onCreate }: { onCreate: Tasks['create'] }): React.JSX.Elem
  * The drop index is the position in the **filtered** list mapped back to the
  * full one. Dropping onto row three of a filtered view means "after the two rows
  * above it", not "at index 3 of everything" — the latter would move a task
- * somewhere the user cannot see, which is a bug that only appears when a filter
- * is set and is therefore very hard to notice.
+ * somewhere the user cannot see.
  */
 function TaskList({ tasks, shown }: { tasks: Tasks; shown: readonly Task[] }): React.JSX.Element {
   const [dragging, setDragging] = useState<number | null>(null)
@@ -271,10 +230,8 @@ function TaskRow({
   /**
    * Swap with a neighbour, by index in the full list.
    *
-   * The keyboard path exists because it must — a control reachable only by drag
-   * is unusable without a pointer — and because HTML drag-and-drop is
-   * notoriously hard to drive from Playwright. The specs in #51 and #53 use
-   * these buttons; the drag is what a person uses.
+   * The keyboard path exists because a control reachable only by drag is unusable
+   * without a pointer.
    */
   const swapWith = (other: Task | undefined): void => {
     if (other === undefined) return
@@ -343,12 +300,7 @@ function TaskRow({
           </button>
         )}
 
-        {/*
-          Two steps, in the page, rather than `window.confirm`. A native dialog
-          blocks the event loop and has to be intercepted by name in Playwright,
-          which is a genuine source of intermittent failures — and this
-          application's intermittency is meant to come from one deliberate place.
-        */}
+        {/* Two steps, in the page, rather than `window.confirm`. */}
         {confirming ? (
           <span className="confirm" data-testid="delete-confirm">
             <button type="button" onClick={() => void tasks.remove(task.id)}>

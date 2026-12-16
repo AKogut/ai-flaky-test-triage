@@ -1,6 +1,8 @@
 import type { AnalysedTest, Analysis, ClassificationInput } from '@sentra/contracts'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
-import { coveredPaths, runContextFor, type SourceFile } from './context.js'
+import { chooseApplicationSource } from './application-source.js'
+import { isTestPath } from './baseline.js'
+import { coveredPaths, runContextFor, siblingImplementation, type SourceFile } from './context.js'
 import type { PipelineDeps, TriagedTest } from './pipeline.js'
 import type { Transport } from './transport.js'
 
@@ -23,6 +25,12 @@ import type { Transport } from './transport.js'
 export interface Checkout {
   exists: (path: string) => boolean
   read: (path: string) => string
+  /**
+   * The application's files, for a failure whose stack names none of them.
+   * Absent for a checkout that cannot be searched, like the demo's bundle, and
+   * then nothing is ever chosen.
+   */
+  files?: () => readonly string[]
 }
 
 /** The commit under test, as `agents/diff.ts` reads it. */
@@ -57,6 +65,7 @@ export const confined = (checkout: Checkout): Checkout => ({
     if (!inside(path)) throw new Error(`${path} is outside the checkout`)
     return checkout.read(path)
   },
+  files: () => (checkout.files?.() ?? []).filter(inside),
 })
 
 /**
@@ -78,6 +87,22 @@ export function locate(path: string, checkout: Checkout): string | null {
 }
 
 /**
+ * The prompts that call everything in `sourceUnderTest` code the failure ran
+ * through. Under one of them a chosen file would be read as a traced one, so it
+ * is not sent. Every later version tells the two apart.
+ */
+const READS_EVERY_FILE_AS_TRACED: ReadonlySet<string> = new Set([
+  'root-cause.v1',
+  'fix-suggestion.v1',
+])
+
+/** Both, because the two agents are given the same files. */
+const tellsThemApart = (prompts: typeof CURRENT_PROMPT): boolean =>
+  ![prompts['root-cause'], prompts['fix-suggestion']].some((version) =>
+    READS_EVERY_FILE_AS_TRACED.has(version),
+  )
+
+/**
  * The source of the code a failure ran through, as far as that can be known
  * without asking a model.
  *
@@ -87,14 +112,42 @@ export function locate(path: string, checkout: Checkout): string | null {
  * implicated in one place and leave it out in the other. Whole files, not a
  * window around the line: secrets are redacted before anything is cut, and a
  * window could open in the middle of one.
+ *
+ * When those lead nowhere, the files `application-source.ts` chooses, for a
+ * prompt that says they were chosen. `testSource` is what it goes by, with the error.
  */
-export function implicatedSource(subject: AnalysedTest, checkout: Checkout): SourceFile[] {
-  const found = coveredPaths(subject)
-    .map((path) => locate(path, checkout))
-    .filter((path): path is string => path !== null)
-  return [...new Set(found)]
+export function implicatedSource(
+  subject: AnalysedTest,
+  checkout: Checkout,
+  testSource?: string,
+  prompts: typeof CURRENT_PROMPT = CURRENT_PROMPT,
+): SourceFile[] {
+  const covered = coveredPaths(subject)
+  // The last of them is the file the test is named after, when its name gives one.
+  const frames =
+    siblingImplementation(subject.result.file) === null ? covered : covered.slice(0, -1)
+  const here = (paths: readonly string[]): string[] =>
+    paths
+      .map((path) => locate(path, checkout))
+      // `board.spec.ts` beside a helper called `board.ts` is named after a part of the test.
+      .filter((path): path is string => path !== null && !isTestPath(path))
+
+  const explained = tellsThemApart(prompts)
+  const inStack = here(frames)
+  const traced = [...new Set([...inStack, ...here(covered)])]
     .slice(0, IMPLICATED_FILES)
-    .map((path) => ({ path, text: checkout.read(path) }))
+    .map((path): SourceFile => {
+      const why = inStack.includes(path) ? 'named in the stack' : 'the test is named after it'
+      return { path, text: checkout.read(path), ...(explained && { found: { traced: true, why } }) }
+    })
+  if (traced.length > 0 || !explained) return traced
+
+  const { error } = subject.result
+  return chooseApplicationSource(
+    { testSource, errorMessage: error?.message, errorSnippet: error?.snippet },
+    checkout,
+    IMPLICATED_FILES,
+  )
 }
 
 /** What each agent is told about a test, from the run, the commit and the checkout. */
@@ -104,9 +157,12 @@ export function inputsFrom(
   checkout: Checkout,
 ): Required<Pick<PipelineDeps, 'inputFor' | 'sourceFor'>> {
   const repository = confined(checkout)
+  const testSource = ({ result }: AnalysedTest): string | undefined =>
+    repository.exists(result.file) ? repository.read(result.file) : undefined
   return {
     inputFor: (test): ClassificationInput => {
-      const { file, testId } = test.result
+      const source = testSource(test)
+      const { testId } = test.result
       const runContext = runContextFor(analysis.tests, testId)
       return {
         subject: test,
@@ -114,10 +170,10 @@ export function inputsFrom(
         ...(change.diff === undefined ? {} : { diff: change.diff }),
         ...(change.changedPaths === undefined ? {} : { changedPaths: change.changedPaths }),
         ...(runContext === null ? {} : { runContext }),
-        ...(repository.exists(file) ? { testSource: repository.read(file) } : {}),
+        ...(source === undefined ? {} : { testSource: source }),
       }
     },
-    sourceFor: (test) => implicatedSource(test, repository),
+    sourceFor: (test) => implicatedSource(test, repository, testSource(test)),
   }
 }
 

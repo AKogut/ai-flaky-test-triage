@@ -7,7 +7,7 @@ import { seed } from './seed.js'
 /**
  * @sentra/taskflow-server
  *
- * TaskFlow API — the system under test. Express and SQLite, deliberately small.
+ * TaskFlow API — the system under test. Express and SQLite, kept small.
  *
  * The entry point does the three things a module cannot: reads the environment,
  * opens a file, and binds a port. Everything it calls takes what it needs as an
@@ -27,7 +27,7 @@ export const DEFAULT_PORT = 3001
 export interface ServeOptions {
   port?: number
   database?: string
-  /** Replace the contents with the deterministic seed before serving. */
+  /** Replace the contents with the seed before serving. */
   reseed?: boolean
   /** Serve the built client bundle from this origin too — see `AppDeps.client`. */
   client?: string
@@ -37,8 +37,7 @@ export interface ServeOptions {
    *
    * The environment stays the default, because that is how a developer switches
    * it on. The end-to-end launcher needs something the environment cannot say:
-   * one chaotic server and one calm one, side by side, so the flaky spec gets
-   * its interleaving without every other spec paying for it.
+   * one server with it and one without, side by side.
    */
   chaos?: Chaos
   log?: (message: string) => void
@@ -70,8 +69,7 @@ export async function serve(options: ServeOptions = {}): Promise<Running> {
   })
   log(`  TaskFlow API on http://${HOST}:${String(bound)} (${path})`)
   if (chaos.enabled) {
-    // Said out loud, every time. A server quietly injecting latency is a server
-    // that makes every test in the suite suspect.
+    // Said out loud, every time.
     log(`  SENTRA_CHAOS=${String(chaos.seed)} — seeded latency injection is ON`)
   }
 
