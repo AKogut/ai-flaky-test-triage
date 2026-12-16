@@ -108,24 +108,36 @@ export const isStale = (report: Staleness): boolean =>
 
 export const RECORD_COMMAND = 'npm run cassettes:record'
 
-/**
- * The same command, for the demo alone.
- *
- * When only answers the demo needs are missing, recording everything would pay
- * for the whole dataset again and replace the answers its published numbers rest
- * on. So that is not the remedy to print.
- */
-const remedy = ({ missing }: Staleness): string =>
-  missing.length > 0 && missing.every(({ source }) => source.startsWith('demo '))
-    ? `${RECORD_COMMAND} -- --demo`
-    : RECORD_COMMAND
+/** The ablation records its own answers, and buys only the ones that are not on disk. */
+export const ABLATION_RECORD_COMMAND =
+  'SENTRA_RECORD=1 npm run eval:ablation -- --batch --max-usd=<worst case>'
 
 /**
- * What went wrong and the one command that fixes it.
+ * The commands that record what is missing, and nothing else.
  *
- * Every branch ends with a command on purpose. A maintenance check that
+ * Recording the dataset pays for all of it again and replaces the answers its
+ * published numbers rest on, so it is not the remedy when only answers of the
+ * demo or the ablation are missing. The dataset goes first: the ablation reuses
+ * its answers.
+ */
+function remedies({ missing }: Staleness): string[] {
+  const from = (asker: string): number =>
+    missing.filter(({ source }) => source.startsWith(`${asker} `)).length
+  const [demo, ablation] = [from('demo'), from('ablation')]
+  const dataset = missing.length - demo - ablation
+  return [
+    ...(dataset > 0 ? [RECORD_COMMAND] : demo > 0 ? [`${RECORD_COMMAND} -- --demo`] : []),
+    ...(ablation > 0 ? [ABLATION_RECORD_COMMAND] : []),
+  ]
+}
+
+/**
+ * What went wrong and what fixes it.
+ *
+ * Every branch ends with a remedy on purpose. A maintenance check that
  * explains a problem and leaves the reader to work out the remedy is a check
- * they learn to skim.
+ * they learn to skim. When every request has its answer the remedy is to delete
+ * the files left over: a command that records would pay for answers already here.
  */
 export function render(report: Staleness): string {
   if (!isStale(report)) {
@@ -177,7 +189,15 @@ export function render(report: Staleness): string {
     )
   }
 
-  lines.push('Re-record with:', '', `    ${remedy(report)}`, '', 'and commit what it writes.')
+  const commands = remedies(report)
+  if (commands.length === 0) {
+    lines.push(
+      'Nothing is missing, so there is nothing to record. Delete these files and commit that.',
+    )
+  } else {
+    lines.push('Re-record with:', '', ...commands.map((command) => `    ${command}`), '')
+    lines.push('and commit what it writes.')
+  }
   return lines.join('\n')
 }
 

@@ -535,17 +535,17 @@ the raw input removes the hunks while keeping the paths. Withholding by input ke
 classifiers' deprivation identical by construction.
 
 **A withheld input reaches the two classifiers differently, on purpose.** The agent is told:
-`agents/context.ts` drops the fields and names them in the prompt as withheld, never as missing,
-because "no stack trace was captured" and "we chose not to send one" are different inputs and only
-the second is the variable. With nothing withheld the prompt is byte-identical to the one
-`npm run eval` sends, so the full-context row replays the same cassettes. The same holds fixture by
-fixture: a variant tells the agent about an input only when the fixture carries it. Where there is
-no diff to withhold, "No diff" asks the full-context question, and the full-context answer is its
-answer. Asking again would measure sampling noise and charge for it. The baseline reads the raw
-input rather than a prompt, so there is nobody to tell; the input is blanked instead, to the value
-that carries no signal. "No history" is blanked to what the analyser emits on a cache miss — computed
-by `flakemetry-lib` itself, so the variant tests an input the pipeline really produces rather than
-zeroes chosen for the occasion.
+`agents/context.ts` drops the fields and names them in the prompt as withheld, and leaves them out
+of the prompt's list of what the run never had, because "no stack trace was captured" and "we chose
+not to send one" are different inputs and only the second is the variable. With nothing withheld the
+prompt is byte-identical to the one `npm run eval` sends, so the full-context row replays the same
+cassettes. The same holds fixture by fixture: a variant tells the agent about an input only when the
+fixture carries it. Where there is no diff to withhold, "No diff" asks the full-context question,
+and the full-context answer is its answer. Asking again would measure sampling noise and charge for
+it. The baseline reads the raw input rather than a prompt, so there is nobody to tell; the input is
+blanked instead, to the value that carries no signal. "No history" is blanked to what the analyser
+emits on a cache miss — computed by `flakemetry-lib` itself, so the variant tests an input the
+pipeline really produces rather than zeroes chosen for the occasion.
 
 **The held-out slice is never ablated.** An ablation is iteration by definition, and spending the
 held-out budget on it would leave nothing to confirm a result with. `--slice` is refused rather than
@@ -628,10 +628,12 @@ freshness check `--gate` applies to `eval/report.md`, so the committed study can
 code and dataset that produce it. A change to the dataset regenerates all three reports, and a new or
 edited fixture needs the agent's answers recorded first.
 
-When the agent's variants are recorded (#78), two things move with them: the CI check switches to the
-default command, and `npm run cassettes:check` learns the ablation's requests — without that, every
-recorded ablation cassette would read as orphaned. `npm run cassettes:record` does not change: the
-ablation records its own answers, and a new fixture's are bought by running it again.
+`npm run cassettes:check` knows the ablation's requests. While none of them is recorded it passes and
+says that the study is missing. Once one is, it fails until all of them are, so a new fixture cannot
+leave the study half answered. What fixes that is the ablation command, which buys only the missing
+answers. `npm run cassettes:record` does not record the ablation.
+
+When the agent's variants are recorded (#78), the CI check switches to the default command.
 
 ## Development and held-out slices
 
