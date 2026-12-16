@@ -85,8 +85,8 @@ reports three things separately:
   version describes text that no longer exists.
 
 The ablation's requests are expected as soon as one of them is recorded. Before that the check passes
-and says the study is not recorded. The model tier study follows the same rule, model by model, and no
-model of it is recorded yet. Each failure ends with the command that records what is missing and
+and says the study is not recorded. The model tier study follows the same rule, model by model:
+`claude-haiku-5-5` is recorded and `claude-sonnet-5-5` is not. Each failure ends with the command that records what is missing and
 nothing else. When nothing is missing, what is left is to delete the files nobody asks for.
 
 ## Reading a diff

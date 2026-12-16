@@ -79,7 +79,8 @@ cost multiple. Option C also becomes worth revisiting once calibration data exis
 better.
 
 - The calibration data Option C was waiting for exists. Confidence ranks answers well (AUROC 0.887) and is not
-  the observed rate (calibration error 0.219). Whether that is enough to escalate on is #81, not decided here.
+  the observed rate (calibration error 0.219). #81 then found nothing to escalate: a smaller model
+  lost no fixture to the one in use, in the hard quadrant or outside it. Option C has no case on this dataset.
 - "There is nothing to discover" is true of triage, where the ablation found no field that was missing. It is
   weaker for the root-cause agent: the stack of an end-to-end failure names no application file, so the agent
   explains code it was not shown (#355).

@@ -7,11 +7,11 @@ The model identifier is the only variable.
 
 ## Result
 
-| model                         |                 joint accuracy |     straightforward |     hard quadrant | self-consistency | cost / fixture |
-| ----------------------------- | -----------------------------: | ------------------: | ----------------: | ---------------: | -------------: |
-| **`claude-opus-5-5`**, in use |              84.6% [70.3–92.8] | 100.0% [75.8–100.0] | 90.9% [62.3–98.4] |            97.4% |        $0.1632 |
-| `claude-sonnet-5-5`           | not run — answers not recorded |                   — |                 — |                — |              — |
-| `claude-haiku-5-5`            | not run — answers not recorded |                   — |                 — |                — |              — |
+| model                         |                 joint accuracy |     straightforward |       hard quadrant | self-consistency | cost / fixture |
+| ----------------------------- | -----------------------------: | ------------------: | ------------------: | ---------------: | -------------: |
+| **`claude-opus-5-5`**, in use |              84.6% [70.3–92.8] | 100.0% [75.8–100.0] |   90.9% [62.3–98.4] |            97.4% |        $0.1632 |
+| `claude-sonnet-5-5`           | not run — answers not recorded |                   — |                   — |                — |              — |
+| `claude-haiku-5-5`            |              92.3% [79.7–97.3] | 100.0% [75.8–100.0] | 100.0% [74.1–100.0] |            96.9% |        $0.0061 |
 
 Joint accuracy over **n = 39** fixtures, 12 of them in the `straightforward` bucket and
 11 in the hard quadrant (`app_code` that does not reproduce on rerun), with 95% Wilson intervals.
@@ -25,7 +25,16 @@ model had been asked anything. It reads the measured difference, and the interva
 
 - `claude-sonnet-5-5`: **not answered.** It has not been run.
 
-- `claude-haiku-5-5`: **not answered.** It has not been run.
+- `claude-haiku-5-5`: **worth pursuing.** 0.0pp on straightforward fixtures, within the 5pp, and 26.6× cheaper, past the 5×. It is close everywhere: on straightforward fixtures, in the hard quadrant and overall. That leaves a second tier nothing to do. As far as this dataset can tell, the task does not need the larger model, and the smaller one could do it alone.
+
+  | fixtures                 |   n | lost | gained | difference in joint accuracy |
+  | ------------------------ | --: | ---: | -----: | ---------------------------: |
+  | all fixtures             |  39 |    0 |      3 |   +7.7pp [-3.0pp to +20.0pp] |
+  | `straightforward` bucket |  12 |    0 |      0 |   0.0pp [-24.2pp to +24.2pp] |
+  | hard quadrant            |  11 |    0 |      1 |  +9.1pp [-17.8pp to +37.7pp] |
+
+  A single run, which is what a pull request gets, is right on 91.8% of the fixtures on average, against
+  87.2% for the model in use.
 
 **What 12 fixtures can show.** One of them is 8.3 points, so "within 5pp" means no net loss at all. Even if
 both models got every one of them right, the 95% interval of the difference would reach down to -24.2pp. So a yes
@@ -51,12 +60,12 @@ say what it loses and where, which is the other half of the question.
 
 | bucket                      |   n | `claude-opus-5-5` | `claude-sonnet-5-5` | `claude-haiku-5-5` |
 | --------------------------- | --: | ----------------: | ------------------: | -----------------: |
-| `environment-as-regression` |   3 |                 1 |                   — |                  — |
-| `hard-quadrant`             |  11 |                10 |                   — |                  — |
-| `misleading-history`        |   3 |                 1 |                   — |                  — |
-| `stale-test`                |   7 |                 6 |                   — |                  — |
-| `straightforward`           |  12 |                12 |                   — |                  — |
-| `unsynchronised-test`       |   3 |                 3 |                   — |                  — |
+| `environment-as-regression` |   3 |                 1 |                   — |                  2 |
+| `hard-quadrant`             |  11 |                10 |                   — |                 11 |
+| `misleading-history`        |   3 |                 1 |                   — |                  1 |
+| `stale-test`                |   7 |                 6 |                   — |                  7 |
+| `straightforward`           |  12 |                12 |                   — |                 12 |
+| `unsynchronised-test`       |   3 |                 3 |                   — |                  3 |
 
 Jointly correct fixtures per difficulty bucket. Counts rather than intervals: most buckets are too small
 for an interval to say anything.

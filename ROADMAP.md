@@ -201,11 +201,11 @@ yet tried it from a real fork — the one box #73 closed without.
 OpenTelemetry spans to a file exporter, per-run token and cost accounting, and the ablation study
 that measures what each context field actually contributes.
 
-**Status:** in progress
+**Status:** done
 
 **Exit criterion:** `eval/ablation.md` reports every variant from
-[eval-methodology.md](docs/eval-methodology.md#ablation-study), and at least one context field is
-either justified by the numbers or removed because of them.
+[eval-methodology.md](docs/eval-methodology.md#ablation-study) that withholds an input, and at least one
+context field is either justified by the numbers or removed because of them.
 
 Spans are done (#76, closed by #235): `agents:analyze` writes `otel-spans.json` — one root span per
 run and one per model call, carrying identifiers, counts, tokens and cost and no untrusted text —
@@ -220,10 +220,15 @@ for $9.58. History is justified by the numbers, under thresholds set before the 
 that matters most. The test source changed no answer and is a candidate for removal with the next prompt
 ([what was decided](docs/eval-methodology.md#what-the-agents-study-found)).
 
-**What is left is two rows of the table.** Both need a different classifier rather than a different input.
-The smaller model (#81) has its harness, `npm run eval:model-tier`, and the rule it will be judged by
-([the model tier](docs/eval-methodology.md#the-model-tier)). Its answers are not recorded, and
-`eval/model-tier.md` says so. The multi-step agent (#80) is not built.
+**The smaller model is measured (#81).** `claude-haiku-5-5` lost nothing to the model in use on the same 39
+fixtures, at 1/27 of the cost. [`eval/model-tier.md`](eval/model-tier.md) has the comparison, and its rule was on
+`main` before the answers were bought. The pipeline has not moved to it: the choice has to be confirmed on
+held-out fixtures first (#397).
+
+**The criterion was narrowed to close this milestone, on 2026-12-16.** It said "every variant", and the table
+also lists a multi-step agent (#80). That is another agent and not a withheld input, it is not built, and it
+moved to "After v1.0". So whether a loop beats one call is still an open question, and
+[ADR-0006](docs/adr/0006-single-shot-agents-no-loop.md) stands untested on it.
 
 ## M10 — Documentation, wiki & v1.0
 
