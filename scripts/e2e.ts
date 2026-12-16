@@ -8,6 +8,7 @@ import {
   type RunMetadata,
   type TestRun,
 } from '@sentra/contracts'
+import { metadata } from './run-metadata.js'
 
 /**
  * `npm run test:e2e` — build if needed, run Playwright, then check the report.
@@ -76,29 +77,6 @@ export function isStale(root: string): boolean {
 
   const built = statSync(index).mtimeMs
   return newestChange(join(root, CLIENT_SOURCES), ['dist-bundle', 'dist', 'node_modules']) > built
-}
-
-/**
- * Who ran this, on what.
- *
- * The reporter records none of it — run identity comes from CI, not from the
- * test tool — so it is assembled here. `unknown` rather than a crash when git is
- * unavailable: a report that says it does not know which commit it describes is
- * more useful than no report, and `TestRun` requires seven characters, which is
- * why the placeholder has seven.
- */
-export function metadata(env: NodeJS.ProcessEnv, root: string): RunMetadata {
-  const git = (args: string[]): string | null => {
-    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' })
-    const value = result.stdout?.trim() ?? ''
-    return result.status === 0 && value !== '' ? value : null
-  }
-
-  return {
-    runId: env.GITHUB_RUN_ID ?? `local-${String(process.pid)}`,
-    commitSha: env.GITHUB_SHA ?? git(['rev-parse', 'HEAD']) ?? 'unknown',
-    branch: env.GITHUB_REF_NAME ?? git(['rev-parse', '--abbrev-ref', 'HEAD']) ?? 'unknown',
-  }
 }
 
 /**
