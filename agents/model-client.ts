@@ -102,6 +102,15 @@ export const MODEL_CONFIG: ModelConfig = {
   backoffCapMs: 8_000,
 }
 
+/**
+ * The config above with another model in it, and nothing else changed.
+ *
+ * For the one study whose variable is the model (#81, `eval/model-tier.ts`). It
+ * exists so that study cannot vary a second thing by accident: a config written
+ * out by hand there would go on sending yesterday's effort after this one moved.
+ */
+export const withModel = (model: string): ModelConfig => ({ ...MODEL_CONFIG, model })
+
 // ---------------------------------------------------------------------------
 // Budget
 // ---------------------------------------------------------------------------

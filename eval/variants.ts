@@ -366,7 +366,7 @@ export const OTHER_VARIANTS: readonly (Omit<Variant, 'withheld'> & { status: str
   {
     name: 'Smaller model',
     question: 'What does the capability tier buy?',
-    status: 'not built — a different model, not a different input',
+    status: 'a study of its own, `eval/model-tier.md` — a different model, not a different input',
     reference: issue(81),
   },
 ]

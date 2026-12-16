@@ -220,8 +220,10 @@ for $9.58. History is justified by the numbers, under thresholds set before the 
 that matters most. The test source changed no answer and is a candidate for removal with the next prompt
 ([what was decided](docs/eval-methodology.md#what-the-agents-study-found)).
 
-**What is left is two rows of the table.** Both need a different classifier rather than a different input:
-a multi-step agent (#80) and a smaller model (#81). Neither is built, and the report says so.
+**What is left is two rows of the table.** Both need a different classifier rather than a different input.
+The smaller model (#81) has its harness, `npm run eval:model-tier`, and the rule it will be judged by
+([the model tier](docs/eval-methodology.md#the-model-tier)). Its answers are not recorded, and
+`eval/model-tier.md` says so. The multi-step agent (#80) is not built.
 
 ## M10 — Documentation, wiki & v1.0
 
