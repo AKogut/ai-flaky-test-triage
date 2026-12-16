@@ -79,6 +79,7 @@ export function fixSuggestionOptions(
   return {
     bundle,
     options: {
+      agent: 'fix-suggestion',
       schema: FixSuggestionSchema,
       schemaName: 'fix_suggestion',
       system: deps.system,

@@ -2,13 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { format } from 'prettier'
 import type { FixtureLabels } from '@sentra/contracts'
-import {
-  BatchStillRunningError,
-  classifyWithBaseline,
-  formatUsd,
-  MODEL_CONFIG,
-  type Spend,
-} from '@sentra/agents'
+import { BatchStillRunningError, classifyWithBaseline, formatUsd, type Spend } from '@sentra/agents'
 import {
   calibrate,
   deriveThreshold,
@@ -940,9 +934,9 @@ function renderProvenance(evaluation: Evaluation): string {
     ['classifier', `\`${options.classifier}\``],
     [
       'model',
-      options.classifier === 'baseline'
+      evaluation.classifier.model === null
         ? 'none — a heuristic, no model call'
-        : `\`${MODEL_CONFIG.model}\``,
+        : `\`${evaluation.classifier.model}\``,
     ],
     [
       'prompt version',

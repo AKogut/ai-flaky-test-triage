@@ -1,6 +1,6 @@
 import type { Classification, RootCause } from '@sentra/contracts'
 import { describe, expect, it } from 'vitest'
-import { SchemaViolationError } from './model-client.js'
+import { configOf, SchemaViolationError } from './model-client.js'
 import type { ModelRequest, ModelResponse, Transport } from './transport.js'
 import { fixSuggestionOptions, suggestFix, type FixSuggestionInput } from './fix-suggestion.js'
 
@@ -211,6 +211,8 @@ describe('what it is told', () => {
     })
     expect(transport.sent[0]?.prompt).toBe(options.prompt)
     expect(options.schemaName).toBe('fix_suggestion')
+    expect(options.agent).toBe('fix-suggestion')
+    expect(transport.sent[0]?.model).toBe(configOf('fix-suggestion').model)
     expect(options.label).toBe('fix-suggestion app/board.spec.ts\u203arenders')
   })
 })

@@ -11,10 +11,10 @@ import {
   checkoutAt,
   confined,
   implicatedSource,
-  MODEL_CONFIG,
   resolveMode,
   rootCauseOptions,
   triage,
+  withModel,
   type CallOptions,
   type Transport,
 } from '@sentra/agents'
@@ -74,6 +74,17 @@ const SCORES = 'scores.json'
 
 /** Answers per failure and arm. Odd, so one failure always has a majority. */
 export const STUDY_SAMPLES = 3
+
+/**
+ * The model that wrote everything in this study: the verdicts it starts from, read
+ * from the recordings of the dataset, and the answers of both arms.
+ *
+ * Named here and not read from `MODEL_CONFIG`. A verdict of another model is
+ * another question, so if triage moved and this followed it, the answers already
+ * paid for would be found by nothing.
+ */
+export const STUDY_MODEL = 'claude-opus-5-5'
+const STUDY_CONFIG = withModel(STUDY_MODEL)
 
 export const ARMS = {
   before: { 'root-cause': 'root-cause.v1', 'fix-suggestion': 'fix-suggestion.v1' },
@@ -191,6 +202,7 @@ async function verdictOn(fixture: string): Promise<Classification> {
   for (let sample = 0; sample < DEFAULT_SAMPLES.agent; sample++) {
     const { classification } = await triage(loadPayload(fixture).payload, {
       transport,
+      config: STUDY_CONFIG,
       system,
       promptVersion: version,
       sample,
@@ -230,7 +242,7 @@ export async function questions(): Promise<Question[]> {
       return Array.from({ length: STUDY_SAMPLES }, (_, sample): Question => {
         const asked = { ...options, sample }
         const id = createHash('sha256')
-          .update(cassetteKey(buildRequest(asked)))
+          .update(cassetteKey(buildRequest(asked, STUDY_CONFIG)))
           .digest('hex')
         return { id: id.slice(0, 8), defect, fixture, arm, sample, options: asked }
       })
@@ -253,7 +265,7 @@ export function studyRun(
         .filter((question) => question.arm === arm)
         .map(({ fixture, sample, options: call }) => ({
           label: `${fixture} ${arm} #${String(sample)}`,
-          request: buildRequest(call),
+          request: buildRequest(call, STUDY_CONFIG),
         })),
     })),
     reuse: true,
@@ -261,13 +273,14 @@ export function studyRun(
     maxUsd: options.maxUsd,
     waitMinutes: options.waitMinutes,
     statePath: '.sentra/batch-source-study.json',
+    model: STUDY_MODEL,
   }
 }
 
 /** Null for an answer that failed its schema twice. It explains nothing, and is marked so. */
 async function answerTo(question: Question, transport: Transport): Promise<RootCause | null> {
   try {
-    return (await callModel(question.options, { transport })).value
+    return (await callModel(question.options, { transport, config: STUDY_CONFIG })).value
   } catch (error) {
     if (callOutcome(error) === 'schema-invalid') return null
     throw error
@@ -626,7 +639,7 @@ export async function main(
         break
       }
       case 'buy':
-        console.log(`\n  Buying the missing answers of ${MODEL_CONFIG.model}. This costs money.\n`)
+        console.log(`\n  Buying the missing answers of ${STUDY_MODEL}. This costs money.\n`)
         await buy(options, deps, dir)
         break
       case 'sheet':

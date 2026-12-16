@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import { toolSchema } from '@sentra/contracts'
+import type { Agent } from '@sentra/prompts'
 import { spendOf, UsageLedger, type Dispatch } from './ledger.js'
 import { SpendCapExceededError } from './spend-cap.js'
 import {
@@ -34,9 +35,9 @@ import {
  * place a token count enters the system; the budget, the spans, the report
  * footer and the evaluation all read it from there (`agents/ledger.ts`).
  *
- * **The model ID is never written at a call site.** It lives in `MODEL_CONFIG`,
- * so "which model produced this number" has one answer per commit rather than
- * one per file.
+ * **The model ID is never written at a call site.** A call says which agent makes
+ * it, and `MODEL_CONFIG` says which model that agent asks. So "which model produced
+ * this number" has one answer per agent and commit rather than one per file.
  */
 
 // ---------------------------------------------------------------------------
@@ -62,12 +63,19 @@ export interface ModelConfig {
  * Changing anything here changes the classifier, so it belongs in a reviewable
  * commit next to the eval numbers it moves — never in a call site.
  */
-export const MODEL_CONFIG: ModelConfig = {
+export const MODEL_CONFIG: Omit<ModelConfig, 'model'> & {
+  models: Readonly<Record<Agent, string>>
+} = {
   /**
+   * The model of each agent. Everything below is shared by the three.
+   *
    * Pinned deliberately. `.github/dependabot.yml` ignores the SDK for the same
-   * reason: a model change moves every metric in `eval/report.md`, so it is
-   * made on purpose with an eval run attached, not absorbed by a dependency
-   * bump.
+   * reason: a change of the triage model moves every metric in `eval/report.md`,
+   * so it is made on purpose with an eval run attached, not absorbed by a
+   * dependency bump.
+   *
+   * A study does not read its models from here. It names the ones it compared, so
+   * a change of this line cannot change what a finished study says.
    *
    * Moved from `claude-opus-5` before the first scored run (#38), which is the
    * one moment a model change costs nothing: no agent number had been
@@ -75,7 +83,11 @@ export const MODEL_CONFIG: ModelConfig = {
    * and an explicit effort, no forced tool choice, no sampling parameters — is
    * accepted unchanged by both models.
    */
-  model: 'claude-opus-5-5',
+  models: {
+    triage: 'claude-opus-5-5',
+    'root-cause': 'claude-opus-5-5',
+    'fix-suggestion': 'claude-opus-5-5',
+  },
 
   /**
    * Caps thinking *and* response text together on this model tier, where
@@ -103,13 +115,20 @@ export const MODEL_CONFIG: ModelConfig = {
 }
 
 /**
- * The config above with another model in it, and nothing else changed.
+ * The settings above with a model named by the caller, and nothing else changed.
  *
- * For the one study whose variable is the model (#81, `eval/model-tier.ts`). It
- * exists so that study cannot vary a second thing by accident: a config written
- * out by hand there would go on sending yesterday's effort after this one moved.
+ * For the studies, which name the model they ask (`eval/model-tier.ts`, whose
+ * variable it is, and `eval/source-study.ts`). It exists so a study cannot vary a
+ * second thing by accident: a config written out by hand there would go on sending
+ * yesterday's effort after this one moved.
  */
-export const withModel = (model: string): ModelConfig => ({ ...MODEL_CONFIG, model })
+export function withModel(model: string): ModelConfig {
+  const { models: _models, ...shared } = MODEL_CONFIG
+  return { ...shared, model }
+}
+
+/** What an agent sends its requests with, unless the caller says otherwise. */
+export const configOf = (agent: Agent): ModelConfig => withModel(MODEL_CONFIG.models[agent])
 
 // ---------------------------------------------------------------------------
 // Budget
@@ -199,6 +218,8 @@ export class TokenBudget {
 // ---------------------------------------------------------------------------
 
 export interface CallOptions<T> {
+  /** Who is asking. Decides the model, when the caller gives no config of its own. */
+  agent: Agent
   schema: z.ZodType<T>
   /** Names the output shape for the model and for telemetry. */
   schemaName: string
@@ -338,7 +359,7 @@ export function callOutcome(error: unknown): CallOutcome {
  */
 export function buildRequest<T>(
   options: CallOptions<T>,
-  config: ModelConfig = MODEL_CONFIG,
+  config: ModelConfig = configOf(options.agent),
 ): ModelRequest {
   return {
     model: config.model,
@@ -376,7 +397,7 @@ export async function callModel<T>(
   options: CallOptions<T>,
   deps: CallDeps,
 ): Promise<CallResult<T>> {
-  const config = deps.config ?? MODEL_CONFIG
+  const config = deps.config ?? configOf(options.agent)
   const budget = deps.budget ?? new TokenBudget(Number.MAX_SAFE_INTEGER)
   const sleep = deps.sleep ?? defaultSleep
   const random = deps.random ?? Math.random
@@ -543,7 +564,7 @@ function unanswered(error: unknown): Omit<Dispatch, 'promptVersion' | 'requestMo
  */
 export async function withTransientRetry<T>(
   operation: () => Promise<T>,
-  config: ModelConfig,
+  config: Pick<ModelConfig, 'transientRetries' | 'backoffBaseMs' | 'backoffCapMs'>,
   counters: { transientFailures: number },
   deps: { sleep: (ms: number) => Promise<void>; random: () => number },
 ): Promise<T> {

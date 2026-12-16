@@ -32,4 +32,10 @@ export { DEFAULT_SAMPLES } from './run-eval.js'
 export { ABLATION_DEFAULTS, ablationRun } from './ablation.js'
 
 /** And what the model tier study asks, for the same reason. */
-export { CANDIDATE_MODELS, CHOSEN_MODEL, tierRun, type CandidateModel } from './model-tier.js'
+export {
+  CANDIDATE_MODELS,
+  CHOSEN_MODEL,
+  REFERENCE_MODEL,
+  tierRun,
+  type CandidateModel,
+} from './model-tier.js'

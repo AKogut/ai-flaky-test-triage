@@ -25,6 +25,7 @@ import {
   DEFAULT_SAMPLES,
   listFixtures,
   loadPayload,
+  REFERENCE_MODEL,
   tierRun,
   type CandidateModel,
 } from '@sentra/eval'
@@ -252,7 +253,7 @@ export async function main(deps: CheckDeps = {}): Promise<number> {
   ]
   const report = compare(wanted, onDisk, {
     promptVersions: Object.values(CURRENT_PROMPT),
-    models: [MODEL_CONFIG.model, ...CANDIDATE_MODELS],
+    models: [...Object.values(MODEL_CONFIG.models), REFERENCE_MODEL, ...CANDIDATE_MODELS],
   })
 
   const text = [

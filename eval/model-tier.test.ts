@@ -6,7 +6,6 @@ import {
   cassetteKey,
   CassetteMissError,
   CassetteTransport,
-  MODEL_CONFIG,
   priceTokens,
   TransportError,
   type ModelRequest,
@@ -33,6 +32,7 @@ import {
   parseArgs,
   priceBound,
   readingOf,
+  REFERENCE_MODEL,
   renderConfirmation,
   renderModelTier,
   runTiers,
@@ -71,7 +71,7 @@ const recorded = new CassetteTransport(unreachable(), { mode: 'replay' })
 
 /** Which fixture a request is about, whoever is asked. */
 const fixtureOf = new Map(
-  [MODEL_CONFIG.model, ...CANDIDATE_MODELS].flatMap((model) =>
+  [REFERENCE_MODEL, ...CANDIDATE_MODELS].flatMap((model) =>
     tierPlan(model).map(({ label, request }) => [
       cassetteKey(request),
       label.replace(/ #\d+$/, ''),
@@ -97,7 +97,7 @@ function echo(
     countInputTokens: () => Promise.resolve(0),
     send: async (request): Promise<ModelResponse> => {
       sent.push(request)
-      const answer = await recorded.send({ ...request, model: MODEL_CONFIG.model })
+      const answer = await recorded.send({ ...request, model: REFERENCE_MODEL })
       const raw = answer.raw as Classified
       const wrong = over.wrong?.includes(fixtureOf.get(cassetteKey(request)) ?? '') === true
       return {
@@ -115,7 +115,7 @@ function echo(
 
 /** The model in use from its recordings, and each candidate from what is given for it, or a miss. */
 const study = (answers: Partial<Record<string, Transport>> = {}): Promise<TierStudy> =>
-  runTiers((model) => (model === MODEL_CONFIG.model ? recorded : (answers[model] ?? missing)))
+  runTiers((model) => (model === REFERENCE_MODEL ? recorded : (answers[model] ?? missing)))
 
 /** Both ports of a live API, so a run that reached for one would be seen doing it. */
 const api = () => ({
@@ -236,13 +236,13 @@ describe('what the price list decides', () => {
     outputTokens,
     atStandardRate:
       dispatches *
-      (priceTokens(MODEL_CONFIG.model, inputTokens / dispatches, outputTokens / dispatches) ?? 0),
+      (priceTokens(REFERENCE_MODEL, inputTokens / dispatches, outputTokens / dispatches) ?? 0),
   })
 
   it('has a price for every candidate, and none of them is the model in use', () => {
     for (const model of CANDIDATE_MODELS) {
       expect(priceTokens(model, 1_000, 1_000), model).toBeGreaterThan(0)
-      expect(model).not.toBe(MODEL_CONFIG.model)
+      expect(model).not.toBe(REFERENCE_MODEL)
     }
   })
 
@@ -310,7 +310,7 @@ describe('parseArgs', () => {
     [['--model'], /must be one of/],
     [['--model=claude-haiku-4-5'], /must be one of/],
     // Its answers are the main run's. Buying them here would record over them.
-    [[`--model=${MODEL_CONFIG.model}`], /must be one of/],
+    [[`--model=${REFERENCE_MODEL}`], /must be one of/],
     [['--out='], /needs a path/],
     [['--modle=x'], /unknown flag/],
     [['haiku'], /unexpected argument/],
@@ -335,7 +335,7 @@ describe('what a candidate is asked', () => {
     'is what the model in use was asked, but for the model: %s',
     (model) => {
       const asked = tierRun(model).parts.flatMap(({ requests }) => requests)
-      const inUse = tierPlan(MODEL_CONFIG.model)
+      const inUse = tierPlan(REFERENCE_MODEL)
       expect(asked).toHaveLength(inUse.length)
       expect(asked.map(({ request }) => request)).toEqual(
         inUse.map(({ request }) => ({ ...request, model })),
@@ -385,7 +385,7 @@ describe('what a candidate is asked', () => {
 describe('a study nobody has bought', () => {
   it('has the model in use, and says the others were not run', async () => {
     const report = renderModelTier(await study())
-    expect(report).toContain(`**\`${MODEL_CONFIG.model}\`**, in use`)
+    expect(report).toContain(`**\`${REFERENCE_MODEL}\`**, in use`)
     for (const model of CANDIDATE_MODELS) {
       expect(report).toMatch(notRun(model))
       expect(report).toContain(`- \`${model}\`: **not answered.**`)
@@ -726,8 +726,8 @@ describe('the report of a confirmation', () => {
   it.each([
     [0, 'Confirmed', `Triage can move to \`${HAIKU}\``],
     [1, 'Confirmed', `Triage can move to \`${HAIKU}\``],
-    [2, 'Undecided', `Triage stays on \`${MODEL_CONFIG.model}\``],
-    [12, 'Refuted', `Triage stays on \`${MODEL_CONFIG.model}\``],
+    [2, 'Undecided', `Triage stays on \`${REFERENCE_MODEL}\``],
+    [12, 'Refuted', `Triage stays on \`${REFERENCE_MODEL}\``],
   ])('says of %d lost that it is %s', async (lost, label, consequence) => {
     const report = await reported(won('all').slice(0, lost))
     expect(report).toContain(

@@ -467,6 +467,7 @@ describe('through the model client', () => {
   const call = (deps: Transport, prompt: string): Promise<unknown> =>
     callModel(
       {
+        agent: 'triage',
         schema: ClassificationSchema,
         schemaName: 'classification',
         system: 'You classify test failures.',
