@@ -80,13 +80,6 @@
       "issue": 81
     },
     {
-      "name": "eval:model-tier",
-      "description": "Smaller models against the one in use \u2192 eval/model-tier.md",
-      "milestone": "M9",
-      "issue": 81,
-      "status": "implemented"
-    },
-    {
       "name": "demo",
       "description": "Full pipeline with no credentials, from recorded model responses",
       "milestone": "M3",
