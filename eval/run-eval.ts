@@ -40,7 +40,7 @@ import {
 import { DATASET_DIR, listFixtures, loadLabels, loadPayload } from './dataset.js'
 import { readReferenceSnapshot, renderGateReport, runGate, snapshot } from './gate.js'
 import { formatProportion, score, type Judgement, type Metrics } from './metrics.js'
-import { prepareBatch, prepareCapped, runEstimate, type PaidRunDeps } from './paid-run.js'
+import { evalRun, prepareRun, runEstimate, type PaidRunDeps } from './paid-run.js'
 import {
   appendHoldoutRun,
   consultsHoldout,
@@ -77,15 +77,8 @@ import {
 // Options
 // ---------------------------------------------------------------------------
 
-export interface Options {
-  classifier: 'baseline' | 'agent'
-  slice: SliceSelector
-  samples: number
-  /** Verify the committed report is current, and hold the numbers to the thresholds. */
-  gate: boolean
-  out: string
-  /** Git ref holding the metrics a regression is measured against. */
-  reference: string
+/** What a run is allowed to cost, and how. The same four flags on `eval` and `eval:ablation`. */
+export interface PaidOptions {
   /** Send the run as one Message Batch, at half the price (`eval/paid-run.ts`). */
   batch: boolean
   /** Count and price every request the run would send, and send none of them. */
@@ -94,6 +87,17 @@ export interface Options {
   maxUsd: number | null
   /** How long a batched run waits for its batch before leaving the id saved and stopping. */
   waitMinutes: number
+}
+
+export interface Options extends PaidOptions {
+  classifier: 'baseline' | 'agent'
+  slice: SliceSelector
+  samples: number
+  /** Verify the committed report is current, and hold the numbers to the thresholds. */
+  gate: boolean
+  out: string
+  /** Git ref holding the metrics a regression is measured against. */
+  reference: string
 }
 
 /**
@@ -143,6 +147,14 @@ export const METRICS_PATHS: Record<Options['classifier'], Record<SliceSelector, 
   },
 }
 
+/** Nothing is batched, estimated or capped until a flag says so. */
+export const PAID_DEFAULTS: PaidOptions = {
+  batch: false,
+  estimate: false,
+  maxUsd: null,
+  waitMinutes: 60,
+}
+
 /**
  * The default slice is `dev`, not `all`.
  *
@@ -157,10 +169,7 @@ export const DEFAULTS: Options = {
   gate: false,
   out: REPORT_PATHS.baseline.dev,
   reference: 'origin/main',
-  batch: false,
-  estimate: false,
-  maxUsd: null,
-  waitMinutes: 60,
+  ...PAID_DEFAULTS,
 }
 
 /** Capabilities the CLI accepts but cannot do yet, with the issue that will land them. */
@@ -179,7 +188,6 @@ export function parseArgs(argv: string[]): Options {
   const options: Options = { ...DEFAULTS }
   let outWasGiven = false
   let samplesWereGiven = false
-  let waitWasGiven = false
 
   for (const arg of argv) {
     const match = /^--([a-z-]+)(?:=(.*))?$/.exec(arg)
@@ -210,26 +218,56 @@ export function parseArgs(argv: string[]): Options {
         options.out = value
         outWasGiven = true
         break
-      case 'batch':
-        options.batch = true
-        break
-      case 'estimate':
-        options.estimate = true
-        break
-      case 'max-usd':
-        options.maxUsd = dollars(flag, value)
-        break
-      case 'wait':
-        options.waitMinutes = wholeNumber(flag, value)
-        waitWasGiven = true
-        break
       default:
-        throw new UsageError(`unknown flag "--${flag}"`)
+        if (!takePaidFlag(options, flag, value)) throw new UsageError(`unknown flag "--${flag}"`)
     }
   }
 
-  // Each of these spends money, or says what spending would cost. Accepting one
-  // where nothing is spent would print a cap or an estimate nobody measured.
+  refuseMisplacedPaidFlags(options, argv, options.gate ? '--gate' : null)
+
+  // Resolved after the loop, not inside it, so `--out=x --slice=holdout` and
+  // `--slice=holdout --out=x` mean the same thing.
+  if (!outWasGiven) options.out = REPORT_PATHS[options.classifier][options.slice]
+  if (!samplesWereGiven) options.samples = DEFAULT_SAMPLES[options.classifier]
+
+  return options
+}
+
+/** Read one of the flags that decide what a run costs. False when `flag` is not one of them. */
+export function takePaidFlag(
+  options: PaidOptions,
+  flag: string,
+  value: string | undefined,
+): boolean {
+  switch (flag) {
+    case 'batch':
+      options.batch = true
+      return true
+    case 'estimate':
+      options.estimate = true
+      return true
+    case 'max-usd':
+      options.maxUsd = dollars(flag, value)
+      return true
+    case 'wait':
+      options.waitMinutes = wholeNumber(flag, value)
+      return true
+    default:
+      return false
+  }
+}
+
+/**
+ * Each of these spends money, or says what spending would cost. Accepting one
+ * where nothing is spent would print a cap or an estimate nobody measured.
+ *
+ * `verifying` is the flag that only checks what is committed, when it was given.
+ */
+export function refuseMisplacedPaidFlags(
+  options: PaidOptions & Pick<Options, 'classifier'>,
+  argv: readonly string[],
+  verifying: string | null,
+): void {
   const paid = [options.batch && '--batch', options.estimate && '--estimate']
   if (options.maxUsd !== null) paid.push('--max-usd')
   const named = paid.filter((flag): flag is string => flag !== false)
@@ -238,23 +276,16 @@ export function parseArgs(argv: string[]): Options {
       `${named.join(', ')} only mean something with --classifier=agent; the baseline makes no model call`,
     )
   }
-  if (named.length > 0 && options.gate) {
+  if (named.length > 0 && verifying !== null) {
     throw new UsageError(
-      `${named.join(', ')} cannot be combined with --gate, which replays and spends nothing`,
+      `${named.join(', ')} cannot be combined with ${verifying}, which replays and spends nothing`,
     )
   }
-  if (waitWasGiven && !options.batch) {
+  if (argv.some((arg) => arg.startsWith('--wait=')) && !options.batch) {
     throw new UsageError(
       '--wait is how long --batch waits for its batch, and means nothing without it',
     )
   }
-
-  // Resolved after the loop, not inside it, so `--out=x --slice=holdout` and
-  // `--slice=holdout --out=x` mean the same thing.
-  if (!outWasGiven) options.out = REPORT_PATHS[options.classifier][options.slice]
-  if (!samplesWereGiven) options.samples = DEFAULT_SAMPLES[options.classifier]
-
-  return options
 }
 
 /**
@@ -283,7 +314,7 @@ function expect<T extends string>(flag: string, value: string | undefined, allow
   return value as T
 }
 
-function wholeNumber(flag: string, value: string | undefined): number {
+export function wholeNumber(flag: string, value: string | undefined): number {
   const parsed = Number(value)
   if (!Number.isInteger(parsed) || parsed < 1) {
     throw new UsageError(`--${flag} must be a whole number of 1 or more, got "${value ?? ''}"`)
@@ -1184,6 +1215,18 @@ export async function buildReport(evaluation: Evaluation): Promise<string> {
 // CLI
 // ---------------------------------------------------------------------------
 
+/** The help for the flags both commands take, so the two cannot describe them differently. */
+export const PAID_USAGE = `  Runs that cost money (--classifier=agent with credentials; none of these runs in replay):
+
+    --estimate                    count every request with count_tokens and price the run,
+                                  synchronous and batched; sends nothing to the model
+    --batch                       send the run as one Message Batch, at half the price;
+                                  re-run the same command to collect a batch it left running
+    --max-usd=<dollars>           refuse to start when the worst case exceeds this, and
+                                  send no request that would take the bill past it
+    --wait=<minutes>              how long --batch waits before leaving the batch id
+                                  saved and stopping          (default: ${String(PAID_DEFAULTS.waitMinutes)})`
+
 /**
  * Built from the same constants `parseArgs` applies, so the help cannot claim a
  * default the parser does not use — it said `--slice` defaulted to `all` while
@@ -1201,16 +1244,7 @@ export const USAGE = `
     --out=<path>                  where to write              (default: ${REPORT_PATHS.baseline.dev},
                                   or ${REPORT_PATHS.agent.dev} for the agent)
 
-  Runs that cost money (--classifier=agent with credentials; none of these runs in replay):
-
-    --estimate                    count every request with count_tokens and price the run,
-                                  synchronous and batched; sends nothing to the model
-    --batch                       send the run as one Message Batch, at half the price;
-                                  re-run the same command to collect a batch it left running
-    --max-usd=<dollars>           refuse to start when the worst case exceeds this, and
-                                  send no request that would take the bill past it
-    --wait=<minutes>              how long --batch waits before leaving the batch id
-                                  saved and stopping          (default: ${String(DEFAULTS.waitMinutes)})
+${PAID_USAGE}
 `
 
 export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<number> {
@@ -1236,7 +1270,7 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
 
   if (options.estimate) {
     try {
-      console.log(`\n${await runEstimate(options, deps)}\n`)
+      console.log(`\n${await runEstimate(evalRun(options), deps)}\n`)
       return 0
     } catch (error) {
       console.error(
@@ -1255,12 +1289,9 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
     // needs is the message: a cassette miss, a budget ceiling and a refusal each
     // already say exactly what to do next, and wrapping them in a stack trace
     // buries the one line that helps.
-    const message = error instanceof Error ? error.message : String(error)
-    const hint =
-      error instanceof BatchStillRunningError
-        ? `\n\nTo wait longer in one go, pass --wait=<minutes> (this run waited ${String(options.waitMinutes)}).`
-        : ''
-    console.error(`\n  The evaluation could not finish.\n\n${indent(`${message}${hint}`)}\n`)
+    console.error(
+      `\n  The evaluation could not finish.\n\n${indent(failureMessage(error, options))}\n`,
+    )
     return 1
   }
 
@@ -1368,6 +1399,14 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
   return 0
 }
 
+/** What stopped a run, with the one flag that would have kept a batch from outliving it. */
+export function failureMessage(error: unknown, { waitMinutes }: PaidOptions): string {
+  const message = error instanceof Error ? error.message : String(error)
+  return error instanceof BatchStillRunningError
+    ? `${message}\n\nTo wait longer in one go, pass --wait=<minutes> (this run waited ${String(waitMinutes)}).`
+    : message
+}
+
 /**
  * `evaluate`, after whatever a run that costs money has to do first.
  *
@@ -1379,21 +1418,13 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
  */
 async function evaluatePaid(options: Options, deps: PaidRunDeps): Promise<Evaluation> {
   const env = deps.env === undefined ? {} : { env: deps.env }
-  if (options.classifier === 'agent' && options.batch) {
-    const prepared = await prepareBatch(options, deps)
-    const evaluation = await evaluate(options, {
-      ...env,
-      transport: prepared.transport,
-      ledger: prepared.ledger,
-    })
-    prepared.settle()
-    return evaluation
-  }
-  const capped = options.classifier === 'agent' ? await prepareCapped(options, deps) : null
-  return evaluate(
+  const prepared = options.classifier === 'agent' ? await prepareRun(evalRun(options), deps) : null
+  const evaluation = await evaluate(
     options,
-    capped === null ? env : { ...env, transport: capped.transport, ledger: capped.ledger },
+    prepared === null ? env : { ...env, transport: prepared.transport },
   )
+  prepared?.settle()
+  return evaluation
 }
 
 /** The control as the gate reads it: the same snapshot a baseline run of this slice records. */
@@ -1408,7 +1439,7 @@ const controlSnapshot = (evaluation: Evaluation, control: Control) =>
   })
 
 /** Indents the text and not the blank lines — a trailing space shows up in captured output. */
-const indent = (text: string): string =>
+export const indent = (text: string): string =>
   text
     .split('\n')
     .map((line) => (line === '' ? '' : `  ${line}`))

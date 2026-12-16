@@ -6,20 +6,32 @@ import {
   MODEL_CONFIG,
   resolveMode,
   type Mode,
+  type Spend,
   type Transport,
 } from '@sentra/agents'
 import { DeterminismSchema, OwnerSchema, type ClassificationInput } from '@sentra/contracts'
 import { CURRENT_PROMPT } from '@sentra/prompts'
+import type { ClassifierDeps } from './classifier.js'
+import { determinismCorrect, pairedDifference } from './comparison.js'
 import { markdownTable, type Align } from './confusion.js'
 import { DATASET_DIR, listFixtures, loadLabels, loadPayload } from './dataset.js'
-import { formatProportion, type Interval, type Proportion } from './metrics.js'
+import { formatProportion, type Interval, type Metrics, type Proportion } from './metrics.js'
+import { planRun, prepareRun, runEstimate, type PaidRun, type PaidRunDeps } from './paid-run.js'
 import {
   DEFAULT_SAMPLES,
   DEFAULTS,
   evaluate,
+  failureMessage,
+  indent,
+  PAID_DEFAULTS,
+  PAID_USAGE,
+  refuseMisplacedPaidFlags,
+  takePaidFlag,
   UsageError,
+  wholeNumber,
   type EvaluatedFixture,
   type Evaluation,
+  type PaidOptions,
 } from './run-eval.js'
 import { inSlice, type SliceSelector } from './slices.js'
 import {
@@ -61,6 +73,16 @@ import {
  * baseline ignores may be the one the agent needs. The committed report is that
  * run, until the agent's can replace it.
  *
+ * ## Paying for the agent's study
+ *
+ * `--estimate`, `--batch`, `--max-usd` and `--wait` are the flags `npm run eval`
+ * has, through the same `paid-run.ts`. The whole study is one paid run: one
+ * estimate, one ceiling, one batch with one saved id.
+ *
+ * It never buys an answer that is already recorded. The full context is the main
+ * evaluation's own run, and a variant asks the full-context question wherever a
+ * fixture carries nothing for it to withhold, so both come from the cassettes.
+ *
  * ## The held-out slice is never ablated
  *
  * An ablation is iteration by definition: its output is a decision about what to
@@ -73,7 +95,7 @@ import {
 // Options
 // ---------------------------------------------------------------------------
 
-export interface AblationOptions {
+export interface AblationOptions extends PaidOptions {
   classifier: 'baseline' | 'agent'
   samples: number
   /** Verify the committed report matches a fresh run. Writes nothing. */
@@ -98,6 +120,7 @@ export const ABLATION_DEFAULTS: AblationOptions = {
   samples: DEFAULT_SAMPLES.agent,
   check: false,
   out: ABLATION_PATH,
+  ...PAID_DEFAULTS,
 }
 
 export function parseArgs(argv: string[]): AblationOptions {
@@ -117,17 +140,10 @@ export function parseArgs(argv: string[]): AblationOptions {
         options.classifier = value
         break
       case 'n':
-      case 'samples': {
-        const parsed = Number(value)
-        if (!Number.isInteger(parsed) || parsed < 1) {
-          throw new UsageError(
-            `--${flag} must be a whole number of 1 or more, got "${value ?? ''}"`,
-          )
-        }
-        options.samples = parsed
+      case 'samples':
+        options.samples = wholeNumber(flag, value)
         samplesWereGiven = true
         break
-      }
       case 'check':
         options.check = true
         break
@@ -142,9 +158,11 @@ export function parseArgs(argv: string[]): AblationOptions {
           'the ablation runs on the development slice only. Every run of it is iteration, and the held-out slice is for confirming a result — see docs/eval-methodology.md',
         )
       default:
-        throw new UsageError(`unknown flag "--${flag}"`)
+        if (!takePaidFlag(options, flag, value)) throw new UsageError(`unknown flag "--${flag}"`)
     }
   }
+
+  refuseMisplacedPaidFlags(options, argv, options.check ? '--check' : null)
 
   if (!samplesWereGiven) options.samples = DEFAULT_SAMPLES[options.classifier]
   return options
@@ -182,12 +200,44 @@ export interface Ablation {
   studies: Study[]
   /** How the agent reached the model. Null when only the baseline ran. */
   mode: Mode | null
+  /**
+   * What this run was billed, recordings left out. Null when it was not a paid run.
+   *
+   * For the console, never for the report: the report is regenerated from
+   * cassettes, and a replay cannot know what an earlier run paid.
+   */
+  billed: Spend | null
 }
 
-export interface AblationDeps {
-  env?: NodeJS.ProcessEnv
+export interface AblationDeps extends PaidRunDeps {
   /** Injected so the agent's study is testable without a key, a cassette or a network. */
   transport?: Transport
+}
+
+/** Where a batched ablation keeps its batch ids: its own file, so it cannot meet `npm run eval`'s. */
+export const ABLATION_STATE = '.sentra/batch-ablation.json'
+
+/**
+ * The agent's study as a run to pay for: one part per variant, the full context
+ * first, so that a request two variants share is counted under the earlier one.
+ */
+export function ablationRun(options: AblationOptions): PaidRun {
+  const parts = VARIANTS.map((variant) => ({
+    name: variant.name,
+    requests: planRun({ slice: ABLATION_SLICE, samples: options.samples }, variant.withheld).map(
+      ({ label, request }) => ({ label: `${variant.name}: ${label}`, request }),
+    ),
+  }))
+  return {
+    name: `the agent's ablation, --n=${String(options.samples)}, the ${ABLATION_SLICE} slice`,
+    composition: `${String(VARIANTS.length)} variants`,
+    parts,
+    reuse: true,
+    batch: options.batch,
+    maxUsd: options.maxUsd,
+    waitMinutes: options.waitMinutes,
+    statePath: ABLATION_STATE,
+  }
 }
 
 export const NO_CASSETTES = 'no cassettes, see #78'
@@ -203,7 +253,7 @@ export const NO_CASSETTES = 'no cassettes, see #78'
 export async function runStudy(
   classifier: Study['classifier'],
   samples: number,
-  deps: AblationDeps = {},
+  deps: Pick<ClassifierDeps, 'env' | 'transport' | 'tokenLimit'> = {},
 ): Promise<Study> {
   const scored = scoredInputs()
   const runs: VariantRun[] = []
@@ -236,13 +286,30 @@ export async function ablate(options: AblationOptions, deps: AblationDeps = {}):
       options,
       studies: [await runStudy('baseline', options.samples)],
       mode: null,
+      billed: null,
     }
   }
 
   const mode = resolveMode(deps.env ?? process.env)
-  const agent = await runStudy('agent', options.samples, deps)
+  const env = deps.env === undefined ? {} : { env: deps.env }
+  const prepared =
+    deps.transport === undefined ? await prepareRun(ablationRun(options), deps) : null
+  const agent = await runStudy('agent', options.samples, {
+    ...env,
+    ...(deps.transport !== undefined && { transport: deps.transport }),
+    // The prepared transport holds the token budget itself, over what is paid
+    // for. Charging each variant for the recordings it reads as well would stop
+    // a run that has nothing left to buy.
+    ...(prepared !== null && {
+      transport: prepared.transport,
+      tokenLimit: Number.MAX_SAFE_INTEGER,
+    }),
+  })
+  // Only now: until every variant is scored, the saved batch is what lets an
+  // interrupted study be finished without paying for it again.
+  prepared?.settle()
   const baseline = await runStudy('baseline', DEFAULT_SAMPLES.baseline)
-  return { options, studies: [agent, baseline], mode }
+  return { options, studies: [agent, baseline], mode, billed: prepared?.paid.spend ?? null }
 }
 
 // ---------------------------------------------------------------------------
@@ -317,11 +384,57 @@ function hardQuadrant(evaluation: Evaluation): { correct: number; support: numbe
 }
 
 // ---------------------------------------------------------------------------
+// The verdict on history (#79)
+// ---------------------------------------------------------------------------
+
+/** #79's thresholds, as shares of the fixtures. Written down before the agent's study was paid for. */
+export const HISTORY_THRESHOLDS = { justified: 0.1, notPaying: 0.03 } as const
+
+export interface HistoryVerdict {
+  /** How far `determinism` accuracy falls without history. Negative when it rises. */
+  drop: number
+  /** The same for the lower bound of its interval, which is the metric #79 names. */
+  lowerBoundDrop: number
+  outcome: 'justified' | 'not paying' | 'undecided'
+}
+
+/**
+ * Whether the history machinery earns its place, by the rule #79 set.
+ *
+ * The issue names the metric twice: `determinism` accuracy, and the lower bound
+ * of its interval. The two move by different amounts, and more so the closer
+ * accuracy is to 100%, so a result near a threshold could be read either way
+ * after the fact. **A verdict therefore needs both to land on the same side.**
+ * Anything else is undecided, which is an answer about the size of the dataset.
+ */
+export function historyVerdict(
+  full: Metrics['determinism']['accuracy'],
+  without: Metrics['determinism']['accuracy'],
+): HistoryVerdict {
+  const drop = full.point - without.point
+  const lowerBoundDrop = full.interval.lower - without.interval.lower
+  // 0.9 - 0.8 is a hair under 0.1 in floating point, and that hair must not decide it.
+  const reaches = (value: number, threshold: number): boolean => value > threshold - 1e-9
+  const { justified, notPaying } = HISTORY_THRESHOLDS
+  return {
+    drop,
+    lowerBoundDrop,
+    outcome:
+      reaches(drop, justified) && reaches(lowerBoundDrop, justified)
+        ? 'justified'
+        : !reaches(drop, notPaying) && !reaches(lowerBoundDrop, notPaying)
+          ? 'not paying'
+          : 'undecided',
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Report
 // ---------------------------------------------------------------------------
 
 const REPO = 'https://github.com/AKogut/ai-flaky-test-triage'
 const ISSUE_78 = `[#78](${REPO}/issues/78)`
+const ISSUE_79 = `[#79](${REPO}/issues/79)`
 const NONE = '—'
 
 const share = (p: Proportion): string => formatProportion(p, { withN: false })
@@ -497,6 +610,9 @@ function renderStudy(study: Study, ablation: Ablation): string {
     '',
     renderConclusions(study, agentReference, extra),
     '',
+    ...(study.classifier === 'agent'
+      ? ['### Does history earn its place?', '', renderHistory(study), '']
+      : []),
     '### Per quadrant',
     '',
     renderQuadrants(study, extra),
@@ -516,10 +632,26 @@ interface Extra {
   evaluation: Evaluation
 }
 
+/**
+ * At the standard rate, however the answers were bought.
+ *
+ * A row of this table can mix answers from a batch, from a synchronous run and
+ * from a recording, and a cassette does not say how it was paid for. Pricing
+ * every token at one rate is what makes the rows comparable, and what makes the
+ * report a replay writes the same as the one the paid run wrote.
+ */
 function costPerFixture(evaluation: Evaluation): string {
   const { cost } = evaluation
   if (cost.inputTokens + cost.outputTokens === 0) return 'none — no model call'
-  return formatUsd(cost.usd / Math.max(1, evaluation.fixtures.length))
+  return formatUsd(cost.atStandardRate / Math.max(1, evaluation.fixtures.length))
+}
+
+/** `-31.4%`: what the variant costs next to the full context, at the same rate. */
+function costChange(evaluation: Evaluation, reference: Evaluation | null): string {
+  const before = reference?.cost.atStandardRate ?? 0
+  if (before === 0 || evaluation === reference) return NONE
+  const change = Math.round((evaluation.cost.atStandardRate / before - 1) * 1000) / 10
+  return `${change > 0 ? '+' : ''}${change.toFixed(1)}%`
 }
 
 function renderComparison(study: Study, extra: Extra | null): string {
@@ -778,6 +910,118 @@ function renderConclusions(
   return [summary.join(' '), '', ...bullets, ...versus].join('\n')
 }
 
+/** The history variant, by what it withholds rather than by its name. */
+const withoutHistory = (study: Study): VariantRun | undefined =>
+  study.runs.find(
+    ({ variant }) => variant.withheld.length === 1 && variant.withheld[0] === 'history',
+  )
+
+/** `12 of 14`: fixtures of one group whose `determinism` is right. */
+function determinismRight(
+  evaluation: Evaluation,
+  inGroup: (f: EvaluatedFixture) => boolean,
+): { correct: number; support: number; text: string } {
+  const group = headline(evaluation).filter(inGroup)
+  const correct = group.filter((f) => determinismCorrect(f.judgement)).length
+  return { correct, support: group.length, text: `${String(correct)} of ${String(group.length)}` }
+}
+
+/**
+ * The table and the verdict #79 asks for, on `determinism` throughout: it is the
+ * axis history exists to inform, and the one the issue's threshold is set on.
+ */
+function renderHistory(study: Study): string {
+  const full = study.runs[0]?.evaluation ?? null
+  const without = withoutHistory(study)?.evaluation ?? null
+  if (full === null || without === null) {
+    return `Not answered: ${full === null ? 'the full context' : 'the variant without history'} did not run. The question is ${ISSUE_79}.`
+  }
+
+  const inHardQuadrant = (f: EvaluatedFixture): boolean =>
+    f.judgement.actual.owner === 'app_code' && f.judgement.actual.determinism === 'intermittent'
+  const misleading = (f: EvaluatedFixture): boolean => f.labels.bucket === 'misleading-history'
+  const rows = [
+    { name: 'Full context', evaluation: full },
+    { name: 'No history', evaluation: without },
+  ].map(({ name, evaluation }) => [
+    name,
+    share(evaluation.metrics.determinism.accuracy),
+    determinismRight(evaluation, inHardQuadrant).text,
+    determinismRight(evaluation, (f) => !inHardQuadrant(f)).text,
+    determinismRight(evaluation, misleading).text,
+  ])
+
+  const verdict = historyVerdict(
+    full.metrics.determinism.accuracy,
+    without.metrics.determinism.accuracy,
+  )
+  const { justified, notPaying } = HISTORY_THRESHOLDS
+  const points = (value: number): string => `${(value * 100).toFixed(0)}pp`
+  const conclusion = {
+    justified: `**Verdict: history earns its place.** Both falls reach the ${points(justified)} the issue set for it.`,
+    'not paying':
+      `**Verdict: the history machinery does not pay for itself.** Both falls are under the ${points(notPaying)} ` +
+      'the issue set, and it says that finding belongs in the README.',
+    undecided:
+      `**Verdict: undecided.** It would take both falls at ${points(justified)} or more to justify the history machinery, and ` +
+      `both under ${points(notPaying)} to say it does not pay for itself. At n = ${String(full.metrics.n)} this is neither.`,
+  }[verdict.outcome]
+
+  const paired = pairedDifference(
+    headline(full).map((f) => f.judgement),
+    headline(without).map((f) => f.judgement),
+    determinismCorrect,
+  )
+  const spansZero = paired.interval.lower <= 0 && paired.interval.upper >= 0
+
+  const fall = (inGroup: (f: EvaluatedFixture) => boolean): number => {
+    const [before, after] = [determinismRight(full, inGroup), determinismRight(without, inGroup)]
+    return before.support === 0 ? 0 : (before.correct - after.correct) / before.support
+  }
+  const [hardFall, restFall] = [fall(inHardQuadrant), fall((f) => !inHardQuadrant(f))]
+  const bucketFall = fall(misleading)
+
+  return [
+    `The question is ${ISSUE_79}, and this is its table. Every count is of fixtures whose`,
+    '`determinism` is right, whatever the owner.',
+    '',
+    markdownTable(
+      ['variant', '`determinism` accuracy', 'hard quadrant', 'the rest', 'misleading history'],
+      rows,
+      ['left', 'right', 'right', 'right', 'right'],
+    ),
+    '',
+    `Without history \`determinism\` accuracy changes by ${signedPoints(-verdict.drop)}, and the lower bound of its`,
+    `interval by ${signedPoints(-verdict.lowerBoundDrop)}. ${conclusion}`,
+    '',
+    `- **How sure.** Paired fixture by fixture, the change is ${signedPoints(-paired.point)} with a 95% interval from`,
+    `  ${signedPoints(-paired.interval.upper)} to ${signedPoints(-paired.interval.lower)}. ${
+      spansZero
+        ? 'That includes no change at all, so the verdict is what the thresholds say, not proof of an effect.'
+        : 'That excludes no change at all.'
+    }`,
+    `- **The hard quadrant.** \`determinism\` changes by ${signedPoints(-hardFall)} there and by ${signedPoints(-restFall)} on the rest. The`,
+    `  issue expected history to matter more in the hard quadrant: ${
+      hardFall > restFall
+        ? 'it does.'
+        : hardFall === restFall
+          ? 'it matters equally.'
+          : 'it does not.'
+    }`,
+    `- **The misleading-history bucket.** These ${String(determinismRight(full, misleading).support)} fixtures were built so that their history points the wrong way, and that few show a direction, not a rate. ${
+      bucketFall < 0
+        ? 'The agent does better on them without it: history hurts there, as the issue expected.'
+        : bucketFall > 0
+          ? 'The agent does worse on them without it all the same: history helps even there.'
+          : 'Taking it away changes nothing there: the agent is not misled by it.'
+    }`,
+    '',
+    'The issue asks for the full dataset. The held-out slice is never ablated, so this is the',
+    'development slice. Both thresholds, and the rule that both falls have to agree, were fixed',
+    'before the study was paid for.',
+  ].join('\n')
+}
+
 function columnsFor(
   study: Study,
   extra: Extra | null,
@@ -882,19 +1126,22 @@ function renderCost(study: Study): string {
   const unpriced = [...new Set(ran.flatMap((run) => run.evaluation.cost.unpricedModels))].sort()
   return [
     markdownTable(
-      ['variant', 'input tokens', 'output tokens', 'total', 'per fixture'],
+      ['variant', 'input tokens', 'output tokens', 'total', 'per fixture', 'vs full context'],
       ran.map((run) => [
         run.variant.name,
         String(run.evaluation.cost.inputTokens),
         String(run.evaluation.cost.outputTokens),
-        formatUsd(run.evaluation.cost.usd),
+        formatUsd(run.evaluation.cost.atStandardRate),
         costPerFixture(run.evaluation),
+        costChange(run.evaluation, study.runs[0]?.evaluation ?? null),
       ]),
-      ['left', 'right', 'right', 'right', 'right'],
+      ['left', 'right', 'right', 'right', 'right', 'right'],
     ),
     '',
-    `At ${String(study.samples)} sample(s) per fixture. In replay these are the tokens the recorded responses`,
-    'cost when they were recorded — nothing was spent producing this report.',
+    `At ${String(study.samples)} sample(s) per fixture, every token at the standard rate, which is what a pull`,
+    'request pays. A Message Batch bills half of it. These are the tokens behind each answer, not a',
+    'bill: a fixture that carries nothing for a variant to withhold is answered by the full-context',
+    'recording, so its tokens are counted in both rows and were paid for once.',
     ...(unpriced.length === 0
       ? []
       : ['', `Unpriced models, counted at nothing: ${unpriced.map(code).join(', ')}.`]),
@@ -1022,15 +1269,13 @@ const USAGE = `
     --check                       verify the committed report matches a fresh run; writes nothing
     --out=<path>                  where to write              (default: ${ABLATION_PATH})
 
+${PAID_USAGE}
+
+  The whole study is one estimate, one ceiling and one batch. An answer that is already
+  recorded is never paid for again.
+
   Always the development slice. The held-out slice is never ablated.
 `
-
-/** Indents the text and not the blank lines — a trailing space shows up in captured output. */
-const indent = (text: string): string =>
-  text
-    .split('\n')
-    .map((line) => (line === '' ? '' : `  ${line}`))
-    .join('\n')
 
 function readCommitted(path: string): string | null {
   try {
@@ -1045,16 +1290,24 @@ function notRunMessage(study: Study, out: string): string {
   const width = Math.max(...study.runs.map((run) => run.variant.name.length))
   return [
     '',
-    "The agent's ablation could not run: no variant that withholds an input has cassettes to replay.",
+    "The agent's ablation could not run: no variant that takes something away has cassettes to replay.",
     '',
     ...study.runs.map(
       (run) =>
-        `  ${run.variant.name.padEnd(width)}   ${run.notRun === null ? 'scored' : `not run — ${run.notRun}`}`,
+        `  ${run.variant.name.padEnd(width)}   ${
+          run.notRun !== null
+            ? `not run — ${run.notRun}`
+            : run.variant.withheld.length > 0 && run.carriedBy === 0
+              ? 'scored — no fixture carries what it withholds, so it is the full context'
+              : 'scored'
+        }`,
     ),
     '',
-    'Replay never falls through to a live call. Recording needs credentials, and is #78:',
+    'Replay never falls through to a live call. Recording needs credentials, costs money and is #78.',
+    'The estimate is free, and what is already recorded is not paid for again:',
     '',
-    '  SENTRA_RECORD=1 npm run eval:ablation',
+    '  SENTRA_RECORD=1 npm run eval:ablation -- --estimate',
+    '  SENTRA_RECORD=1 npm run eval:ablation -- --batch --max-usd=<worst case>',
     '',
     'What runs today is the baseline control, which needs no model:',
     '',
@@ -1063,6 +1316,19 @@ function notRunMessage(study: Study, out: string): string {
     `There is nothing to compare, so ${out} was left as it is.`,
     '',
   ].join('\n')
+}
+
+/** What this run was billed. Not what its answers cost: the recorded ones were free. */
+function billedLine(billed: Spend): string {
+  if (billed.dispatches === 0) return 'Billed for this run: nothing. Every answer was recorded.'
+  const unpriced =
+    billed.unpricedModels.length === 0
+      ? ''
+      : `, not counting ${billed.unpricedModels.join(', ')}, which agents/pricing.ts has no price for`
+  return (
+    `Billed for this run: ${formatUsd(billed.usd)} over ${String(billed.dispatches)} request(s), ` +
+    `${String(billed.batched)} of them at the Message Batches rate${unpriced}.`
+  )
 }
 
 export async function main(argv: string[], deps: AblationDeps = {}): Promise<number> {
@@ -1074,13 +1340,26 @@ export async function main(argv: string[], deps: AblationDeps = {}): Promise<num
     return 2
   }
 
+  if (options.estimate) {
+    try {
+      console.log(`\n${await runEstimate(ablationRun(options), deps)}\n`)
+      return 0
+    } catch (error) {
+      console.error(`\n  No estimate.\n\n${indent(failureMessage(error, options))}\n`)
+      return 1
+    }
+  }
+
   let ablation: Ablation
   try {
     if (options.classifier === 'agent') {
       const mode = resolveMode(deps.env ?? process.env)
       if (mode !== 'replay') {
         console.log(
-          `\n  Model calls are \`${mode}\`: ${String(VARIANTS.length)} variants, each a full run over the development slice at ${String(options.samples)} sample(s) per fixture. This costs money.\n`,
+          `\n  Model calls are \`${mode}\`: ${String(VARIANTS.length)} variants over the development slice at ${String(options.samples)} sample(s) per fixture. This costs money.\n` +
+            (mode === 'live'
+              ? '  Nothing it pays for is kept: SENTRA_RECORD=1 records the answers, so the report can be replayed.\n'
+              : ''),
         )
       }
     }
@@ -1089,13 +1368,20 @@ export async function main(argv: string[], deps: AblationDeps = {}): Promise<num
     // Same shape as `npm run eval`: a run that could not finish is exit 1, and
     // what the reader needs is the message rather than a stack trace.
     console.error(
-      `\n  The ablation could not finish.\n\n${indent(error instanceof Error ? error.message : String(error))}\n`,
+      `\n  The ablation could not finish.\n\n${indent(failureMessage(error, options))}\n`,
     )
     return 1
   }
 
+  // Said before anything else can stop the command: the money is spent either way.
+  if (ablation.billed !== null) console.log(`  ${billedLine(ablation.billed)}\n`)
+
+  // A variant with nothing to withhold is the full context again, answered by
+  // its recordings. Scoring only those compares nothing with nothing.
   const agent = studyOf(ablation, 'agent')
-  if (agent?.runs.slice(1).every((run) => run.evaluation === null) === true) {
+  if (
+    agent?.runs.slice(1).every((run) => run.evaluation === null || run.carriedBy === 0) === true
+  ) {
     console.error(indent(notRunMessage(agent, options.out)))
     return 1
   }

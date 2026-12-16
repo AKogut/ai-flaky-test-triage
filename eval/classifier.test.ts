@@ -147,6 +147,18 @@ describe('withholding an input', () => {
     )
     expect(empty.sent).toEqual(plain.sent)
   })
+
+  it('changes nothing when the input carries none of it, so the recorded answer still fits', async () => {
+    const { diff: _diff, changedPaths: _paths, ...input } = payload()
+    const [plain, without] = [stub(), stub()]
+    await chooseClassifier('agent', { env: REPLAY_ENV, transport: plain }).classify(input, 0)
+    await chooseClassifier('agent', {
+      env: REPLAY_ENV,
+      transport: without,
+      withhold: ['diff'],
+    }).classify(input, 0)
+    expect(without.sent).toEqual(plain.sent)
+  })
 })
 
 /**
@@ -167,6 +179,18 @@ describe('the transport replay wraps', () => {
 })
 
 describe('the token budget', () => {
+  it('gives way to a limit set by a caller that holds the budget itself', async () => {
+    const env = { ...REPLAY_ENV, SENTRA_TOKEN_BUDGET: '1' }
+    const run = (tokenLimit?: number) =>
+      chooseClassifier('agent', {
+        env,
+        transport: stub(),
+        ...(tokenLimit !== undefined && { tokenLimit }),
+      }).classify(payload(), 0)
+    await expect(run()).rejects.toThrow(/remain of a 1 budget/)
+    await expect(run(1_000_000)).resolves.toBeDefined()
+  })
+
   it('defaults rather than running unbounded', () => {
     expect(tokenBudget({})).toBe(DEFAULT_TOKEN_BUDGET)
     expect(tokenBudget({ SENTRA_TOKEN_BUDGET: '' })).toBe(DEFAULT_TOKEN_BUDGET)
