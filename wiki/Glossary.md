@@ -43,9 +43,9 @@ specific race interleaving on demand. Off by default. Seeded rather than random 
 reproducible.
 
 **Confidence threshold** — the triage confidence above which an `app_code` classification goes on
-to the root-cause agent. It is read off a model's reliability curve, not chosen. `eval/report.md` derives
-one, but `agents:analyze` still runs with it unset, so the root-cause and fix-suggestion agents stay
-off until [#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336).
+to the root-cause agent. It is read off a model's reliability curve, not chosen. `npm run eval` writes it
+to `eval/metrics.json` and `agents:analyze` reads it there. It counts only for the triage prompt it was
+derived for, so a new prompt switches root cause and fix suggestion off until it is scored.
 
 **Context bundle** — everything the triage agent sees for one failure: error, stack, snippet,
 flakiness history, diff, whether the diff touches the file under test, the test's own source, and
@@ -151,8 +151,8 @@ network. A cassette miss is a loud error, never a silent live call.
 
 **Root-cause agent** — the second agent. For an `app_code` classification above the confidence
 threshold, it states a hypothesis, the files and symbols it implicates, a mechanism, and an
-`alternativeHypothesis` when it is unsure. Implemented and tested; off until
-[#336](https://github.com/AKogut/ai-flaky-test-triage/issues/336).
+`alternativeHypothesis` when it is unsure. It also reads the source of the files the stack trace names,
+which triage does not see.
 
 **Rubric** — the classification rules the triage prompt carries and the golden dataset was
 labelled by. One file per version, now `prompts/rubric.v2.md`; `docs/taxonomy.md` carries a generated

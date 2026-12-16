@@ -4,9 +4,9 @@
 
 <!-- status:start -->
 
-> **Project status: M7 — Root-cause & fix-suggestion agents.**
-> 7 of 11 milestones complete.
-> Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
+> **Project status: M8 — End-to-end CI & PR comment.**
+> 8 of 11 milestones complete.
+> Current exit criterion: a pull request that touches a flaky spec produces exactly one bot comment, and pushing again updates that comment rather than adding another.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
 

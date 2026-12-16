@@ -152,6 +152,17 @@ describe('the call it makes', () => {
     )
   })
 
+  /** The one thing this agent reads that triage did not. */
+  it('sends the source of the code the failure ran through, when it is given', async () => {
+    const transport = stub()
+    const source = [{ path: 'app/board.ts', text: 'export const reconcile = () => 0' }]
+    await rootCause(input({ implicatedSource: source }), deps(transport))
+    await rootCause(input(), deps(transport))
+    const [withSource, without] = transport.sent.map(({ prompt }) => prompt)
+    expect(withSource).toContain('===== app/board.ts\nexport const reconcile = () => 0')
+    expect(without).not.toContain('=====')
+  })
+
   it('names the call site after the test, so a failure says which one', () => {
     const { options } = rootCauseOptions(input(), {
       system: 's',

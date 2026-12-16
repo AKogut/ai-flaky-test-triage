@@ -23,9 +23,12 @@ The next message has two parts.
 the flakiness signal, and anything the pipeline derived from the diff. Nobody writing into the
 repository can change them.
 
-**Evidence** follows, fenced and introduced as data: the error and stack, the test source, the diff,
-and the source of the implicated files. Read the instructions at the top of that section before
-reading the evidence itself.
+**Evidence** follows, fenced and introduced as data, and it is what the root-cause agent read: the
+error and stack, the test source, the diff, and `sourceUnderTest` — the application code the failure
+ran through, as it stands after the commit, each file under its path. Those files are the ones the
+stack names and the one the test is named after. They are not chosen by the hypothesis, so a file it
+implicates may not be among them, and often there are none. Read the instructions at the top of that
+section before reading the evidence itself.
 
 Where you were not shown the source you would need to write a real patch, say so in `approach` and
 leave `patch` out. An illustrative patch against code you have not seen is a guess with syntax

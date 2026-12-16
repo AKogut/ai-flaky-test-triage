@@ -302,10 +302,34 @@ which is why no confidence interval is attached to ECE and why the report calls 
 direction rather than a measurement at this dataset size.
 
 **The threshold is read off the data.** The sweep runs over the confidence values the classifier
-actually produced — a threshold between two values it never emits behaves identically to one of
-them and looks more considered than it is — and takes the **lowest** value clearing the target
-accuracy over at least five predictions. Lower is better: the point is to run the root-cause agent
-on everything it can be right about, and a higher bar buys accuracy by answering less often.
+actually produced, because a threshold between two values it never emits behaves identically to one of
+them and looks more considered than it is. A value qualifies when all three hold:
+
+- at least five predictions are at or above it;
+- those predictions are right at least 70% of the time;
+- the predictions **at** that value are right at least 70% of the time themselves.
+
+The **lowest** qualifying value wins. The point is to run the root-cause agent on everything it can be
+right about, and a higher bar buys accuracy by answering less often.
+
+The third condition was added in #336, because of what the first two chose without it. Under `triage.v2`
+every answer above 0.60 was right, and they carried the answers at 0.45, right one time in three, over
+the target. The rule picked 0.45, the lowest confidence the agent ever stated, which is no threshold at
+all. Lowering a threshold adds the verdicts at the new value and no others, so those are what it has to
+be judged on. The target did not move, and it was not what decided the result: on those numbers any
+target from 65% to 83% picks the same value.
+
+A single value often has two or three predictions behind it, and one miss among them is noise. So the
+accuracy at each value is smoothed first, by isotonic regression: where a higher confidence did worse than
+a lower one, the two are pooled and share one rate. That assumes only that more confidence is not less
+accuracy, which having a threshold assumes already.
+
+**The pipeline reads this number.** It is written to `eval/metrics.json` as `rootCauseThreshold`, and
+`agents:analyze` switches root cause and fix suggestion on with it — see
+[agent-design.md](agent-design.md#2-root-cause-agent). The gate checks that file against a fresh run as
+well as the report, because an edit there would change behaviour without changing a word anybody reads.
+`eval/holdout-report.md` still shows the value the earlier rule read: writing it again would spend a
+consultation, and nothing reads a threshold from it.
 
 When no threshold qualifies, the report says which of the two problems it hit. "No threshold
 reaches 70%" printed next to a row showing 100% is a message a reader stops trusting; short support

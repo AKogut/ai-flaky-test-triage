@@ -1,16 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import {
-  parseAnalysis,
-  type AnalysedTest,
-  type Analysis,
-  type ClassificationInput,
-} from '@sentra/contracts'
+import { dirname } from 'node:path'
+import { parseAnalysis, type Analysis } from '@sentra/contracts'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
-import { measuredAccuracy, metricsFileFor } from './accuracy.js'
+import { measuredAccuracy, measuredThreshold, metricsFileFor } from './accuracy.js'
+import { agentsOn, inputsFrom, promptsBehind } from './assembly.js'
 import { CassetteTransport, listCassettes, resolveMode } from './cassettes.js'
 import { classifyWithBaseline } from './baseline.js'
-import { runContextFor } from './context.js'
+import { checkoutAt } from './checkout.js'
 import { readDiff } from './diff.js'
 import { openRepository, type GitReader } from './git.js'
 import { NO_SPEND, spendLine, UsageLedger } from './ledger.js'
@@ -268,13 +264,17 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
 
   // Quoted only when the committed metrics describe the classifier about to run;
   // anything else leaves the footer saying it is unscored.
+  const metrics = readOptional(metricsFileFor(credentials.canRun ? 'agent' : 'baseline'))
   const accuracy = measuredAccuracy(
-    readOptional(metricsFileFor(credentials.canRun ? 'agent' : 'baseline')),
+    metrics,
     credentials.canRun
       ? { classifier: 'agent', promptVersion: triagePrompt.version }
       : { classifier: 'baseline' },
   )
   const scored = accuracy === undefined ? {} : { accuracy }
+
+  const checkout = checkoutAt(process.cwd(), { exists, read })
+  const { inputFor, sourceFor } = inputsFrom(analysis, change, checkout)
 
   // Opened only once there is work: a run with nothing to triage writes
   // nothing, spans included. A collector is opt-in and off in CI; see
@@ -368,17 +368,22 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
     // below total it — see agents/ledger.ts.
     const ledger = new UsageLedger()
 
+    // Read off the evaluation of this very prompt, or null, and then root cause
+    // and fix suggestion do not run — see shouldInvestigate. A threshold nobody
+    // measured is a guess with a decimal.
+    const threshold = measuredThreshold(metrics, triagePrompt.version)
+    log(
+      threshold === null
+        ? `  root cause and fix suggestion are off: ${metricsFileFor('agent')} has no threshold for ${triagePrompt.version}`
+        : `  root cause and fix suggestion run on app_code verdicts at ${threshold.toFixed(2)} or above`,
+    )
+
     const pipelineDeps: PipelineDeps = {
-      triage: {
-        transport,
-        system: triagePrompt.system,
-        promptVersion: triagePrompt.version,
-      },
-      // Root cause and fix suggestion stay off until a calibration exists — see
-      // shouldInvestigate. A threshold nobody measured is a guess with a decimal.
-      threshold: null,
+      ...agentsOn(transport, checkout),
+      threshold,
       budget: new TokenBudget(options.budget, ledger),
-      inputFor: (test): ClassificationInput => inputFor(test),
+      inputFor,
+      sourceFor,
       ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
       onCall: spans.onCall,
     }
@@ -393,7 +398,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
         branch: analysis.branch,
         runId: analysis.runId,
         model: result.telemetry[0]?.model ?? 'unknown',
-        promptVersions: { triage: triagePrompt.version },
+        promptVersions: promptsBehind(result.triaged),
         spend: ledger.spend,
         notices,
         ...scored,
@@ -419,19 +424,6 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
       return exists(path) ? read(path) : null
     } catch {
       return null
-    }
-  }
-
-  function inputFor(test: AnalysedTest): ClassificationInput {
-    const source = join(process.cwd(), test.result.file)
-    const runContext = runContextFor(analysis.tests, test.result.testId)
-    return {
-      subject: test,
-      historyAvailable: analysis.historyAvailable,
-      ...(change.diff === undefined ? {} : { diff: change.diff }),
-      ...(change.changedPaths === undefined ? {} : { changedPaths: change.changedPaths }),
-      ...(runContext === null ? {} : { runContext }),
-      ...(exists(source) ? { testSource: read(source) } : {}),
     }
   }
 }

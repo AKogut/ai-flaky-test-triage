@@ -148,26 +148,24 @@ asserts one against the other.
 The two downstream agents, the orchestrator, budget enforcement, concurrency limiting, partial
 failure isolation, and the report writer.
 
-**Status:** in progress
+**Status:** done
 
 **Exit criterion:** `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md`
 whose structure is asserted by an integration test running fully in replay mode.
 
-**Every issue but #336 is closed and the criterion is not met, so the milestone is not done.** The
-command exists and does its job: on this repository's own CI it reads `analysis.json`, writes
-`report.md`, and posts it as a pull-request comment — the first one the pipeline has ever produced.
-An integration test drives it end to end over six scenarios with no network, no key and no cost;
-the first five ran in 216 ms.
+**Met, by the replay tests in `tests/unit/pipeline-integration.test.ts`.** They run `agents:analyze` on
+the bundled CI run with `SENTRA_REPLAY=1` and no transport handed in, so every answer comes from a
+committed recording and a question nobody recorded fails the test. They check the report's header, table
+and footer, and that each qualified verdict carries its hypothesis and its suggested fix, in that order.
+The older scenarios in the same file keep a scripted transport, for what a recording cannot show: a call
+that fails part-way, a budget that runs out, eleven failures at once.
 
-What is missing is the two words "replay mode". The triage agent has recorded answers since #38, for
-the golden dataset and the demo run. Root cause and fix suggestion have none, so the integration
-test still uses a scripted transport, which buys everything replay would — determinism, zero cost, a
-run that cannot touch the network — except real model responses.
-
-Both agents are also off in the shipped pipeline: `agents:analyze` passes `threshold: null`, which
-means neither runs. `eval/report.md` derives a threshold, 0.45 under `triage.v2`, which is also the lowest
-confidence the agent gave, so it would let every `app_code` verdict through. Choosing the threshold,
-switching the agents on and recording their answers is #336.
+**This milestone was short of its criterion with every issue but one closed.** The command worked and
+posted its first pull-request comment long before, but root cause and fix suggestion had no recorded
+answers and were switched off. #336 recorded them and switched both on, at the threshold the evaluation
+derives. The rule that derives it had to become stricter first: the one it replaced chose the lowest
+confidence the agent ever gave, which would have let every `app_code` verdict through
+([methodology](docs/eval-methodology.md#4-confidence-calibration)).
 
 ## M8 — End-to-end CI & PR comment
 

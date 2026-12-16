@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CURRENT_PROMPT } from '@sentra/prompts'
 import { describe, expect, it } from 'vitest'
-import { measuredAccuracy, metricsFileFor } from './accuracy.js'
+import { measuredAccuracy, measuredThreshold, metricsFileFor } from './accuracy.js'
 
 /**
  * The footer's accuracy figure, matched to the classifier that ran.
@@ -120,5 +120,34 @@ describe('anything else', () => {
     ['an empty slice', { slice: '' }],
   ])('quotes nothing for a snapshot with %s', (_name, over) => {
     expect(measuredAccuracy(snapshot(over), { classifier: 'baseline' })).toBeUndefined()
+  })
+})
+
+/**
+ * The confidence root cause needs, from the same file under the same match. Null
+ * means the two later agents stay off, so every doubt has to end in null.
+ */
+describe('the threshold for root cause', () => {
+  const scored = (over: Record<string, unknown> = {}): string =>
+    agent({ rootCauseThreshold: 0.8, ...over })
+
+  it('is read from the evaluation of the prompt that is running', () => {
+    expect(measuredThreshold(scored(), 'triage.v1')).toBe(0.8)
+  })
+
+  /** A threshold is a claim about one prompt. Under the next it is a guess. */
+  it('is null under a prompt the evaluation did not score', () => {
+    expect(measuredThreshold(scored(), 'triage.v2')).toBeNull()
+  })
+
+  it.each([
+    ['there is no file', null],
+    ['the file does not parse', scored().slice(0, 40)],
+    ['the evaluation derived none', scored({ rootCauseThreshold: null })],
+    ['the snapshot is older than the field', agent()],
+    ['the snapshot is the baseline’s', snapshot({ rootCauseThreshold: 0.8 })],
+    ['the value is not a confidence', scored({ rootCauseThreshold: 60 })],
+  ])('is null when %s', (_name, raw) => {
+    expect(measuredThreshold(raw, 'triage.v1')).toBeNull()
   })
 })

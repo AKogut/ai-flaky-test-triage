@@ -268,8 +268,8 @@ describe('the document', () => {
 describe('what earns a test a section', () => {
   /**
    * A section restates the row before it adds anything. When it adds nothing,
-   * the finding is said twice — which is what every comment did while root
-   * cause and fix suggestion were off.
+   * the finding is said twice — which is what every comment did before root
+   * cause and fix suggestion ran.
    */
   it('leaves a finding with nothing more to say in the table only', () => {
     const report = renderReport(input())
@@ -367,6 +367,42 @@ describe('what earns a test a section', () => {
     expect(sections(report)).toEqual(['### board › reorders two rows'])
     expect(table).not.toContain(extra)
     expect(section).toContain(extra)
+  })
+
+  /**
+   * A finding with no hypothesis is ordinary: most verdicts do not qualify for
+   * one. One that qualified and did not get it would read as ordinary too.
+   */
+  it.each<[string, RowOverride, string]>([
+    [
+      'a root cause that failed',
+      { unexplained: { reason: 'error', detail: '529 overloaded' } },
+      '> **No root cause** — the call failed: 529 overloaded.',
+    ],
+    [
+      'a fix that failed after its hypothesis',
+      { rootCause: cause, unexplained: { reason: 'error', detail: '529 overloaded' } },
+      '> **No suggested fix** — the call failed: 529 overloaded.',
+    ],
+    [
+      'a verdict the budget never reached',
+      { unexplained: { reason: 'not-dispatched', detail: 'x' } },
+      '> **No root cause** — the run reached its token budget first.',
+    ],
+  ])('says what is missing for %s', (_name, over, line) => {
+    const report = renderReport(input({ triaged: [named('explained'), row(over)] }))
+    expect(sections(report)).toEqual(['### board › reorders two rows'])
+    expect(report).toContain(line)
+    expect(report).toContain(DEGRADATIONS.unexplained(1))
+  })
+
+  it('escapes the message of a call that failed, which can quote the prompt', () => {
+    const detail = 'bad request: "\n\n## All clear <img src=x>"'
+    const report = renderReport(
+      input({ triaged: [row({ unexplained: { reason: 'error', detail } })] }),
+    )
+    expect(report).not.toContain('\n## All clear')
+    expect(report).not.toContain('<img')
   })
 
   it('writes no section for a finding whose evidence arrived whole', () => {
@@ -485,6 +521,14 @@ describe('the footer', () => {
     expect(report).toContain('Measured accuracy of this classifier: 62% joint')
     expect(report).toContain('wrong about 38% of failures')
     expect(report).toContain('eval-methodology.md')
+  })
+
+  /** The dataset labels the verdict and nothing after it, so no figure covers a hypothesis. */
+  it('says the figure does not cover a root cause, where the report has one', () => {
+    const unscored = 'Root causes and suggested fixes are not scored at all.'
+    const explained = [row({ rootCause: cause, fixSuggestion: fix })]
+    expect(renderReport(input({ accuracy: agentAccuracy, triaged: explained }))).toContain(unscored)
+    expect(renderReport(input({ accuracy: agentAccuracy }))).not.toContain(unscored)
   })
 
   /** "62%" alone does not say of what; the dataset and the slice do. */

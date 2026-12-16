@@ -712,19 +712,26 @@ function renderCalibration(evaluation: Evaluation): string {
           '### Deriving the threshold',
           '',
           `Each confidence value the classifier produced, with the accuracy of every prediction at`,
-          `or above it. The threshold is the lowest value clearing ${(TARGET_ACCURACY * 100).toFixed(0)}% over at least`,
-          `${String(MIN_SUPPORT)} predictions — lower is better, because the point is to run the root-cause agent on`,
-          'everything it can be right about, and a higher bar buys accuracy by answering less often.',
+          'or above it, and of the predictions at that value alone. The second is smoothed so that it',
+          'never falls as confidence rises: a value with two or three predictions behind it is pooled',
+          'with its neighbour rather than believed.',
+          '',
+          `The threshold is the lowest value where both clear ${(TARGET_ACCURACY * 100).toFixed(0)}%, over at least ${String(MIN_SUPPORT)} predictions. The`,
+          'average above a value is not enough, because the confident answers carry it: lowering the',
+          'threshold adds the verdicts at the new value and no others, so those have to be right often',
+          'enough by themselves. Among the values that qualify lower is better — the point is to run',
+          'the root-cause agent on everything it can be right about.',
           '',
           markdownTable(
-            ['threshold', 'predictions at or above', 'accuracy', ''],
+            ['threshold', 'predictions at or above', 'accuracy', 'accuracy at this value', ''],
             threshold.sweep.map((row) => [
               row.threshold.toFixed(2),
               String(row.count),
               `${(row.accuracy * 100).toFixed(1)}%`,
+              `${(row.accuracyAt * 100).toFixed(1)}%`,
               row.threshold === threshold.value ? '**chosen**' : row.eligible ? 'eligible' : '',
             ]),
-            ['right', 'right', 'right', 'left'],
+            ['right', 'right', 'right', 'right', 'left'],
           ),
         ]
 
@@ -905,8 +912,10 @@ function renderCost(evaluation: Evaluation): string {
     ),
     '',
     `The projection is ${String(PROJECTED_FAILURES)} classifications at this run's cost per classification, retries`,
-    'included — what `agents:analyze` spends on a pull request with that many failures, one triage',
-    'call each, while root cause and fix suggestion are off.',
+    'included — what `agents:analyze` spends on the verdicts of a pull request with that many',
+    'failures, one triage call each. Root cause and fix suggestion add two more calls for every',
+    '`app_code` verdict at or above the threshold below; what a failure costs with all three is in',
+    '[docs/agent-design.md](../docs/agent-design.md#what-a-failure-costs).',
     ...(spend.batched === 0
       ? []
       : [
@@ -1346,13 +1355,23 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
       // evidence nobody gathered.
       selfConsistency: evaluation.sampling.samples > 1 ? evaluation.sampling.selfConsistency : null,
       costPerFixtureUsd: gatedCost(evaluation),
+      rootCauseThreshold: evaluation.threshold.value,
     },
   )
+  const metrics = `${JSON.stringify(current, null, 2)}\n`
   const metricsPath = metricsPathFor(options)
 
   if (options.gate) {
     const committed = readCommitted(options.out)
-    if (committed === report) {
+    // The metrics as well as the report: the pipeline acts on a number in them,
+    // so an edit there changes behaviour without changing a word anybody reads.
+    const stale =
+      committed !== report
+        ? options.out
+        : readCommitted(metricsPath) !== metrics
+          ? metricsPath
+          : null
+    if (stale === null) {
       console.log(`\n  ${options.out} is up to date.\n`)
 
       // Freshness only says the report matches the code. The thresholds say
@@ -1369,17 +1388,17 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
       return gate.failed ? 1 : 0
     }
     const cause =
-      committed === null
+      readCommitted(stale) === null
         ? ['  The file is missing entirely.']
         : [
-            '  Either the classifier changed and the report was not regenerated, or the',
-            '  report was edited by hand. Both are fixed the same way:',
+            '  Either the classifier changed and the file was not regenerated, or it was',
+            '  edited by hand. Both are fixed the same way:',
           ]
 
     console.error(
       [
         '',
-        `  ${options.out} does not match what this run produces.`,
+        `  ${stale} does not match what this run produces.`,
         '',
         ...cause,
         '',
@@ -1393,7 +1412,7 @@ export async function main(argv: string[], deps: PaidRunDeps = {}): Promise<numb
   }
 
   writeFileSync(options.out, report)
-  writeFileSync(metricsPath, `${JSON.stringify(current, null, 2)}\n`)
+  writeFileSync(metricsPath, metrics)
   console.log(`\n  Wrote ${options.out} and ${metricsPath}`)
   console.log(`  ${costLine(evaluation)}\n`)
   return 0
@@ -1436,6 +1455,7 @@ const controlSnapshot = (evaluation: Evaluation, control: Control) =>
     datasetRevision: evaluation.datasetRevision,
     selfConsistency: null,
     costPerFixtureUsd: null,
+    rootCauseThreshold: null,
   })
 
 /** Indents the text and not the blank lines — a trailing space shows up in captured output. */

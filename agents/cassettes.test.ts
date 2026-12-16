@@ -305,6 +305,52 @@ describe('recording', () => {
   })
 })
 
+/**
+ * For an agent added to a run whose other answers are current. Asking those again
+ * would pay for them and replace verdicts that published numbers rest on.
+ */
+describe('recording only what is missing', () => {
+  const keeping = (inner: Transport, dir: string): CassetteTransport =>
+    new CassetteTransport(inner, { mode: 'record', dir, keepRecorded: true })
+
+  it('answers from disk where an answer is recorded, and sends nothing', async () => {
+    const dir = scratch()
+    await new CassetteTransport(recording(), { mode: 'record', dir }).send(request())
+    const before = readFileSync(join(dir, cassetteFile(request())), 'utf8')
+
+    const transport = keeping(unreachable, dir)
+    expect((await transport.send(request())).raw).toEqual(response.raw)
+    expect(await transport.countInputTokens(request())).toBe(1200)
+    expect(readFileSync(join(dir, cassetteFile(request())), 'utf8')).toBe(before)
+  })
+
+  it('asks and records where there is none', async () => {
+    const dir = scratch()
+    const inner = recording()
+    await keeping(inner, dir).send(request())
+    expect(inner.sends).toBe(1)
+    expect(listCassettes(dir).map(({ key }) => key)).toEqual([cassetteKey(request())])
+  })
+
+  it('is off unless asked for, so an ordinary recording replaces every answer', async () => {
+    const dir = scratch()
+    const inner = recording()
+    const transport = new CassetteTransport(inner, { mode: 'record', dir })
+    await transport.send(request())
+    await transport.send(request())
+    expect(inner.sends).toBe(2)
+  })
+
+  /** A live run was asked for a fresh answer, whatever is on disk. */
+  it('changes nothing in live mode', async () => {
+    const dir = scratch()
+    await new CassetteTransport(recording(), { mode: 'record', dir }).send(request())
+    const inner = recording()
+    await new CassetteTransport(inner, { mode: 'live', dir, keepRecorded: true }).send(request())
+    expect(inner.sends).toBe(1)
+  })
+})
+
 describe('live mode', () => {
   it('passes straight through and writes nothing', async () => {
     const dir = scratch()

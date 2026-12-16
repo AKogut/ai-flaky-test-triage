@@ -144,6 +144,14 @@ export interface MetricsSnapshot {
   selfConsistency: number | null
   /** Null when no model was called. */
   costPerFixtureUsd: number | null
+  /**
+   * The confidence an `app_code` verdict needs before root cause runs on it, as
+   * `deriveThreshold` read it off this run. Null when the run supports none.
+   *
+   * The one value here the pipeline acts on rather than quotes: `agents:analyze`
+   * reads it from this file, so it cannot outlive the run it came from (#336).
+   */
+  rootCauseThreshold: number | null
 }
 
 const IntervalSchema = z.object({
@@ -177,6 +185,8 @@ export const MetricsSnapshotSchema = z
     }),
     selfConsistency: z.number().min(0).max(1).nullable(),
     costPerFixtureUsd: z.number().nonnegative().nullable(),
+    /** Defaulted for the same reason as `promptVersion`: older snapshots have none. */
+    rootCauseThreshold: z.number().min(0).max(1).nullable().default(null),
   })
   .strict()
 
@@ -226,6 +236,7 @@ export function snapshot(
     datasetRevision: string
     selfConsistency: number | null
     costPerFixtureUsd: number | null
+    rootCauseThreshold: number | null
   },
 ): MetricsSnapshot {
   const hard = quadrants.find((q) => q.hard)
@@ -250,6 +261,7 @@ export function snapshot(
     },
     selfConsistency: context.selfConsistency,
     costPerFixtureUsd: context.costPerFixtureUsd,
+    rootCauseThreshold: context.rootCauseThreshold,
   }
 }
 

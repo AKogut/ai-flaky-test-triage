@@ -1,28 +1,38 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  AnthropicTransport,
   BASELINE_MODEL,
+  CappedTransport,
+  CassetteTransport,
   DEGRADATIONS,
   NO_SPEND,
+  SpendCap,
+  TokenBudget,
+  UsageLedger,
+  agentsOn,
+  classifyWithBaseline,
+  inputsFrom,
   listCassettes,
   measuredAccuracy,
+  measuredThreshold,
   metricsFileFor,
+  promptsBehind,
   renderReport,
   resolveMode,
+  runPipeline,
+  spendLine,
+  type Checkout,
   type Mode,
+  type PipelineDeps,
   type ReportInput,
   type Spend,
+  type Transport,
   type TriagedTest,
 } from '@sentra/agents'
-import {
-  parseAnalysis,
-  selectForTriage,
-  type AnalysedTest,
-  type Analysis,
-  type ClassificationInput,
-} from '@sentra/contracts'
-import { chooseClassifier, type ClassifierDeps } from '@sentra/eval'
-import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
+import { parseAnalysis, selectForTriage, type Analysis } from '@sentra/contracts'
+import { tokenBudget, unreachable } from '@sentra/eval'
+import { CURRENT_PROMPT } from '@sentra/prompts'
 
 /**
  * `npm run demo` — the pipeline, end to end, on a clean clone.
@@ -38,27 +48,34 @@ import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
  * kind of quiet dishonesty this project spends its time removing elsewhere, so
  * the banner says which classifier ran and why.
  *
- * The report is the pipeline's own. `renderReport` in `agents/report.ts` writes
- * it from the same kind of input `agents:analyze` builds, so what the demo
- * leaves in `report.md` is the document CI posts on a pull request, with a
+ * The run is the pipeline's own as well as the report. `runPipeline` drives the
+ * three agents over the bundle exactly as `agents:analyze` drives them over a CI
+ * run, and `renderReport` writes the document CI posts on a pull request, with a
  * notice at the top saying where it came from.
  */
 
 export const DEMO_DIR = 'demo'
 export const OUTPUT = 'report.md'
 
-interface DemoDeps extends ClassifierDeps {
+interface DemoDeps {
   /** Injected so a test can drive replay, record or live without touching the process. */
+  env?: NodeJS.ProcessEnv
   read?: (path: string) => string
   write?: (path: string, contents: string) => void
   log?: (message: string) => void
   cassettes?: () => number
+  /** What sits behind the recordings. The network, unless a test says otherwise. */
+  transport?: Transport
+  /** While recording: keep the answers already on disk and pay only for the missing ones. */
+  keepRecorded?: boolean
+  /** A ceiling in dollars on what this run may be billed. None unless a caller sets one. */
+  maxUsd?: number
 }
 
 export interface Chosen {
   classifier: 'baseline' | 'agent'
   why: string
-  /** The footer's model line. The classifier does not tell the demo its model's name. */
+  /** The footer's model line, worded to say whether a model was called just now. */
   model: string
 }
 
@@ -76,14 +93,14 @@ export function pick(mode: Mode, cassettes: number): Chosen {
     return {
       classifier: 'agent',
       why: `credentials are present, so this run is live (${mode}) and costs money`,
-      model: 'the triage agent, live',
+      model: 'the agents, live',
     }
   }
   return cassettes > 0
     ? {
         classifier: 'agent',
         why: `replaying ${String(cassettes)} recorded response(s) — no network, no key, no cost`,
-        model: 'the triage agent, replayed from recorded responses',
+        model: 'the agents, replayed from recorded responses',
       }
     : {
         classifier: 'baseline',
@@ -108,12 +125,11 @@ export function reportInput(
   metrics: string | null,
   spend: Spend,
 ): ReportInput {
-  const triage = loadPrompt(CURRENT_PROMPT.triage).version
   const accuracy = measuredAccuracy(
     metrics,
     chosen.classifier === 'baseline'
       ? { classifier: 'baseline' }
-      : { classifier: 'agent', promptVersion: triage },
+      : { classifier: 'agent', promptVersion: CURRENT_PROMPT.triage },
   )
 
   const provenance =
@@ -130,12 +146,128 @@ export function reportInput(
     branch: analysis.branch,
     runId: analysis.runId,
     model: chosen.model,
-    promptVersions: { triage },
+    promptVersions: promptsBehind(rows),
     spend,
     notices,
     ...(accuracy === undefined ? {} : { accuracy }),
   }
 }
+
+/** The bundled CI run: what failed, what changed, and the repository it failed in. */
+export interface Bundle {
+  analysis: Analysis
+  diff: string
+  checkout: Checkout
+}
+
+export function loadBundle(read: (path: string) => string): Bundle {
+  const source = (path: string): string => read(join(DEMO_DIR, 'sources', path))
+  return {
+    analysis: parseAnalysis(
+      JSON.parse(read(join(DEMO_DIR, 'analysis.json'))),
+      join(DEMO_DIR, 'analysis.json'),
+    ),
+    diff: read(join(DEMO_DIR, 'diff.patch')),
+    checkout: {
+      read: source,
+      // A missing source is an ordinary state in production too — a renamed
+      // file, a shallow checkout — and the prompt then says it is not available.
+      exists: (path) => {
+        try {
+          source(path)
+          return true
+        } catch {
+          return false
+        }
+      },
+    },
+  }
+}
+
+/**
+ * The pipeline over the bundle, on whatever transport and threshold it is given.
+ *
+ * `cassettes:check` runs it too, on a transport that answers from disk, to learn
+ * which requests this run makes. So the check cannot expect a request the demo
+ * does not send, or miss one it does.
+ */
+export const demoPipeline = (
+  { analysis, diff, checkout }: Bundle,
+  transport: Transport,
+  run: Pick<PipelineDeps, 'threshold' | 'budget' | 'concurrency'>,
+): PipelineDeps => ({
+  ...agentsOn(transport, checkout),
+  ...inputsFrom(analysis, { diff }, checkout),
+  ...run,
+})
+
+/**
+ * The threshold a recording is made at: every `app_code` verdict gets its root
+ * cause and fix recorded, whatever its confidence.
+ *
+ * The threshold in force is read from the evaluation and moves when the dataset
+ * is scored again. Recorded at that number, the demo would need new recordings,
+ * or hold ones nothing asks for, each time it moved. Recorded at zero, replay
+ * has an answer at any threshold.
+ */
+export const RECORD_THRESHOLD = 0
+
+async function runAgents(
+  bundle: Bundle,
+  mode: Mode,
+  threshold: number | null,
+  deps: DemoDeps,
+): Promise<{ rows: TriagedTest[]; spend: Spend; billed: Spend }> {
+  // Two ledgers, because a recording that keeps what is on disk answers some
+  // requests from there. The first is what the answers cost, whenever they were
+  // bought; the second is what this run is billed, and what the cap is about.
+  const ledger = new UsageLedger()
+  const billed = new UsageLedger()
+  const live = metered(deps.transport ?? network(mode), billed)
+  const transport = new CassetteTransport(
+    deps.maxUsd === undefined
+      ? live
+      : new CappedTransport(live, new SpendCap(deps.maxUsd, () => billed.spend.usd)),
+    { mode, keepRecorded: deps.keepRecorded === true },
+  )
+
+  const { triaged } = await runPipeline(
+    bundle.analysis,
+    demoPipeline(bundle, transport, {
+      threshold: mode === 'record' ? RECORD_THRESHOLD : threshold,
+      budget: new TokenBudget(tokenBudget(deps.env ?? process.env, mode), ledger),
+      // The cap is read from the ledger, and two calls in flight would each be
+      // admitted without seeing what the other is about to cost.
+      ...(deps.maxUsd === undefined ? {} : { concurrency: 1 }),
+    }),
+  )
+
+  // The pipeline turns a failed call into a gap in the report, which is right for
+  // a busy API and wrong here: replay has every answer on disk, so a gap is a
+  // broken checkout, and a recording with a gap in it did not record.
+  const lost = triaged.map((row) => row.unclassified ?? row.unexplained).find((gap) => gap)
+  if (lost !== undefined && mode !== 'live') throw new Error(lost.detail)
+  return { rows: triaged, spend: ledger.spend, billed: billed.spend }
+}
+
+const network = (mode: Mode): Transport =>
+  mode === 'replay' ? unreachable() : new AnthropicTransport()
+
+/** The transport, with every response it returns written to a ledger of its own. */
+const metered = (inner: Transport, ledger: UsageLedger): Transport => ({
+  countInputTokens: (request) => inner.countInputTokens(request),
+  send: async (request) => {
+    const response = await inner.send(request)
+    ledger.record({
+      promptVersion: request.promptVersion,
+      requestModel: request.model,
+      model: response.model,
+      result: 'answered',
+      ...response.usage,
+    })
+    return response
+  },
+})
 
 export async function main(deps: DemoDeps = {}): Promise<number> {
   const read = deps.read ?? ((path: string) => readFileSync(path, 'utf8'))
@@ -143,51 +275,35 @@ export async function main(deps: DemoDeps = {}): Promise<number> {
   const log = deps.log ?? console.log
   const countCassettes = deps.cassettes ?? (() => listCassettes().length)
 
-  const analysis = parseAnalysis(
-    JSON.parse(read(join(DEMO_DIR, 'analysis.json'))),
-    join(DEMO_DIR, 'analysis.json'),
-  )
-  const diff = read(join(DEMO_DIR, 'diff.patch'))
+  const bundle = loadBundle(read)
+  const { analysis, diff, checkout } = bundle
 
   const mode = resolveMode(deps.env ?? process.env)
   const chosen = pick(mode, countCassettes())
-  const classifier = chooseClassifier(chosen.classifier, deps)
+  const metrics = scores(read, chosen.classifier)
 
   log(banner(analysis.runId, chosen.why))
 
-  const failing = selectForTriage(analysis)
-  const rows: TriagedTest[] = []
-  for (const subject of failing) {
-    const input: ClassificationInput = {
-      subject,
-      diff,
-      historyAvailable: analysis.historyAvailable,
-      ...source(read, subject),
-    }
-    rows.push({ test: subject, classification: await classifier.classify(input, 0) })
-  }
+  const { rows, spend, billed } =
+    chosen.classifier === 'baseline'
+      ? {
+          rows: selectForTriage(analysis).map((test): TriagedTest => {
+            const { inputFor } = inputsFrom(analysis, { diff }, checkout)
+            return { test, classification: classifyWithBaseline(inputFor(test)) }
+          }),
+          spend: NO_SPEND,
+          billed: NO_SPEND,
+        }
+      : await runAgents(bundle, mode, measuredThreshold(metrics, CURRENT_PROMPT.triage), deps)
 
-  const spend = chosen.classifier === 'baseline' ? NO_SPEND : classifier.ledger.spend
-  write(
-    OUTPUT,
-    renderReport(reportInput(analysis, chosen, rows, scores(read, chosen.classifier), spend)),
-  )
+  write(OUTPUT, renderReport(reportInput(analysis, chosen, rows, metrics, spend)))
 
+  const explained = rows.filter((row) => row.rootCause !== undefined).length
   log(`  Classified ${String(rows.length)} of ${String(analysis.tests.length)} tests.`)
+  if (explained > 0) log(`  Found a root cause and suggested a fix for ${String(explained)}.`)
+  if (mode !== 'replay') log(spendLine(billed))
   log(`  Wrote ${OUTPUT}.\n`)
   return 0
-}
-
-/** Read by the caller and passed in, so nothing under `agents/` touches the disk. */
-function source(read: (path: string) => string, subject: AnalysedTest): { testSource?: string } {
-  try {
-    return { testSource: read(join(DEMO_DIR, 'sources', subject.result.file)) }
-  } catch {
-    // A missing source is an ordinary state in production too — a renamed file,
-    // a shallow checkout — and the bundle says "not available" rather than
-    // pretending it was considered.
-    return {}
-  }
 }
 
 /** Null when the file is not there. The footer then says the classifier has not been scored. */

@@ -12,9 +12,9 @@
 
 <!-- status:start -->
 
-> **Project status: M7 — Root-cause & fix-suggestion agents.**
-> 7 of 11 milestones complete.
-> Current exit criterion: `npm run agents:analyze` turns a fixture `analysis.json` into a `report.md` whose structure is asserted by an integration test running fully in replay mode.
+> **Project status: M8 — End-to-end CI & PR comment.**
+> 8 of 11 milestones complete.
+> Current exit criterion: a pull request that touches a flaky spec produces exactly one bot comment, and pushing again updates that comment rather than adding another.
 >
 > Progress is tracked as [milestones](https://github.com/AKogut/ai-flaky-test-triage/milestones), not dates.
 
@@ -65,8 +65,9 @@ ends up rerun-until-green.
 Sentra automates the **decision layer**, not the detection layer. It runs once, right after
 the test step, reads what already exists in the CI checkout (test report, run history, git
 diff), classifies every failure, and writes a single markdown report that gets posted as one PR
-comment. Agents that hypothesise a root cause and suggest a fix are built too, and stay switched
-off until the classifier's confidence is calibrated well enough to say which failures deserve one.
+comment. When a verdict blames the application and is confident enough, two more agents state a
+hypothesis for the root cause and suggest a fix, as text. How confident is enough is read from the
+evaluation, not chosen.
 
 ## What this is
 
@@ -124,8 +125,10 @@ the baseline. This is `agents:analyze` run by hand, once, on the analysis that
 the pull request's diff. Nothing was edited before the run or after it, and the picture is its `report.md`
 ([text](docs/assets/agent-report.md)). It took 22 seconds and cost $0.41. The right answers were written
 down before the run, in [a page about the deliberate failures](tests/e2e/README.md), and nothing from it was
-in the prompts. One thing is missing from the picture: the model read about two thirds of this diff, because
-the rest did not fit its limit. A report written today says that under each finding.
+in the prompts. A report written today says two
+things this one does not: how much of the diff the model read when the whole of it did not fit, which here
+was about two thirds, and a root cause and a suggested fix for each `app_code` verdict that is confident
+enough.
 
 **What it does not show.** Seven failures are an example, not a measurement, and seven out of seven is a
 good run, not the rate to expect. All seven defects are also in the golden dataset, captured from earlier
@@ -169,7 +172,7 @@ flowchart TB
 
         subgraph agents["Agents (one-shot, structured output)"]
             direction LR
-            T["Triage<br/>model, or baseline without a key"] -.->|"off until #336"| RC["Root Cause"] -.-> FIX["Fix Suggestion"]
+            T["Triage<br/>model, or baseline without a key"] -->|"app_code + confident"| RC["Root Cause"] --> FIX["Fix Suggestion"]
         end
 
         ORCH --> agents
@@ -237,9 +240,11 @@ npm run agents:analyze       # analysis.json → report.md
 npm run analyze              # the two stages above as one command
 ```
 
-`agents:analyze` calls the triage agent when `ANTHROPIC_API_KEY` is set, and runs the baseline
+`agents:analyze` calls the agents when `ANTHROPIC_API_KEY` is set, and runs the baseline
 heuristic when it is not, naming which in the report. Signed in with `ant auth login` instead of a
-key? Put `SENTRA_LIVE=1` in front. A live run is paid: the seven failures above cost $0.41. CI runs the two stages as separate jobs, so
+key? Put `SENTRA_LIVE=1` in front. A live run is paid: the seven failures above cost $0.41, and a
+failure that also gets a root cause and a fix costs
+[about $0.19](docs/agent-design.md#what-a-failure-costs). CI runs the two stages as separate jobs, so
 each can be read, retried and cached on its own; `npm run analyze` is the same two steps for a
 terminal.
 
@@ -339,13 +344,14 @@ Nothing needs it, and CI never starts it.
 │   └── history.ts               # history file I/O: merge, cap, atomic write
 ├── agents/                      # one flat package
 │   ├── triage.ts                # two-axis classification
-│   ├── root-cause.ts            # hypothesis generation — off until calibrated
-│   ├── fix-suggestion.ts        # text-only suggestions — off with root cause
+│   ├── root-cause.ts            # a hypothesis, for confident app_code verdicts
+│   ├── fix-suggestion.ts        # a text-only suggestion for each hypothesis
 │   ├── baseline.ts              # the non-LLM heuristic control
 │   ├── context.ts               # the evidence bundle; sanitise.ts fences and caps it
 │   ├── git.ts                   # read-only git access, the only simple-git import
 │   ├── cassettes.ts             # record/replay for model calls
 │   ├── replay/cassettes/        # recorded responses, for the eval and the demo
+│   ├── assembly.ts              # which evidence and source each agent is given
 │   ├── pipeline.ts              # fan-out, concurrency, budget, per-test isolation
 │   ├── report.ts                # report.md, escaped and size-capped
 │   └── run.ts                   # npm run agents:analyze

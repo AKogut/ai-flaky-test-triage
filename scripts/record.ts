@@ -20,9 +20,26 @@ export interface RecordDeps {
   argv?: string[]
   env?: NodeJS.ProcessEnv
   runEval?: (argv: string[]) => Promise<number>
-  runDemo?: () => Promise<number>
+  runDemo?: (options: DemoRecording) => Promise<number>
   log?: (message: string) => void
 }
+
+/** What the demo pass is told: whether to keep what is recorded, and what it may spend. */
+export interface DemoRecording {
+  keepRecorded?: boolean
+  maxUsd?: number
+}
+
+/**
+ * `--demo` records the bundled run alone, and only what it has no answer for.
+ *
+ * For a change that leaves triage as it was: a new root-cause or fix-suggestion
+ * prompt, a change to what those two are shown. Both passes would ask the whole
+ * dataset again, at several dollars, and replace answers the published numbers
+ * rest on with others. It takes `--max-usd`, which then caps the demo.
+ */
+const DEMO_ONLY = '--demo'
+const MAX_USD = /^--max-usd=(\d+(?:\.\d+)?)$/
 
 /**
  * Passed through to the dataset pass, and nothing else is.
@@ -31,22 +48,33 @@ export interface RecordDeps {
  * `--max-usd` if given. The rest of `npm run eval`'s flags would record
  * something other than the committed run — another slice, another sample count
  * — and `--estimate` would print a figure and then go on to the demo pass,
- * which spends. The demo pass is a handful of synchronous requests and takes
- * none of these.
+ * which spends. The demo pass that follows is a handful of synchronous requests
+ * and takes none of these.
  */
 const PASSED_THROUGH = /^--(batch|max-usd=.+|wait=.+)$/
+
+const TWO_PASSES = [
+  '  Two passes, because the eval harness and the demo ask for different things',
+  '  and re-recording only one leaves the other replaying answers to questions',
+  '  nobody asks any more.',
+  '',
+]
 
 export async function main(deps: RecordDeps = {}): Promise<number> {
   const env = deps.env ?? process.env
   const log = deps.log ?? console.log
   const argv = deps.argv ?? []
 
-  const refused = argv.filter((arg) => !PASSED_THROUGH.test(arg))
+  const demoOnly = argv.includes(DEMO_ONLY)
+  const allowed = (arg: string): boolean =>
+    demoOnly ? arg === DEMO_ONLY || MAX_USD.test(arg) : PASSED_THROUGH.test(arg)
+  const refused = argv.filter((arg) => !allowed(arg))
   if (refused.length > 0) {
     console.error(
       [
         '',
-        `  npm run cassettes:record takes --batch, --max-usd=<dollars> and --wait=<minutes>, not ${refused.join(' ')}.`,
+        `  npm run cassettes:record takes --batch, --max-usd=<dollars> and --wait=<minutes>,`,
+        `  or --demo with --max-usd=<dollars>, not ${refused.join(' ')}.`,
         '',
         '  To see what recording would cost first, which spends nothing:',
         '',
@@ -80,10 +108,9 @@ export async function main(deps: RecordDeps = {}): Promise<number> {
       '',
       '  Recording cassettes. This calls the model and costs money.',
       '',
-      '  Two passes, because the eval harness and the demo ask for different things',
-      '  and re-recording only one leaves the other replaying answers to questions',
-      '  nobody asks any more.',
-      '',
+      ...(demoOnly
+        ? ['  The bundled demo run only, and only the answers that are not on disk yet.', '']
+        : TWO_PASSES),
     ].join('\n'),
   )
 
@@ -94,14 +121,24 @@ export async function main(deps: RecordDeps = {}): Promise<number> {
 
   const evaluate =
     deps.runEval ?? (async (args) => (await import('@sentra/eval/run-eval')).main(args))
-  const demo = deps.runDemo ?? (async () => (await import('./demo.js')).main())
+  const demo = deps.runDemo ?? (async (options) => (await import('./demo.js')).main(options))
+
+  if (demoOnly) {
+    const cap = argv.map((arg) => MAX_USD.exec(arg)?.[1]).find((usd) => usd !== undefined)
+    const code = await demo({
+      keepRecorded: true,
+      ...(cap === undefined ? {} : { maxUsd: Number(cap) }),
+    })
+    if (code === 0) log('  Done. Commit what it wrote, then `npm run cassettes:check`.\n')
+    return code
+  }
 
   log('  1/2  the golden dataset\n')
   const evalCode = await evaluate(['--classifier=agent', ...argv])
   if (evalCode !== 0) return evalCode
 
   log('  2/2  the bundled demo run\n')
-  const demoCode = await demo()
+  const demoCode = await demo({})
   if (demoCode !== 0) return demoCode
 
   log('  Done. Commit what it wrote, then `npm run cassettes:check`.\n')
