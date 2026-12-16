@@ -3,6 +3,7 @@ import {
   CassetteTransport,
   TokenBudget,
   UsageLedger,
+  configOf,
   resolveMode,
   triage,
   withModel,
@@ -34,6 +35,8 @@ export type Classify = (input: ClassificationInput, sample: number) => Promise<C
 export interface ClassifierContext {
   /** Named in the report so a set of numbers is attributable to a wording. */
   promptVersion: string | null
+  /** The model that was asked. Null for the baseline, which asks none. */
+  model: string | null
   /** Replay, record or live. Recorded because it decides whether a run cost money. */
   mode: Mode | null
 }
@@ -84,7 +87,7 @@ export interface ClassifierDeps {
    */
   withhold?: readonly InputName[]
   /**
-   * The model the agent asks, in place of `MODEL_CONFIG.model` — the variable of
+   * The model triage asks, in place of the one in `MODEL_CONFIG` — the variable of
    * the model tier study (#81). Everything else about the request stays what the
    * config says. Absent changes nothing, not even a cassette key. The baseline
    * asks no model, so it ignores this.
@@ -110,7 +113,7 @@ export function chooseClassifier(
   if (classifier === 'baseline') {
     return {
       classify: (input) => Promise.resolve(classifyWithBaseline(withhold(input, withheld))),
-      context: { promptVersion: null, mode: null },
+      context: { promptVersion: null, model: null, mode: null },
       ledger: new UsageLedger(),
     }
   }
@@ -118,6 +121,7 @@ export function chooseClassifier(
   const env = deps.env ?? process.env
   const mode = resolveMode(env)
   const prompt = loadPrompt(CURRENT_PROMPT.triage)
+  const config = deps.model === undefined ? configOf('triage') : withModel(deps.model)
   const transport =
     deps.transport ??
     new CassetteTransport(mode === 'replay' ? unreachable() : new AnthropicTransport(), { mode })
@@ -132,13 +136,13 @@ export function chooseClassifier(
         system: prompt.system,
         promptVersion: prompt.version,
         budget,
-        ...(deps.model !== undefined && { config: withModel(deps.model) }),
+        config,
         context: contextFor(withheldFrom(input, withheld)),
         sample,
       })
       return result.classification
     },
-    context: { promptVersion: prompt.version, mode },
+    context: { promptVersion: prompt.version, model: config.model, mode },
     ledger,
   }
 }

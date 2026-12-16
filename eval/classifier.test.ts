@@ -42,7 +42,7 @@ const REPLAY_ENV = { SENTRA_REPLAY: '1' }
 describe('the baseline', () => {
   it('classifies without a model or a prompt', async () => {
     const chosen = chooseClassifier('baseline')
-    expect(chosen.context).toEqual({ promptVersion: null, mode: null })
+    expect(chosen.context).toEqual({ promptVersion: null, model: null, mode: null })
     await expect(chosen.classify(payload(), 0)).resolves.toHaveProperty('owner')
   })
 

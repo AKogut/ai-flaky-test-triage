@@ -5,12 +5,14 @@ import {
   BudgetExceededError,
   callModel,
   callOutcome,
+  configOf,
   MODEL_CONFIG,
   SchemaViolationError,
   TokenBudget,
   type CallDeps,
   type CallRecord,
   type ModelConfig,
+  withModel,
 } from './model-client.js'
 import {
   TransportError,
@@ -28,6 +30,9 @@ import {
  * watched work — and the branch that matters most is the one that decides *not*
  * to retry, which never fires in a happy-path integration test.
  */
+
+/** Who `call` below speaks for. */
+const TRIAGE_MODEL = MODEL_CONFIG.models.triage
 
 const VALID = {
   owner: 'app_code',
@@ -69,13 +74,14 @@ function scripted(
 const ok = (raw: unknown = VALID): ModelResponse => ({
   raw,
   stopReason: 'end_turn',
-  model: MODEL_CONFIG.model,
+  model: TRIAGE_MODEL,
   usage: { inputTokens: 100, outputTokens: 40 },
 })
 
 const call = (deps: Partial<CallDeps> & { transport: Transport }) =>
   callModel(
     {
+      agent: 'triage',
       schema: ClassificationSchema,
       schemaName: 'Classification',
       system: 'You classify test failures.',
@@ -97,7 +103,7 @@ describe('a successful call', () => {
     // The one answer to "which model produced this number" lives in config.
     const transport = scripted([ok()])
     await call({ transport })
-    expect(transport.sent[0]?.model).toBe(MODEL_CONFIG.model)
+    expect(transport.sent[0]?.model).toBe(TRIAGE_MODEL)
   })
 
   it('derives the response schema from the Zod type', async () => {
@@ -190,7 +196,7 @@ describe('transient failures', () => {
 
   it('caps the backoff rather than growing without bound', async () => {
     const sleep = vi.fn((_ms: number) => Promise.resolve())
-    const config: ModelConfig = { ...MODEL_CONFIG, backoffBaseMs: 5000, backoffCapMs: 6000 }
+    const config: ModelConfig = { ...configOf('triage'), backoffBaseMs: 5000, backoffCapMs: 6000 }
     await call({
       transport: scripted([rateLimit(), rateLimit(), ok()]),
       config,
@@ -269,7 +275,7 @@ describe('the token budget', () => {
   it('holds when no reply can be read', async () => {
     const unreadable = () =>
       new TransportError('server', 'not JSON', undefined, undefined, {
-        model: MODEL_CONFIG.model,
+        model: TRIAGE_MODEL,
         usage: { inputTokens: 100, outputTokens: 40 },
       })
     const transport = scripted([unreadable(), unreadable(), unreadable(), unreadable()])
@@ -334,12 +340,12 @@ describe('the token budget', () => {
 describe('the usage ledger', () => {
   const refusal = (inputTokens = 90, outputTokens = 4) =>
     new TransportError('refusal', 'the model declined', 200, undefined, {
-      model: MODEL_CONFIG.model,
+      model: TRIAGE_MODEL,
       usage: { inputTokens, outputTokens },
     })
   const unreadable = () =>
     new TransportError('server', 'the response was not JSON: hm', undefined, undefined, {
-      model: MODEL_CONFIG.model,
+      model: TRIAGE_MODEL,
       usage: { inputTokens: 100, outputTokens: 7 },
     })
 
@@ -354,8 +360,8 @@ describe('the usage ledger', () => {
     expect(ledger.dispatches).toEqual([
       {
         promptVersion: 'triage.v1',
-        requestModel: MODEL_CONFIG.model,
-        model: MODEL_CONFIG.model,
+        requestModel: TRIAGE_MODEL,
+        model: TRIAGE_MODEL,
         result: 'answered',
         inputTokens: 100,
         outputTokens: 40,
@@ -399,12 +405,12 @@ describe('the usage ledger', () => {
     }).catch(() => undefined)
 
     expect(ledger.dispatches).toMatchObject([
-      { result: 'refused', model: MODEL_CONFIG.model, inputTokens: 90, outputTokens: 4 },
+      { result: 'refused', model: TRIAGE_MODEL, inputTokens: 90, outputTokens: 4 },
     ])
     expect(budget.spent).toBe(90)
     expect(records[0]).toMatchObject({
       outcome: 'refused',
-      responseModel: MODEL_CONFIG.model,
+      responseModel: TRIAGE_MODEL,
       inputTokens: 90,
       outputTokens: 4,
     })
@@ -520,8 +526,8 @@ describe('the record every call leaves, however it ends', () => {
     expect(record).toEqual({
       promptVersion: 'triage.v1',
       schemaName: 'Classification',
-      requestModel: MODEL_CONFIG.model,
-      responseModel: MODEL_CONFIG.model,
+      requestModel: TRIAGE_MODEL,
+      responseModel: TRIAGE_MODEL,
       maxTokens: MODEL_CONFIG.maxTokens,
       outcome: 'ok',
       attempts: 1,
@@ -601,7 +607,19 @@ describe('MODEL_CONFIG', () => {
   it('pins a model rather than tracking whatever is newest', () => {
     // A model change moves every number in eval/report.md, so it happens in a
     // reviewable commit with an eval run attached — never via a dependency bump.
-    expect(MODEL_CONFIG.model).toBe('claude-opus-5-5')
+    expect(MODEL_CONFIG.models).toEqual({
+      triage: 'claude-opus-5-5',
+      'root-cause': 'claude-opus-5-5',
+      'fix-suggestion': 'claude-opus-5-5',
+    })
+  })
+
+  it('gives an agent its own model, and the settings all three share', () => {
+    const { models, ...shared } = MODEL_CONFIG
+    for (const agent of ['triage', 'root-cause', 'fix-suggestion'] as const) {
+      expect(configOf(agent)).toEqual({ ...shared, model: models[agent] })
+    }
+    expect(withModel('claude-haiku-4-5')).toEqual({ ...shared, model: 'claude-haiku-4-5' })
   })
 
   it('leaves room for thinking and the answer together', () => {

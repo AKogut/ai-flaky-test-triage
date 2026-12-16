@@ -1,7 +1,7 @@
 import { ClassificationSchema } from '@sentra/contracts'
 import { describe, expect, it } from 'vitest'
 import { UsageLedger } from './ledger.js'
-import { callModel, MODEL_CONFIG, TokenBudget, type CallRecord } from './model-client.js'
+import { callModel, TokenBudget, withModel, type CallRecord } from './model-client.js'
 import { CappedTransport, SpendCap, SpendCapExceededError, worstCaseUsd } from './spend-cap.js'
 import type { ModelRequest, ModelResponse, Transport } from './transport.js'
 
@@ -129,6 +129,7 @@ describe('a capped transport', () => {
 
     const error = await callModel(
       {
+        agent: 'triage',
         schema: ClassificationSchema,
         schemaName: 'classification',
         system: 'classify',
@@ -138,7 +139,7 @@ describe('a capped transport', () => {
       },
       {
         transport: new CappedTransport(inner, cap),
-        config: { ...MODEL_CONFIG, schemaRetries: 5 },
+        config: { ...withModel(request.model), schemaRetries: 5 },
         budget: new TokenBudget(Number.MAX_SAFE_INTEGER, ledger),
         onCall: (c) => calls.push(c),
       },

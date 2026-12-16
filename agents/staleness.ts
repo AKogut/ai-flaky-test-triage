@@ -64,8 +64,8 @@ export function compare(
   expectations: readonly Expectation[],
   onDisk: readonly Cassette[],
   /**
-   * The prompt version each agent runs under, and the models in use: the one the
-   * agents share, and those the model tier study asks.
+   * The prompt version each agent runs under, and the models in use: the one of
+   * each agent, and those the model tier study compares.
    */
   current: { promptVersions: readonly string[]; models: readonly string[] },
 ): Staleness {

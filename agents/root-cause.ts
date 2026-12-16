@@ -129,6 +129,7 @@ export function rootCauseOptions(
   return {
     bundle,
     options: {
+      agent: 'root-cause',
       schema: RootCauseSchema,
       schemaName: 'root_cause',
       system: deps.system,

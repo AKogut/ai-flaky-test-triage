@@ -118,6 +118,15 @@ export const TIER_SAMPLES = DEFAULT_SAMPLES.agent
 export const MODEL_TIER_PATH = 'eval/model-tier.md'
 
 /**
+ * The larger model, which every candidate is compared with. Triage ran on it when
+ * the study was made.
+ *
+ * Named here and not read from `MODEL_CONFIG`, because the study compared these
+ * two and goes on saying so whichever of them triage asks today.
+ */
+export const REFERENCE_MODEL = 'claude-opus-5-5'
+
+/**
  * The candidate the development slice spoke for, and the only one the held-out
  * slice is asked about. A model with no result there has no choice to confirm.
  */
@@ -450,7 +459,7 @@ export function tierRun(
     waitMinutes: options.waitMinutes,
     statePath: tierStatePath(model, slice),
     model,
-    expectLike: MODEL_CONFIG.model,
+    expectLike: REFERENCE_MODEL,
   }
 }
 
@@ -499,7 +508,7 @@ export async function runTiers(transportFor: (model: string) => Transport): Prom
   const score = (model: string): Promise<Evaluation> =>
     scoreModel(model, TIER_SLICE, transportFor(model))
 
-  const reference = await score(MODEL_CONFIG.model)
+  const reference = await score(REFERENCE_MODEL)
   const candidates: Candidate[] = []
   for (const model of CANDIDATE_MODELS) {
     try {
@@ -637,7 +646,7 @@ function renderTable({ reference, candidates }: TierStudy): string {
         'cost / fixture',
       ],
       [
-        row(`**${code(MODEL_CONFIG.model)}**, in use`, reference),
+        row(`**${code(REFERENCE_MODEL)}**, in use`, reference),
         ...candidates.map(({ model, evaluation }) => row(code(model), evaluation)),
       ],
       ['left', 'right', 'right', 'right', 'right', 'right'],
@@ -785,7 +794,7 @@ function renderBuckets({ reference, candidates }: TierStudy): string {
 
   return [
     markdownTable(
-      ['bucket', 'n', code(MODEL_CONFIG.model), ...CANDIDATE_MODELS.map(code)],
+      ['bucket', 'n', code(REFERENCE_MODEL), ...CANDIDATE_MODELS.map(code)],
       buckets.map((bucket) => [
         code(bucket),
         String(truth.filter((f) => f.labels.bucket === bucket).length),
@@ -806,7 +815,7 @@ function renderProvenance(reference: Evaluation): string {
     markdownTable(
       ['', ''],
       [
-        ['model in use', code(MODEL_CONFIG.model)],
+        ['model in use', code(REFERENCE_MODEL)],
         ['candidates', CANDIDATE_MODELS.map(code).join(', ')],
         ['prompt version', code(reference.classifier.promptVersion ?? CURRENT_PROMPT.triage)],
         ['effort', `${code(MODEL_CONFIG.effort)}, sent to every model`],
@@ -904,7 +913,7 @@ export async function confirmChoice(
   deps: TierDeps = {},
 ): Promise<{ study: ConfirmationStudy; billed: Spend | null }> {
   const slice = deps.consult?.slice ?? 'holdout'
-  const inUse = MODEL_CONFIG.model
+  const inUse = REFERENCE_MODEL
 
   // Everything this run does not buy has to be there already.
   for (const of of [slice, TIER_SLICE]) {
@@ -1000,13 +1009,13 @@ const OUTCOME: Record<Confirmation, { label: string; meaning: string }> = {
   undecided: {
     label: 'Undecided',
     meaning:
-      `Triage stays on ${code(MODEL_CONFIG.model)}. The loss is past the limit, and it may still be chance. ` +
+      `Triage stays on ${code(REFERENCE_MODEL)}. The loss is past the limit, and it may still be chance. ` +
       'Asking about the same fixtures again cannot settle that. New held-out fixtures can.',
   },
   refuted: {
     label: 'Refuted',
     meaning:
-      `Triage stays on ${code(MODEL_CONFIG.model)}. The smaller model does worse here by more than chance explains, ` +
+      `Triage stays on ${code(REFERENCE_MODEL)}. The smaller model does worse here by more than chance explains, ` +
       'so the development slice was wrong about it.',
   },
 }
@@ -1049,7 +1058,7 @@ export function renderConfirmation(study: ConfirmationStudy, consultation: Consu
     '> consults the held-out slice again, and is logged as that.',
     '',
     `The question is ${ISSUE_397}. ${code(model)} was chosen on the development slice, where it did as well as`,
-    `${code(MODEL_CONFIG.model)} ([\`${MODEL_TIER_PATH}\`](model-tier.md)). Here both answer fixtures that had no part in`,
+    `${code(REFERENCE_MODEL)} ([\`${MODEL_TIER_PATH}\`](model-tier.md)). Here both answer fixtures that had no part in`,
     'writing the prompt or in choosing the model.',
     '',
     '## Answer',
@@ -1073,7 +1082,7 @@ export function renderConfirmation(study: ConfirmationStudy, consultation: Consu
         'cost / fixture',
       ],
       [
-        modelRow(`**${code(MODEL_CONFIG.model)}**, in use`, heldOut.reference),
+        modelRow(`**${code(REFERENCE_MODEL)}**, in use`, heldOut.reference),
         modelRow(code(model), heldOut.candidate),
       ],
       ['left', 'right', 'right', 'right', 'right', 'right'],
@@ -1102,7 +1111,7 @@ export function renderConfirmation(study: ConfirmationStudy, consultation: Consu
     markdownTable(
       ['', ''],
       [
-        ['model in use', code(MODEL_CONFIG.model)],
+        ['model in use', code(REFERENCE_MODEL)],
         ['candidate', code(model)],
         [
           'prompt version',

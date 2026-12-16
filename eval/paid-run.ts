@@ -98,7 +98,7 @@ import { contextFor, withheldFrom, type InputName } from './variants.js'
 export function planRun(
   options: Pick<Options, 'slice' | 'samples'>,
   withheld: readonly InputName[] = [],
-  model: string = MODEL_CONFIG.model,
+  model: string = MODEL_CONFIG.models.triage,
 ): PlannedRequest[] {
   const prompt = loadPrompt(CURRENT_PROMPT.triage)
   const config = withModel(model)
@@ -147,7 +147,7 @@ export interface PaidRun {
   /** Where the ids of its batches are saved. One file per run that can be in flight on its own. */
   statePath: string
   /**
-   * The model every request of the run asks. Absent is `MODEL_CONFIG.model`.
+   * The model every request of the run asks. Absent is triage's own.
    *
    * One per run, because a run has one estimate and the estimate has one price
    * list and one expected length of an answer.
@@ -161,7 +161,7 @@ export interface PaidRun {
   expectLike?: string
 }
 
-const modelOf = (run: Pick<PaidRun, 'model'>): string => run.model ?? MODEL_CONFIG.model
+const modelOf = (run: Pick<PaidRun, 'model'>): string => run.model ?? MODEL_CONFIG.models.triage
 
 /** `npm run eval -- --classifier=agent`, as a run to pay for. */
 export function evalRun(options: Options): PaidRun {
@@ -312,7 +312,7 @@ export async function estimate(
   requests: readonly ModelRequest[],
   deps: EstimateDeps,
 ): Promise<Estimate> {
-  const model = requests[0]?.model ?? deps.model ?? MODEL_CONFIG.model
+  const model = requests[0]?.model ?? deps.model ?? MODEL_CONFIG.models.triage
   const other = requests.find((request) => request.model !== model)
   if (other !== undefined) {
     throw new Error(

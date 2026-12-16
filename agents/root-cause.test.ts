@@ -1,6 +1,6 @@
 import type { Classification } from '@sentra/contracts'
 import { describe, expect, it } from 'vitest'
-import { SchemaViolationError } from './model-client.js'
+import { configOf, SchemaViolationError } from './model-client.js'
 import type { ModelRequest, ModelResponse, Transport } from './transport.js'
 import {
   rootCause,
@@ -205,6 +205,8 @@ describe('the call it makes', () => {
       promptVersion: 'root-cause.v1',
     })
     expect(transport.sent[0]?.prompt).toBe(options.prompt)
+    expect(options.agent).toBe('root-cause')
+    expect(transport.sent[0]?.model).toBe(configOf('root-cause').model)
   })
 })
 

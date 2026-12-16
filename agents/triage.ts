@@ -101,6 +101,7 @@ export function triageOptions(
   return {
     bundle,
     options: {
+      agent: 'triage',
       schema: ClassificationSchema,
       schemaName: 'classification',
       system: deps.system,

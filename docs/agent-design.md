@@ -78,8 +78,9 @@ was answered, the run stops asking and the baseline classifies.
 
 ### The model is pinned, and refusals are not papered over
 
-The model ID the pipeline uses lives in `MODEL_CONFIG` and nowhere else, so "which model produced this
-number" has one answer per commit. The one study that asks other models,
+Each agent has a model of its own. The three IDs live in `MODEL_CONFIG` and nowhere else in the pipeline, so "which
+model produced this number" has one answer per agent and commit. Today all three are `claude-opus-5-5`. A study names the
+models it compared in its own code, so it goes on saying the same after a change here. The one study that asks other models,
 [the model tier](eval-methodology.md#the-model-tier), names each of them in its own report. It found a smaller
 model that does as well on the development slice, and the held-out slice confirmed it, just. Moving triage to it is #397. `.github/dependabot.yml` ignores the SDK for the same reason: a model change
 moves every figure in `eval/report.md` and belongs in a reviewable commit with an eval run attached.

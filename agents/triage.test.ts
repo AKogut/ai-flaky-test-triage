@@ -3,10 +3,10 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   BudgetExceededError,
-  MODEL_CONFIG,
   SchemaViolationError,
   TokenBudget,
   type CallTelemetry,
+  withModel,
 } from './model-client.js'
 import {
   TransportError,
@@ -136,7 +136,7 @@ describe('what the caller can override', () => {
     const transport = stub()
     await triage(input(), {
       ...deps(transport),
-      config: { ...MODEL_CONFIG, model: 'claude-haiku-4-5', maxTokens: 1000 },
+      config: { ...withModel('claude-haiku-4-5'), maxTokens: 1000 },
     })
     expect(transport.sent[0]?.model).toBe('claude-haiku-4-5')
     expect(transport.sent[0]?.maxTokens).toBe(1000)

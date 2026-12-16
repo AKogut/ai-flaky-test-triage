@@ -61,6 +61,7 @@ import {
   compareModels,
   main as tierMain,
   parseArgs as parseTierArgs,
+  REFERENCE_MODEL,
   tierRun,
   tierStatePath,
   type ConfirmationFiles,
@@ -297,7 +298,7 @@ const two: ModelRequest[] = planRun(agent())
 const recorded = (outputTokens: number): Cassette =>
   ({
     promptVersion: two[0]?.promptVersion ?? '',
-    model: MODEL_CONFIG.model,
+    model: MODEL_CONFIG.models.triage,
     response: { usage: { inputTokens: 1, outputTokens } },
   }) as unknown as Cassette
 
@@ -351,12 +352,12 @@ describe('the estimate', () => {
       const figures = await estimate(small, {
         count,
         cassettes: answered,
-        expectLike: MODEL_CONFIG.model,
+        expectLike: REFERENCE_MODEL,
       })
       expect(figures.observed).toEqual({
         cassettes: 1,
         meanOutputTokens: 700,
-        like: MODEL_CONFIG.model,
+        like: REFERENCE_MODEL,
       })
       // Each: 1,000 in at $0.10/M and 700 out at $0.50/M. Its price, not the other model's.
       expect(figures.usd.standard.expected).toBeCloseTo(2 * 0.00045, 10)
@@ -367,7 +368,7 @@ describe('the estimate', () => {
         maxUsd: null,
         budget: 1,
       })
-      expect(text).toContain(`what ${MODEL_CONFIG.model} wrote over 1 of the same question(s)`)
+      expect(text).toContain(`what ${REFERENCE_MODEL} wrote over 1 of the same question(s)`)
       expect(text).toContain('An assumption: no answer of claude-haiku-5-5 is recorded')
     })
 
@@ -376,7 +377,7 @@ describe('the estimate', () => {
       const { observed } = await estimate(small, {
         count,
         cassettes: [...answered, own],
-        expectLike: MODEL_CONFIG.model,
+        expectLike: REFERENCE_MODEL,
       })
       expect(observed).toEqual({ cassettes: 1, meanOutputTokens: 300 })
     })

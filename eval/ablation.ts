@@ -508,7 +508,7 @@ function renderProvenance(ablation: Ablation): string {
       'classifier',
       agent === undefined ? '`baseline`' : '`agent`, with the baseline control beside it',
     ],
-    ['model', agent === undefined ? 'none — a heuristic, no model call' : code(MODEL_CONFIG.model)],
+    ['model', agent === undefined ? 'none — a heuristic, no model call' : code(modelOf(agent))],
     ...(agent === undefined
       ? []
       : [
@@ -550,6 +550,11 @@ function promptVersionOf(study: Study): string {
     CURRENT_PROMPT.triage
   )
 }
+
+/** The model its variants asked. All of them ask the same one: the context is the variable. */
+const modelOf = (study: Study): string =>
+  study.runs.find((run) => run.evaluation !== null)?.evaluation?.classifier.model ??
+  MODEL_CONFIG.models.triage
 
 function renderStudy(study: Study, ablation: Ablation): string {
   const alone = ablation.studies.length === 1

@@ -919,8 +919,9 @@ Nothing has been switched. The rule is about triage verdicts, and the change tha
 
 - **#355 first.** [Its comparison](#source-for-an-end-to-end-failure) starts from triage verdicts, so its answers
   had to be bought before the model behind them moves. They were, on 2026-12-16, and the sheet is written from them.
-- **A model for each agent.** There is one today, in `MODEL_CONFIG`, for all three. The study here also takes its
-  "model in use" from there, so it has to name both models before that constant moves.
+- **A model for each agent.** `MODEL_CONFIG` has one for each of the three, and they are still the same. The study
+  here names both of its models itself, and so does [the one about source](#source-for-an-end-to-end-failure), so
+  neither changes when triage moves.
 - **The published figures, measured again.** The development answers are recorded, so `eval/report.md`,
   `eval/metrics.json` and the gate cost nothing. The ablation has 630 requests of its own: about $0.35 as a batch
   and $1.39 at most. The demo has four verdicts, and a root cause and a fix for each `app_code` one, which quote it
