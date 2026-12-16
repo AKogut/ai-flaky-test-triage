@@ -596,12 +596,13 @@ jobs:
           name: triage-report
           path: |
             report.md
+            report-full.md
             analysis.json
             otel-spans.json
           retention-days: 30
 
       - name: Upsert PR comment
-        if: github.event_name == 'pull_request' && hashFiles('report.md') != ''
+        if: github.event_name == 'pull_request'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -610,7 +611,14 @@ jobs:
             // Prepending a second one here put it in the comment twice — visible
             // in the first report this pipeline ever posted.
             const MARKER = '<!-- sentra:report -->';
-            const body = fs.readFileSync('report.md', 'utf8');
+            // No report means the step above found nothing to triage. Nothing is
+            // posted for that, but a comment from an earlier push must not go on
+            // listing failures that are gone.
+            const failing = fs.existsSync('report.md');
+            const head = context.payload.pull_request.head.sha.slice(0, 7);
+            const body = failing
+              ? fs.readFileSync('report.md', 'utf8')
+              : `${MARKER}\n## Flaky-test triage\n\nNo failing or flaky test in the results of \`${head}\`. What this comment listed before is gone from that run.\n`;
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;
             // Anyone can post the marker, so the author is checked as well: a
@@ -620,6 +628,6 @@ jobs:
             )).find(c => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(MARKER));
             if (existing) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
-            } else {
+            } else if (failing) {
               await github.rest.issues.createComment({ owner, repo, issue_number, body });
             }
