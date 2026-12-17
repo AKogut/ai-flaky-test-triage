@@ -84,7 +84,7 @@ The numbers are from the development slice, 39 fixtures with five samples each. 
 So about one verdict in thirteen is wrong on one axis or both here. **Do not expect that rate of a failure the
 prompt has not seen.** These are the fixtures the prompt was written against and the model was chosen on. On the 15
 held-out ones this model gets 73.3% [48.0–89.1], about one in four wrong. The last row is
-[partly an estimate](agent-design.md#what-a-failure-costs), and is higher because a real failure comes with a
+[from two live runs](agent-design.md#what-a-failure-costs), and is higher because a real failure comes with a
 larger diff than a fixture.
 
 **Known failure patterns**, the ones that cost most first:
