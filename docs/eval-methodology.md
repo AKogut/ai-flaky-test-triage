@@ -1067,10 +1067,13 @@ and its check can go together.
 
 ## Source for an end-to-end failure
 
-**Answered, and not marked yet.** The 54 answers were bought on 2026-12-16, as one Message Batch, for $1.58.
-They wait in `eval/source-study/sheet.md` for a person to mark them, so there is no result. How they are marked and
-what would change the prompts was committed before any of them was bought, and has not changed since. What the
-marks say will be added below.
+**Not measured.** The 54 answers were bought on 2026-12-16, as one Message Batch, for $1.58. A person has to mark
+them, and nobody did. #355 was closed without marks on 2026-12-17, so there is no result, and the first versions of both prompts
+stay in force. That says nothing about which version is better.
+
+The study can still be finished, for free. The answers are in `eval/source-study/sheet.md`. How they are marked and what would
+change the prompts was committed before any of them was bought, and has not changed since. Nobody who would mark
+them has been told which version wrote what.
 
 One thing was changed after the purchase and before any mark: what the sheet covers. Most answers say whether they
 were shown the source, and that names the arm. The sheet now puts `[evidence]` over those words, in both arms, and

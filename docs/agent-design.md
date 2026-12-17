@@ -423,9 +423,9 @@ the error.
 
 **This is written and not in force.** `root-cause.v1` and `fix-suggestion.v1` are the current prompts, and
 they call every file they are shown code the failure ran through. Under them an end-to-end failure still
-gets no source. The second versions can say that a file was chosen, and they wait for
-[a comparison](eval-methodology.md#source-for-an-end-to-end-failure) (#355). Its answers were bought on 2026-12-16,
-and nobody has marked them yet.
+gets no source. The second versions can say that a file was chosen. Whether they do better was
+[not measured](eval-methodology.md#source-for-an-end-to-end-failure) (#355): the answers that compare the two were
+bought, and nobody marked them. So the first versions stay.
 
 The rule is in `agents/application-source.ts`. No model takes part in it.
 

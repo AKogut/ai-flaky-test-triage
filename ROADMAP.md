@@ -266,7 +266,9 @@ a month is in [CONTRIBUTING](CONTRIBUTING.md#upkeep).
 Work that is worth doing and that the release did not need is in the milestone
 [After v1.0](https://github.com/AKogut/ai-flaky-test-triage/milestone/12). The first of it is done: triage runs on the smaller
 model ([what that changed](docs/eval-methodology.md#what-the-switch-changed), #397). The held-out slice can be scored on
-that model from 2027-01-15.
+that model from 2027-01-15. Two questions were closed without an answer: whether a loop beats one call (#80), and whether
+the application's source helps root cause on an end-to-end failure
+([#355](docs/eval-methodology.md#source-for-an-end-to-end-failure)).
 
 ---
 
