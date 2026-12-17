@@ -68,7 +68,8 @@ fixtures: no reweighting ([eval-methodology.md](../eval-methodology.md#synthetic
 ### Positive
 
 - The next experiments, the multi-step agent (#80) and the model tiers (#81), are planned with their price,
-  which `--estimate` gives without spending anything.
+  which `--estimate` gives without spending anything. (#81 was run. #80 was closed without a run, for the reason in
+  [ADR-0006](0006-single-shot-agents-no-loop.md).)
 - An open milestone says that a premise is untested. M3 did stay open until the number existed, and the work
   after it went ahead regardless. Now the dependent work has to say so too.
 

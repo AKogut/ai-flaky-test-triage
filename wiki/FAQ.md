@@ -129,8 +129,8 @@ needs discovering, so a loop would mostly re-read text the model already has, at
 latency, money, and non-determinism.
 
 That is a claim rather than an axiom, and it has not been tested. A bounded multi-step variant
-([#80](https://github.com/AKogut/ai-flaky-test-triage/issues/80)) is planned for after v1.0. If the loop wins on
-the hard quadrant, the architecture changes.
+([#80](https://github.com/AKogut/ai-flaky-test-triage/issues/80)) was planned and not built: one call already gets 14
+of the 15 hardest fixtures right, so this dataset could not show that a loop does better.
 
 ## Does it need a large model?
 

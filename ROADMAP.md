@@ -231,7 +231,8 @@ and triage has moved (#397, [ADR-0012](docs/adr/0012-triage-runs-on-the-smaller-
 
 **The criterion was narrowed to close this milestone, on 2026-12-16.** It said "every variant", and the table
 also lists a multi-step agent (#80). That is another agent and not a withheld input, it is not built, and it
-moved to "After v1.0". So whether a loop beats one call is still an open question, and
+moved to "After v1.0". It was closed there without being built: triage gets 14 of the 15 hard-quadrant fixtures, so
+the dataset has no room to show that a loop does better. Whether one does is still an open question, and
 [ADR-0006](docs/adr/0006-single-shot-agents-no-loop.md) stands untested on it.
 
 ## M10 — Documentation, wiki & v1.0

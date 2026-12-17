@@ -616,7 +616,7 @@ context bundle gets pruned, since a field that contributes nothing is cost with 
 | No run context           | Does the worker sequence earn its place? (ADR-0008)   | the worker run context                  |
 | Error message only       | How far does the trivial input get?                   | everything but the error message        |
 | Baseline heuristic       | Is the LLM needed at all?                             | — a different classifier                |
-| Multi-step agent variant | Does a loop beat one call? (#80, see agent-design.md) | — not built, planned for after v1.0     |
+| Multi-step agent variant | Does a loop beat one call? (#80, see agent-design.md) | — not built, and not planned (ADR-0006) |
 | Smaller model            | What does the capability tier buy? (#81)              | — [its own study](#the-model-tier)      |
 
 `eval/variants.ts` holds the variants and `eval/variants.test.ts` reads this table, so a row added
