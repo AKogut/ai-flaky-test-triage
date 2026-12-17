@@ -41,7 +41,7 @@ overall state is in the status banner on [Home](Home). They are not copied here,
 of a status is the one that goes stale. All eleven are done, and since v1.0.0 the project is in maintenance.
 
 M9 closed with a narrower criterion than it opened with, and `ROADMAP.md` says so: the multi-step agent was
-moved to after v1.0.
+moved to after v1.0, and closed there without being built.
 
 M3 met its criterion when the agent was scored against the baseline. M7 met its own when root cause and
 fix suggestion got recorded answers, and its integration test could run on them in replay mode.
@@ -75,7 +75,7 @@ One was answered on the larger model and reopened by the move.
 [History context earned its place](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md#what-the-agents-study-found)
 there ([#79](https://github.com/AKogut/ai-flaky-test-triage/issues/79)), and is undecided on the smaller one. It stays.
 
-One is open after v1.0. It may close as _not adopted_ — the finding is the deliverable:
+One was closed without an answer:
 
 - [Does a multi-step agent beat a single call on the hard quadrant?](https://github.com/AKogut/ai-flaky-test-triage/issues/80)
-  Not built.
+  Not built, because one call already gets 14 of the 15 hard-quadrant fixtures and there is no room left to show a gain.

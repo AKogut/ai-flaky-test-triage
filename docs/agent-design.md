@@ -545,10 +545,10 @@ available before the first token. There is nothing to explore, no external state
 sub-goal to decompose. A ReAct-style loop would add latency, cost, and non-determinism in exchange
 for the model re-reading text it already has.
 
-This is a claim, not an axiom, and the project treats it as testable: the ablation harness
-(`npm run eval:ablation`, #78) lists a multi-step variant (#80), not built yet. If it wins on the
-hard quadrant by a margin that justifies the cost, the result becomes an ADR and the architecture
-changes. Until then, the simple thing stays.
+This is a claim, not an axiom, and it has not been tested. A multi-step variant (#80) was planned and
+not built: triage already gets 14 of the 15 hard-quadrant fixtures, so this dataset could not show that
+a loop does better ([ADR-0006](adr/0006-single-shot-agents-no-loop.md)). It would take harder fixtures
+first. Until then, the simple thing stays.
 
 ## Prompt-injection considerations
 

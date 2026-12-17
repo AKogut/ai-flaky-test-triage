@@ -75,6 +75,13 @@ The ablation showing the multi-step variant beating single-shot on the hard quad
 (`app_code + intermittent`) by a margin that survives its confidence interval and justifies the
 cost multiple. Option C also becomes worth revisiting once calibration data exists from M3.
 
+**Updated after acceptance: the comparison will not be made.** #80 was closed on 2026-12-17 without building the
+multi-step variant, so the claim above is still a claim and nobody has tested it. The dataset has no room left to
+test it on. Triage on the model in use gets all 11 fixtures of the hard quadrant in the development slice, and 14 of
+the 15 in both slices. #80 asked for a gain of 8 points before a loop is adopted. On the development slice no gain
+is possible, and on both together it would rest on one held-out fixture. Harder fixtures have to come first, and
+none are planned.
+
 **Updated after acceptance.** Checked in #84. The decision holds, and two of its assumptions are now known
 better.
 

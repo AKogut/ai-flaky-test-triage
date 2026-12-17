@@ -39,10 +39,9 @@ whose stack names no application file. A rule that chooses some is written. The 
 in exchange for latency, cost, and non-determinism in a step whose evaluation is already fighting
 variance.
 
-The honest part: this is a claim, not an axiom. The ablation study (`npm run eval:ablation`, #78)
-lists a bounded multi-step variant to run against the same dataset, not built yet (#80). If it wins
-on the hard quadrant by a margin that survives its confidence interval and justifies the cost, that
-becomes a superseding ADR and the architecture changes.
+The honest part: this is a claim, not an axiom, and it has not been tested. A bounded multi-step variant
+was planned (#80) and not built. Triage already gets 14 of the 15 hard-quadrant fixtures, so this dataset
+could not show that a loop does better. It would take harder fixtures first.
 
 [ADR-0006](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0006-single-shot-agents-no-loop.md) ·
 [the experiment](https://github.com/AKogut/ai-flaky-test-triage/issues/80)

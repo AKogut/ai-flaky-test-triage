@@ -61,8 +61,8 @@ The triage agent's answers to the golden dataset and the demo run are recorded a
 
 Triage is a single decision over a fixed, complete input. There is nothing to discover, so a loop
 would add latency, cost, and non-determinism in exchange for re-reading text the model already has.
-Stated as a testable claim, not an axiom — the ablation study is to include a multi-step variant
-(#80), which is not built.
+Stated as a testable claim, not an axiom, and not tested: the multi-step variant (#80) was not built,
+because the dataset has no room left to show a gain.
 
 **Revisit if** the loop beats single-shot on the hard quadrant by a margin that survives its
 interval.
