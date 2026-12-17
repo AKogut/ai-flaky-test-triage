@@ -1,9 +1,11 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { runContextFor } from '@sentra/agents'
 import {
   fixtureHash,
   normalisePlaywrightReport,
   type FixturePayload,
+  type RunContext,
   type TestResult,
   type TestRun,
 } from '@sentra/contracts'
@@ -49,6 +51,10 @@ import { scoreStatusHistory } from '@sentra/flakemetry'
  *    directory of reports from repeated runs, and the signal is derived from
  *    what those runs actually did. Without it the payload is written with
  *    `historyAvailable: false`, which is honest and much less useful.
+ *
+ * The tests that ran earlier in the same worker come from the report as well, by
+ * the function the pipeline uses (ADR-0008). A report that does not say which
+ * worker ran the test, or when, gives a payload without them.
  *
  * ## Usage
  *
@@ -217,6 +223,8 @@ const META = { runId: 'captured', commitSha: '0000000', branch: 'unknown' }
 
 export interface Candidate {
   result: TestResult
+  /** The run it failed in, which is the only one its neighbours can come from. */
+  run: TestRun
   /** Outcomes up to and including the run being captured, oldest first. */
   history: string
   /** When the test was first seen, and when it last passed — from the runs themselves. */
@@ -246,7 +254,8 @@ export function latestFailures(runs: TestRun[]): Candidate[] {
     const seen = runs.map((run) => run.results.find((r) => r.testId === testId))
     const at = seen.findLastIndex((result) => result !== undefined && failed(result))
     const result = seen[at]
-    if (result === undefined) return []
+    const run = runs[at]
+    if (result === undefined || run === undefined) return []
 
     const upTo = seen.slice(0, at + 1)
     const appeared = runs.filter((_run, index) => upTo[index] !== undefined)
@@ -255,6 +264,7 @@ export function latestFailures(runs: TestRun[]): Candidate[] {
     return [
       {
         result,
+        run,
         history: upTo
           .filter((r): r is TestResult => r !== undefined)
           .map((r) => STATUS_LETTER[r.status])
@@ -343,7 +353,7 @@ export function main(argv: string[], deps: CaptureDeps = {}): number {
     return 1
   }
 
-  for (const { result, history, firstSeenAt, lastPassedAt } of wanted) {
+  for (const { result, run, history, firstSeenAt, lastPassedAt } of wanted) {
     const name = suggestName(result)
     const file = join(dir, `${name}.run.json`)
 
@@ -353,6 +363,10 @@ export function main(argv: string[], deps: CaptureDeps = {}): number {
     }
 
     const source = join(root, result.file)
+    const runContext = runContextFor(
+      run.results.map((each) => ({ result: each })),
+      result.testId,
+    )
     const payload: FixturePayload = {
       name,
       scenario: 'TODO: one sentence, no words from the label vocabulary.',
@@ -369,17 +383,25 @@ export function main(argv: string[], deps: CaptureDeps = {}): number {
         },
       },
       historyAvailable: history.length > 1,
+      ...(runContext === null ? {} : { runContext }),
       ...(exists(source) && { testSource: withoutComments(read(source)) }),
     }
 
     write(file, `${JSON.stringify(payload, null, 2)}\n`)
     log(`  wrote ${file}  (${fixtureHash(payload)})`)
     log(`        history ${history || 'none'}, ${String(runs.length)} report(s)`)
+    log(`        ${describeNeighbours(runContext)}`)
   }
 
   log(nextSteps(wanted.length))
   return 0
 }
+
+/** Said either way: a payload without the field looks the same as one that lost it. */
+const describeNeighbours = (context: RunContext | null): string =>
+  context === null
+    ? 'no run context: the report does not say which worker ran it, or when'
+    : `${String(context.before.length + context.omitted)} test(s) before it in the same worker`
 
 const nextSteps = (count: number): string =>
   [

@@ -94,7 +94,9 @@ export const RUN_CONTEXT_NEIGHBOURS = 10
  * What else ran in this test's worker before it.
  *
  * Pure, and derived from `analysis.json`, which already holds every test in the
- * run — the material existed all along; nothing assembled it.
+ * run — the material existed all along; nothing assembled it. It reads results
+ * and no signal, so `npm run capture` calls it on a bare report and a fixture
+ * gets the sequence the pipeline would have sent (#396).
  *
  * Ordered by `startedAt` where the reporter gave one. Falling back to the order
  * the results happen to appear in would be worse than useless here: the whole
@@ -102,7 +104,7 @@ export const RUN_CONTEXT_NEIGHBOURS = 10
  * is a stronger invitation to the wrong answer than no field at all.
  */
 export function runContextFor(
-  tests: readonly AnalysedTest[],
+  tests: readonly Pick<AnalysedTest, 'result'>[],
   testId: string,
   limit: number = RUN_CONTEXT_NEIGHBOURS,
 ): RunContext | null {
