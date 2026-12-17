@@ -11,7 +11,8 @@ import {
   usage,
   UsageError,
 } from '../../scripts/capture.js'
-import type { TestResult, TestRun } from '@sentra/contracts'
+import { ClassificationInputSchema } from '@sentra/contracts'
+import type { FixturePayload, TestResult, TestRun } from '@sentra/contracts'
 
 /**
  * The capture command, which turns real reports into dataset payloads.
@@ -375,6 +376,119 @@ describe('the command', () => {
     expect(payload.subject.signal.isNew).toBe(true)
     // No source either: nothing on disk answers to that path in this test.
     expect(payload.testSource).toBeUndefined()
+  })
+
+  /**
+   * The pipeline tells the agent what ran earlier in the same worker, and a
+   * fixture without it is an easier or a harder question than the real one (#396).
+   */
+  describe('the tests that ran before it in the same worker', () => {
+    interface Ran {
+      title: string
+      status?: 'passed' | 'failed'
+      worker?: number | undefined
+      second?: number | undefined
+    }
+
+    const reportOf = (tests: Ran[]): unknown => ({
+      config: { rootDir: '/ci/checkout' },
+      stats: { startTime: '2026-08-01T00:00:00.000Z', duration: 5 },
+      suites: [
+        {
+          title: 'board.spec.ts',
+          file: 'tests/e2e/board.spec.ts',
+          specs: tests.map(({ title, status = 'passed', worker, second }) => ({
+            title,
+            file: 'tests/e2e/board.spec.ts',
+            tests: [
+              {
+                status: status === 'passed' ? 'expected' : 'unexpected',
+                annotations: [],
+                results: [
+                  {
+                    status,
+                    duration: 9,
+                    retry: 0,
+                    ...(worker === undefined ? {} : { workerIndex: worker }),
+                    ...(second === undefined
+                      ? {}
+                      : { startTime: `2026-08-01T00:00:0${String(second)}.000Z` }),
+                    ...(status === 'passed' ? {} : { error: { message: 'one row too many' } }),
+                  },
+                ],
+              },
+            ],
+          })),
+        },
+      ],
+    })
+
+    const captured = (...reports: unknown[]): { payload: FixturePayload; output: string } => {
+      let payload: FixturePayload | undefined
+      const lines: string[] = []
+      const code = main(['--history', 'runs', '--test', 'counts the rows', '--dir', 'out'], {
+        read: (path) => JSON.stringify(reports[Number(/\d+/.exec(path)?.[0])]),
+        list: () => reports.map((_report, at) => `run-${String(at)}.json`),
+        write: (_path, contents) => {
+          payload = JSON.parse(contents) as FixturePayload
+        },
+        exists: () => false,
+        log: (message) => lines.push(message),
+      })
+      expect(code).toBe(0)
+      if (payload === undefined) throw new Error('nothing was written')
+      return { payload, output: lines.join('\n') }
+    }
+
+    const fails: Ran = { title: 'counts the rows', status: 'failed', worker: 1, second: 5 }
+
+    it('are written oldest first, and no other test is', () => {
+      const { payload, output } = captured(
+        reportOf([
+          { title: 'adds a row', worker: 1, second: 3 },
+          { title: 'opens the board', worker: 1, second: 1 },
+          { title: 'runs beside it', worker: 0, second: 2 },
+          { title: 'runs after it', worker: 1, second: 7 },
+          fails,
+        ]),
+      )
+      expect(payload.runContext?.workerIndex).toBe(1)
+      expect(payload.runContext?.omitted).toBe(0)
+      expect(payload.runContext?.before.map(({ title, status }) => [title, status])).toEqual([
+        ['opens the board', 'passed'],
+        ['adds a row', 'passed'],
+      ])
+      expect(output).toContain('2 test(s) before it in the same worker')
+    })
+
+    it('come from the run it failed in, not from the newest one', () => {
+      const { payload } = captured(
+        reportOf([{ title: 'adds a row', worker: 1, second: 3 }, fails]),
+        reportOf([
+          { title: 'opens the board', worker: 1, second: 1 },
+          { ...fails, status: 'passed' },
+        ]),
+      )
+      expect(payload.runContext?.before.map(({ title }) => title)).toEqual(['adds a row'])
+    })
+
+    it.each([
+      ['worker', { ...fails, worker: undefined }],
+      ['start time', { ...fails, second: undefined }],
+    ])('are left out when the report has no %s for it', (_what, subject) => {
+      const { payload, output } = captured(
+        reportOf([{ title: 'adds a row', worker: 1, second: 3 }, subject]),
+      )
+      expect(payload).not.toHaveProperty('runContext')
+      expect(output).toContain('no run context')
+    })
+
+    it('are in a shape the classifier takes, and so is their absence', () => {
+      for (const subject of [fails, { ...fails, worker: undefined }]) {
+        const { name: _name, scenario: _scenario, ...input } = captured(reportOf([subject])).payload
+        expect(ClassificationInputSchema.safeParse(input).error).toBeUndefined()
+      }
+    })
   })
 
   it('selects one test by a fragment of its title', () => {

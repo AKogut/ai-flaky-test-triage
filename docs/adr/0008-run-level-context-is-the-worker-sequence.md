@@ -93,5 +93,6 @@ decision about what information the bundle carries, not a claim about accuracy.
 carries run context, so the ablation (#78) had nothing to withhold when it was recorded on 2026-12-16. Its
 "No run context" row is the full context under another name.
 
-Nor can the next capture answer it. None of the 55 fixtures carries the field, the captured ones included,
-because `npm run capture` does not write it. Measuring it starts there.
+None of the 55 fixtures carries the field, the captured ones included, because `npm run capture` did not write it
+when they were made. It does since #396, by the function the pipeline uses, so measuring the field now takes new
+captures of a cross-file leak and not new code.

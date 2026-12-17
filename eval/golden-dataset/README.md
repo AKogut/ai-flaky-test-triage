@@ -116,6 +116,12 @@ selected for triage by its own clause in `selectForTriage`, and it is the cleare
 evidence a single run can carry — the alternation happened where the pass/fail sequence cannot show
 it.
 
+**The tests that ran before it are captured with it.** `runContext` holds what ran earlier in the same
+worker, written by the function the pipeline uses, so a fixture asks the question the agent gets in a real
+run ([ADR-0008](../../docs/adr/0008-run-level-context-is-the-worker-sequence.md)). It is absent when the
+report does not say which worker ran the test or when it started, and in every fixture captured before #396.
+The titles and paths in it are read by `eval:lint` like the rest of the payload.
+
 ## Target composition
 
 Shares are specified in [`docs/eval-methodology.md`](../../docs/eval-methodology.md). The dataset is

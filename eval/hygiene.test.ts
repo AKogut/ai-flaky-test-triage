@@ -35,6 +35,32 @@ describe('checkLeakage', () => {
     expect(findings[0]?.message).toContain('title')
   })
 
+  it.each(['title', 'file'] as const)(
+    'catches a leaked term in the %s of a test that ran before it',
+    (field) => {
+      const neighbour = {
+        testId: 'tests/e2e/board.spec.ts›adds a row',
+        title: 'adds a row',
+        file: 'tests/e2e/board.spec.ts',
+        status: 'passed' as const,
+      }
+      const after = (before: (typeof neighbour)[]) => ({
+        ...real,
+        runContext: { workerIndex: 0, before, omitted: 0 },
+      })
+      expect(checkLeakage('probe', after([neighbour]))).toEqual([])
+
+      const findings = checkLeakage(
+        'probe',
+        after([neighbour, { ...neighbour, [field]: 'tests/e2e/flaky board.spec.ts' }]),
+      )
+      expect(findings).toHaveLength(1)
+      expect(findings[0]?.message).toMatch(
+        new RegExp(`^runContext\\.before\\.1\\.${field} contains`),
+      )
+    },
+  )
+
   it('catches a leaked term in the filename', () => {
     expect(checkLeakage('reorder-is-flaky-under-load', real)[0]?.message).toContain('filename')
   })
