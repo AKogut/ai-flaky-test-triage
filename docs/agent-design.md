@@ -205,28 +205,33 @@ the count used to leave out.
 About **$0.002** when it stops at triage, and about **$0.13** when all three agents handle it. Almost all of the
 second figure is root cause and the fix, which run on the larger model.
 
-| Agent          | Model              | Requests | Input tokens  | Output tokens | Cost per request      |
-| -------------- | ------------------ | -------: | ------------- | ------------- | --------------------- |
-| Triage         | `claude-haiku-5-5` |        — | 10,270–11,029 | about 1,700   | $0.002, **estimated** |
-| Root cause     | `claude-opus-5-5`  |        1 | 11,309        | 924           | $0.064, measured      |
-| Fix suggestion | `claude-opus-5-5`  |        1 | 11,039        | 1,220         | $0.069, measured      |
+| Agent          | Model              | Answers | Input tokens | Output tokens | Cost per answer |
+| -------------- | ------------------ | ------: | ------------ | ------------- | --------------- |
+| Triage         | `claude-haiku-5-5` |      17 | 7,336–16,457 | 520–4,433     | $0.001–$0.004   |
+| Root cause     | `claude-opus-5-5`  |       4 | 8,247–8,802  | 792–1,176     | $0.049–$0.059   |
+| Fix suggestion | `claude-opus-5-5`  |       1 | 8,403        | 1,015         | $0.054          |
 
-The input tokens and the last two rows were measured on 2026-12-16 with `agents:analyze`, live, on the seven
-end-to-end failures of [CI run 49568877670](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49568877670).
-Two of the seven verdicts were `app_code`, and one of those was confident enough to explain, so those rows are one
-request each: a size, not an average.
+All of it was measured on 2026-12-17, live, in
+[CI run 50027974970](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/50027974970) on #410, the first run with
+the models in use. Seventeen tests failed and each got a verdict, $0.0018 on average. Two of those verdicts took a second
+request, and their rows count both. The whole run took 66 seconds and cost $0.29.
 
-**The triage row is an estimate.** That run was on `claude-opus-5-5`, where the seven triage requests cost $0.047–$0.068,
-$0.060 on average, and the whole run $0.55. There has been no live run on the smaller model yet. The estimate takes the
-same input and twice the output, which is what the smaller model writes on the golden dataset, at the price in
-`agents/pricing.ts`. The four triage answers of the demo, on smaller inputs, cost $0.0007 to $0.0013.
+In that run all three agents together cost about $0.11 for a failure. The $0.13 is from the seven failures of
+[CI run 49568877670](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/49568877670), which came with a larger
+diff: $0.064 for the root cause on 11,309 input tokens, and $0.069 for the fix on 11,039. Triage was on `claude-opus-5-5`
+then and cost $0.060 a request.
+
+**Seventeen failures were too many for the budget.** Triage took 150,077 of the 200,000 input tokens. Eight verdicts
+asked for an explanation, four got a root cause and one of those a fix. The comment says so for each of the others.
+The budget counts tokens and not dollars, so triage fills it as fast as it did on the larger model, at a small part of the price.
 
 **The average failure got cheaper by less than triage did.** Triage costs 1/27, and the share of failures that get a root
 cause went up, because [the threshold](eval-methodology.md#4-confidence-calibration) is now 0.40. With the mix of verdicts
 of the development slice, 108 of 195 would be explained, and 97 of 195 were before. That makes about $0.08 a failure
-and was about $0.13. It is rough, because the two measured rows are from one request each.
+and was about $0.13. It is rough: it takes
+the dearer of the two runs above, and each of them has few requests.
 
-The default `--budget` of 200,000 input tokens is about 18 requests of this size. Verdicts are paid for first, so
+The default `--budget` of 200,000 input tokens is about 18 to 22 requests of this size. Verdicts are paid for first, so
 a run with more failures than that spends all of it on triage, about $0.04, and explains none. The most expensive
 way to spend it is six failures that are all explained, about $0.80.
 
