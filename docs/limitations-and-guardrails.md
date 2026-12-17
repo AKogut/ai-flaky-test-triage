@@ -51,7 +51,7 @@ is off by default, and a test asserts that too.
   stack trace names, and an end-to-end failure names none: its stack stops at the spec. The agent then
   works from the diff, the test and the error, and its prompt tells it that the source is missing. A rule
   that chooses application files for such a failure is written and is not in force. Whether it helps is not
-  known yet: the answers that compare the two were bought on 2026-12-16 and wait to be marked
+  known: the answers that compare the two were bought on 2026-12-16, and nobody marked them
   ([agent-design.md](agent-design.md#when-the-stack-names-no-application-file), #355). Even then a chosen file is a
   guess, and the defect can be in a file that was not chosen.
 - **It cannot see history it was not given.** History lives in a CI cache. A cache miss (first run

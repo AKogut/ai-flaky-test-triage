@@ -34,7 +34,7 @@ where the necessary information is not known in advance and must be discovered.
 Triage is not that task. The input is fixed and complete before the first token — an error, a stack,
 a snippet, a flakiness history, a diff, the test's source. There is nothing to discover, no external
 state to query, no sub-goal to decompose. (That is less true of the root-cause agent on an end-to-end failure,
-whose stack names no application file. A rule that chooses some is written. The answers that measure it are bought and wait to be marked:
+whose stack names no application file. A rule that chooses some is written and not in force, because whether it helps was not measured:
 [#355](https://github.com/AKogut/ai-flaky-test-triage/issues/355).) A loop would mostly re-read text the model already has,
 in exchange for latency, cost, and non-determinism in a step whose evaluation is already fighting
 variance.
