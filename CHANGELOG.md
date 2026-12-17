@@ -16,7 +16,29 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v1.0.0._
+_No user-facing changes since v1.1.0._
+
+## v1.1.0 — 2026-12-17
+
+### Features
+
+- **dataset:** a captured fixture carries the run context ([#407](https://github.com/AKogut/ai-flaky-test-triage/pull/407))
+- **eval:** the answers of the source study, waiting for their marks ([#404](https://github.com/AKogut/ai-flaky-test-triage/pull/404))
+- **eval:** the held-out slice confirms the smaller model, just ([#403](https://github.com/AKogut/ai-flaky-test-triage/pull/403))
+- **eval:** the rule that confirms the smaller model, before the run ([#401](https://github.com/AKogut/ai-flaky-test-triage/pull/401))
+- **root-cause:** choose source for an end-to-end failure, not yet on ([#402](https://github.com/AKogut/ai-flaky-test-triage/pull/402))
+- **triage:** triage runs on the smaller model ([#406](https://github.com/AKogut/ai-flaky-test-triage/pull/406))
+
+### Refactoring
+
+- **agents:** a model for each agent, all three still the same ([#405](https://github.com/AKogut/ai-flaky-test-triage/pull/405))
+
+### Documentation
+
+- **docs:** the issue form no longer links to Discussions ([#408](https://github.com/AKogut/ai-flaky-test-triage/pull/408))
+- **docs:** the multi-step experiment will not be run, and why ([#409](https://github.com/AKogut/ai-flaky-test-triage/pull/409))
+- **docs:** the source study ends without a result ([#410](https://github.com/AKogut/ai-flaky-test-triage/pull/410))
+- **docs:** what a failure costs on the models in use, measured ([#411](https://github.com/AKogut/ai-flaky-test-triage/pull/411))
 
 ## v1.0.0 — 2026-12-16
 
