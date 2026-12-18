@@ -55,7 +55,8 @@ is off by default, and a test asserts that too.
   is given the page was measured and is [not in force](eval-methodology.md#what-the-page-did) (#425): it lost a fixture, and
   all five answers about this test quoted the pressed filter without seeing that the test had pressed it. A second one,
   with the explanation beside the page, [lost nothing and is not in force either](eval-methodology.md#what-the-note-did) (#428): two answers of
-  five saw it, and the rule asked for three. What ran after a test is still not sent.
+  five saw it, and the rule asked for three. The steps of the test, with the element each one acted on, are now read out of
+  Playwright's trace. Whether they help is [being measured](eval-methodology.md#the-steps-of-the-test) (#431). What ran after a test is still not sent.
 - **It often explains code it was not shown.** The root-cause agent is given the source of the files a
   stack trace names, and an end-to-end failure names none: its stack stops at the spec. The agent then
   works from the diff, the test and the error, and its prompt tells it that the source is missing. A rule

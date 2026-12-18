@@ -43,6 +43,13 @@ const TestErrorSchema = z
      * assertion did find its element, Playwright saves that element and not the page.
      */
     page: z.string().optional(),
+    /**
+     * What the test did, in order, with the element each step acted on.
+     *
+     * Out of the trace Playwright keeps for a failed test. A locator says which
+     * element was meant, and this says which one it matched.
+     */
+    steps: z.string().optional(),
   })
   .strict()
 export type TestError = z.infer<typeof TestErrorSchema>

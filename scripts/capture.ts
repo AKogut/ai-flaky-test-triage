@@ -10,7 +10,7 @@ import {
   type TestRun,
 } from '@sentra/contracts'
 import { scoreStatusHistory } from '@sentra/flakemetry'
-import { pagesIn } from './pages.js'
+import { pagesIn, tracesIn } from './pages.js'
 
 /**
  * `npm run capture` — turn real Playwright reports into golden-dataset payloads.
@@ -57,8 +57,8 @@ import { pagesIn } from './pages.js'
  * the function the pipeline uses (ADR-0008). A report that does not say which
  * worker ran the test, or when, gives a payload without them.
  *
- * So does the page, out of the `test-results/` next to the report. For
- * `--history runs` the pages of `runs/12.json` are looked for in
+ * So do the page and the steps of the test, out of the `test-results/` next to the
+ * report. For `--history runs` those of `runs/12.json` are looked for in
  * `runs/12/test-results/`.
  *
  * ## Usage
@@ -306,7 +306,7 @@ export function ordered(files: string[]): string[] {
  * them, and for `runs/12.json` in `runs/12/`, because the reports of repeated runs
  * share a directory and each has its own.
  */
-const pagesBeside = (report: string, { history }: CaptureOptions): string =>
+const savedBeside = (report: string, { history }: CaptureOptions): string =>
   history === undefined ? dirname(report) : report.replace(/\.json$/, '')
 
 export function main(argv: string[], deps: CaptureDeps = {}): number {
@@ -348,7 +348,8 @@ export function main(argv: string[], deps: CaptureDeps = {}): number {
     return normalisePlaywrightReport(raw, {
       ...META,
       repositoryRoot: reportRoot(raw),
-      readAttachment: pagesIn(pagesBeside(path, options), { exists, read }),
+      readAttachment: pagesIn(savedBeside(path, options), { exists, read }),
+      readTrace: tracesIn(savedBeside(path, options)),
     })
   })
 

@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
@@ -22,6 +23,7 @@ import {
   UsageError,
 } from '../../scripts/analyze.js'
 import { metadata } from '../../scripts/run-metadata.js'
+import { zip } from './zip-file.js'
 
 /**
  * `npm run flakemetry:analyze`, the command that turns reports into a document.
@@ -356,6 +358,26 @@ describe('the command', () => {
     expect(pages({ ...report, [`ci/test-results/${directory}/error-context.md`]: page })).toEqual([
       '- button "Done"',
     ])
+  })
+
+  it('carries the steps of the test, from the trace beside the report', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sentra-analyze-'))
+    const results = join(
+      dir,
+      'test-results/sample-completion-toggle-settles-before-assertion-chromium',
+    )
+    mkdirSync(results, { recursive: true })
+    const step = { type: 'before', callId: '1', method: 'pw:api', title: 'Navigate' }
+    writeFileSync(
+      join(results, 'trace.zip'),
+      zip({ name: 'test.trace', text: JSON.stringify(step) }),
+    )
+    const path = join(dir, 'results.json')
+    const traced = playwrightReport
+      .replaceAll('"error-context"', '"trace"')
+      .replaceAll('error-context.md', 'trace.zip')
+    const { tests } = analysisFrom(run(['--report', path], { files: { [path]: traced } }))
+    expect(tests.flatMap(({ result }) => result.error?.steps ?? [])).toEqual(['1. Navigate'])
   })
 
   it('analyses both reports into one document', () => {

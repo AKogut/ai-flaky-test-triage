@@ -1,0 +1,42 @@
+{
+  "name": "drop-drops-a-task-that-is-no-longer-needed",
+  "scenario": "A test deletes a task and confirms it. The task is still listed afterwards.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/drop.spec.ts›drops a task that is no longer needed",
+      "title": "drops a task that is no longer needed",
+      "file": "tests/e2e/drop.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 0,
+      "startedAt": "2026-12-18T15:53:53.188Z",
+      "flakyWithinRun": false,
+      "durationMs": 10249,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) })\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m1\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) })\u001b[22m\n\u001b[2m    24 × locator resolved to 1 element\u001b[22m\n\u001b[2m       - unexpected value \"1\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) })\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m1\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) })\u001b[22m\n\u001b[2m    24 × locator resolved to 1 element\u001b[22m\n\u001b[2m       - unexpected value \"1\"\u001b[22m\n\n    at tests/e2e/drop.spec.ts:14:33",
+        "snippet": "  12 |   await action(page, TASK, 'Confirm delete').click()\n  13 |\n> 14 |   await expect(row(page, TASK)).toHaveCount(0)\n     |                                 ^\n  15 | })\n  16 |",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\"\n  - generic:\n    - generic: New task\n    - textbox \"New task\":\n      - /placeholder: What needs doing?\n    - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Write the incident postmortem\n        - paragraph: Due Friday. Include the timeline.\n      - generic:\n        - button \"Move up\" [disabled]\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Review the migration plan\n        - paragraph: Second pass — check the rollback path.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - paragraph: Renew the staging certificate\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - generic:\n        - paragraph: Review the release checklist\n        - paragraph: Signed off last week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Draft the release notes\n        - paragraph: Wait for the eval numbers first.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - generic:\n          - button \"Confirm delete\" [active]\n          - button \"Cancel\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Investigate the board spec\n        - paragraph: It has failed four times this week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\" [disabled]\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"",
+        "steps": "1. Navigate /\n2. Expect \"toBeHidden\" getByTestId('loading-state')\n3. Click getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByRole('button', { name: 'Delete', exact: true })\n   matched <button type=\"button\">Delete</button>\n   in listitem \"To do Draft the release notes Wait for the eval numbers first.\"\n4. Click getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByRole('button', { name: 'Confirm delete', exact: true })\n   matched <button type=\"button\">Confirm delete</button>\n   in listitem \"To do Draft the release notes Wait for the eval numbers first.\"\n5. Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }) (failed)"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/drop.spec.ts›drops a task that is no longer needed",
+      "flakinessScore": 0,
+      "consecutiveFailures": 5,
+      "totalRuns": 5,
+      "statusHistory": "FFFFF",
+      "firstSeenAt": "2026-12-18T15:53:06.566Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 0,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { action, open, row } from './board.js'\nimport { expect, test } from './fixtures.js'\n\nconst TASK = 'Draft the release notes'\n\ntest.beforeEach(async ({ page }) => {\n  await open(page)\n})\n\ntest('drops a task that is no longer needed', async ({ page }) => {\n  await action(page, TASK, 'Delete').click()\n  await action(page, TASK, 'Confirm delete').click()\n\n  await expect(row(page, TASK)).toHaveCount(0)\n})"
+}

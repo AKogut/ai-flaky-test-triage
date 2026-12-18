@@ -330,10 +330,10 @@ jobs:
             echo "outcome=failure" >> "$GITHUB_OUTPUT"
           fi
 
-      # `test-results/` holds the trace and the screenshot for each failure. The
-      # triage agent reads `results.json` alone: the trace is for the person who
-      # opens the failure after it. Kept whatever the outcome, because a red run is
-      # the one worth keeping.
+      # `test-results/` holds the trace and the screenshot for each failure, for the
+      # person who opens it. The analysis reads `results.json`, and takes the page and
+      # the steps of a failed test out of these files. Kept whatever the outcome,
+      # because a red run is the one worth keeping.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

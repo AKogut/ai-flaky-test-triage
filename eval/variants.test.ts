@@ -53,7 +53,12 @@ const withEverything: ClassificationInput = {
     ...captured.subject,
     result: {
       ...captured.subject.result,
-      error: { message: '', ...captured.subject.result.error, page: '- main' },
+      error: {
+        message: '',
+        ...captured.subject.result.error,
+        steps: '1. Click',
+        page: '- main',
+      },
     },
   },
 }
@@ -134,7 +139,10 @@ describe('withhold', () => {
     expect(error(['errorStack'])).not.toHaveProperty('stack')
     expect(error(['errorStack'])?.message).toBe(withEverything.subject.result.error?.message)
     expect(error(['errorSnippet'])).not.toHaveProperty('snippet')
+    expect(error(['steps'])).not.toHaveProperty('steps')
+    expect(error(['steps'])?.page).toBe(withEverything.subject.result.error?.page)
     expect(error(['page'])).not.toHaveProperty('page')
+    expect(error(['page'])?.steps).toBe(withEverything.subject.result.error?.steps)
     expect(error(['page'])?.snippet).toBe(withEverything.subject.result.error?.snippet)
     expect(error(['errorMessage'])?.message).toBe('')
     expect(error(['errorMessage'])?.stack).toBe(withEverything.subject.result.error?.stack)

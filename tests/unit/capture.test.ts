@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
   latestFailures,
@@ -13,6 +16,7 @@ import {
 } from '../../scripts/capture.js'
 import { ClassificationInputSchema } from '@sentra/contracts'
 import type { FixturePayload, TestResult, TestRun } from '@sentra/contracts'
+import { zip } from './zip-file.js'
 
 /**
  * The capture command, which turns real reports into dataset payloads.
@@ -238,6 +242,7 @@ describe('the command', () => {
                         name: 'error-context',
                         path: '/ci/checkout/test-results/board/error-context.md',
                       },
+                      { name: 'trace', path: '/ci/checkout/test-results/board/trace.zip' },
                     ],
                   },
                 ],
@@ -329,6 +334,19 @@ describe('the command', () => {
       spy.mockRestore()
     }
     expect(errors.join('')).toContain('already exists')
+  })
+
+  it('takes the steps of the test from the trace beside the report', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sentra-capture-'))
+    mkdirSync(join(dir, 'test-results/board'), { recursive: true })
+    const step = { type: 'before', callId: '1', method: 'pw:api', title: 'Navigate' }
+    writeFileSync(
+      join(dir, 'test-results/board/trace.zip'),
+      zip({ name: 'test.trace', text: JSON.stringify(step) }),
+    )
+    const { written } = capture(['--report', join(dir, 'r.json'), '--all', '--dir', 'out'])
+    const payload = JSON.parse(Object.values(written)[0] ?? '{}') as FixturePayload
+    expect(payload.subject.result.error?.steps).toBe('1. Navigate')
   })
 
   /** Repeated runs share a directory of reports, so each run's files are in one of their own. */

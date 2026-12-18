@@ -16,7 +16,8 @@
       "error": {
         "message": "Error: page.goto: net::ERR_NAME_NOT_RESOLVED at http://board.taskflow.test:4311/\nCall log:\n\u001b[2m  - navigating to \"http://board.taskflow.test:4311/\", waiting until \"load\"\u001b[22m\n",
         "stack": "Error: page.goto: net::ERR_NAME_NOT_RESOLVED at http://board.taskflow.test:4311/\nCall log:\n\u001b[2m  - navigating to \"http://board.taskflow.test:4311/\", waiting until \"load\"\u001b[22m\n\n    at open (tests/e2e/board.ts:54:14)\n    at tests/e2e/board-by-name.spec.ts:20:9",
-        "snippet": "   at tests/e2e/board.ts:54\n\n  52 |  */\n  53 | export async function open(page: Page, query = ''): Promise<void> {\n> 54 |   await page.goto(`/${query}`)\n     |              ^\n  55 |   await expect(page.getByTestId('loading-state')).toBeHidden()\n  56 | }\n  57 |"
+        "snippet": "   at tests/e2e/board.ts:54\n\n  52 |  */\n  53 | export async function open(page: Page, query = ''): Promise<void> {\n> 54 |   await page.goto(`/${query}`)\n     |              ^\n  55 |   await expect(page.getByTestId('loading-state')).toBeHidden()\n  56 | }\n  57 |",
+        "steps": "1. Navigate / (failed)"
       }
     },
     "signal": {

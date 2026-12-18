@@ -11,7 +11,7 @@
 | prompt version         | `triage.v2`                            |
 | model answers          | recorded, in `agents/replay/cassettes` |
 | dataset                | 40 fixtures in `eval/golden-dataset`   |
-| dataset revision       | `616277d2addea1c7`                     |
+| dataset revision       | `eca0f59b337ff451`                     |
 | slice                  | `dev`                                  |
 | samples per fixture    | 5                                      |
 | scored in the headline | 39 (1 excluded)                        |

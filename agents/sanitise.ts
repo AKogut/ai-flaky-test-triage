@@ -65,6 +65,7 @@ export const FIELD_CAPS = {
   errorMessage: 2_000,
   errorStack: 4_000,
   errorSnippet: 1_500,
+  testSteps: 5_000,
   pageSnapshot: 4_000,
   testSource: 6_000,
   runContext: 1_500,
@@ -100,7 +101,7 @@ export const MIN_CAP = 96
  * Both matter: the proof is the guarantee, the runtime check is what stops a
  * future override from quietly removing it.
  */
-export const EVIDENCE_CHAR_BUDGET = 60_000
+export const EVIDENCE_CHAR_BUDGET = 65_000
 
 export class EvidenceBudgetError extends Error {
   constructor(
@@ -501,6 +502,7 @@ const FIELD_NAMES: Record<UntrustedField, string> = {
   errorMessage: 'error message',
   errorStack: 'stack trace',
   errorSnippet: 'code at the failure',
+  testSteps: 'steps of the test',
   pageSnapshot: 'page at the failure',
   testSource: 'test source',
   runContext: 'tests that ran before it',

@@ -83,7 +83,7 @@ for an interval to say anything.
 | effort              | `high`, sent to every model                              |
 | output limit        | 8,000 tokens, thinking included                          |
 | dataset             | 40 fixtures in `eval/golden-dataset`                     |
-| dataset revision    | `616277d2addea1c7`                                       |
+| dataset revision    | `eca0f59b337ff451`                                       |
 | slice               | `dev` — the held-out slice is not used to choose a model |
 | samples per fixture | 5                                                        |
 | scored              | 39 (1 excluded)                                          |

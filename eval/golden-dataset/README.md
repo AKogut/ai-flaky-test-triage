@@ -136,6 +136,12 @@ same page, in up to five runs. Nothing else in a fixture changed. 16 of the 22 e
 
 A synthetic fixture has none, and none is written by hand: a page that somebody composed would say what its author knew.
 
+**So are the steps of the test.** `error.steps` is what the test did, in order, with the element each step acted on, out of
+Playwright's trace (#431). They were added on 2026-12-18 by the same rule as the page, and from a failure that also gave the same page,
+to the byte. Where several runs fit, the steps are those of the first. All 16 fixtures with a page have them, and two without one:
+`board-host-name-does-not-resolve` and `oversized-body-answered-with-a-500`. The test of `second-server-finds-its-port-taken` and
+that of `saved-browser-profile-already-in-use` failed before their first step.
+
 ## Target composition
 
 Shares are specified in [`docs/eval-methodology.md`](../../docs/eval-methodology.md). The dataset is

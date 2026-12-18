@@ -24,7 +24,7 @@ import {
   scoreStatusHistory,
   writeHistory,
 } from '@sentra/flakemetry'
-import { pagesIn } from './pages.js'
+import { pagesIn, tracesIn } from './pages.js'
 import { metadata } from './run-metadata.js'
 
 /**
@@ -341,6 +341,7 @@ export function main(argv: string[], deps: AnalyzeDeps = {}): number {
             ? normalisePlaywrightReport(raw, {
                 ...meta,
                 readAttachment: pagesIn(dirname(path), { exists, read }),
+                readTrace: tracesIn(dirname(path)),
               })
             : normaliseVitestReport(raw, meta),
           path,
