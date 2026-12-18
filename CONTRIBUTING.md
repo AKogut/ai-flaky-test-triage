@@ -223,6 +223,9 @@ Once a month:
 A change to `.github/dependabot.yml` makes Dependabot look for updates at once, whatever the schedule says. Expect its
 pull requests within minutes: #414 changed one comment there, and #415 and #416 followed.
 
+Two of its pull requests often change `package-lock.json` both. Merge the first, bring the second up to `main` with
+`gh pr update-branch`, and merge it when CI is green again: that run is the first to see the two together.
+
 **After 60 days without activity GitHub switches workflows with a schedule off.** Merging something each
 month prevents it. If it has happened, the Actions page says so, and each one is switched on again by name:
 
