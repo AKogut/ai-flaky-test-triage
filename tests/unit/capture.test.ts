@@ -351,15 +351,18 @@ describe('the command', () => {
 
   /** Repeated runs share a directory of reports, so each run's files are in one of their own. */
   it.each([
-    ['one report', ['--report', 'ci/r.json'], 'ci/test-results/board/error-context.md'],
-    ['a history', ['--history', 'runs'], 'runs/run-2/test-results/board/error-context.md'],
-  ])('takes the page from the files of the run it captures: %s', (_name, source, file) => {
+    ['one report', '--report', 'r.json', 'test-results/board'],
+    ['a history', '--history', 'runs', 'runs/run-2/test-results/board'],
+  ])('takes the page from the files of the run it captures: %s', (_name, flag, source, results) => {
+    const dir = mkdtempSync(join(tmpdir(), 'sentra-capture-'))
+    mkdirSync(join(dir, results), { recursive: true })
+    writeFileSync(join(dir, results, 'error-context.md'), '\n```yaml\n- main\n```')
     const written: string[] = []
-    const code = main([...source, '--all', '--dir', 'out'], {
-      read: (path) => (path === file ? '\n```yaml\n- main\n```' : JSON.stringify(report)),
+    const code = main([flag, join(dir, source), '--all', '--dir', 'out'], {
+      read: () => JSON.stringify(report),
       list: () => ['run-1.json', 'run-2.json'],
       write: (_path, contents) => written.push(contents),
-      exists: (path) => path === file,
+      exists: () => false,
       log: () => undefined,
       now: () => '2026-08-01T00:00:00.000Z',
     })

@@ -123,14 +123,16 @@ export const STEPS_NOTE = [
   'About testSteps: what Playwright recorded this end-to-end test doing, in order, up to the',
   'failure. Under a step is the element its locator matched, and the part of the page that holds',
   'that element, such as the row of a list. Two elements under one step mean that it acted on both,',
-  'as a drag does, or that the second replaced the first while the step waited.',
+  'as a drag does, or that the second replaced the first while the step waited. The part of the page',
+  'is then the one that holds the second.',
   '',
   'The source of the test says what its author meant, and this says what each step did. Compare the',
   'two, step by step, before you explain the failure: is the matched element the control, and in the',
   'row, that the test is about? Where it is not, that step is what went wrong. Where every step',
   'acted on what its author meant, look for the cause elsewhere.',
   '',
-  'A step with nothing under it says nothing about its element. Text that a step typed is left out.',
+  'A step with nothing under it says nothing about its element. Text that a step typed is left out,',
+  'and … stands for it where the page has it in a field.',
 ].join('\n')
 
 const NOTES: Readonly<Record<LaterField, string>> = {

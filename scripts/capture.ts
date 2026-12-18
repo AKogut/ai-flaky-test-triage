@@ -348,7 +348,7 @@ export function main(argv: string[], deps: CaptureDeps = {}): number {
     return normalisePlaywrightReport(raw, {
       ...META,
       repositoryRoot: reportRoot(raw),
-      readAttachment: pagesIn(savedBeside(path, options), { exists, read }),
+      readAttachment: pagesIn(savedBeside(path, options)),
       readTrace: tracesIn(savedBeside(path, options)),
     })
   })

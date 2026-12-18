@@ -10,7 +10,7 @@
 | model                  | none — a heuristic, no model call    |
 | prompt version         | none                                 |
 | dataset                | 40 fixtures in `eval/golden-dataset` |
-| dataset revision       | `eca0f59b337ff451`                   |
+| dataset revision       | `a80258d590a9b8d2`                   |
 | slice                  | `dev`                                |
 | samples per fixture    | 1                                    |
 | scored in the headline | 39 (1 excluded)                      |

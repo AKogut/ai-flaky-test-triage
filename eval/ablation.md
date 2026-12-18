@@ -11,7 +11,7 @@
 | prompt version      | `triage.v2`                                  |
 | model calls         | `replay`                                     |
 | dataset             | 40 fixtures in `eval/golden-dataset`         |
-| dataset revision    | `eca0f59b337ff451`                           |
+| dataset revision    | `a80258d590a9b8d2`                           |
 | slice               | `dev` — the held-out slice is never ablated  |
 | samples per fixture | 5 (agent), 1 (baseline)                      |
 | scored per variant  | 39 (1 excluded)                              |

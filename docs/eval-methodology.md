@@ -1265,8 +1265,11 @@ Playwright keeps a trace of every failed test, and CI already uploads it. The an
 - **The matched element** is in the log of the step. It does not say whose button it is when every row has one, so the steps also
   say what holds the element: the row of the list, or else the nearest form, group or dialog. That comes from the page the trace
   recorded at the step.
-- **What a step typed is left out**, and so is what a password field holds. The source of the test is in the request already, and
-  says it where it is not a secret.
+- **A row is left out when the trace leaves a doubt about it.** Playwright marks elements on the page and does not say for which
+  step. So there is no row where another step ran at the same time, or where the locator matched elements of several rows. A step
+  without its row says less. One with the row of another step would mislead.
+- **What a step typed is left out**, also where the page has it in a field, and so are the values in the query of an address. The
+  source of the test is in the request already, and says them where they are not a secret.
 - **A long test loses whole steps from its middle**, and the gap is counted. The last ones lead to the failure.
 
 `triage.v5` is `triage.v2` word for word. The steps and the page each have a note above them, outside the fence, and only where the
