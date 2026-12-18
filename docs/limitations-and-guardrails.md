@@ -47,6 +47,13 @@ is off by default, and a test asserts that too.
   isolation, bisect, or check whether a fix works. Every root cause is a hypothesis.
 - **It cannot see runtime state.** No heap, no logs beyond what the reporter captured, no network
   timeline. If the evidence is not in the report, the diff, or the source, it does not exist.
+- **It is not shown the page.** Playwright saves what was on the screen when an end-to-end test failed, as text,
+  in `error-context.md`. CI keeps the file and the agent job downloads it, and nothing reads it. For
+  `complete-the-first.spec.ts` that text settles the verdict: the "Completed" filter is pressed, so the test
+  clicked a filter and not a task. The agent is not told either that the next test in that file does the same
+  through the task's own row and passes: it is given the tests that ran before, in the same worker. Both are left
+  as they are. They need a new prompt version, and no fixture of the dataset carries either, so what they would
+  bring cannot be measured without new captures.
 - **It often explains code it was not shown.** The root-cause agent is given the source of the files a
   stack trace names, and an end-to-end failure names none: its stack stops at the spec. The agent then
   works from the diff, the test and the error, and its prompt tells it that the source is missing. A rule
@@ -98,6 +105,12 @@ larger diff than a fixture.
   footer says so. The verdict behind a hypothesis is usually right; the hypothesis can still be wrong. And the
   threshold holds almost nothing back now: at 0.40 every `app_code` verdict of the development slice is explained,
   4 of the 108 wrongly blamed on the application.
+- **A right verdict for a wrong reason.** The score compares labels and not reasons. The fixture made from
+  `complete-the-first.spec.ts` has 20 recorded answers, from both models, and all 20 say `test_code`, which is
+  right. None of them names the cause. They go by the locator that timed out, or by the order of the list, at a
+  confidence of 0.40 to 0.60. Live, the same failure got `test_code` at 0.45 on #410 and `app_code` at 0.40 on #419, the
+  least confident verdict of each run. The second was explained as well, 0.40 being the threshold, and the
+  checks its fix proposes both pass when tried, which points at the product once more.
 - **Intent that only the diff can show.** A stale test and a regression differ in whether the product
   changed on purpose. The rubric calls a test stale when the diff replaces or withdraws a contract it
   uses, and the agent gets all 7 such development fixtures right. Where the diff does not show the
