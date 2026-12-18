@@ -227,6 +227,8 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
+      # Files, exports and dependencies that nothing uses (knip.jsonc).
+      - run: npm run knip
 
   # ---------------------------------------------------------------------------
   # M5 — unit tests, contract tests.

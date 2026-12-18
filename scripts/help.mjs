@@ -23,5 +23,5 @@ for (const s of manifest.scripts) {
 }
 console.log('')
 
-console.log('  Development: lint, lint:fix, format, format:check, typecheck\n')
+console.log('  Development: lint, lint:fix, format, format:check, typecheck, knip\n')
 console.log('  Roadmap: https://github.com/AKogut/ai-flaky-test-triage/blob/main/ROADMAP.md\n')

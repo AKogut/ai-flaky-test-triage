@@ -32,6 +32,7 @@ npm run demo            # full pipeline, no API key — writes report.md
 npm run eval            # score the baseline against the golden dataset
 npm run eval:lint       # dataset composition and label-leakage check
 npm run lint && npm run typecheck
+npm run knip            # files, exports and dependencies that nothing uses
 ```
 
 And the ones that need a browser or a running application:
@@ -52,7 +53,7 @@ effect until you export it. [`.env.example`](.env.example) lists every variable 
 ```bash
 git switch -c feat/42-triage-agent-schema
 # ... work ...
-npm run lint && npm run typecheck && npm run test:unit
+npm run lint && npm run typecheck && npm run knip && npm run test:unit
 git commit -m "feat(triage): add two-axis output schema"
 git push -u origin feat/42-triage-agent-schema
 gh pr create --fill
