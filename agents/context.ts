@@ -63,7 +63,7 @@ export const CONTEXT_FIELDS = [
 
 export type ContextField = (typeof CONTEXT_FIELDS)[number]
 
-export type ContextSelection = Partial<Record<ContextField, boolean>>
+type ContextSelection = Partial<Record<ContextField, boolean>>
 
 export interface ContextOptions {
   /** Anything not named here is included; naming a field `false` drops it. */
@@ -341,7 +341,7 @@ const summariseDiff = (paths: readonly string[]): string => {
 // ---------------------------------------------------------------------------
 
 /** A measured signal: a name and a value this pipeline computed, never read from the repo. */
-export interface Fact {
+interface Fact {
   label: string
   value: string
 }

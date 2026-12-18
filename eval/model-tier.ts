@@ -117,7 +117,7 @@ export type CandidateModel = (typeof CANDIDATE_MODELS)[number]
 export type TierModel = typeof REFERENCE_MODEL | CandidateModel
 
 /** Where a model is chosen. The held-out slice only confirms: see the module comment. */
-export const TIER_SLICE: Slice = 'dev'
+const TIER_SLICE: Slice = 'dev'
 /** Not an option: the model is the only variable. */
 export const TIER_SAMPLES = DEFAULT_SAMPLES.agent
 
@@ -189,7 +189,7 @@ export const TIER_RULE = { maxLoss: 0.05, minCostRatio: 5 } as const
 const HAIR = 1e-9
 
 /** Whether a difference is a loss the rule tolerates. A gain is. */
-export const within = ({ point }: Pick<PairedDifference, 'point'>): boolean =>
+const within = ({ point }: Pick<PairedDifference, 'point'>): boolean =>
   -point <= TIER_RULE.maxLoss + HAIR
 
 export interface TierVerdict {
@@ -474,7 +474,7 @@ export function tierRun(
   }
 }
 
-export interface Candidate {
+interface Candidate {
   model: CandidateModel
   /** Null when some of its answers are not recorded. Never estimated. */
   evaluation: Evaluation | null
@@ -590,7 +590,7 @@ const right = (evaluation: Evaluation, group: Group): string => {
   })
 }
 
-export const REGENERATE = 'SENTRA_REPLAY=1 npm run eval:model-tier'
+const REGENERATE = 'SENTRA_REPLAY=1 npm run eval:model-tier'
 
 export function renderModelTier(study: TierStudy): string {
   return [
@@ -889,7 +889,7 @@ export interface ConfirmationFiles {
   inUse: { report: string; metrics: string }
 }
 
-export const CONFIRMATION_FILES: ConfirmationFiles = {
+const CONFIRMATION_FILES: ConfirmationFiles = {
   report: 'eval/model-tier-holdout.md',
   log: HOLDOUT_LOG,
   inUse: { report: REPORT_PATHS.agent.holdout, metrics: METRICS_PATHS.agent.holdout },
@@ -924,7 +924,7 @@ export interface ConfirmationStudy {
  * What is scored is always read back from the recordings, whether it was bought a
  * minute ago or not. So the paid run writes the report that a replay checks.
  */
-export async function confirmChoice(
+async function confirmChoice(
   options: ModelTierOptions,
   deps: TierDeps = {},
 ): Promise<{ study: ConfirmationStudy; billed: Spend | null }> {
@@ -1167,10 +1167,8 @@ export function renderConfirmation(study: ConfirmationStudy, consultation: Consu
   ].join('\n')
 }
 
-export const buildConfirmation = (
-  study: ConfirmationStudy,
-  consultation: Consultation,
-): Promise<string> => format(renderConfirmation(study, consultation), { parser: 'markdown' })
+const buildConfirmation = (study: ConfirmationStudy, consultation: Consultation): Promise<string> =>
+  format(renderConfirmation(study, consultation), { parser: 'markdown' })
 
 /** `--slice=holdout`, after the options have been read. */
 async function confirmMain(options: ModelTierOptions, deps: TierDeps): Promise<number> {

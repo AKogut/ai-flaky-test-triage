@@ -20,7 +20,6 @@ import {
   type StateStore,
   type Transport,
 } from '@sentra/agents'
-import type * as Agents from '@sentra/agents'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ablate,
@@ -82,7 +81,7 @@ import { carries, VARIANTS } from './variants.js'
 
 const constructed = vi.hoisted(() => ({ count: 0 }))
 vi.mock('@sentra/agents', async (importOriginal) => {
-  const actual = await importOriginal<typeof Agents>()
+  const actual = await importOriginal<object>()
   return {
     ...actual,
     AnthropicTransport: class {

@@ -74,7 +74,7 @@ const PlaywrightSpecSchema = z.looseObject({
 })
 
 /** Suites nest arbitrarily deep; the recursion has to be explicit for Zod. */
-export interface PlaywrightSuite {
+interface PlaywrightSuite {
   title: string
   // Explicit `| undefined` because exactOptionalPropertyTypes is on and Zod's
   // inferred optionals include it; without this the recursive type does not
@@ -93,15 +93,13 @@ const PlaywrightSuiteSchema: z.ZodType<PlaywrightSuite> = z.lazy(() =>
   }),
 )
 
-export const PlaywrightReportSchema = z.looseObject({
+const PlaywrightReportSchema = z.looseObject({
   suites: z.array(PlaywrightSuiteSchema),
   stats: z.looseObject({
     startTime: z.string(),
     duration: z.number(),
   }),
 })
-
-export type PlaywrightReport = z.infer<typeof PlaywrightReportSchema>
 
 // ---------------------------------------------------------------------------
 // Normalisation

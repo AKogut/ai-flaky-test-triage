@@ -94,7 +94,7 @@ export interface SampledFixture {
   actual: { owner: Owner; determinism: Determinism }
 }
 
-export interface UnstableFixture {
+interface UnstableFixture {
   name: string
   stability: number
   labels: string[]

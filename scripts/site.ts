@@ -226,7 +226,7 @@ export function slug(text: string): string {
     .replaceAll(' ', '-')
 }
 
-export const escapeHtml = (text: string): string =>
+const escapeHtml = (text: string): string =>
   text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

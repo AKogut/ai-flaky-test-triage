@@ -141,7 +141,7 @@ export function alternationScore(
 }
 
 /** Retained runs, as the score reads them. */
-export function outcomesFromEntries(entries: HistoryEntry[]): Outcome[] {
+function outcomesFromEntries(entries: HistoryEntry[]): Outcome[] {
   return entries
     .filter((entry) => entry.status !== 'skipped')
     .map((entry) => ({ failed: isFailure(entry.status), flakyWithinRun: entry.flakyWithinRun }))
@@ -185,7 +185,7 @@ function trailingFailures(outcomes: Outcome[]): number {
   return count
 }
 
-export function unstableSince(
+function unstableSince(
   earlier: readonly HistoryEntry[],
   halfLife: number = DEFAULT_HALF_LIFE,
 ): string | undefined {

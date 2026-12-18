@@ -106,7 +106,7 @@ export interface AblationOptions extends PaidOptions {
 export const ABLATION_PATH = 'eval/ablation.md'
 
 /** Not an option. See the module comment. */
-export const ABLATION_SLICE: SliceSelector = 'dev'
+const ABLATION_SLICE: SliceSelector = 'dev'
 
 /**
  * The agent by default, because the methodology's ablation is the agent's.
@@ -172,7 +172,7 @@ export function parseArgs(argv: string[]): AblationOptions {
 // Running
 // ---------------------------------------------------------------------------
 
-export interface VariantRun {
+interface VariantRun {
   variant: Variant
   /** Null when the variant could not be scored. Never estimated. */
   evaluation: Evaluation | null
@@ -187,7 +187,7 @@ export interface VariantRun {
   carriedBy: number
 }
 
-export interface Study {
+interface Study {
   classifier: 'baseline' | 'agent'
   samples: number
   /** One per variant, in `VARIANTS` order, so the first is the reference. */
@@ -250,7 +250,7 @@ export const NO_CASSETTES = 'answers not recorded'
  * spent budget, a refusal, a corrupt cassette — ends the run, exactly as it
  * would end `npm run eval`, because those are faults rather than absences.
  */
-export async function runStudy(
+async function runStudy(
   classifier: Study['classifier'],
   samples: number,
   deps: Pick<ClassifierDeps, 'env' | 'transport' | 'tokenLimit'> = {},

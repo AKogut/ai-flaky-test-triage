@@ -23,7 +23,7 @@
  */
 export type Tier = 'standard' | 'batch'
 
-export interface Rates {
+interface Rates {
   inputPerMillion: number
   outputPerMillion: number
   /** The Message Batches price. Copied row by row rather than derived, like the rest. */

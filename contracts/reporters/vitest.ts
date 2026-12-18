@@ -41,12 +41,10 @@ const VitestFileSchema = z.looseObject({
   endTime: z.number().optional(),
 })
 
-export const VitestReportSchema = z.looseObject({
+const VitestReportSchema = z.looseObject({
   startTime: z.number(),
   testResults: z.array(VitestFileSchema),
 })
-
-export type VitestReport = z.infer<typeof VitestReportSchema>
 
 const STATUS: Record<z.infer<typeof VitestAssertionSchema>['status'], TestStatus> = {
   passed: 'passed',

@@ -776,7 +776,7 @@ function renderStability(evaluation: Evaluation): string {
 }
 
 /** How many failures the projection prices — the size of a bad CI run, per the methodology. */
-export const PROJECTED_FAILURES = 50
+const PROJECTED_FAILURES = 50
 
 /**
  * Dollars per fixture, and per classification, for the run as a whole.
@@ -786,7 +786,7 @@ export const PROJECTED_FAILURES = 50
  * per classification instead: a pull request with fifty failures gets one
  * triage call per failure, not five.
  */
-export function unitCosts(evaluation: Evaluation): {
+function unitCosts(evaluation: Evaluation): {
   perFixture: number
   perClassification: number
 } {

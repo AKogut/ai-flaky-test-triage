@@ -68,7 +68,7 @@ const ReorderSchema = z
   })
   .strict()
 
-export interface ApiError {
+interface ApiError {
   error: { code: string; message: string; details?: unknown }
 }
 

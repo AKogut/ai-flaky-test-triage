@@ -21,8 +21,8 @@ export * from './app.js'
 export * from './seed.js'
 
 /** Defaults to a file, never to `:memory:` — a dev server that forgets everything on restart. */
-export const DEFAULT_DB = '.taskflow/tasks.db'
-export const DEFAULT_PORT = 3001
+const DEFAULT_DB = '.taskflow/tasks.db'
+const DEFAULT_PORT = 3001
 
 export interface ServeOptions {
   port?: number

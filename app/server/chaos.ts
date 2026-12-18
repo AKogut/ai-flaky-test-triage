@@ -23,7 +23,7 @@ export const PROFILE: Readonly<Record<string, Profile>> = {
   'GET /api/tasks': { min: 0, max: 60 },
 }
 
-export const DEFAULT_PROFILE: Profile = { min: 0, max: 0 }
+const DEFAULT_PROFILE: Profile = { min: 0, max: 0 }
 
 /**
  * A 32-bit mulberry generator.
