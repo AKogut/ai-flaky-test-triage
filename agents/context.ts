@@ -1,4 +1,4 @@
-import type { AnalysedTest, ClassificationInput, RunContext } from '@sentra/contracts'
+import type { AnalysedTest, ClassificationInput, RunContext, TestError } from '@sentra/contracts'
 import { isTestPath } from './baseline.js'
 import { diffHeaders } from './diff-headers.js'
 import { assembleEvidence, type Evidence, type FieldCaps, type UntrustedInput } from './sanitise.js'
@@ -52,6 +52,7 @@ export const CONTEXT_FIELDS = [
   'errorMessage',
   'errorStack',
   'errorSnippet',
+  'testSteps',
   'pageSnapshot',
   'flakinessSignal',
   'statusHistory',
@@ -71,24 +72,35 @@ export interface ContextOptions {
   include?: ContextSelection
   caps?: FieldCaps
   /**
-   * Where the model is told what `pageSnapshot` is.
+   * Where the model is told what a field is that came after the first prompts.
    *
-   * `prompt`: the system prompt says it, so a failure without a page is told that
-   * it has none. `beside`: `PAGE_NOTE` says it above the page, so a failure without
-   * one hears nothing about pages. Absent: nobody says it, and the page is neither
-   * sent nor named as missing. The last two keep the requests of the prompts
-   * written before the page what they were, to the character. Only triage sets
-   * it: see `triageOptions`.
+   * `prompt`: the system prompt says it, so a failure without one is told that it
+   * has none. `beside`: a note says it above the field, so a failure without one
+   * hears nothing about it. Absent: nobody says it, and the field is neither sent
+   * nor named as missing. The last two keep the requests of the prompts written
+   * before it what they were, to the character. Only triage sets it: see
+   * `triageOptions`.
    */
-  pageExplained?: 'prompt' | 'beside'
+  explained?: Explained
 }
+
+export type Explained = Partial<Record<LaterField, 'prompt' | 'beside'>>
+
+/** Each with its text, where the failure has one. */
+const LATER_FIELDS = {
+  testSteps: (error?: TestError) => error?.steps,
+  pageSnapshot: (error?: TestError) => error?.page,
+}
+type LaterField = keyof typeof LATER_FIELDS
+
+const isLater = (field: ContextField): field is LaterField => field in LATER_FIELDS
 
 /**
  * What the page is, for a prompt that says nothing about it.
  *
  * Ours, so it stands outside the fence, above the block it is about. Part of
- * `triage.v4`, and as frozen as that file is: an edit is another question, and the
- * recorded answers no longer fit it.
+ * `triage.v4` and of every later version that names it here, and as frozen as those
+ * files are: an edit is another question, and the recorded answers no longer fit it.
  */
 export const PAGE_NOTE = [
   'About pageSnapshot: what the browser showed when this end-to-end test failed, as an',
@@ -106,18 +118,46 @@ export const PAGE_NOTE = [
   'follows from what else is not in it.',
 ].join('\n')
 
+/** What the steps are. Frozen like `PAGE_NOTE`, as part of `triage.v5`. */
+export const STEPS_NOTE = [
+  'About testSteps: what Playwright recorded this end-to-end test doing, in order, up to the',
+  'failure. Under a step is the element its locator matched, and the part of the page that holds',
+  'that element, such as the row of a list. Two elements under one step mean that it acted on both,',
+  'as a drag does, or that the second replaced the first while the step waited. The part of the page',
+  'is then the one that holds the second.',
+  '',
+  'The source of the test says what its author meant, and this says what each step did. Compare the',
+  'two, step by step, before you explain the failure: is the matched element the control, and in the',
+  'row, that the test is about? Where it is not, that step is what went wrong. Where every step',
+  'acted on what its author meant, look for the cause elsewhere.',
+  '',
+  'A step with nothing under it says nothing about its element. Text that a step typed is left out,',
+  'and … stands for it where the page has it in a field.',
+].join('\n')
+
+const NOTES: Readonly<Record<LaterField, string>> = {
+  testSteps: STEPS_NOTE,
+  pageSnapshot: PAGE_NOTE,
+}
+
 const included = (field: ContextField, options: ContextOptions): boolean =>
   options.include?.[field] !== false
 
 /** Whether this request has the field at all. One it does not know is not withheld from it. */
 const known = (
   field: ContextField,
-  { pageExplained }: ContextOptions,
+  { explained }: ContextOptions,
   { subject }: ClassificationInput,
 ): boolean =>
-  field !== 'pageSnapshot' ||
-  pageExplained === 'prompt' ||
-  (pageExplained === 'beside' && subject.result.error?.page !== undefined)
+  !isLater(field) ||
+  explained?.[field] === 'prompt' ||
+  (explained?.[field] === 'beside' && LATER_FIELDS[field](subject.result.error) !== undefined)
+
+/** The notes of this request. A field without text gets none: see `assembleEvidence`. */
+const notesFor = ({ explained = {} }: ContextOptions): Partial<Record<LaterField, string>> =>
+  Object.fromEntries(
+    Object.entries(NOTES).filter(([field]) => explained[field as LaterField] === 'beside'),
+  )
 
 // ---------------------------------------------------------------------------
 // Run-level context
@@ -472,6 +512,7 @@ export function assembleContext(
     errorMessage: has('errorMessage') ? result.error?.message : null,
     errorStack: has('errorStack') ? result.error?.stack : null,
     errorSnippet: has('errorSnippet') ? result.error?.snippet : null,
+    testSteps: has('testSteps') ? result.error?.steps : null,
     pageSnapshot: has('pageSnapshot') ? result.error?.page : null,
     testSource: has('testSource') ? input.testSource : null,
     runContext: has('runContext') ? renderRunContext(input.runContext) : null,
@@ -559,12 +600,7 @@ export function assembleContext(
   }
 
   return {
-    evidence: assembleEvidence(
-      untrusted,
-      options.caps,
-      undefined,
-      options.pageExplained === 'beside' ? { pageSnapshot: PAGE_NOTE } : {},
-    ),
+    evidence: assembleEvidence(untrusted, options.caps, undefined, notesFor(options)),
     facts,
     omitted: CONTEXT_FIELDS.filter((field) => known(field, options, input) && !has(field)),
     diff: derived,

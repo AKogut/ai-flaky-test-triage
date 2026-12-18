@@ -16,7 +16,8 @@
       "error": {
         "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: < \u001b[32m500\u001b[39m\nReceived:   \u001b[31m500\u001b[39m",
         "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThan\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: < \u001b[32m500\u001b[39m\nReceived:   \u001b[31m500\u001b[39m\n    at tests/e2e/large-descriptions.spec.ts:27:29",
-        "snippet": "  25 |   expect(stored(db)).toEqual(before)\n  26 |   expect(response.status()).toBeGreaterThanOrEqual(400)\n> 27 |   expect(response.status()).toBeLessThan(500)\n     |                             ^\n  28 | })\n  29 |"
+        "snippet": "  25 |   expect(stored(db)).toEqual(before)\n  26 |   expect(response.status()).toBeGreaterThanOrEqual(400)\n> 27 |   expect(response.status()).toBeLessThan(500)\n     |                             ^\n  28 | })\n  29 |",
+        "steps": "1. PATCH /api/tasks/1\n2. Expect \"toEqual\"\n3. Expect \"toBeGreaterThanOrEqual\"\n4. Expect \"toBeLessThan\" (failed)"
       }
     },
     "signal": {

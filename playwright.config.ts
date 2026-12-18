@@ -113,9 +113,9 @@ export default defineConfig({
   use: {
     /**
      * On failure, and kept, for the person who opens the failure: network timing,
-     * the DOM at that moment, the console. The triage agent does not read it. It is
-     * given the error and the stack from `results.json`. Recording always would
-     * make every run slower for the runs where nothing is wrong.
+     * the DOM at that moment, the console. The analysis takes the steps of the test
+     * out of it, with the element each one acted on, and nothing else. Recording
+     * always would make every run slower for the runs where nothing is wrong.
      */
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

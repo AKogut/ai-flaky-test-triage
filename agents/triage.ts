@@ -8,6 +8,7 @@ import {
   renderContext,
   type ContextBundle,
   type ContextOptions,
+  type Explained,
 } from './context.js'
 import {
   callModel,
@@ -86,15 +87,17 @@ export interface TriageResult {
 }
 
 /**
- * Which versions are given the page, and where each is told what it is.
+ * Which versions are given the page and the steps of the test, and where each is
+ * told what they are.
  *
- * A version that is not here gets no page, and no word that one was left out.
- * That holds for those written before it: their requests must not change, because
+ * A version that is not here gets neither, and no word that one was left out. That
+ * holds for those written before them: their requests must not change, because
  * published numbers rest on recorded answers to them.
  */
-const PAGE_EXPLAINED: Readonly<Partial<Record<string, 'prompt' | 'beside'>>> = {
-  'triage.v3': 'prompt',
-  'triage.v4': 'beside',
+const EXPLAINED: Readonly<Partial<Record<string, Explained>>> = {
+  'triage.v3': { pageSnapshot: 'prompt' },
+  'triage.v4': { pageSnapshot: 'beside' },
+  'triage.v5': { testSteps: 'beside', pageSnapshot: 'beside' },
 }
 
 /**
@@ -109,10 +112,10 @@ export function triageOptions(
   input: ClassificationInput,
   deps: Pick<TriageDeps, 'system' | 'promptVersion' | 'context' | 'label' | 'sample'>,
 ): { options: CallOptions<Classification>; bundle: ContextBundle } {
-  const pageExplained = PAGE_EXPLAINED[deps.promptVersion]
+  const explained = EXPLAINED[deps.promptVersion]
   const bundle = assembleContext(input, {
     ...deps.context,
-    ...(pageExplained !== undefined && { pageExplained }),
+    ...(explained !== undefined && { explained }),
   })
   return {
     bundle,

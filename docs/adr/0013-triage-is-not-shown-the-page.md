@@ -82,4 +82,5 @@ decision stands ([what the note did](../eval-methodology.md#what-the-note-did)).
 - A version that asks about a failure without a page exactly what `triage.v2` asks, under a rule written before its answers. _Tried in
   #428, and not enough._
 - A model that draws the conclusion. This one quoted the pressed filter in all five answers and did not see that the test had pressed it.
-- Evidence of which element each step acted on. That is what both tries left the model to work out.
+- Evidence of which element each step acted on. That is what both tries left the model to work out. _Being measured in #431, under
+  [a rule written first](../eval-methodology.md#the-rule-for-the-steps)._

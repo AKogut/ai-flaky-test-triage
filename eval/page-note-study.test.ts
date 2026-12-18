@@ -13,6 +13,7 @@ import {
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { unreachable } from './classifier.js'
 import { listFixtures, loadLabels, loadPayload } from './dataset.js'
+import { quotesOf, readMarks, type Marks } from './marked-study.js'
 import {
   decide,
   findings,
@@ -20,15 +21,9 @@ import {
   main,
   NEW_FAILURES,
   pageFixtures,
-  questions,
-  quotesOfThePage,
-  readMarks,
-  renderSheet,
-  STUDY_DIR,
-  studyRun,
+  study,
   TRAP,
   type Findings,
-  type Marks,
 } from './page-note-study.js'
 import { inSlice } from './slices.js'
 
@@ -60,7 +55,7 @@ describe('a failure without a page', () => {
 })
 
 describe('what the study asks', () => {
-  const asked = questions()
+  const asked = study.questions()
   const of = (version: string) => asked.filter((question) => question.version === version)
 
   it('is every fixture of the development slice that has a page, and the five new failures', () => {
@@ -87,7 +82,7 @@ describe('what the study asks', () => {
   })
 
   it('is asked of the model triage runs on, with the version that has answers first', () => {
-    const run = studyRun(asked)
+    const run = study.paidRun(asked)
     expect(run.model).toBe(MODEL_CONFIG.models.triage)
     expect(run.parts.map(({ requests }) => requests.length)).toEqual([25, 90])
     expect(run.parts[0]?.requests[0]?.request.promptVersion).toBe('triage.v2')
@@ -96,7 +91,7 @@ describe('what the study asks', () => {
   it('takes new failures from outside the dataset, each with a page', () => {
     for (const name of NEW_NAMES) {
       expect(listFixtures()).not.toContain(name)
-      const { payload } = loadPayload(name, join(STUDY_DIR, 'failures'))
+      const { payload } = loadPayload(name, join(study.home, 'failures'))
       expect(payload.subject.result.error?.page).toBeTruthy()
       expect(payload.subject.signal.statusHistory).toBe('FFFFF')
     }
@@ -114,9 +109,9 @@ describe('a quote of the page', () => {
     'the click on "Complete"\n[BEGIN UNTRUSTED DATA: pageSnapshot]\n- button "Completed" [pressed]\n- text: To do\n[END UNTRUSTED DATA: pageSnapshot]\nTo do'
 
   it('is in the page, however it is wrapped, and in no other part of the request', () => {
-    expect(quotesOfThePage(prompt, ['button "Completed"\n  [pressed]', 'To do', 'Done'])).toEqual([
-      'button "Completed" [pressed]',
-    ])
+    expect(
+      quotesOf('pageSnapshot', prompt, ['button "Completed"\n  [pressed]', 'To do', 'Done']),
+    ).toEqual(['button "Completed" [pressed]'])
   })
 })
 
@@ -180,8 +175,8 @@ describe('the result', () => {
   })
 
   it('names the cause in these many answers of five, and in none without the page', () => {
-    const marks = JSON.parse(readFileSync(join(STUDY_DIR, 'marks.json'), 'utf8')) as Marks
-    const shown = questions().filter(({ version }) => version === 'triage.v4')
+    const marks = JSON.parse(readFileSync(join(study.home, 'marks.json'), 'utf8')) as Marks
+    const shown = study.questions().filter(({ version }) => version === 'triage.v4')
     const named = (name: string): number =>
       shown.filter((question) => question.name === FULL(name) && marks[question.id] === 1).length
     const count = {
@@ -201,12 +196,13 @@ describe('the result', () => {
   it('moves the verdict on the unreachable server, and not the one on the confirmation', async () => {
     const transport = new CassetteTransport(unreachable(), {
       mode: 'replay',
-      dir: join(STUDY_DIR, 'answers'),
+      dir: join(study.home, 'answers'),
     })
     const config = withModel('claude-haiku-5-5')
     const owners = (name: string, version: string) =>
       Promise.all(
-        questions()
+        study
+          .questions()
           .filter((question) => question.name === FULL(name) && question.version === version)
           .map(
             async ({ options }) => (await callModel(options, { transport, config })).value.owner,
@@ -220,14 +216,14 @@ describe('the result', () => {
   })
 
   it('is read from a sheet that says nothing about the versions', () => {
-    const sheet = readFileSync(join(STUDY_DIR, 'sheet.md'), 'utf8')
+    const sheet = readFileSync(join(study.home, 'sheet.md'), 'utf8')
     expect(sheet.match(/^### [0-9a-f]{8}$/gm)).toHaveLength(60)
     expect(sheet).not.toMatch(/triage\.v\d/)
   })
 })
 
 describe('the sheet', () => {
-  const sheet = renderSheet([
+  const sheet = study.sheet([
     { id: 'bbbb', name: FIRST, answer: { reasoning: 'The click\nchose a filter.' } },
     { id: 'aaaa', name: FIRST, answer: null },
   ])

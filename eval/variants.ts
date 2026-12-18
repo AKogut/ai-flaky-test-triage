@@ -186,6 +186,13 @@ export const INPUTS = {
     blank: (input) => withError(input, ({ snippet: _snippet, ...error }) => error),
     present: (input) => input.subject.result.error?.snippet !== undefined,
   },
+  steps: {
+    label: 'steps',
+    fields: ['testSteps'],
+    blankedAs: 'no steps',
+    blank: (input) => withError(input, ({ steps: _steps, ...error }) => error),
+    present: (input) => input.subject.result.error?.steps !== undefined,
+  },
   page: {
     label: 'page',
     fields: ['pageSnapshot'],

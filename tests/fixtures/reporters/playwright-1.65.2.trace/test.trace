@@ -1,0 +1,76 @@
+{"version":10,"type":"context-options","origin":"testRunner","browserName":"","playwrightVersion":"1.65.2","options":{},"platform":"darwin","wallTime":1797608820585,"monotonicTime":16899.02,"sdkLanguage":"javascript","testTimeout":30000,"annotations":[]}
+{"type":"before","callId":"vrde@569","startTime":16899.171,"class":"Test","method":"hook","title":"Before Hooks","params":{},"stack":[]}
+{"type":"before","callId":"vrde@570","parentId":"vrde@569","startTime":16899.189,"class":"Test","method":"hook","title":"beforeEach hook","params":{},"stack":[{"file":"/repo/tests/e2e/complete-the-first.spec.ts","line":13,"column":6}]}
+{"type":"before","callId":"vrde@589","parentId":"vrde@570","startTime":16900.623,"class":"Test","method":"fixture","title":"Fixture \"taskflow\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@589","endTime":16900.631,"annotations":[]}
+{"type":"before","callId":"vrde@590","parentId":"vrde@570","startTime":16900.638,"class":"Test","method":"fixture","title":"Fixture \"baseURL\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@590","endTime":16900.645,"annotations":[]}
+{"type":"before","callId":"vrde@595","parentId":"vrde@570","startTime":16900.993,"class":"Test","method":"fixture","title":"Fixture \"db\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@595","endTime":16901,"annotations":[]}
+{"type":"before","callId":"vrde@596","parentId":"vrde@570","startTime":16901.009,"class":"Test","method":"fixture","title":"Fixture \"seeded\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@596","endTime":16901.525,"annotations":[]}
+{"type":"before","callId":"vrde@598","parentId":"vrde@570","startTime":16901.687,"class":"Test","method":"fixture","title":"Fixture \"context\"","params":{},"stack":[]}
+{"type":"before","callId":"vrde@599","parentId":"vrde@598","startTime":16901.792,"class":"Test","method":"pw:api","title":"Create context","params":{},"stack":[]}
+{"type":"after","callId":"vrde@599","endTime":16902.643,"annotations":[]}
+{"type":"after","callId":"vrde@598","endTime":16903.46,"annotations":[]}
+{"type":"before","callId":"vrde@606","parentId":"vrde@570","startTime":16903.584,"class":"Test","method":"fixture","title":"Fixture \"page\"","params":{},"stack":[]}
+{"type":"before","callId":"vrde@607","parentId":"vrde@606","startTime":16903.748,"class":"Test","method":"pw:api","title":"Create page","params":{},"stack":[]}
+{"type":"after","callId":"vrde@607","endTime":16934.031,"annotations":[]}
+{"type":"after","callId":"vrde@606","endTime":16934.046,"annotations":[]}
+{"type":"before","callId":"vrde@609","parentId":"vrde@570","startTime":16934.34,"class":"Test","method":"pw:api","title":"Navigate","subtitle":"/","params":{"url":"/"},"stack":[{"file":"/repo/tests/e2e/board.ts","line":53,"column":14,"function":"open"},{"file":"/repo/tests/e2e/complete-the-first.spec.ts","line":14,"column":9}]}
+{"type":"after","callId":"vrde@609","endTime":16961.26,"annotations":[]}
+{"type":"before","callId":"vrde@611","parentId":"vrde@570","startTime":16961.594,"class":"Test","method":"expect","title":"Expect \"toBeHidden\"","subtitle":"getByTestId('loading-state')","params":{"locator":"getByTestId('loading-state')"},"stack":[{"file":"/repo/tests/e2e/board.ts","line":54,"column":51,"function":"open"},{"file":"/repo/tests/e2e/complete-the-first.spec.ts","line":14,"column":3}]}
+{"type":"after","callId":"vrde@611","endTime":16971.62,"annotations":[]}
+{"type":"after","callId":"vrde@570","endTime":16971.637,"annotations":[]}
+{"type":"after","callId":"vrde@569","endTime":16971.696,"annotations":[]}
+{"type":"before","callId":"vrde@613","startTime":16972.002,"class":"Test","method":"pw:api","title":"Click","subtitle":"getByRole('button', { name: 'Complete' }).first()","params":{"locator":"getByRole('button', { name: 'Complete' }).first()"},"stack":[{"file":"/repo/tests/e2e/complete-the-first.spec.ts","line":18,"column":64}]}
+{"type":"after","callId":"vrde@613","endTime":17011.561,"annotations":[]}
+{"type":"before","callId":"vrde@615","startTime":17011.812,"class":"Test","method":"expect","title":"Expect \"toHaveText\"","subtitle":"getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')","params":{"locator":"getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')","expected":"Done"},"stack":[{"file":"/repo/tests/e2e/complete-the-first.spec.ts","line":20,"column":61}]}
+{"type":"after","callId":"vrde@615","endTime":27013.89,"annotations":[],"error":{"name":"","message":"Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"Done\"\u001b[39m\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')\u001b[22m\n","stack":"Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"Done\"\u001b[39m\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')\u001b[22m\n\n    at /repo/tests/e2e/complete-the-first.spec.ts:20:61"}}
+{"type":"error","message":"Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"Done\"\u001b[39m\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByTestId('task-status')\u001b[22m\n","stack":[{"file":"/repo/tests/e2e/complete-the-first.spec.ts","line":20,"column":61}]}
+{"type":"before","callId":"vrde@617","startTime":27014.071,"class":"Test","method":"hook","title":"After Hooks","params":{},"stack":[]}
+{"type":"before","callId":"vrde@619","parentId":"vrde@617","startTime":27026.588,"class":"Test","method":"fixture","title":"Fixture \"page\"","params":{},"stack":[]}
+{"type":"after","callId":"vrde@619","endTime":27026.612,"annotations":[]}
+{"type":"before","callId":"vrde@620","parentId":"vrde@617","startTime":27026.667,"class":"Test","method":"fixture","title":"Fixture \"context\"","params":{},"stack":[]}
+{"type":"before","callId":"vrde@626","parentId":"vrde@620","startTime":27036.09,"class":"Test","method":"pw:api","title":"Close context","params":{},"stack":[]}
+{"type":"after","callId":"vrde@626","endTime":27037.522,"annotations":[]}
+{"type":"after","callId":"vrde@620","endTime":27037.537,"annotations":[]}
+{"type":"before","callId":"vrde@628","parentId":"vrde@617","startTime":27037.648,"class":"Test","method":"fixture","title":"Fixture \"seeded\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@628","endTime":27037.658,"annotations":[]}
+{"type":"before","callId":"vrde@629","parentId":"vrde@617","startTime":27037.666,"class":"Test","method":"fixture","title":"Fixture \"resetDatabase\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@629","endTime":27037.671,"annotations":[]}
+{"type":"before","callId":"vrde@630","parentId":"vrde@617","startTime":27037.677,"class":"Test","method":"fixture","title":"Fixture \"db\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@630","endTime":27037.684,"annotations":[]}
+{"type":"before","callId":"vrde@636","startTime":27038.542,"class":"Test","method":"test.attach","title":"Attach \"error-context\"","params":{},"stack":[]}
+{"type":"after","callId":"vrde@636","endTime":27038.546,"attachments":[{"name":"error-context","contentType":"text/markdown","file":"attachments/817aa895ab654c288360ea5be23f5e0380d118f3"}]}
+{"type":"before","callId":"vrde@639","parentId":"vrde@617","startTime":27038.742,"class":"Test","method":"fixture","title":"Fixture \"baseURL\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@639","endTime":27038.751,"annotations":[]}
+{"type":"before","callId":"vrde@640","parentId":"vrde@617","startTime":27038.76,"class":"Test","method":"fixture","title":"Fixture \"taskflow\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@640","endTime":27038.767,"annotations":[]}
+{"type":"before","callId":"vrde@641","parentId":"vrde@617","startTime":27038.773,"class":"Test","method":"fixture","title":"Fixture \"chaos\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@641","endTime":27038.778,"annotations":[]}
+{"type":"before","callId":"vrde@642","parentId":"vrde@617","startTime":27038.782,"class":"Test","method":"fixture","title":"Fixture \"userAgent\"","params":{},"stack":[{"file":"project#chromium","line":1,"column":1}],"group":"configuration"}
+{"type":"after","callId":"vrde@642","endTime":27038.785,"annotations":[]}
+{"type":"before","callId":"vrde@644","parentId":"vrde@617","startTime":27038.835,"class":"Test","method":"fixture","title":"Fixture \"viewport\"","params":{},"stack":[{"file":"project#chromium","line":1,"column":1}],"group":"configuration"}
+{"type":"after","callId":"vrde@644","endTime":27038.838,"annotations":[]}
+{"type":"before","callId":"vrde@646","parentId":"vrde@617","startTime":27038.885,"class":"Test","method":"fixture","title":"Fixture \"screen\"","params":{},"stack":[{"file":"project#chromium","line":1,"column":1}],"group":"configuration"}
+{"type":"after","callId":"vrde@646","endTime":27038.887,"annotations":[]}
+{"type":"before","callId":"vrde@653","parentId":"vrde@617","startTime":27039.235,"class":"Test","method":"fixture","title":"Fixture \"isMobile\"","params":{},"stack":[{"file":"project#chromium","line":1,"column":1}],"group":"configuration"}
+{"type":"after","callId":"vrde@653","endTime":27039.238,"annotations":[]}
+{"type":"before","callId":"vrde@657","parentId":"vrde@617","startTime":27039.377,"class":"Test","method":"fixture","title":"Fixture \"hasTouch\"","params":{},"stack":[{"file":"project#chromium","line":1,"column":1}],"group":"configuration"}
+{"type":"after","callId":"vrde@657","endTime":27039.38,"annotations":[]}
+{"type":"before","callId":"vrde@660","parentId":"vrde@617","startTime":27039.471,"class":"Test","method":"fixture","title":"Fixture \"deviceScaleFactor\"","params":{},"stack":[{"file":"project#chromium","line":1,"column":1}],"group":"configuration"}
+{"type":"after","callId":"vrde@660","endTime":27039.474,"annotations":[]}
+{"type":"after","callId":"vrde@617","endTime":27039.857,"attachments":[{"name":"screenshot","contentType":"image/png","file":"attachments/11b87ff1363f8bc5fdc8013064a6a0fd3931e5cf"}],"annotations":[]}
+{"type":"before","callId":"vrde@667","startTime":27039.907,"class":"Test","method":"hook","title":"Worker Cleanup","params":{},"stack":[]}
+{"type":"before","callId":"vrde@671","parentId":"vrde@667","startTime":27040.185,"class":"Test","method":"fixture","title":"Fixture \"video\"","params":{},"stack":[{"file":"project#chromium","line":1,"column":1}],"group":"configuration"}
+{"type":"after","callId":"vrde@671","endTime":27040.191,"annotations":[]}
+{"type":"before","callId":"vrde@672","parentId":"vrde@667","startTime":27040.249,"class":"Test","method":"fixture","title":"Fixture \"browser\"","params":{},"stack":[]}
+{"type":"after","callId":"vrde@672","endTime":27053.688,"annotations":[]}
+{"type":"before","callId":"vrde@677","parentId":"vrde@667","startTime":27053.891,"class":"Test","method":"fixture","title":"Fixture \"defaultBrowserType\"","params":{},"stack":[{"file":"project#chromium","line":1,"column":1}],"group":"configuration"}
+{"type":"after","callId":"vrde@677","endTime":27053.894,"annotations":[]}
+{"type":"before","callId":"vrde@678","parentId":"vrde@667","startTime":27053.908,"class":"Test","method":"fixture","title":"Fixture \"instances\"","params":{},"stack":[{"file":"/repo/tests/e2e/fixtures.ts","line":73,"column":26}]}
+{"type":"after","callId":"vrde@678","endTime":27054.01,"annotations":[]}
+{"type":"before","callId":"vrde@679","parentId":"vrde@667","startTime":27054.013,"class":"Test","method":"fixture","title":"Fixture \"screenshot\"","params":{},"stack":[{"file":"project#chromium","line":1,"column":1}],"group":"configuration"}
+{"type":"after","callId":"vrde@679","endTime":27054.016,"annotations":[]}
+{"type":"after","callId":"vrde@667","endTime":27054.251,"annotations":[]}

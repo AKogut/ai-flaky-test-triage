@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
   latestFailures,
@@ -13,6 +16,7 @@ import {
 } from '../../scripts/capture.js'
 import { ClassificationInputSchema } from '@sentra/contracts'
 import type { FixturePayload, TestResult, TestRun } from '@sentra/contracts'
+import { zip } from './zip-file.js'
 
 /**
  * The capture command, which turns real reports into dataset payloads.
@@ -238,6 +242,7 @@ describe('the command', () => {
                         name: 'error-context',
                         path: '/ci/checkout/test-results/board/error-context.md',
                       },
+                      { name: 'trace', path: '/ci/checkout/test-results/board/trace.zip' },
                     ],
                   },
                 ],
@@ -331,17 +336,33 @@ describe('the command', () => {
     expect(errors.join('')).toContain('already exists')
   })
 
+  it('takes the steps of the test from the trace beside the report', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sentra-capture-'))
+    mkdirSync(join(dir, 'test-results/board'), { recursive: true })
+    const step = { type: 'before', callId: '1', method: 'pw:api', title: 'Navigate' }
+    writeFileSync(
+      join(dir, 'test-results/board/trace.zip'),
+      zip({ name: 'test.trace', text: JSON.stringify(step) }),
+    )
+    const { written } = capture(['--report', join(dir, 'r.json'), '--all', '--dir', 'out'])
+    const payload = JSON.parse(Object.values(written)[0] ?? '{}') as FixturePayload
+    expect(payload.subject.result.error?.steps).toBe('1. Navigate')
+  })
+
   /** Repeated runs share a directory of reports, so each run's files are in one of their own. */
   it.each([
-    ['one report', ['--report', 'ci/r.json'], 'ci/test-results/board/error-context.md'],
-    ['a history', ['--history', 'runs'], 'runs/run-2/test-results/board/error-context.md'],
-  ])('takes the page from the files of the run it captures: %s', (_name, source, file) => {
+    ['one report', '--report', 'r.json', 'test-results/board'],
+    ['a history', '--history', 'runs', 'runs/run-2/test-results/board'],
+  ])('takes the page from the files of the run it captures: %s', (_name, flag, source, results) => {
+    const dir = mkdtempSync(join(tmpdir(), 'sentra-capture-'))
+    mkdirSync(join(dir, results), { recursive: true })
+    writeFileSync(join(dir, results, 'error-context.md'), '\n```yaml\n- main\n```')
     const written: string[] = []
-    const code = main([...source, '--all', '--dir', 'out'], {
-      read: (path) => (path === file ? '\n```yaml\n- main\n```' : JSON.stringify(report)),
+    const code = main([flag, join(dir, source), '--all', '--dir', 'out'], {
+      read: () => JSON.stringify(report),
       list: () => ['run-1.json', 'run-2.json'],
       write: (_path, contents) => written.push(contents),
-      exists: (path) => path === file,
+      exists: () => false,
       log: () => undefined,
       now: () => '2026-08-01T00:00:00.000Z',
     })

@@ -1244,6 +1244,86 @@ looked up. A second reading of the sheet differed on two answers, and no conditi
 **What another try would need.** Not another wording for the same failure: this slice has now been asked twice. What is missing is
 which element each step acted on, and that can be recorded and not inferred. Playwright's trace marks the element of each action.
 
+## The steps of the test
+
+**Being measured.** #431 gives triage what the last two tries left it to work out: which element each step of the test acted on. The
+rule below was merged before the first answer was bought.
+
+Playwright keeps a trace of every failed test, and CI already uploads it. The analysis takes the steps out of it
+([`playwright-trace.ts`](../contracts/reporters/playwright-trace.ts)) and they travel as `error.steps`. For
+`complete-the-first.spec.ts` they are:
+
+```text
+1. Navigate /
+2. Expect "toBeHidden" getByTestId('loading-state')
+3. Click getByRole('button', { name: 'Complete' }).first()
+   matched <button type="button" aria-pressed="false">Completed</button>
+   in group "Filter tasks"
+4. Expect "toHaveText" getByTestId('task-item').filter({ has: … }).getByTestId('task-status') (failed)
+```
+
+- **The matched element** is in the log of the step. It does not say whose button it is when every row has one, so the steps also
+  say what holds the element: the row of the list, or else the nearest form, group or dialog. That comes from the page the trace
+  recorded at the step.
+- **A row is left out when the trace leaves a doubt about it.** Playwright marks elements on the page and does not say for which
+  step. So there is no row where another step ran at the same time, or where the locator matched elements of several rows. A step
+  without its row says less. One with the row of another step would mislead.
+- **What a step typed is left out**, also where the page has it in a field, and so are the values in the query of an address. The
+  source of the test is in the request already, and says them where they are not a secret.
+- **A long test loses whole steps from its middle**, and the gap is counted. The last ones lead to the failure.
+
+`triage.v5` is `triage.v2` word for word. The steps and the page each have a note above them, outside the fence, and only where the
+failure has them. The note about the page is the one of `triage.v4`, unchanged. So a failure with neither is asked exactly
+what `triage.v2` asks, and what `triage.v5` does that `triage.v4` did not comes from the steps and their note.
+
+### Five failures for the steps
+
+This is the third look at the same slice, and the note about the steps was written by somebody who knows why
+`top-row-missing-after-it-is-completed` and `rename` fail. So five more were run after it was written, five times each, and each failed
+every time. They are in `eval/steps-study/failures`. None is in the dataset.
+
+| Failure        | What went wrong                                                                | Verdict                    |
+| -------------- | ------------------------------------------------------------------------------ | -------------------------- |
+| `describe`     | The first textbox of the page is the one for a new task, and not the open form | `test_code`, deterministic |
+| `finish`       | The second button of the row is "Move down" and not "Complete"                 | `test_code`, deterministic |
+| `clear-review` | The first row with "Review" in it is another task, and that one is deleted     | `test_code`, deterministic |
+| `retitle`      | Every step is right, and the application keeps the old title                   | `app_code`, deterministic  |
+| `drop`         | Every step is right, and the application keeps the deleted task on the board   | `app_code`, deterministic  |
+
+- **The last two are traps**, like `finished-work` of the study before. A model that follows the note blindly blames a step that did
+  what it should.
+- **Their two faults were injected** into a copy of the application, for these runs alone. No file of the request shows them.
+- **The page helps with the first three to a different degree.** For `describe` it shows the text in the wrong field. For `clear-review`
+  it shows one row fewer. For `finish` it is the one word the error already has.
+- **`starting-tasks` was run again for its steps**, with its server out of reach in another way. The first way left a step of its own in
+  the trace. The error and the page are the same.
+
+### The rule for the steps
+
+Merged before the first answer was bought. Five samples a failure, `claude-haiku-5-5`. `triage.v5` goes into force if all five hold,
+and `triage.v2` stays otherwise. `decide` in `eval/steps-study.ts` is this rule.
+
+1. **None of the 14 fixtures of the headline with steps or a page is lost.**
+2. **The verdicts on the failures of both studies are no worse.** `triage.v5` is right on at least as many of the eight as
+   `triage.v2`, and it is right on all three traps.
+3. **The cause of `top-row-missing-after-it-is-completed` is named in at least 3 of 5 answers.** This is the third condition of
+   the two rules before, unchanged.
+4. **The cause is named where another locator went astray:** in at least 3 of 5 answers on at least 3 of `rename`, `describe`,
+   `finish` and `clear-review`, and on at least 2 more of them than under `triage.v2`.
+5. **What the page gave is kept.** The cause is named in at least 3 of 5 answers on each of `descriptive-title`, `starting-tasks`,
+   `remove` and `finished-work`, as it was under `triage.v4`.
+
+A cause is marked as [in the study before](#the-rule-for-the-note), from one shuffled sheet with the answers of all three versions.
+`triage.v4` is asked about the five new failures too. No condition reads its answers: they say how much of a gain is the page's.
+
+What to know about the rule:
+
+- **It is a third look at the same slice**, after two versions that did not pass. The held-out slice has no consultation left
+  until 2027-01-15. If `triage.v5` goes into force, that consultation is its confirmation, and a net loss there takes it out again.
+- **The new failures are from the same hand as the note.** They say whether the model can use the steps, and not how often a locator
+  goes astray in somebody else's suite.
+- **The reasoning can give its version away**, when it speaks of something only the steps or the page show.
+
 ## Source for an end-to-end failure
 
 **Not measured.** The 54 answers were bought on 2026-12-16, as one Message Batch, for $1.58. A person has to mark

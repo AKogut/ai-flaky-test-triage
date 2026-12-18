@@ -1,8 +1,11 @@
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { pagesIn } from '../../scripts/pages.js'
+import { pagesIn, tracesIn } from '../../scripts/pages.js'
+import { filesInZip } from '../../scripts/zip.js'
+import { zip } from './zip-file.js'
 
 /**
  * What the analysis may open on the word of a report.
@@ -45,11 +48,133 @@ describe('the pages beside a report', () => {
     expect(read(path)).toBeNull()
   })
 
+  it('are not a directory, a file that may not be read, or one too large for a page', () => {
+    const put = (name: string): string => {
+      mkdirSync(join(dir, 'test-results', name))
+      return join(dir, 'test-results', name, 'error-context.md')
+    }
+    mkdirSync(put('directory'))
+    writeFileSync(put('closed'), 'the page', { mode: 0o000 })
+    writeFileSync(put('large'), 'a'.repeat(9 * 1024 * 1024))
+    for (const name of ['directory', 'closed', 'large']) {
+      expect(read(`/ci/test-results/${name}/error-context.md`)).toBeNull()
+    }
+  })
+
+  it('are not a pipe, which would be waited on for ever', () => {
+    const pipe = join(dir, 'test-results/linked/error-context.md')
+    execFileSync('mkfifo', [pipe])
+    expect(read('/ci/test-results/linked/error-context.md')).toBeNull()
+  })
+
   it('are not behind a symbolic link', () => {
     symlinkSync(
       join(dir, '.git/error-context.md'),
       join(dir, 'test-results/linked/error-context.md'),
     )
     expect(read('/ci/test-results/linked/error-context.md')).toBeNull()
+  })
+})
+
+describe('the files of a zip', () => {
+  const all = (): boolean => true
+  const unzip = (archive: Buffer, bytes: number, wanted: (name: string) => boolean = all) =>
+    filesInZip(archive, wanted, { bytes })
+  const two = zip({ name: 'a.txt', text: 'перший' }, { name: 'b.txt', text: 'second', method: 0 })
+
+  it('are read by name, packed or not', () => {
+    expect(unzip(two, 100)).toEqual(
+      new Map([
+        ['a.txt', 'перший'],
+        ['b.txt', 'second'],
+      ]),
+    )
+    expect([...unzip(two, 100, (name) => name === 'b.txt').keys()]).toEqual(['b.txt'])
+  })
+
+  it('may not be larger than the limit, one by one or together', () => {
+    const large = zip({ name: 'a', text: 'a'.repeat(1_000_000) })
+    expect(large.length).toBeLessThan(2_000)
+    expect(() => unzip(large, 999_999)).toThrow()
+    expect(unzip(large, 1_002_000).get('a')).toHaveLength(1_000_000)
+    const half = { text: 'a'.repeat(600) }
+    const packed = zip({ name: 'a', ...half }, { name: 'b', ...half })
+    expect(() => unzip(packed, 1_000)).toThrow()
+    const stored = zip({ name: 'a', ...half, method: 0 }, { name: 'b', ...half, method: 0 })
+    expect(() => unzip(stored, 1_000)).toThrow('limit')
+  })
+
+  it('are taken from a budget: as they are packed, as they unpack, and to the end where they fail', () => {
+    const budget = { bytes: 1_000 }
+    filesInZip(zip({ name: 'a', text: 'a'.repeat(300), method: 0 }), all, budget)
+    expect(budget.bytes).toBe(700)
+    const packed = zip({ name: 'a', text: 'a'.repeat(300) })
+    filesInZip(packed, all, budget)
+    expect(budget.bytes).toBeLessThan(400)
+    expect(budget.bytes).toBeGreaterThan(380)
+    expect(() => filesInZip(packed, all, { bytes: 1 })).toThrow('limit')
+    expect(() => filesInZip(zip({ name: 'a', text: 'a'.repeat(500) }), all, budget)).toThrow()
+    expect(budget.bytes).toBe(0)
+  })
+
+  it.each([
+    ['nothing at all', Buffer.alloc(0)],
+    ['something else', Buffer.from('not a zip')],
+    ['a part of one', two.subarray(40)],
+    ['a method nobody here reads', zip({ name: 'a', text: 'a', method: 12 })],
+  ])('are not read from %s', (_name, archive) => {
+    expect(() => unzip(archive, 100)).toThrow()
+  })
+})
+
+describe('the traces beside a report', () => {
+  let dir: string
+  const put = (name: string, contents: Buffer): string => {
+    mkdirSync(join(dir, 'test-results', name), { recursive: true })
+    writeFileSync(join(dir, 'test-results', name, 'trace.zip'), contents)
+    return `/home/runner/work/repo/repo/test-results/${name}/trace.zip`
+  }
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'sentra-traces-'))
+  })
+
+  it('are unpacked, and only the files that say what happened', () => {
+    const path = put(
+      'board',
+      zip(
+        { name: 'test.trace', text: 'steps «так»' },
+        { name: '0-trace.trace', text: 'first' },
+        { name: '1-trace.trace', text: 'second' },
+        { name: '1-trace.network', text: 'cookies' },
+        { name: 'resources/1-trace.trace', text: 'a page' },
+      ),
+    )
+    expect(tracesIn(dir)(path)).toEqual({ test: 'steps «так»', contexts: ['first', 'second'] })
+  })
+
+  it('are missing, and not an error, where there is nothing to unpack', () => {
+    expect(tracesIn(dir)('/ci/test-results/gone/trace.zip')).toBeNull()
+    expect(tracesIn(dir)(put('broken', Buffer.from('PK')))).toBeNull()
+    expect(tracesIn(dir)(put('empty', zip({ name: 'other', text: '' })))).toBeNull()
+  })
+
+  it('are read up to a limit for the whole report, however many failures name one trace', () => {
+    // 40 MB in 40 KB, and half a gigabyte for a report.
+    const path = put('large', zip({ name: 'test.trace', text: '\n'.repeat(40 * 1024 * 1024) }))
+    const read = tracesIn(dir)
+    const found = Array.from({ length: 20 }, () => read(path) !== null)
+    expect(found).toEqual(Array.from({ length: 20 }, (_, i) => i < 12))
+    expect(tracesIn(dir)(path)).not.toBeNull()
+  })
+
+  it('are not any other archive, or one outside test-results', () => {
+    const trace = zip({ name: 'test.trace', text: 'steps' })
+    writeFileSync(join(dir, 'trace.zip'), trace)
+    put('board', trace)
+    writeFileSync(join(dir, 'test-results/board/other.zip'), trace)
+    expect(tracesIn(dir)('/ci/trace.zip')).toBeNull()
+    expect(tracesIn(dir)('/ci/test-results/../trace.zip')).toBeNull()
+    expect(tracesIn(dir)('/ci/test-results/board/other.zip')).toBeNull()
   })
 })

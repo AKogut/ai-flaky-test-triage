@@ -5,7 +5,7 @@ import { headline } from './ablation.js'
 import { unreachable } from './classifier.js'
 import { listFixtures, loadPayload } from './dataset.js'
 import { CHOSEN_MODEL, difference } from './model-tier.js'
-import { quotesOfThePage } from './page-note-study.js'
+import { quotesOf } from './marked-study.js'
 import { DEFAULTS, DEFAULT_SAMPLES, evaluate, type Evaluation } from './run-eval.js'
 import { sliceOf } from './slices.js'
 
@@ -42,7 +42,7 @@ async function pageQuotes(name: string): Promise<string[][]> {
       const call = { system, promptVersion: VERSION, sample }
       const { prompt } = triageOptions(payload, call).options
       const { classification } = await triage(payload, { ...call, transport: recorded() })
-      return quotesOfThePage(prompt, classification.evidence)
+      return quotesOf('pageSnapshot', prompt, classification.evidence)
     }),
   )
 }

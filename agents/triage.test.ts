@@ -2,7 +2,7 @@ import type { ClassificationInput } from '@sentra/contracts'
 import { loadPrompt } from '@sentra/prompts'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { PAGE_NOTE } from './context.js'
+import { PAGE_NOTE, STEPS_NOTE } from './context.js'
 import {
   BudgetExceededError,
   SchemaViolationError,
@@ -133,10 +133,11 @@ describe('the triage agent', () => {
   })
 })
 
-describe('the page at the failure', () => {
+describe('the page at the failure, and the steps that led to it', () => {
   const given = input()
   const { result } = given.subject
-  const seen = { ...result, error: { message: 'not found', page: '- button "Completed"' } }
+  const error = { message: 'not found', steps: '1. Click', page: '- button "Completed"' }
+  const seen = { ...result, error }
   const asked = async (promptVersion: string): Promise<string> => {
     const transport = stub()
     await triage(
@@ -146,20 +147,34 @@ describe('the page at the failure', () => {
     return transport.sent[0]?.prompt ?? ''
   }
 
-  it.each(['triage.v1', 'triage.v2'])('is not sent to %s, written before it was', async (old) => {
-    expect(await asked(old)).not.toContain('pageSnapshot')
+  it.each(['triage.v1', 'triage.v2'])('are not sent to %s, written before them', async (old) => {
+    expect(await asked(old)).not.toMatch(/pageSnapshot|testSteps/)
   })
 
-  it('is sent to a prompt that says what it is', async () => {
+  it.each(['triage.v3', 'triage.v4'])('are the page alone to %s', async (version) => {
+    expect(await asked(version)).toContain('pageSnapshot')
+    expect(await asked(version)).not.toContain('testSteps')
+  })
+
+  it('are sent to a prompt that says what they are', async () => {
     expect(await asked('triage.v3')).toContain('- button "Completed"')
     expect(await asked('triage.v3')).not.toContain(PAGE_NOTE)
     expect(loadPrompt('triage.v3').system).toContain('`pageSnapshot`')
   })
 
-  it('is sent with its explanation to a prompt that does not', async () => {
-    expect(await asked('triage.v4')).toContain(PAGE_NOTE)
-    expect(await asked('triage.v4')).toContain('- button "Completed"')
-    expect(loadPrompt('triage.v4').system).toBe(loadPrompt('triage.v2').system)
+  it.each(['triage.v4', 'triage.v5'])('are explained beside them to %s', async (version) => {
+    expect(await asked(version)).toContain(PAGE_NOTE)
+    expect(await asked(version)).toContain('- button "Completed"')
+    expect(loadPrompt(version).system).toBe(loadPrompt('triage.v2').system)
+  })
+
+  it('are in the order they happened in, the steps first', async () => {
+    const prompt = await asked('triage.v5')
+    const places = [STEPS_NOTE, '1. Click', PAGE_NOTE, error.page].map((text) =>
+      prompt.indexOf(text),
+    )
+    expect(places).not.toContain(-1)
+    expect(places).toEqual(places.toSorted((a, b) => a - b))
   })
 })
 

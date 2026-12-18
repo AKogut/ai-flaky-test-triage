@@ -17,6 +17,9 @@ repository's own end-to-end suite, because the sample specs open no page:
 | `playwright-1.65.2.missing-element.error-context.md` | `complete-the-first.spec.ts`, element not found | in the error details, as the assertion saw it                  |
 | `playwright-1.65.2.whole-page.error-context.md`      | `find-by-name.spec.ts`, two elements found      | under `# Page snapshot`, each element with a handle of its own |
 
+`playwright-1.65.2.trace/` is the trace of that same failure of `complete-the-first.spec.ts`: the three text files of its `trace.zip`
+that say what the test and the browser did. The rest of the archive is not kept.
+
 Absolute paths from the machine that produced them are rewritten to `/repo`, and the node binary
 path to `/usr/local/bin/node`. Nothing else is edited: the point is that the shape is genuine.
 
@@ -40,7 +43,8 @@ npx vitest run --reporter=json --outputFile=vitest-report.json
 ```
 
 For the two `error-context.md` files, run `npm run test:e2e` and copy them from `test-results/`. Both
-specs fail in most runs.
+specs fail in most runs. For the trace, unpack the `trace.zip` beside the first of them and keep `test.trace` and the
+files that end in `-trace.trace`.
 
 Then rewrite `$dir` to `/repo` and the node binary to `/usr/local/bin/node`, save the two reports as
 `playwright-<version>.json` and `vitest-<version>.json`, and run Prettier over them. Every error

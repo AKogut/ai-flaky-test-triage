@@ -7,6 +7,7 @@ import {
   type TestRun,
   type TestStatus,
 } from '../test-run.js'
+import { stepsFrom, type Trace } from './playwright-trace.js'
 
 /**
  * Playwright JSON reporter → `TestRun`.
@@ -170,8 +171,9 @@ function withoutTrailingSlashes(path: string): string {
   return path.slice(0, end)
 }
 
-/** The attachment Playwright writes for a failed test. */
+/** The attachments Playwright writes for a failed test, the second where the config asks for it. */
 const ERROR_CONTEXT = 'error-context'
+const TRACE = 'trace'
 
 /**
  * The page out of Playwright's `error-context.md`, and nothing else of that file.
@@ -217,17 +219,21 @@ const HANDLES = / \[(?:ref=\w+|cursor=pointer)\]/g
  */
 export type ReadAttachment = (path: string) => string | null
 
+/** The same for a trace, which is an archive, so the caller unpacks it as well. */
+export type ReadTrace = (path: string) => Trace | null
+
 /** The title Playwright itself displays: suite path below the file, then the spec. */
 const TITLE_SEPARATOR = ' › '
 
 interface Source {
   root: string
   readAttachment: ReadAttachment
+  readTrace: ReadTrace
 }
 
 function toError(
   failing: z.infer<typeof PlaywrightResultSchema> | undefined,
-  { root, readAttachment }: Source,
+  { root, readAttachment, readTrace }: Source,
 ): TestError | undefined {
   const raw = failing?.error
   if (raw === undefined) return undefined
@@ -237,9 +243,17 @@ function toError(
   if (raw.stack !== undefined) error.stack = relativise(raw.stack, root)
   if (raw.snippet !== undefined) error.snippet = relativise(raw.snippet, root)
 
-  const path = failing?.attachments?.find(({ name }) => name === ERROR_CONTEXT)?.path
-  const page = path === undefined ? undefined : pageFrom(readAttachment(path) ?? '')
+  const pathOf = (attachment: string): string | undefined =>
+    failing?.attachments?.find(({ name }) => name === attachment)?.path
+
+  const context = pathOf(ERROR_CONTEXT)
+  const page = context === undefined ? undefined : pageFrom(readAttachment(context) ?? '')
   if (page !== undefined) error.page = relativise(page, root)
+
+  const archive = pathOf(TRACE)
+  const trace = archive === undefined ? null : readTrace(archive)
+  const steps = trace === null ? undefined : stepsFrom(trace)
+  if (steps !== undefined) error.steps = relativise(steps, root)
   return error
 }
 
@@ -311,11 +325,15 @@ function collect(
  * run identity comes from CI, not from the test tool. `repositoryRoot` is
  * optional and, when given, is stripped out of every error's free text — see
  * `relativise` for why that is normalisation rather than editing. Without
- * `readAttachment` no error carries its page.
+ * `readAttachment` no error carries its page, and without `readTrace` its steps.
  */
 export function normalisePlaywrightReport(
   raw: unknown,
-  meta: RunMetadata & { repositoryRoot?: string; readAttachment?: ReadAttachment },
+  meta: RunMetadata & {
+    repositoryRoot?: string
+    readAttachment?: ReadAttachment
+    readTrace?: ReadTrace
+  },
 ): TestRun {
   const parsed = PlaywrightReportSchema.safeParse(raw)
   if (!parsed.success) {
@@ -333,6 +351,7 @@ export function normalisePlaywrightReport(
   const source: Source = {
     root: meta.repositoryRoot ?? '',
     readAttachment: meta.readAttachment ?? (() => null),
+    readTrace: meta.readTrace ?? (() => null),
   }
   for (const suite of parsed.data.suites) collect(suite, [], results, 0, source)
 

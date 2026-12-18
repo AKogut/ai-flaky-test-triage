@@ -414,7 +414,7 @@ describe('the total bound', () => {
    */
   it('throws rather than sending an oversized prompt when caps are raised', () => {
     expect(() =>
-      assembleEvidence({ diffHunks: 'z'.repeat(60_000) }, { diffHunks: 60_000 }),
+      assembleEvidence({ diffHunks: 'z'.repeat(70_000) }, { diffHunks: 70_000 }),
     ).toThrow(EvidenceBudgetError)
   })
 

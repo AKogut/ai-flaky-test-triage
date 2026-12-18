@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
@@ -22,6 +23,7 @@ import {
   UsageError,
 } from '../../scripts/analyze.js'
 import { metadata } from '../../scripts/run-metadata.js'
+import { zip } from './zip-file.js'
 
 /**
  * `npm run flakemetry:analyze`, the command that turns reports into a document.
@@ -343,19 +345,40 @@ describe('the command', () => {
     expect(analysis.tests.length).toBeGreaterThan(0)
   })
 
+  /** What Playwright saves beside a report is read from the disk, under guard: see `pages.ts`. */
+  const onDisk = (): { path: string; results: string } => {
+    const dir = mkdtempSync(join(tmpdir(), 'sentra-analyze-'))
+    const test = 'sample-completion-toggle-settles-before-assertion-chromium'
+    const results = join(dir, 'test-results', test)
+    mkdirSync(results, { recursive: true })
+    return { path: join(dir, 'results.json'), results }
+  }
+
   /** The agents run in another job, which has the analysis and not the reporter's files. */
   it('carries the page of a failure, from the files beside the report', () => {
-    const pages = (files: Record<string, string>) =>
-      analysisFrom(run(['--report', 'ci/results.json'], { files })).tests.flatMap(
+    const { path, results } = onDisk()
+    const pages = () =>
+      analysisFrom(run(['--report', path], { files: { [path]: playwrightReport } })).tests.flatMap(
         ({ result }) => result.error?.page ?? [],
       )
-    const directory = 'sample-completion-toggle-settles-before-assertion-chromium'
+    expect(pages()).toEqual([])
     const page = '# Page snapshot\n\n```yaml\n- button "Done"\n```'
-    const report = { 'ci/results.json': playwrightReport }
-    expect(pages(report)).toEqual([])
-    expect(pages({ ...report, [`ci/test-results/${directory}/error-context.md`]: page })).toEqual([
-      '- button "Done"',
-    ])
+    writeFileSync(join(results, 'error-context.md'), page)
+    expect(pages()).toEqual(['- button "Done"'])
+  })
+
+  it('carries the steps of the test, from the trace beside the report', () => {
+    const { path, results } = onDisk()
+    const step = { type: 'before', callId: '1', method: 'pw:api', title: 'Navigate' }
+    writeFileSync(
+      join(results, 'trace.zip'),
+      zip({ name: 'test.trace', text: JSON.stringify(step) }),
+    )
+    const traced = playwrightReport
+      .replaceAll('"error-context"', '"trace"')
+      .replaceAll('error-context.md', 'trace.zip')
+    const { tests } = analysisFrom(run(['--report', path], { files: { [path]: traced } }))
+    expect(tests.flatMap(({ result }) => result.error?.steps ?? [])).toEqual(['1. Navigate'])
   })
 
   it('analyses both reports into one document', () => {

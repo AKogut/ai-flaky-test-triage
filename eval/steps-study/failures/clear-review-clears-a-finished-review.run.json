@@ -1,0 +1,42 @@
+{
+  "name": "clear-review-clears-a-finished-review",
+  "scenario": "A test deletes a finished review from the board. The review it asks about is still listed afterwards.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/clear-review.spec.ts›clears a finished review",
+      "title": "clears a finished review",
+      "file": "tests/e2e/clear-review.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 0,
+      "startedAt": "2026-12-18T15:55:32.994Z",
+      "flakyWithinRun": false,
+      "durationMs": 10249,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Review the release checklist', { exact: true }) })\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m1\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Review the release checklist', { exact: true }) }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Review the release checklist', { exact: true }) })\u001b[22m\n\u001b[2m    24 × locator resolved to 1 element\u001b[22m\n\u001b[2m       - unexpected value \"1\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Review the release checklist', { exact: true }) })\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m1\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Review the release checklist', { exact: true }) }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Review the release checklist', { exact: true }) })\u001b[22m\n\u001b[2m    24 × locator resolved to 1 element\u001b[22m\n\u001b[2m       - unexpected value \"1\"\u001b[22m\n\n    at tests/e2e/clear-review.spec.ts:15:33",
+        "snippet": "  13 |   await review.getByRole('button', { name: 'Confirm delete' }).click()\n  14 |\n> 15 |   await expect(row(page, TASK)).toHaveCount(0)\n     |                                 ^\n  16 | })\n  17 |",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\"\n  - generic:\n    - generic: New task\n    - textbox \"New task\":\n      - /placeholder: What needs doing?\n    - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Write the incident postmortem\n        - paragraph: Due Friday. Include the timeline.\n      - generic:\n        - button \"Move up\" [disabled]\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - paragraph: Renew the staging certificate\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - generic:\n        - paragraph: Review the release checklist\n        - paragraph: Signed off last week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Draft the release notes\n        - paragraph: Wait for the eval numbers first.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Investigate the board spec\n        - paragraph: It has failed four times this week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\" [disabled]\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"",
+        "steps": "1. Navigate /\n2. Expect \"toBeHidden\" getByTestId('loading-state')\n3. Click getByTestId('task-item').filter({ hasText: 'Review' }).first().getByRole('button', { name: 'Delete' })\n   matched <button type=\"button\">Delete</button>\n   in listitem \"To do Review the migration plan Second pass — check the rollback path.\"\n4. Click getByTestId('task-item').filter({ hasText: 'Review' }).first().getByRole('button', { name: 'Confirm delete' })\n   matched <button type=\"button\">Confirm delete</button>\n   in listitem \"To do Review the migration plan Second pass — check the rollback path.\"\n5. Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Review the release checklist', { exact: true }) }) (failed)"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/clear-review.spec.ts›clears a finished review",
+      "flakinessScore": 0,
+      "consecutiveFailures": 5,
+      "totalRuns": 5,
+      "statusHistory": "FFFFF",
+      "firstSeenAt": "2026-12-18T15:54:04.350Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 0,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { items, open, row } from './board.js'\nimport { expect, test } from './fixtures.js'\n\nconst TASK = 'Review the release checklist'\n\ntest.beforeEach(async ({ page }) => {\n  await open(page)\n})\n\ntest('clears a finished review', async ({ page }) => {\n  const review = items(page).filter({ hasText: 'Review' }).first()\n  await review.getByRole('button', { name: 'Delete' }).click()\n  await review.getByRole('button', { name: 'Confirm delete' }).click()\n\n  await expect(row(page, TASK)).toHaveCount(0)\n})"
+}

@@ -1,0 +1,42 @@
+{
+  "name": "finish-finishes-a-task",
+  "scenario": "A test marks a task as finished with a button of its row. The row still says it is to do.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/finish.spec.ts›finishes a task",
+      "title": "finishes a task",
+      "file": "tests/e2e/finish.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 2,
+      "startedAt": "2026-12-18T15:55:43.603Z",
+      "flakyWithinRun": false,
+      "durationMs": 10181,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"Done\"\u001b[39m\nReceived: \u001b[31m\"To do\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByTestId('task-status') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByTestId('task-status')\u001b[22m\n\u001b[2m    24 × locator resolved to <span class=\"task-status\" data-testid=\"task-status\">To do</span>\u001b[22m\n\u001b[2m       - unexpected value \"To do\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"Done\"\u001b[39m\nReceived: \u001b[31m\"To do\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByTestId('task-status') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByTestId('task-status')\u001b[22m\n\u001b[2m    24 × locator resolved to <span class=\"task-status\" data-testid=\"task-status\">To do</span>\u001b[22m\n\u001b[2m       - unexpected value \"To do\"\u001b[22m\n\n    at tests/e2e/finish.spec.ts:13:60",
+        "snippet": "  11 |   await row(page, TASK).getByRole('button').nth(1).click()\n  12 |\n> 13 |   await expect(row(page, TASK).getByTestId('task-status')).toHaveText('Done')\n     |                                                            ^\n  14 | })\n  15 |",
+        "page": "- text: To do",
+        "steps": "1. Navigate /\n2. Expect \"toBeHidden\" getByTestId('loading-state')\n3. Click getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByRole('button').nth(1)\n   matched <button type=\"button\">Move down</button>\n   in listitem \"To do Review the migration plan Second pass — check the rollback path.\"\n4. Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByTestId('task-status') (failed)\n   matched <span class=\"task-status\" data-testid=\"task-status\">To do</span>\n   in listitem \"To do Review the migration plan Second pass — check the rollback path.\""
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/finish.spec.ts›finishes a task",
+      "flakinessScore": 0,
+      "consecutiveFailures": 5,
+      "totalRuns": 5,
+      "statusHistory": "FFFFF",
+      "firstSeenAt": "2026-12-18T15:54:04.350Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { open, row } from './board.js'\nimport { expect, test } from './fixtures.js'\n\nconst TASK = 'Review the migration plan'\n\ntest.beforeEach(async ({ page }) => {\n  await open(page)\n})\n\ntest('finishes a task', async ({ page }) => {\n  await row(page, TASK).getByRole('button').nth(1).click()\n\n  await expect(row(page, TASK).getByTestId('task-status')).toHaveText('Done')\n})"
+}

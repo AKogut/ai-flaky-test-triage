@@ -3,6 +3,7 @@ import {
   FixturePayloadSchema,
   type AnalysedTest,
   type ClassificationInput,
+  type TestError,
 } from '@sentra/contracts'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
@@ -19,6 +20,7 @@ import {
   samePath,
   siblingImplementation,
   stackPaths,
+  STEPS_NOTE,
   type ContextField,
   type ContextOptions,
 } from './context.js'
@@ -558,9 +560,9 @@ describe('source for the agents that explain a verdict', () => {
 
 describe('ablation', () => {
   const full = input({ diff: gitDiff('app/board.ts'), testSource: 'it(...)' })
-  /** The options of a prompt that has every field, the page included. */
+  /** The options of a prompt that has every field, the steps and the page included. */
   const without = (...fields: ContextField[]): ContextOptions => ({
-    pageExplained: 'prompt',
+    explained: { testSteps: 'prompt', pageSnapshot: 'prompt' },
     include: Object.fromEntries(fields.map((field) => [field, false])),
   })
 
@@ -630,65 +632,72 @@ describe('ablation', () => {
 })
 
 /**
- * A prompt that does not say what the page is gets none (ADR-0013). The recorded
- * answers of `triage.v2`, and those of the other two agents, are to such requests.
+ * A prompt that does not say what the page is gets none (ADR-0013), and the same
+ * holds for the steps. The recorded answers of `triage.v2`, and those of the other two
+ * agents, are to such requests.
  */
-describe('the page', () => {
+describe.each([
+  ['page', 'pageSnapshot', PAGE_NOTE, '- button "Completed" [pressed]'],
+  ['steps', 'testSteps', STEPS_NOTE, "1. Click getByText('a')\n   matched <p>b</p>"],
+] as const)('the %s', (key, field, note, text) => {
   const failed = input()
   const { result } = failed.subject
-  const error = { message: 'element(s) not found', page: '- button "Completed" [pressed]' }
-  const shown: ClassificationInput = {
+  const withError = (error: TestError): ClassificationInput => ({
     ...failed,
     subject: { ...failed.subject, result: { ...result, error } },
-  }
-  const blind: ClassificationInput = {
-    ...failed,
-    subject: { ...failed.subject, result: { ...result, error: { message: error.message } } },
-  }
+  })
+  const blind = withError({ message: 'element(s) not found' })
+  const shown = withError({ message: 'element(s) not found', [key]: text })
   const prompt = (given: ClassificationInput, options?: ContextOptions): string =>
     renderContext(assembleContext(given, options))
 
-  it('is fenced as data a pull request can write', () => {
-    expect(prompt(shown, { pageExplained: 'prompt' })).toContain(
-      `[BEGIN UNTRUSTED DATA: pageSnapshot]\n${error.page}`,
+  it('fenced as data a pull request can write', () => {
+    expect(prompt(shown, { explained: { [field]: 'prompt' } })).toContain(
+      `[BEGIN UNTRUSTED DATA: ${field}]\n${text}`,
     )
   })
 
-  it('is named as missing when the failure has none', () => {
-    expect(prompt(blind, { pageExplained: 'prompt' })).toMatch(
-      /Not available for this failure: .*pageSnapshot/,
+  it('named as missing when the failure has none', () => {
+    expect(prompt(blind, { explained: { [field]: 'prompt' } })).toMatch(
+      new RegExp(`Not available for this failure: .*${field}`),
     )
   })
 
-  it('is explained above its block and outside the fence, when the prompt does not explain it', () => {
-    expect(prompt(shown, { pageExplained: 'beside' })).toContain(
-      `[END UNTRUSTED DATA: errorMessage]\n\n${PAGE_NOTE}\n\n[BEGIN UNTRUSTED DATA: pageSnapshot]\n${error.page}`,
+  it('explained above the block and outside the fence, when the prompt does not explain it', () => {
+    expect(prompt(shown, { explained: { [field]: 'beside' } })).toContain(
+      `[END UNTRUSTED DATA: errorMessage]\n\n${note}\n\n[BEGIN UNTRUSTED DATA: ${field}]\n${text}`,
     )
   })
 
-  it('is not mentioned beside a failure that has none', () => {
-    expect(prompt(blind, { pageExplained: 'beside' })).toBe(prompt(blind))
+  it('not mentioned beside a failure that has none', () => {
+    expect(prompt(blind, { explained: { [field]: 'beside' } })).toBe(prompt(blind))
   })
 
-  it('takes its explanation with it when it is withheld', () => {
-    const withheld = prompt(shown, { pageExplained: 'beside', include: { pageSnapshot: false } })
-    expect(withheld).not.toContain(PAGE_NOTE)
-    expect(withheld).toContain('Withheld from this run on purpose (ablation): pageSnapshot.')
+  it('nothing at all to a prompt that does not know it, not even a word about it', () => {
+    expect(prompt(shown)).toBe(prompt(blind))
+    expect(prompt(shown)).not.toContain(field)
+    expect(prompt(shown, { include: { [field]: false } })).toBe(prompt(blind))
   })
 
-  /** Only triage is given the page, and triage is sent no source. */
-  it('leaves room for its explanation when every field of triage is at its cap', () => {
+  it('withheld together with its explanation', () => {
+    const withheld = prompt(shown, {
+      explained: { [field]: 'beside' },
+      include: { [field]: false },
+    })
+    expect(withheld).not.toContain(note)
+    expect(withheld).toContain(`Withheld from this run on purpose (ablation): ${field}.`)
+  })
+})
+
+describe('the evidence of triage', () => {
+  /** Only triage is given the page and the steps, and triage is sent no source. */
+  it('has room for both explanations when every field is at its cap', () => {
     const blocks = FIELD_ORDER.filter((field) => field !== 'sourceUnderTest').reduce(
       (sum, field) => sum + FIELD_CAPS[field] + 2 * (40 + field.length),
       0,
     )
-    expect(blocks + UNTRUSTED_PREAMBLE.length + PAGE_NOTE.length).toBeLessThan(EVIDENCE_CHAR_BUDGET)
-  })
-
-  it('changes nothing for a prompt that does not know it, not even by a word about it', () => {
-    expect(prompt(shown)).toBe(prompt(blind))
-    expect(prompt(shown)).not.toContain('pageSnapshot')
-    expect(prompt(shown, { include: { pageSnapshot: false } })).toBe(prompt(blind))
+    const notes = PAGE_NOTE.length + STEPS_NOTE.length
+    expect(blocks + UNTRUSTED_PREAMBLE.length + notes).toBeLessThan(EVIDENCE_CHAR_BUDGET)
   })
 })
 

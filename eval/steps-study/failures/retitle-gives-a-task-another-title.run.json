@@ -1,0 +1,42 @@
+{
+  "name": "retitle-gives-a-task-another-title",
+  "scenario": "A test gives a task another title and saves it. No row with the new title appears.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/retitle.spec.ts›gives a task another title",
+      "title": "gives a task another title",
+      "file": "tests/e2e/retitle.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 1,
+      "startedAt": "2026-12-18T15:53:53.188Z",
+      "flakyWithinRun": false,
+      "durationMs": 10271,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Write and send the incident postmortem', { exact: true }) })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Write and send the incident postmortem', { exact: true }) }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Write and send the incident postmortem', { exact: true }) })\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Write and send the incident postmortem', { exact: true }) })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Write and send the incident postmortem', { exact: true }) }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Write and send the incident postmortem', { exact: true }) })\u001b[22m\n\n    at tests/e2e/retitle.spec.ts:16:34",
+        "snippet": "  14 |   await page.getByRole('button', { name: 'Save' }).click()\n  15 |\n> 16 |   await expect(row(page, TITLE)).toBeVisible()\n     |                                  ^\n  17 | })\n  18 |",
+        "page": "- main:\n  - heading \"TaskFlow\" [level=1]\n  - button \"Refresh\"\n  - text: New task\n  - textbox \"New task\":\n    - /placeholder: What needs doing?\n  - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - text: To do\n      - paragraph: Write the incident postmortem\n      - paragraph: Due Friday. Include the timeline.\n      - button \"Move up\" [disabled]\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Review the migration plan\n      - paragraph: Second pass — check the rollback path.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Renew the staging certificate\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Review the release checklist\n      - paragraph: Signed off last week.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Draft the release notes\n      - paragraph: Wait for the eval numbers first.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Investigate the board spec\n      - paragraph: It has failed four times this week.\n      - button \"Move up\"\n      - button \"Move down\" [disabled]\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"",
+        "steps": "1. Navigate /\n2. Expect \"toBeHidden\" getByTestId('loading-state')\n3. Click getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByRole('button', { name: 'Edit', exact: true })\n   matched <button type=\"button\">Edit</button>\n   in listitem \"To do Write the incident postmortem Due Friday. Include the timeline.\"\n4. Fill getByLabel('Title')\n   matched <input id=\"title-1\" value=\"…\"/>\n   in listitem \"To do Title Description\"\n5. Click getByRole('button', { name: 'Save' })\n   matched <button type=\"submit\">Save</button>\n   in listitem \"To do Title Description\"\n6. Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Write and send the incident postmortem', { exact: true }) }) (failed)"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/retitle.spec.ts›gives a task another title",
+      "flakinessScore": 0,
+      "consecutiveFailures": 5,
+      "totalRuns": 5,
+      "statusHistory": "FFFFF",
+      "firstSeenAt": "2026-12-18T15:53:06.566Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 1,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { action, open, row } from './board.js'\nimport { expect, test } from './fixtures.js'\n\nconst TASK = 'Write the incident postmortem'\nconst TITLE = 'Write and send the incident postmortem'\n\ntest.beforeEach(async ({ page }) => {\n  await open(page)\n})\n\ntest('gives a task another title', async ({ page }) => {\n  await action(page, TASK, 'Edit').click()\n  await page.getByLabel('Title').fill(TITLE)\n  await page.getByRole('button', { name: 'Save' }).click()\n\n  await expect(row(page, TITLE)).toBeVisible()\n})"
+}
