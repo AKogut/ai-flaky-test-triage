@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-18
 - **Deciders:** @AKogut
-- **Related:** #425, #428, #424, [ADR-0007](0007-no-github-app-no-pull-request-target.md), [ADR-0012](0012-triage-runs-on-the-smaller-model.md)
+- **Related:** #425, #428, #431, #424, [ADR-0007](0007-no-github-app-no-pull-request-target.md), [ADR-0012](0012-triage-runs-on-the-smaller-model.md)
 
 ## Context
 
@@ -40,6 +40,12 @@ named the cause it was written to show. What is kept:
 beside the page. It lost no fixture, and it named the cause on four of five new failures where `triage.v2` named none. It named the
 cause this record starts with in 2 answers of 5, and [its rule](../eval-methodology.md#the-rule-for-the-note) asked for 3. So the
 decision stands ([what the note did](../eval-methodology.md#what-the-note-did)).
+
+**And again on 2026-12-18 (#431).** `triage.v5` has the page and the steps of the test, with the element each one acted on. It named
+the cause in 22 answers of 25 where a step had acted on another element, and `triage.v2` in none. It also lost a fixture, and
+[its rule](../eval-methodology.md#the-rule-for-the-steps) allowed none. So the decision stands
+([what the steps did](../eval-methodology.md#what-the-steps-did)). The steps travel in `analysis.json` as `error.steps`, under the same
+guards as the page.
 
 ## Options considered
 
@@ -82,5 +88,7 @@ decision stands ([what the note did](../eval-methodology.md#what-the-note-did)).
 - A version that asks about a failure without a page exactly what `triage.v2` asks, under a rule written before its answers. _Tried in
   #428, and not enough._
 - A model that draws the conclusion. This one quoted the pressed filter in all five answers and did not see that the test had pressed it.
-- Evidence of which element each step acted on. That is what both tries left the model to work out. _Being measured in #431, under
-  [a rule written first](../eval-methodology.md#the-rule-for-the-steps)._
+- Evidence of which element each step acted on. That is what both tries left the model to work out. _Tried in #431. The
+  model drew the conclusion, and lost a fixture that the steps say nothing about._
+- Failures that no version was chosen on. The development slice has been asked three times. The held-out slice can be consulted from
+  2027-01-15.
