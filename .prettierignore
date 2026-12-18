@@ -19,6 +19,7 @@ _site/
 # and invalidate every cassette.
 agents/replay/cassettes/
 eval/source-study/answers/
+eval/page-study/answers/
 
 # Golden-dataset fixtures are byte-compared against reporter output; formatting
 # them would make them stop resembling the thing they are fixtures of.

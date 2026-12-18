@@ -1067,9 +1067,10 @@ and its check can go together.
 
 ## The page in triage
 
-**Not measured yet.** #425 asks whether triage decides better when it sees the page as it was when an end-to-end test
-failed. [ADR-0013](adr/0013-triage-sees-the-page-at-the-failure.md) says how the page gets there. `triage.v3` is
-`triage.v2` with the page named in the list of evidence and one paragraph about what it is. It is written, and it is not in force.
+**Measured on 2026-12-18, and the answer is no.** #425 asked whether triage decides better when it sees the page as it was when an
+end-to-end test failed. [ADR-0013](adr/0013-triage-is-not-shown-the-page.md) says how the page gets there. `triage.v3` is
+`triage.v2` with the page named in the list of evidence and one paragraph about what it is. It failed two of the four conditions
+below, so `triage.v2` stays in force ([what the page did](#what-the-page-did)).
 
 **16 of the 22 captured end-to-end fixtures carry a page**, 13 of them on the development slice. How they got it is in
 [the dataset's README](../eval/golden-dataset/README.md#captured-fixtures). On 8 of the 13 it is the whole page. On the
@@ -1081,7 +1082,7 @@ looks for the good in what the answers say.
 
 ### The rule for the page
 
-Merged before the first answer is bought. The development slice, five samples a fixture, `claude-haiku-5-5`. `triage.v3`
+Merged before the first answer was bought (#426). The development slice, five samples a fixture, `claude-haiku-5-5`. `triage.v3`
 goes into force if all four hold, and `triage.v2` stays otherwise:
 
 1. **No net loss over the 39 fixtures**, against the published result of `triage.v2`. A fixture is lost when both axes were
@@ -1089,7 +1090,7 @@ goes into force if all four hold, and `triage.v2` stays otherwise:
 2. **No net loss from the page itself**, over the 12 fixtures of the headline that carry one: `triage.v3` against the same
    prompt with the page withheld. The first condition also holds the wording to account. This one leaves the page alone.
 3. **The cause of `top-row-missing-after-it-is-completed` is named in at least 3 of 5 answers**: the click went to the
-   "Completed" filter. It is named in none today.
+   "Completed" filter. Under `triage.v2` it is named in none.
 4. **The page is read elsewhere too.** On at least 4 of the 8 fixtures with a whole page, 3 of 5 answers or more quote
    it in `evidence`. A quote counts when it is in the page and in no other part of the request.
 
@@ -1100,8 +1101,44 @@ What to know about the rule:
   tokens and lets in one more text that a pull request controls, so it is the page that has to earn its place.
 - **The third condition is on the fixture that started this.** The prompt was written by somebody who knew its cause. The
   paragraph names no filter and no button, and the fourth condition is there because the third alone would prove little.
-- **The held-out slice is not asked.** It has no consultation left until 2027-01-15. The three held-out fixtures with a page
-  are scored then, with the rest.
+- **The held-out slice is not asked.** It has no consultation left until 2027-01-15.
+
+### What the page did
+
+| Condition                                | Result                                                    | Met |
+| ---------------------------------------- | --------------------------------------------------------- | --- |
+| 1. No net loss over the 39 fixtures      | one lost, none gained: 35 right, and 36 under `triage.v2` | no  |
+| 2. No net loss from the page itself      | not bought: two other conditions had already failed       | –   |
+| 3. The cause of the one failure is named | in 0 of 5 answers                                         | no  |
+| 4. The page is read on 4 of 8 fixtures   | on 6 of 8                                                 | yes |
+
+- **The loss is on a failure that has no page.** `delete-resurrected-by-in-flight-refetch` was `app_code` in all five answers and
+  is `test_code` in four. Its request differs in two places: the prompt's new paragraph, and the page in the list of what is not
+  available. So the wording did it, or the draw. The 12 fixtures of the headline that carry a page are all still right.
+- **The model sees the evidence and does not draw the conclusion.** All five answers about `complete-the-first.spec.ts` quote
+  `button "Completed" [pressed]`. Under `triage.v2` none could. None says that the test's own click pressed it. They call it a filter
+  "the test never sets", and suspect state left over from somewhere. What is missing is a step of reasoning and not a piece of evidence.
+- **The label stayed right in all five**, and so did the confidence: 0.50 to 0.60.
+
+| Development slice, 39 fixtures        | `triage.v2`       | `triage.v3`       |
+| ------------------------------------- | ----------------- | ----------------- |
+| Both axes right                       | 92.3% [79.7–97.3] | 89.7% [76.4–95.9] |
+| `owner` right                         | 97.4% [86.8–99.5] | 92.3% [79.7–97.3] |
+| `determinism` right                   | 94.9% [83.1–98.6] | 94.9% [83.1–98.6] |
+| Samples that agree with the consensus | 96.9%             | 95.4%             |
+| AUROC of the stated confidence        | 0.739             | 0.822             |
+| Calibration error                     | 0.284             | 0.254             |
+| Cost per fixture, five samples        | $0.0061           | $0.0064           |
+
+The confidence ranked better. That was not in the rule, and a figure picked after the fact is no reason to set the rule aside. One
+fixture of 39 does not show that `triage.v3` is worse either. It shows that the page did not earn its place.
+
+The run cost $0.14. Its 212 answers are in `eval/page-study/answers`, and `eval/page-study.test.ts` recomputes the counts above
+from them. Condition 3 is a reading of five answers, and the test only checks what they quote.
+
+**What another try would change.** A failure without a page could be asked what `triage.v2` asks, word for word, if the page were
+explained beside the page and not in the prompt. That takes away the loss seen here, and it would be chosen because of it, so it
+needs a rule of its own, and the held-out slice to confirm it. It does nothing for condition 3.
 
 ## Source for an end-to-end failure
 
