@@ -436,6 +436,8 @@ export function assembleEvidence(
   input: UntrustedInput,
   caps: FieldCaps = {},
   budget: number = EVIDENCE_CHAR_BUDGET,
+  /** What the harness says about a field, written above its block and only when it has one. */
+  notes: Partial<Record<UntrustedField, string>> = {},
 ): Evidence {
   const entries = FIELD_ORDER.flatMap((field) => {
     const value = input[field]
@@ -447,10 +449,11 @@ export function assembleEvidence(
     .filter(([, value]) => value !== '')
     .map(([field, value]) => sanitiseField(field, value, caps[field] ?? FIELD_CAPS[field]))
 
-  const blocks = sanitised.map(
-    ({ text, report }) =>
-      `${BEGIN}: ${report.field}${annotate(report)}]\n${text}\n${END}: ${report.field}]`,
-  )
+  const blocks = sanitised.flatMap(({ text, report }) => {
+    const block = `${BEGIN}: ${report.field}${annotate(report)}]\n${text}\n${END}: ${report.field}]`
+    const note = notes[report.field]
+    return note === undefined ? [block] : [note, block]
+  })
 
   const sections = [UNTRUSTED_PREAMBLE, ...blocks]
   if (unavailable.length > 0) {

@@ -71,21 +71,53 @@ export interface ContextOptions {
   include?: ContextSelection
   caps?: FieldCaps
   /**
-   * Whether the prompt says what `pageSnapshot` is.
+   * Where the model is told what `pageSnapshot` is.
    *
-   * When it does not, the field is neither sent nor named as missing, so the
-   * requests of the prompts written before it stay what they were, to the
-   * character. Only triage sets it: see `triageOptions`.
+   * `prompt`: the system prompt says it, so a failure without a page is told that
+   * it has none. `beside`: `PAGE_NOTE` says it above the page, so a failure without
+   * one hears nothing about pages. Absent: nobody says it, and the page is neither
+   * sent nor named as missing. The last two keep the requests of the prompts
+   * written before the page what they were, to the character. Only triage sets
+   * it: see `triageOptions`.
    */
-  explainsPage?: boolean
+  pageExplained?: 'prompt' | 'beside'
 }
+
+/**
+ * What the page is, for a prompt that says nothing about it.
+ *
+ * Ours, so it stands outside the fence, above the block it is about. Part of
+ * `triage.v4`, and as frozen as that file is: an edit is another question, and the
+ * recorded answers no longer fit it.
+ */
+export const PAGE_NOTE = [
+  'About pageSnapshot: what the browser showed when this end-to-end test failed, as an',
+  'accessibility tree. Each element has its role, its name and its state, such as [disabled] or',
+  '[pressed]. The error says what was missing, and this says what was there instead.',
+  '',
+  'The page is the result of the steps of the test and of what the application did with them.',
+  'Follow those steps on it. A step acts on the element its locator matched, which need not be the',
+  'one its author meant. So when the page is in a state that the test does not seem to ask for,',
+  'look first for the step that could have led there, and only then for something left over from',
+  'elsewhere.',
+  '',
+  'It shows one moment, not what came before or a second later. When the assertion found its',
+  'element and only the value was wrong, the snapshot holds that element alone, and nothing',
+  'follows from what else is not in it.',
+].join('\n')
 
 const included = (field: ContextField, options: ContextOptions): boolean =>
   options.include?.[field] !== false
 
-/** Whether this prompt has the field at all. One it does not know is not withheld from it. */
-const known = (field: ContextField, options: ContextOptions): boolean =>
-  field !== 'pageSnapshot' || options.explainsPage === true
+/** Whether this request has the field at all. One it does not know is not withheld from it. */
+const known = (
+  field: ContextField,
+  { pageExplained }: ContextOptions,
+  { subject }: ClassificationInput,
+): boolean =>
+  field !== 'pageSnapshot' ||
+  pageExplained === 'prompt' ||
+  (pageExplained === 'beside' && subject.result.error?.page !== undefined)
 
 // ---------------------------------------------------------------------------
 // Run-level context
@@ -425,7 +457,8 @@ export function assembleContext(
 ): ContextBundle {
   const { result, signal } = input.subject
   const diff = input.diff ?? ''
-  const has = (field: ContextField): boolean => known(field, options) && included(field, options)
+  const has = (field: ContextField): boolean =>
+    known(field, options, input) && included(field, options)
 
   // The input carries its own list when the diff was cut, and then the headers are not enough.
   const paths = input.changedPaths ?? changedPaths(diff)
@@ -526,9 +559,14 @@ export function assembleContext(
   }
 
   return {
-    evidence: assembleEvidence(untrusted, options.caps),
+    evidence: assembleEvidence(
+      untrusted,
+      options.caps,
+      undefined,
+      options.pageExplained === 'beside' ? { pageSnapshot: PAGE_NOTE } : {},
+    ),
     facts,
-    omitted: CONTEXT_FIELDS.filter((field) => known(field, options) && !has(field)),
+    omitted: CONTEXT_FIELDS.filter((field) => known(field, options, input) && !has(field)),
     diff: derived,
   }
 }

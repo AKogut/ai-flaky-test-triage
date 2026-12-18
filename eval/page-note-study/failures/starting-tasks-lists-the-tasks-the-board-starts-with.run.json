@@ -1,0 +1,41 @@
+{
+  "name": "starting-tasks-lists-the-tasks-the-board-starts-with",
+  "scenario": "The board is opened and the rows it starts with are counted.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/starting-tasks.spec.ts›lists the tasks the board starts with",
+      "title": "lists the tasks the board starts with",
+      "file": "tests/e2e/starting-tasks.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 4,
+      "startedAt": "2026-12-18T14:26:11.442Z",
+      "flakyWithinRun": false,
+      "durationMs": 10138,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item')\nExpected: \u001b[32m6\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item')\u001b[22m\n\u001b[2m    24 × locator resolved to 0 elements\u001b[22m\n\u001b[2m       - unexpected value \"0\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item')\nExpected: \u001b[32m6\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item')\u001b[22m\n\u001b[2m    24 × locator resolved to 0 elements\u001b[22m\n\u001b[2m       - unexpected value \"0\"\u001b[22m\n\n    at tests/e2e/starting-tasks.spec.ts:8:29",
+        "snippet": "   6 |   await open(page)\n   7 |\n>  8 |   await expect(items(page)).toHaveCount(SEED.length)\n     |                             ^\n   9 | })\n  10 |",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\"\n  - generic:\n    - generic: New task\n    - textbox \"New task\":\n      - /placeholder: What needs doing?\n    - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - alert:\n    - paragraph: the server could not be reached\n    - button \"Try again\""
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/starting-tasks.spec.ts›lists the tasks the board starts with",
+      "flakinessScore": 0,
+      "consecutiveFailures": 5,
+      "totalRuns": 5,
+      "statusHistory": "FFFFF",
+      "firstSeenAt": "2026-12-18T14:23:40.039Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 4,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { SEED } from '@sentra/taskflow-server'\nimport { items, open } from './board.js'\nimport { expect, test } from './fixtures.js'\n\ntest('lists the tasks the board starts with', async ({ page }) => {\n  await open(page)\n\n  await expect(items(page)).toHaveCount(SEED.length)\n})"
+}

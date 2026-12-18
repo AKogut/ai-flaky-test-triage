@@ -86,12 +86,16 @@ export interface TriageResult {
 }
 
 /**
- * The prompts written before the page was sent. Every later one says what it is.
+ * Which versions are given the page, and where each is told what it is.
  *
- * Their requests must not change: published numbers rest on recorded answers to
- * them. So they get no page, and no word that one was left out.
+ * A version that is not here gets no page, and no word that one was left out.
+ * That holds for those written before it: their requests must not change, because
+ * published numbers rest on recorded answers to them.
  */
-const BEFORE_THE_PAGE: ReadonlySet<string> = new Set(['triage.v1', 'triage.v2'])
+const PAGE_EXPLAINED: Readonly<Partial<Record<string, 'prompt' | 'beside'>>> = {
+  'triage.v3': 'prompt',
+  'triage.v4': 'beside',
+}
 
 /**
  * Everything a triage call is, before anything is sent.
@@ -105,9 +109,10 @@ export function triageOptions(
   input: ClassificationInput,
   deps: Pick<TriageDeps, 'system' | 'promptVersion' | 'context' | 'label' | 'sample'>,
 ): { options: CallOptions<Classification>; bundle: ContextBundle } {
+  const pageExplained = PAGE_EXPLAINED[deps.promptVersion]
   const bundle = assembleContext(input, {
     ...deps.context,
-    explainsPage: !BEFORE_THE_PAGE.has(deps.promptVersion),
+    ...(pageExplained !== undefined && { pageExplained }),
   })
   return {
     bundle,
