@@ -123,7 +123,7 @@ report does not say which worker ran the test or when it started, and in every f
 The titles and paths in it are read by `eval:lint` like the rest of the payload.
 
 **The page is captured with it.** `error.page` is what the browser showed when the test failed, out of Playwright's
-`error-context.md` ([ADR-0013](../../docs/adr/0013-triage-sees-the-page-at-the-failure.md)). The fixtures are older than the
+`error-context.md` ([ADR-0013](../../docs/adr/0013-triage-is-not-shown-the-page.md)). The fixtures are older than the
 field, so on 2026-12-18 the suite was run again and the pages were added to them. A page was taken only from a failure of the same
 test with the same error message, the port, the day and the wording of Playwright's own call log aside. Every such failure of a test gave the
 same page, in up to five runs. Nothing else in a fixture changed. 16 of the 22 end-to-end fixtures have one. The other six:
