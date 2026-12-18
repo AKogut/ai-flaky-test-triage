@@ -16,7 +16,18 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v1.1.0._
+_No user-facing changes since v1.2.0._
+
+## v1.2.0 — 2026-12-18
+
+### Features
+
+- **agents:** a run may read 500,000 input tokens by default ([#417](https://github.com/AKogut/ai-flaky-test-triage/pull/417))
+
+### Documentation
+
+- **docs:** the first live run with the larger budget ([#420](https://github.com/AKogut/ai-flaky-test-triage/pull/420))
+- **docs:** what a change to dependabot.yml sets off ([#419](https://github.com/AKogut/ai-flaky-test-triage/pull/419))
 
 ## v1.1.0 — 2026-12-17
 
