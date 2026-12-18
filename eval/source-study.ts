@@ -83,10 +83,10 @@ export const STUDY_SAMPLES = 3
  * another question, so if triage moved and this followed it, the answers already
  * paid for would be found by nothing.
  */
-export const STUDY_MODEL = 'claude-opus-5-5'
+const STUDY_MODEL = 'claude-opus-5-5'
 const STUDY_CONFIG = withModel(STUDY_MODEL)
 
-export const ARMS = {
+const ARMS = {
   before: { 'root-cause': 'root-cause.v1', 'fix-suggestion': 'fix-suggestion.v1' },
   after: { 'root-cause': 'root-cause.v2', 'fix-suggestion': 'fix-suggestion.v2' },
 } as const
@@ -413,7 +413,7 @@ export interface Decision {
   change: boolean
 }
 
-export const SIGNIFICANT = 0.05
+const SIGNIFICANT = 0.05
 
 /** One-sided exact sign test: the chance of this many wins or more, were each a coin toss. */
 export function signTest(wins: number, losses: number): number {
@@ -484,7 +484,7 @@ export function readScores(dir: string = STUDY_DIR): Scored[] {
   }))
 }
 
-export function renderDecision(scored: readonly Scored[]): string {
+function renderDecision(scored: readonly Scored[]): string {
   const decision = decide(scored)
   const defects = new Set(scored.map(({ defect }) => defect)).size
   const answers = (arm: Arm, has: (one: Scored) => boolean): string => {
