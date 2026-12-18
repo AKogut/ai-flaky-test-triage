@@ -1138,11 +1138,14 @@ from them. Condition 3 is a reading of five answers, and the test only checks wh
 
 **What another try would change.** A failure without a page could be asked what `triage.v2` asks, word for word, if the page were
 explained beside the page and not in the prompt. That takes away the loss seen here, and it would be chosen because of it, so it
-needs a rule of its own, and the held-out slice to confirm it. It does nothing for condition 3.
+needs a rule of its own, and the held-out slice to confirm it. It does nothing for condition 3. It was tried next.
 
 ## The page, explained beside it
 
-**Not measured yet.** #428 asks again, with two things changed. `triage.v4` is `triage.v2` word for word, and the page is explained
+**Measured on 2026-12-18, and the answer is no, by one answer.** Four of the five conditions below hold. The third needs the cause
+of the first failure in 3 answers of 5 and got it in 2, so `triage.v2` stays in force ([what the note did](#what-the-note-did)).
+
+#428 asked again, with two things changed. `triage.v4` is `triage.v2` word for word, and the page is explained
 [above the page](../agents/context.ts) (`PAGE_NOTE`), outside the fence. So a failure without a page is asked exactly what
 `triage.v2` asks, and a test holds the two requests to that. The recorded answers of `triage.v2` stand for those failures, and only
 failures with a page are asked again.
@@ -1199,6 +1202,47 @@ What to know about the rule:
 - **The new failures are from the same hand as the note.** They were chosen to have a cause that the page shows. They say
   whether the model can use a page, and not how often one helps.
 - **The reasoning can still give its version away**, when it speaks of something only the page shows.
+
+### What the note did
+
+| Condition                                                   | Result                                           | Met |
+| ----------------------------------------------------------- | ------------------------------------------------ | --- |
+| 1. No fixture of the headline with a page is lost           | none of 12                                       | yes |
+| 2. The verdicts on the new failures are no worse            | 2 of 3 right in both, and `finished-work` is one | yes |
+| 3. The cause of the first failure is named                  | in 2 of 5 answers, and 3 are needed              | no  |
+| 4. The cause is named on 4 of the 5 new failures            | on 4, and on none under `triage.v2`              | yes |
+| 5. The page is read on 4 of the 8 fixtures with a whole one | on 6                                             | yes |
+
+Answers that name the cause, of five:
+
+| Failure                                 | `triage.v2` | `triage.v4` | What shows the cause                                |
+| --------------------------------------- | ----------- | ----------- | --------------------------------------------------- |
+| `descriptive-title`                     | 0           | 5           | an alert on the page                                |
+| `starting-tasks`                        | 0           | 5           | an alert on the page                                |
+| `remove`                                | 0           | 5           | a "Confirm delete" button on the page               |
+| `finished-work`                         | 0           | 4           | a pressed filter, and no step of the test           |
+| `top-row-missing-after-it-is-completed` | 0           | 2           | a pressed filter, and which element a locator found |
+| `rename`                                | 0           | 1           | a new title, and which element a locator found      |
+
+- **The page gives the cause where it states it.** On the first four the cause is named in 19 answers of 20, and without the page in none.
+- **It does not where a locator has to be followed.** On the last two it is named in 3 of 10. The note says that a step acts on the
+  element its locator matched, and that was not enough. For `rename`, three of the other answers take the untouched task for a second one
+  with the same title. The fourth sees that another row was clicked, and is marked 0 because it also says that row did not change.
+- **The trap did not catch it.** `finished-work` went to the application in 4 answers of 5, as it did without the page.
+- **A cause named is not a verdict won.** All five answers on `remove` name the missing confirmation, and all five still say
+  `app_code`. They say why: no diff shows that the confirmation is intended, so the stale test rule does not fire, and they go on to
+  the last one. The label is `test_code` by the rule between the two. One answer mentions that rule, and says it cannot tell.
+- **One verdict that is not counted moved.** `starting-tasks` went from `app_code` in all five answers to `environment` in all five.
+
+The rule is not moved after the fact. Two of five is more than the none of `triage.v3`, and it may be three in another draw.
+That is why the number was fixed first.
+
+The run cost $0.08, for 115 answers and two that had to be asked again. The answers, the sheet and the marks are in
+`eval/page-note-study`, and `eval/page-note-study.test.ts` recomputes the tables from them. The marks were given before any version was
+looked up. A second reading of the sheet differed on two answers, and no condition depends on either.
+
+**What another try would need.** Not another wording for the same failure: this slice has now been asked twice. What is missing is
+which element each step acted on, and that can be recorded and not inferred. Playwright's trace marks the element of each action.
 
 ## Source for an end-to-end failure
 
