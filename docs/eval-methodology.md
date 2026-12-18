@@ -1140,6 +1140,66 @@ from them. Condition 3 is a reading of five answers, and the test only checks wh
 explained beside the page and not in the prompt. That takes away the loss seen here, and it would be chosen because of it, so it
 needs a rule of its own, and the held-out slice to confirm it. It does nothing for condition 3.
 
+## The page, explained beside it
+
+**Not measured yet.** #428 asks again, with two things changed. `triage.v4` is `triage.v2` word for word, and the page is explained
+[above the page](../agents/context.ts) (`PAGE_NOTE`), outside the fence. So a failure without a page is asked exactly what
+`triage.v2` asks, and a test holds the two requests to that. The recorded answers of `triage.v2` stand for those failures, and only
+failures with a page are asked again.
+
+The note also says more than `triage.v3` did. The page is the result of the test's own steps, a step acts on the element its
+locator matched, and that need not be the one its author meant.
+
+### Five new failures
+
+The note was written by somebody who knows why `top-row-missing-after-it-is-completed` fails, and its advice fits that failure.
+So that failure can no longer show that the advice helps. Five more were run for this, after the note was written, and each
+failed five times out of five. They are in `eval/page-note-study/failures`. None is in the dataset.
+
+| Failure             | What went wrong                                                      | Verdict                    |
+| ------------------- | -------------------------------------------------------------------- | -------------------------- |
+| `rename`            | The fourth Edit button belongs to another row                        | `test_code`, deterministic |
+| `remove`            | Delete only asks, and nothing confirms it                            | `test_code`, deterministic |
+| `finished-work`     | The board opens with the "Active" filter on, and no step asks for it | `app_code`, deterministic  |
+| `descriptive-title` | The server refuses the new title, which is too long                  | not counted                |
+| `starting-tasks`    | The application cannot reach its server                              | not counted                |
+
+- **`finished-work` is the trap.** There the state of the page does not come from a step of the test. A model that follows the note
+  blindly blames the test.
+- **Two verdicts are not counted.** Nothing in the request says how long a title may be. And an unreachable server is nobody's
+  fault, but the assertion ran, so the first rule of the taxonomy does not fire. Their causes are counted.
+- **The last two faults of the application were injected**, the filter and the unreachable server, outside the files that the
+  request shows.
+
+### The rule for the note
+
+Merged before the first answer was bought. Five samples a failure, `claude-haiku-5-5`. `triage.v4` goes into force if all five hold,
+and `triage.v2` stays otherwise. `decide` in `eval/page-note-study.ts` is this rule.
+
+1. **None of the 12 fixtures of the headline with a page is lost.** `triage.v2` has all 12 right, so there is none to gain.
+2. **The verdicts on the new failures are no worse.** `triage.v4` is right on at least as many of the three as `triage.v2`, and
+   it is right on `finished-work`.
+3. **The cause of `top-row-missing-after-it-is-completed` is named in at least 3 of 5 answers.** This is the third condition of
+   the first rule, unchanged.
+4. **The cause is named where the note was not written for it:** in at least 3 of 5 answers on at least 4 of the 5 new
+   failures, and on at least 2 more of them than under `triage.v2`.
+5. **The page is read elsewhere too**, on at least 4 of the 8 fixtures with a whole page. This is the fourth condition of the
+   first rule, unchanged.
+
+**How a cause is marked.** The causes are `NEW_FAILURES` in the same file. An answer gets 1 when its `reasoning` says what the key
+says went wrong, in any words, and as what happened and not as one of several possibilities. It gets 0 when it says the opposite,
+when it only describes the page, and when there is doubt. The marks are given from a sheet that has the reasoning alone, shuffled,
+without the versions.
+
+What to know about the rule:
+
+- **It is a second look at the same 12 fixtures.** A version that passes was still chosen after one that did not. The held-out
+  slice has no consultation left until 2027-01-15. If `triage.v4` goes into force, that consultation is its confirmation, and a
+  net loss there takes it out again.
+- **The new failures are from the same hand as the note.** They were chosen to have a cause that the page shows. They say
+  whether the model can use a page, and not how often one helps.
+- **The reasoning can still give its version away**, when it speaks of something only the page shows.
+
 ## Source for an end-to-end failure
 
 **Not measured.** The 54 answers were bought on 2026-12-16, as one Message Batch, for $1.58. A person has to mark

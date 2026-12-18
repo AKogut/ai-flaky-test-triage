@@ -12,6 +12,7 @@ import {
   changedPaths,
   coveredPaths,
   diffSignal,
+  PAGE_NOTE,
   RUN_CONTEXT_NEIGHBOURS,
   renderContext,
   runContextFor,
@@ -21,7 +22,7 @@ import {
   type ContextField,
   type ContextOptions,
 } from './context.js'
-import { FIELD_CAPS } from './sanitise.js'
+import { EVIDENCE_CHAR_BUDGET, FIELD_CAPS, FIELD_ORDER, UNTRUSTED_PREAMBLE } from './sanitise.js'
 
 const fixture = (name: string): ClassificationInput =>
   FixturePayloadSchema.parse(
@@ -559,7 +560,7 @@ describe('ablation', () => {
   const full = input({ diff: gitDiff('app/board.ts'), testSource: 'it(...)' })
   /** The options of a prompt that has every field, the page included. */
   const without = (...fields: ContextField[]): ContextOptions => ({
-    explainsPage: true,
+    pageExplained: 'prompt',
     include: Object.fromEntries(fields.map((field) => [field, false])),
   })
 
@@ -648,15 +649,40 @@ describe('the page', () => {
     renderContext(assembleContext(given, options))
 
   it('is fenced as data a pull request can write', () => {
-    expect(prompt(shown, { explainsPage: true })).toContain(
+    expect(prompt(shown, { pageExplained: 'prompt' })).toContain(
       `[BEGIN UNTRUSTED DATA: pageSnapshot]\n${error.page}`,
     )
   })
 
   it('is named as missing when the failure has none', () => {
-    expect(prompt(blind, { explainsPage: true })).toMatch(
+    expect(prompt(blind, { pageExplained: 'prompt' })).toMatch(
       /Not available for this failure: .*pageSnapshot/,
     )
+  })
+
+  it('is explained above its block and outside the fence, when the prompt does not explain it', () => {
+    expect(prompt(shown, { pageExplained: 'beside' })).toContain(
+      `[END UNTRUSTED DATA: errorMessage]\n\n${PAGE_NOTE}\n\n[BEGIN UNTRUSTED DATA: pageSnapshot]\n${error.page}`,
+    )
+  })
+
+  it('is not mentioned beside a failure that has none', () => {
+    expect(prompt(blind, { pageExplained: 'beside' })).toBe(prompt(blind))
+  })
+
+  it('takes its explanation with it when it is withheld', () => {
+    const withheld = prompt(shown, { pageExplained: 'beside', include: { pageSnapshot: false } })
+    expect(withheld).not.toContain(PAGE_NOTE)
+    expect(withheld).toContain('Withheld from this run on purpose (ablation): pageSnapshot.')
+  })
+
+  /** Only triage is given the page, and triage is sent no source. */
+  it('leaves room for its explanation when every field of triage is at its cap', () => {
+    const blocks = FIELD_ORDER.filter((field) => field !== 'sourceUnderTest').reduce(
+      (sum, field) => sum + FIELD_CAPS[field] + 2 * (40 + field.length),
+      0,
+    )
+    expect(blocks + UNTRUSTED_PREAMBLE.length + PAGE_NOTE.length).toBeLessThan(EVIDENCE_CHAR_BUDGET)
   })
 
   it('changes nothing for a prompt that does not know it, not even by a word about it', () => {

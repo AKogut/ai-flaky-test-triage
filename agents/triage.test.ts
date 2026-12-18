@@ -2,6 +2,7 @@ import type { ClassificationInput } from '@sentra/contracts'
 import { loadPrompt } from '@sentra/prompts'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { PAGE_NOTE } from './context.js'
 import {
   BudgetExceededError,
   SchemaViolationError,
@@ -151,7 +152,14 @@ describe('the page at the failure', () => {
 
   it('is sent to a prompt that says what it is', async () => {
     expect(await asked('triage.v3')).toContain('- button "Completed"')
+    expect(await asked('triage.v3')).not.toContain(PAGE_NOTE)
     expect(loadPrompt('triage.v3').system).toContain('`pageSnapshot`')
+  })
+
+  it('is sent with its explanation to a prompt that does not', async () => {
+    expect(await asked('triage.v4')).toContain(PAGE_NOTE)
+    expect(await asked('triage.v4')).toContain('- button "Completed"')
+    expect(loadPrompt('triage.v4').system).toBe(loadPrompt('triage.v2').system)
   })
 })
 

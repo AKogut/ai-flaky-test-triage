@@ -5,6 +5,7 @@ import { headline } from './ablation.js'
 import { unreachable } from './classifier.js'
 import { listFixtures, loadPayload } from './dataset.js'
 import { CHOSEN_MODEL, difference } from './model-tier.js'
+import { quotesOfThePage } from './page-note-study.js'
 import { DEFAULTS, DEFAULT_SAMPLES, evaluate, type Evaluation } from './run-eval.js'
 import { sliceOf } from './slices.js'
 
@@ -32,23 +33,16 @@ const [before, after] = await Promise.all([
   scored({ promptVersion: VERSION, model: CHOSEN_MODEL, transport: recorded() }),
 ])
 
-const flat = (text: string): string => text.replace(/\s+/g, ' ')
-const BLOCK = /\[BEGIN UNTRUSTED DATA: pageSnapshot\]([^]*?)\[END UNTRUSTED DATA/
-
 /** For one fixture, the quotes of each answer that are in the page and nowhere else in the request. */
-async function quotesOfThePage(name: string): Promise<string[][]> {
+async function pageQuotes(name: string): Promise<string[][]> {
   const { system } = loadPrompt(VERSION)
   const { payload } = loadPayload(name)
   return Promise.all(
     Array.from({ length: DEFAULT_SAMPLES.agent }, async (_, sample) => {
       const call = { system, promptVersion: VERSION, sample }
       const { prompt } = triageOptions(payload, call).options
-      const page = flat(BLOCK.exec(prompt)?.[1] ?? '')
-      const rest = flat(prompt.replace(BLOCK, ''))
       const { classification } = await triage(payload, { ...call, transport: recorded() })
-      return classification.evidence
-        .map((quote) => flat(quote).trim())
-        .filter((quote) => page.includes(quote) && !rest.includes(quote))
+      return quotesOfThePage(prompt, classification.evidence)
     }),
   )
 }
@@ -83,7 +77,7 @@ describe('the page in triage, as measured', () => {
 
   /** That none of them says what pressed the filter is a reading, and no pattern can make it. */
   it('shows the pressed filter to every answer about the test that pressed it', async () => {
-    const quotes = await quotesOfThePage('top-row-missing-after-it-is-completed')
+    const quotes = await pageQuotes('top-row-missing-after-it-is-completed')
     expect(quotes).toHaveLength(5)
     for (const answer of quotes) expect(answer).toContain('button "Completed" [pressed]')
   })
@@ -92,7 +86,7 @@ describe('the page in triage, as measured', () => {
     const whole = dev.filter((name) => pageOf(name)?.startsWith('- main'))
     const used = await Promise.all(
       whole.map(
-        async (name) => (await quotesOfThePage(name)).filter((quotes) => quotes.length > 0).length,
+        async (name) => (await pageQuotes(name)).filter((quotes) => quotes.length > 0).length,
       ),
     )
     expect(whole).toHaveLength(8)
