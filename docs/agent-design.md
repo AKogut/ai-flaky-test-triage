@@ -235,7 +235,18 @@ The default `--budget` is 500,000 input tokens since then, about 45 to 55 reques
 failures this repository plants: with 20 of them and 11 explained, a run makes 42 requests, which is 475,000 tokens
 at the 11,309 of the larger diff. Verdicts are paid for first, so a run with more than 45 to 55 failures spends all of it on
 triage, about $0.10, and explains none. The most expensive way to spend it is fifteen failures that are all explained,
-about $2. No live run has been made with this budget yet. `--budget` sets another.
+about $2. `--budget` sets another.
+
+**The first live run with it did not need it.** It was made on 2026-12-18, in
+[CI run 50275557248](https://github.com/AKogut/ai-flaky-test-triage/actions/runs/50275557248) on #419. Fifteen tests failed,
+each got a verdict, and all seven verdicts that blame the product got a root cause and a fix. Nothing was refused for the
+budget. The run read 182,849 input tokens, so 200,000 would have held it too: the diff was two paragraphs of documentation,
+and there were two failures fewer than on #410. That a larger run fits is shown by a test with a stubbed model
+(`agents/pipeline.test.ts`), and not by a live run.
+
+It cost $0.72: $0.02 for the fifteen verdicts, $0.32 for seven root causes and $0.38 for seven fixes. That is about $0.10 for a
+failure that all three agents handle. $0.055 of it went on two answers that had to be asked
+for again, a verdict and a fix.
 
 `eval/report.md` gives a lower figure per classification, because the fixtures of the golden dataset are
 smaller than a real failure with its whole diff.

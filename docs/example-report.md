@@ -9,7 +9,9 @@ baseline heuristic, which needs no model, got three on the same analysis.
 model. The first comment with the models in use is on
 [#410](https://github.com/AKogut/ai-flaky-test-triage/pull/410#issuecomment-7802602340): 17 failures, 16 verdicts right,
 $0.29. It is an example as well. Several of those tests are where fixtures of the dataset come from. Its token budget, 200,000 then and [500,000 now](agent-design.md#what-a-failure-costs), ran out, so
-only four of the eight verdicts that blame the product have a root cause.
+only four of the eight verdicts that blame the product have a root cause. On
+[#419](https://github.com/AKogut/ai-flaky-test-triage/pull/419#issuecomment-7837725577) all seven of them have one, and a fix: 15 failures, 13
+verdicts right, $0.72. One of the two wrong ones blames the product for a fault of the test, and so it was explained as well.
 
 | Failure                                                     | What it is                  | Baseline                    | Agent |
 | ----------------------------------------------------------- | --------------------------- | --------------------------- | ----- |
