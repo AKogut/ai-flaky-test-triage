@@ -1246,8 +1246,12 @@ which element each step acted on, and that can be recorded and not inferred. Pla
 
 ## The steps of the test
 
-**Being measured.** #431 gives triage what the last two tries left it to work out: which element each step of the test acted on. The
-rule below was merged before the first answer was bought.
+**Measured on 2026-12-18, and the answer is no, by one fixture.** Four of the five conditions below hold, and the causes are named
+where the last two tries failed. The first condition allows no fixture to be lost, and one is, so `triage.v2` stays in force
+([what the steps did](#what-the-steps-did)).
+
+#431 gives triage what the last two tries left it to work out: which element each step of the test acted on. The rule below was merged
+before the first answer was bought.
 
 Playwright keeps a trace of every failed test, and CI already uploads it. The analysis takes the steps out of it
 ([`playwright-trace.ts`](../contracts/reporters/playwright-trace.ts)) and they travel as `error.steps`. For
@@ -1323,6 +1327,58 @@ What to know about the rule:
 - **The new failures are from the same hand as the note.** They say whether the model can use the steps, and not how often a locator
   goes astray in somebody else's suite.
 - **The reasoning can give its version away**, when it speaks of something only the steps or the page show.
+
+### What the steps did
+
+| Condition                                                  | Result                                  | Met |
+| ---------------------------------------------------------- | --------------------------------------- | --- |
+| 1. No fixture of the headline with steps or a page is lost | one of 14                               | no  |
+| 2. The verdicts on the failures of both studies            | 7 of 8 right, and 6 before; all 3 traps | yes |
+| 3. The cause of the first failure is named                 | in 5 of 5 answers                       | yes |
+| 4. The cause is named on 3 of the 4 other wrong elements   | on 3, and on none under `triage.v2`     | yes |
+| 5. The cause is still named on the 4 that the page gave    | on all 4                                | yes |
+
+Answers that name the cause, of five:
+
+| Failure                                 | `triage.v2` | `triage.v4` | `triage.v5` | What went wrong                    |
+| --------------------------------------- | ----------- | ----------- | ----------- | ---------------------------------- |
+| `top-row-missing-after-it-is-completed` | 0           | 2           | 5           | a step acted on another element    |
+| `finish`                                | 0           | 0           | 5           | a step acted on another element    |
+| `clear-review`                          | 0           | 0           | 5           | a step acted on another element    |
+| `describe`                              | 0           | 4           | 5           | a step acted on another element    |
+| `rename`                                | 0           | 1           | 2           | a step acted on another element    |
+| `retitle`                               | 0           | 3           | 5           | the application, after right steps |
+| `drop`                                  | 0           | 3           | 4           | the application, after right steps |
+| `descriptive-title`                     | 0           | 5           | 5           | the server refused the title       |
+| `starting-tasks`                        | 0           | 5           | 5           | the server could not be reached    |
+| `remove`                                | 0           | 5           | 5           | the deletion was never confirmed   |
+| `finished-work`                         | 0           | 4           | 3           | the board opened with a filter on  |
+
+- **The steps give the cause.** Where a step acted on another element, it is named in 22 answers of 25, with the page alone in 7, and under
+  `triage.v2` in none.
+- **They do not mislead where every step was right.** All three traps keep their verdict. With the steps the application is named as the cause
+  in 9 answers of 10 on `retitle` and `drop`, and with the page alone in 6.
+- **They turned two verdicts.** `finish` went to the test in all five answers, and to the application in all five without the steps.
+  `clear-review` is right with the steps and without both, and wrong in all five answers with the page alone.
+- **`rename` stays hard.** All five answers quote the steps, and three of them see that a finished task was edited. They take that for
+  what the test wanted, and blame a second task with the same title.
+- **The fixture that was lost is `board-opens-with-a-row-the-list-leaves-out`.** The test opens the board and compares the list, so its
+  steps say nothing about the cause. Two answers of five have it right. `triage.v2` has three, so one answer decides there. But
+  `triage.v4`, with the same page and the same note about it, had all five.
+- **It is not that one fixture alone.** On the 12 fixtures of the headline with a page, 53 answers of 60 are right with the steps, 60 with
+  the page alone, and 58 under `triage.v2`. The steps made the model less steady on failures they do not explain. Why is not known.
+
+The rule is not moved after the fact. The verdict is what triage is for and what the headline measures, and a cause that is named is not
+scored there.
+
+The run cost $0.14, for 175 answers and 11 that had to be asked again. The answers, the sheet and the marks are in `eval/steps-study`,
+and `eval/steps-study.test.ts` recomputes the tables from them. The marks were given before any version was looked up. A second reading of
+the sheet differed on three answers of 165, and no condition depends on them. The 60 answers of the study before were marked
+again from this sheet, and every mark came out the same.
+
+**What another try would need.** Not a fourth version on this slice: it has been asked three times, and a version chosen now
+would be chosen because of one fixture. The steps stay in `analysis.json`. They help whoever looks for the cause, and that is the
+root-cause agent and the person who reads the report. Whether they help there is another question, with a rule of its own.
 
 ## Source for an end-to-end failure
 
