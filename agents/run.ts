@@ -58,8 +58,15 @@ const REPORT = 'report.md'
 /** `report.md` → `report-full.md`. */
 const fullReportPath = (out: string): string => `${out.replace(/\.md$/, '')}-full.md`
 
-/** A generous default. The point is a ceiling, not a tight one. */
-const DEFAULT_BUDGET = 200_000
+/**
+ * A generous default. The point is a ceiling, not a tight one.
+ *
+ * It was 200,000, and the 17 failures of #410 ran out of it: triage took three
+ * quarters, and half of the verdicts that blame the product got no root cause.
+ * This holds 20 failures, 11 of them explained, at the largest average request
+ * measured. docs/agent-design.md has the figures.
+ */
+const DEFAULT_BUDGET = 500_000
 
 export interface RunDeps {
   env?: NodeJS.ProcessEnv

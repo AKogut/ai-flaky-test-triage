@@ -8,7 +8,7 @@ baseline heuristic, which needs no model, got three on the same analysis.
 ([why](adr/0012-triage-runs-on-the-smaller-model.md)). The verdicts, the confidence and the cost below are of the larger
 model. The first comment with the models in use is on
 [#410](https://github.com/AKogut/ai-flaky-test-triage/pull/410#issuecomment-7802602340): 17 failures, 16 verdicts right,
-$0.29. It is an example as well. Several of those tests are where fixtures of the dataset come from. Its token budget ran out, so
+$0.29. It is an example as well. Several of those tests are where fixtures of the dataset come from. Its token budget, 200,000 then and [500,000 now](agent-design.md#what-a-failure-costs), ran out, so
 only four of the eight verdicts that blame the product have a root cause.
 
 | Failure                                                     | What it is                  | Baseline                    | Agent |

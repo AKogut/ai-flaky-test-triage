@@ -221,7 +221,7 @@ In that run all three agents together cost about $0.11 for a failure. The $0.13 
 diff: $0.064 for the root cause on 11,309 input tokens, and $0.069 for the fix on 11,039. Triage was on `claude-opus-5-5`
 then and cost $0.060 a request.
 
-**Seventeen failures were too many for the budget.** Triage took 150,077 of the 200,000 input tokens. Eight verdicts
+**Seventeen failures were too many for the budget of that run.** Triage took 150,077 of the 200,000 input tokens. Eight verdicts
 asked for an explanation, four got a root cause and one of those a fix. The comment says so for each of the others.
 The budget counts tokens and not dollars, so triage fills it as fast as it did on the larger model, at a small part of the price.
 
@@ -231,9 +231,11 @@ of the development slice, 108 of 195 would be explained, and 97 of 195 were befo
 and was about $0.13. It is rough: it takes
 the dearer of the two runs above, and each of them has few requests.
 
-The default `--budget` of 200,000 input tokens is about 18 to 22 requests of this size. Verdicts are paid for first, so
-a run with more failures than that spends all of it on triage, about $0.04, and explains none. The most expensive
-way to spend it is six failures that are all explained, about $0.80.
+The default `--budget` is 500,000 input tokens since then, about 45 to 55 requests of this size. It is set by the
+failures this repository plants: with 20 of them and 11 explained, a run makes 42 requests, which is 475,000 tokens
+at the 11,309 of the larger diff. Verdicts are paid for first, so a run with more than 45 to 55 failures spends all of it on
+triage, about $0.10, and explains none. The most expensive way to spend it is fifteen failures that are all explained,
+about $2. No live run has been made with this budget yet. `--budget` sets another.
 
 `eval/report.md` gives a lower figure per classification, because the fixtures of the golden dataset are
 smaller than a real failure with its whole diff.

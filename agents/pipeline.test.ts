@@ -2,6 +2,7 @@ import type { AnalysedTest, Analysis, ClassificationInput } from '@sentra/contra
 import { describe, expect, it } from 'vitest'
 import { TokenBudget, type CallRecord } from './model-client.js'
 import { runPipeline, type PipelineDeps } from './pipeline.js'
+import { parseArgs } from './run.js'
 import {
   TransportError,
   type ModelRequest,
@@ -429,5 +430,43 @@ describe('the token budget', () => {
     expect(transport.sent.length).toBeLessThan(4)
     expect(result.triaged.map((r) => r.unclassified?.reason)).toContain('not-dispatched')
     expect(result.triaged).toHaveLength(4)
+  })
+
+  /**
+   * What the default is for: the failures this repository plants, at the size of
+   * the larger diff measured. At 200,000 the same run explained none of them,
+   * which is what #410 ran into.
+   */
+  it('holds twenty failures by default, with eleven of them explained', async () => {
+    const answers = async (limit: number) => {
+      const replies = stub()
+      let verdicts = 0
+      const transport: Transport = {
+        countInputTokens: () => Promise.resolve(11_309),
+        send: async (request) => {
+          const response = await replies.send(request)
+          const usage = { inputTokens: 11_309, outputTokens: 1_000 }
+          if (['root_cause', 'fix_suggestion'].includes(request.schemaName)) {
+            return { ...response, usage }
+          }
+          verdicts += 1
+          const owner = verdicts <= 11 ? 'app_code' : 'test_code'
+          return { ...response, raw: { ...CLASSIFICATION, owner }, usage }
+        },
+      }
+      const failures = Array.from({ length: 20 }, (_, i) => test(`t${String(i)}`))
+      const { triaged } = await runPipeline(
+        analysis(failures),
+        deps(transport, { budget: new TokenBudget(limit) }),
+      )
+      return {
+        verdicts: triaged.filter((r) => r.classification !== undefined).length,
+        rootCauses: triaged.filter((r) => r.rootCause !== undefined).length,
+        fixes: triaged.filter((r) => r.fixSuggestion !== undefined).length,
+      }
+    }
+
+    expect(await answers(parseArgs([]).budget)).toEqual({ verdicts: 20, rootCauses: 11, fixes: 11 })
+    expect(await answers(200_000)).toMatchObject({ rootCauses: 0, fixes: 0 })
   })
 })

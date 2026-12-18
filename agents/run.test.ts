@@ -762,7 +762,7 @@ describe('the spans a run leaves behind', () => {
       'sentra.run.output_tokens': 30,
       'sentra.run.cost_usd': 0.001,
       'sentra.run.unpriced_calls': 0,
-      'sentra.budget.limit': 200_000,
+      'sentra.budget.limit': 500_000,
       'sentra.budget.used': 100,
     })
     expect(root?.status).toEqual({ code: 'UNSET' })
