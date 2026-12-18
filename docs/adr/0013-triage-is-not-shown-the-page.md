@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-18
 - **Deciders:** @AKogut
-- **Related:** #425, #424, [ADR-0007](0007-no-github-app-no-pull-request-target.md), [ADR-0012](0012-triage-runs-on-the-smaller-model.md)
+- **Related:** #425, #428, #424, [ADR-0007](0007-no-github-app-no-pull-request-target.md), [ADR-0012](0012-triage-runs-on-the-smaller-model.md)
 
 ## Context
 
@@ -35,6 +35,11 @@ named the cause it was written to show. What is kept:
 - A prompt gets it as `pageSnapshot`: untrusted, redacted, fenced, and cut at 4,000 characters, like every other field.
 - It goes only to a prompt that says what it is. `triage.v3` does, and it is not in force. The requests of `triage.v2`, of root cause and of fix
   suggestion do not change by a character.
+
+**Confirmed on 2026-12-18 (#428).** `triage.v4` asks about a failure without a page exactly what `triage.v2` asks, and explains the page
+beside the page. It lost no fixture, and it named the cause on four of five new failures where `triage.v2` named none. It named the
+cause this record starts with in 2 answers of 5, and [its rule](../eval-methodology.md#the-rule-for-the-note) asked for 3. So the
+decision stands ([what the note did](../eval-methodology.md#what-the-note-did)).
 
 ## Options considered
 
@@ -74,5 +79,7 @@ named the cause it was written to show. What is kept:
 
 ### What would make us revisit this
 
-- A version that asks about a failure without a page exactly what `triage.v2` asks, under a rule written before its answers.
+- A version that asks about a failure without a page exactly what `triage.v2` asks, under a rule written before its answers. _Tried in
+  #428, and not enough._
 - A model that draws the conclusion. This one quoted the pressed filter in all five answers and did not see that the test had pressed it.
+- Evidence of which element each step acted on. That is what both tries left the model to work out.

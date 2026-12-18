@@ -1,9 +1,17 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MODEL_CONFIG, PAGE_NOTE, triageOptions } from '@sentra/agents'
-import { loadPrompt } from '@sentra/prompts'
+import {
+  callModel,
+  CassetteTransport,
+  MODEL_CONFIG,
+  PAGE_NOTE,
+  triageOptions,
+  withModel,
+} from '@sentra/agents'
+import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
+import { unreachable } from './classifier.js'
 import { listFixtures, loadLabels, loadPayload } from './dataset.js'
 import {
   decide,
@@ -20,13 +28,13 @@ import {
   studyRun,
   TRAP,
   type Findings,
+  type Marks,
 } from './page-note-study.js'
 import { inSlice } from './slices.js'
 
 /**
- * Committed before any answer was bought, so what can be wrong with the study has to
- * be found without one: what it asks, what the sheet gives away, and what the rule
- * says of every kind of result.
+ * What the study asks, what its sheet gives away and what its rule says of every kind
+ * of result were tested before any answer was bought. The result came after.
  */
 
 const NEW_NAMES = Object.keys(NEW_FAILURES)
@@ -145,6 +153,76 @@ describe('the rule', () => {
     ['three pages are quoted', { read: ['1', '2', '3'] }, 4],
   ])('says no when %s', (_name, over, failed) => {
     expect(met(over)).toEqual([0, 1, 2, 3, 4].map((i) => i !== failed))
+  })
+})
+
+/** The numbers in "What the note did" (docs/eval-methodology.md), from the answers and the marks. */
+describe('the result', () => {
+  const FULL = (name: string): string => NEW_NAMES.find((one) => one.startsWith(name)) ?? name
+
+  it('meets every condition but the third, so triage.v2 stays in force', async () => {
+    const found = await findings()
+    expect(found).toEqual({
+      lost: [],
+      right: {
+        'triage.v2': [FULL('rename'), TRAP],
+        'triage.v4': [FULL('rename'), TRAP],
+      },
+      named: {
+        'triage.v2': [],
+        'triage.v4': ['remove', 'finished-work', 'descriptive-title', 'starting-tasks'].map(FULL),
+      },
+      read: expect.arrayContaining([FIRST]) as unknown,
+    })
+    expect(found.read).toHaveLength(6)
+    expect(decide(found).map(({ met }) => met)).toEqual([true, true, false, true, true])
+    expect(CURRENT_PROMPT.triage).toBe('triage.v2')
+  })
+
+  it('names the cause in these many answers of five, and in none without the page', () => {
+    const marks = JSON.parse(readFileSync(join(STUDY_DIR, 'marks.json'), 'utf8')) as Marks
+    const shown = questions().filter(({ version }) => version === 'triage.v4')
+    const named = (name: string): number =>
+      shown.filter((question) => question.name === FULL(name) && marks[question.id] === 1).length
+    const count = {
+      'descriptive-title': 5,
+      'starting-tasks': 5,
+      remove: 5,
+      'finished-work': 4,
+      [FIRST]: 2,
+      rename: 1,
+    }
+    for (const [name, answers] of Object.entries(count))
+      expect([name, named(name)]).toEqual([name, answers])
+    expect(Object.keys(marks)).toHaveLength(60)
+    expect(Object.values(marks).filter((mark) => mark === 1)).toHaveLength(22)
+  })
+
+  it('moves the verdict on the unreachable server, and not the one on the confirmation', async () => {
+    const transport = new CassetteTransport(unreachable(), {
+      mode: 'replay',
+      dir: join(STUDY_DIR, 'answers'),
+    })
+    const config = withModel('claude-haiku-5-5')
+    const owners = (name: string, version: string) =>
+      Promise.all(
+        questions()
+          .filter((question) => question.name === FULL(name) && question.version === version)
+          .map(
+            async ({ options }) => (await callModel(options, { transport, config })).value.owner,
+          ),
+      )
+    const five = (owner: string) => Array.from({ length: 5 }, () => owner)
+    expect(await owners('starting-tasks', 'triage.v2')).toEqual(five('app_code'))
+    expect(await owners('starting-tasks', 'triage.v4')).toEqual(five('environment'))
+    expect(await owners('remove', 'triage.v2')).toEqual(five('app_code'))
+    expect(await owners('remove', 'triage.v4')).toEqual(five('app_code'))
+  })
+
+  it('is read from a sheet that says nothing about the versions', () => {
+    const sheet = readFileSync(join(STUDY_DIR, 'sheet.md'), 'utf8')
+    expect(sheet.match(/^### [0-9a-f]{8}$/gm)).toHaveLength(60)
+    expect(sheet).not.toMatch(/triage\.v\d/)
   })
 })
 
