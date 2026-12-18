@@ -48,12 +48,12 @@ is off by default, and a test asserts that too.
 - **It cannot see runtime state.** No heap, no logs beyond what the reporter captured, no network
   timeline. If the evidence is not in the report, the diff, or the source, it does not exist.
 - **It is not shown the page.** Playwright saves what was on the screen when an end-to-end test failed, as text,
-  in `error-context.md`. CI keeps the file and the agent job downloads it, and nothing reads it. For
+  in `error-context.md`. CI keeps the file, the analysis takes the page out of it, and no prompt in use is given it. For
   `complete-the-first.spec.ts` that text settles the verdict: the "Completed" filter is pressed, so the test
   clicked a filter and not a task. The agent is not told either that the next test in that file does the same
-  through the task's own row and passes: it is given the tests that ran before, in the same worker. Both are left
-  as they are. They need a new prompt version, and no fixture of the dataset carries either, so what they would
-  bring cannot be measured without new captures.
+  through the task's own row and passes: it is given the tests that ran before, in the same worker. A prompt that
+  is given the page is written and is not in force: whether it helps is [being measured](eval-methodology.md#the-page-in-triage)
+  (#425). What ran after a test is still not sent.
 - **It often explains code it was not shown.** The root-cause agent is given the source of the files a
   stack trace names, and an end-to-end failure names none: its stack stops at the spec. The agent then
   works from the diff, the test and the error, and its prompt tells it that the source is missing. A rule

@@ -1,4 +1,5 @@
 import type { ClassificationInput } from '@sentra/contracts'
+import { loadPrompt } from '@sentra/prompts'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
@@ -128,6 +129,29 @@ describe('the triage agent', () => {
     const result = await triage(input(), deps(stub(odd)))
     expect(result.classification.owner).toBe('environment')
     expect(result.classification.determinism).toBe('deterministic')
+  })
+})
+
+describe('the page at the failure', () => {
+  const given = input()
+  const { result } = given.subject
+  const seen = { ...result, error: { message: 'not found', page: '- button "Completed"' } }
+  const asked = async (promptVersion: string): Promise<string> => {
+    const transport = stub()
+    await triage(
+      { ...given, subject: { ...given.subject, result: seen } },
+      { ...deps(transport), promptVersion },
+    )
+    return transport.sent[0]?.prompt ?? ''
+  }
+
+  it.each(['triage.v1', 'triage.v2'])('is not sent to %s, written before it was', async (old) => {
+    expect(await asked(old)).not.toContain('pageSnapshot')
+  })
+
+  it('is sent to a prompt that says what it is', async () => {
+    expect(await asked('triage.v3')).toContain('- button "Completed"')
+    expect(loadPrompt('triage.v3').system).toContain('`pageSnapshot`')
   })
 })
 

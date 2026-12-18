@@ -52,6 +52,7 @@ export const CONTEXT_FIELDS = [
   'errorMessage',
   'errorStack',
   'errorSnippet',
+  'pageSnapshot',
   'flakinessSignal',
   'statusHistory',
   'testSource',
@@ -69,10 +70,22 @@ export interface ContextOptions {
   /** Anything not named here is included; naming a field `false` drops it. */
   include?: ContextSelection
   caps?: FieldCaps
+  /**
+   * Whether the prompt says what `pageSnapshot` is.
+   *
+   * When it does not, the field is neither sent nor named as missing, so the
+   * requests of the prompts written before it stay what they were, to the
+   * character. Only triage sets it: see `triageOptions`.
+   */
+  explainsPage?: boolean
 }
 
 const included = (field: ContextField, options: ContextOptions): boolean =>
   options.include?.[field] !== false
+
+/** Whether this prompt has the field at all. One it does not know is not withheld from it. */
+const known = (field: ContextField, options: ContextOptions): boolean =>
+  field !== 'pageSnapshot' || options.explainsPage === true
 
 // ---------------------------------------------------------------------------
 // Run-level context
@@ -412,7 +425,7 @@ export function assembleContext(
 ): ContextBundle {
   const { result, signal } = input.subject
   const diff = input.diff ?? ''
-  const has = (field: ContextField): boolean => included(field, options)
+  const has = (field: ContextField): boolean => known(field, options) && included(field, options)
 
   // The input carries its own list when the diff was cut, and then the headers are not enough.
   const paths = input.changedPaths ?? changedPaths(diff)
@@ -426,6 +439,7 @@ export function assembleContext(
     errorMessage: has('errorMessage') ? result.error?.message : null,
     errorStack: has('errorStack') ? result.error?.stack : null,
     errorSnippet: has('errorSnippet') ? result.error?.snippet : null,
+    pageSnapshot: has('pageSnapshot') ? result.error?.page : null,
     testSource: has('testSource') ? input.testSource : null,
     runContext: has('runContext') ? renderRunContext(input.runContext) : null,
     sourceUnderTest: renderSource(source),
@@ -514,7 +528,7 @@ export function assembleContext(
   return {
     evidence: assembleEvidence(untrusted, options.caps),
     facts,
-    omitted: CONTEXT_FIELDS.filter((field) => !has(field)),
+    omitted: CONTEXT_FIELDS.filter((field) => known(field, options) && !has(field)),
     diff: derived,
   }
 }

@@ -24,6 +24,7 @@ import {
   scoreStatusHistory,
   writeHistory,
 } from '@sentra/flakemetry'
+import { pagesIn } from './pages.js'
 import { metadata } from './run-metadata.js'
 
 /**
@@ -337,7 +338,10 @@ export function main(argv: string[], deps: AnalyzeDeps = {}): number {
       runs.push(
         parseTestRun(
           reporter === 'playwright'
-            ? normalisePlaywrightReport(raw, meta)
+            ? normalisePlaywrightReport(raw, {
+                ...meta,
+                readAttachment: pagesIn(dirname(path), { exists, read }),
+              })
             : normaliseVitestReport(raw, meta),
           path,
         ),

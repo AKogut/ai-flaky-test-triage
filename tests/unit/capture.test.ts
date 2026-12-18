@@ -233,6 +233,12 @@ describe('the command', () => {
                     duration: 9,
                     retry: 0,
                     error: { message: 'at /ci/checkout/tests/e2e/board.spec.ts:3:1' },
+                    attachments: [
+                      {
+                        name: 'error-context',
+                        path: '/ci/checkout/test-results/board/error-context.md',
+                      },
+                    ],
                   },
                 ],
               },
@@ -323,6 +329,25 @@ describe('the command', () => {
       spy.mockRestore()
     }
     expect(errors.join('')).toContain('already exists')
+  })
+
+  /** Repeated runs share a directory of reports, so each run's files are in one of their own. */
+  it.each([
+    ['one report', ['--report', 'ci/r.json'], 'ci/test-results/board/error-context.md'],
+    ['a history', ['--history', 'runs'], 'runs/run-2/test-results/board/error-context.md'],
+  ])('takes the page from the files of the run it captures: %s', (_name, source, file) => {
+    const written: string[] = []
+    const code = main([...source, '--all', '--dir', 'out'], {
+      read: (path) => (path === file ? '\n```yaml\n- main\n```' : JSON.stringify(report)),
+      list: () => ['run-1.json', 'run-2.json'],
+      write: (_path, contents) => written.push(contents),
+      exists: (path) => path === file,
+      log: () => undefined,
+      now: () => '2026-08-01T00:00:00.000Z',
+    })
+    expect(code).toBe(0)
+    const payload = JSON.parse(written[0] ?? '{}') as FixturePayload
+    expect(payload.subject.result.error?.page).toBe('- main')
   })
 
   it('reads a directory of reports and builds the history from all of them', () => {

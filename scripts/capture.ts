@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { runContextFor } from '@sentra/agents'
 import {
   fixtureHash,
@@ -10,6 +10,7 @@ import {
   type TestRun,
 } from '@sentra/contracts'
 import { scoreStatusHistory } from '@sentra/flakemetry'
+import { pagesIn } from './pages.js'
 
 /**
  * `npm run capture` — turn real Playwright reports into golden-dataset payloads.
@@ -55,6 +56,10 @@ import { scoreStatusHistory } from '@sentra/flakemetry'
  * The tests that ran earlier in the same worker come from the report as well, by
  * the function the pipeline uses (ADR-0008). A report that does not say which
  * worker ran the test, or when, gives a payload without them.
+ *
+ * So does the page, out of the `test-results/` next to the report. For
+ * `--history runs` the pages of `runs/12.json` are looked for in
+ * `runs/12/test-results/`.
  *
  * ## Usage
  *
@@ -296,6 +301,14 @@ export function ordered(files: string[]): string[] {
     .sort((a, b) => (Number(/\d+/.exec(a)?.[0] ?? 0) || 0) - (Number(/\d+/.exec(b)?.[0] ?? 0) || 0))
 }
 
+/**
+ * Where a report's `test-results/` is. Next to the report, as CI's artifact has
+ * them, and for `runs/12.json` in `runs/12/`, because the reports of repeated runs
+ * share a directory and each has its own.
+ */
+const pagesBeside = (report: string, { history }: CaptureOptions): string =>
+  history === undefined ? dirname(report) : report.replace(/\.json$/, '')
+
 export function main(argv: string[], deps: CaptureDeps = {}): number {
   const read = deps.read ?? ((path: string) => readFileSync(path, 'utf8'))
   const list = deps.list ?? ((path: string) => readdirSync(path))
@@ -332,7 +345,11 @@ export function main(argv: string[], deps: CaptureDeps = {}): number {
 
   const runs: TestRun[] = paths.map((path) => {
     const raw: unknown = JSON.parse(read(path))
-    return normalisePlaywrightReport(raw, { ...META, repositoryRoot: reportRoot(raw) })
+    return normalisePlaywrightReport(raw, {
+      ...META,
+      repositoryRoot: reportRoot(raw),
+      readAttachment: pagesIn(pagesBeside(path, options), { exists, read }),
+    })
   })
 
   if (runs.length === 0) {

@@ -9,6 +9,14 @@ and that belief is exactly what breaks on an upgrade.
 | `playwright-1.65.2.json` | `@playwright/test` JSON reporter, `retries: 2` | nested suites, a pass, an assertion failure retried to exhaustion, a test that failed then passed on retry, a `test.skip` with an annotation, and a timeout |
 | `vitest-5.1.2.json`      | Vitest JSON reporter                           | a nested `describe`, a pass, a failed assertion, a thrown `TypeError`, and an `it.skip`                                                                     |
 
+Two more are the `error-context.md` that Playwright writes for a failed test. They come from this
+repository's own end-to-end suite, because the sample specs open no page:
+
+| File                                                 | Failure                                         | Where the page is                                              |
+| ---------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
+| `playwright-1.65.2.missing-element.error-context.md` | `complete-the-first.spec.ts`, element not found | in the error details, as the assertion saw it                  |
+| `playwright-1.65.2.whole-page.error-context.md`      | `find-by-name.spec.ts`, two elements found      | under `# Page snapshot`, each element with a handle of its own |
+
 Absolute paths from the machine that produced them are rewritten to `/repo`, and the node binary
 path to `/usr/local/bin/node`. Nothing else is edited: the point is that the shape is genuine.
 
@@ -30,6 +38,9 @@ npm install -D @playwright/test@<version> vitest@<version> typescript
 npx playwright test                                    # writes report.json; exits 1 by design
 npx vitest run --reporter=json --outputFile=vitest-report.json
 ```
+
+For the two `error-context.md` files, run `npm run test:e2e` and copy them from `test-results/`. Both
+specs fail in most runs.
 
 Then rewrite `$dir` to `/repo` and the node binary to `/usr/local/bin/node`, save the two reports as
 `playwright-<version>.json` and `vitest-<version>.json`, and run Prettier over them. Every error

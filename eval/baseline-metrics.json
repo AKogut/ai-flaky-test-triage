@@ -3,7 +3,7 @@
   "classifier": "baseline",
   "promptVersion": null,
   "slice": "dev",
-  "datasetRevision": "de84f76903ae9b5f",
+  "datasetRevision": "616277d2addea1c7",
   "n": 39,
   "joint": {
     "point": 0.358974358974359,

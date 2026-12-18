@@ -94,6 +94,12 @@ export interface ClassifierDeps {
    */
   model?: string
   /**
+   * The triage prompt, in place of the current one: for a study that compared under
+   * a version since replaced, and for a version that is measured before it is used.
+   * The baseline reads no prompt, so it ignores this.
+   */
+  promptVersion?: string
+  /**
    * The input-token ceiling, in place of `SENTRA_TOKEN_BUDGET`.
    *
    * For a run whose injected transport already holds the budget where requests
@@ -120,7 +126,7 @@ export function chooseClassifier(
 
   const env = deps.env ?? process.env
   const mode = resolveMode(env)
-  const prompt = loadPrompt(CURRENT_PROMPT.triage)
+  const prompt = loadPrompt(deps.promptVersion ?? CURRENT_PROMPT.triage)
   const config = deps.model === undefined ? configOf('triage') : withModel(deps.model)
   const transport =
     deps.transport ??

@@ -25,7 +25,7 @@ import type { Transport } from './transport.js'
  *
  * It is deliberately small. Everything that decides how well it performs lives
  * somewhere else and is separately testable — the evidence in `context.ts`, the
- * wording in `prompts/triage.v2.md`, the retry policy in `model-client.ts`. What
+ * wording in the current triage prompt, the retry policy in `model-client.ts`. What
  * is left here is the wiring, plus the one check that has nowhere else to live:
  * whether the model's quoted evidence is actually in its input.
  *
@@ -86,6 +86,14 @@ export interface TriageResult {
 }
 
 /**
+ * The prompts written before the page was sent. Every later one says what it is.
+ *
+ * Their requests must not change: published numbers rest on recorded answers to
+ * them. So they get no page, and no word that one was left out.
+ */
+const BEFORE_THE_PAGE: ReadonlySet<string> = new Set(['triage.v1', 'triage.v2'])
+
+/**
  * Everything a triage call is, before anything is sent.
  *
  * Split out so the cassette staleness check can compute the exact key this agent
@@ -97,7 +105,10 @@ export function triageOptions(
   input: ClassificationInput,
   deps: Pick<TriageDeps, 'system' | 'promptVersion' | 'context' | 'label' | 'sample'>,
 ): { options: CallOptions<Classification>; bundle: ContextBundle } {
-  const bundle = assembleContext(input, deps.context ?? {})
+  const bundle = assembleContext(input, {
+    ...deps.context,
+    explainsPage: !BEFORE_THE_PAGE.has(deps.promptVersion),
+  })
   return {
     bundle,
     options: {

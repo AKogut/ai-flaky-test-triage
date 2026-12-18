@@ -9,7 +9,6 @@ import {
   type Spend,
   type Transport,
 } from '@sentra/agents'
-import { CURRENT_PROMPT } from '@sentra/prompts'
 import { billedLine, costPerFixture, headline, signedPoints } from './ablation.js'
 import { unreachable } from './classifier.js'
 import {
@@ -122,6 +121,13 @@ const TIER_SLICE: Slice = 'dev'
 export const TIER_SAMPLES = DEFAULT_SAMPLES.agent
 
 export const MODEL_TIER_PATH = 'eval/model-tier.md'
+
+/**
+ * The prompt both models were asked under. Named here for the reason
+ * `REFERENCE_MODEL` is: a later prompt does not change what was compared, and to
+ * follow it would take the answers of the larger model again, at about $3.
+ */
+const TIER_PROMPT = 'triage.v2'
 
 /**
  * The larger model, which every candidate is compared with. Triage ran on it when
@@ -459,7 +465,7 @@ export function tierRun(
   options: PaidOptions = PAID_DEFAULTS,
   slice: Slice = TIER_SLICE,
 ): PaidRun {
-  const requests = planRun({ slice, samples: TIER_SAMPLES }, [], model)
+  const requests = planRun({ slice, samples: TIER_SAMPLES }, [], model, TIER_PROMPT)
   return {
     name: `the model tier study, ${model}, --n=${String(TIER_SAMPLES)}, the ${slice} slice`,
     composition: `${String(requests.length / TIER_SAMPLES)} fixtures × ${String(TIER_SAMPLES)} samples`,
@@ -504,6 +510,7 @@ const scoreModel = (model: string, slice: Slice, transport: Transport): Promise<
       transport,
       tokenLimit: Number.MAX_SAFE_INTEGER,
       model,
+      promptVersion: TIER_PROMPT,
     },
   )
 
@@ -831,7 +838,7 @@ function renderProvenance(reference: Evaluation): string {
       [
         ['larger model', code(REFERENCE_MODEL)],
         ['candidates', CANDIDATE_MODELS.map(code).join(', ')],
-        ['prompt version', code(reference.classifier.promptVersion ?? CURRENT_PROMPT.triage)],
+        ['prompt version', code(reference.classifier.promptVersion ?? TIER_PROMPT)],
         ['effort', `${code(MODEL_CONFIG.effort)}, sent to every model`],
         [
           'output limit',
@@ -963,7 +970,7 @@ async function confirmChoice(
 
 /** Stop unless every first answer of a model on a slice is on disk. Reads no answer and no label. */
 function refuseUnrecorded(model: TierModel, slice: Slice, deps: PaidRunDeps): void {
-  const requests = planRun({ slice, samples: TIER_SAMPLES }, [], model)
+  const requests = planRun({ slice, samples: TIER_SAMPLES }, [], model, TIER_PROMPT)
   const { pending } = splitRun(
     { parts: [{ name: model, requests }], reuse: true },
     deps.cassetteDir,
@@ -1125,10 +1132,7 @@ export function renderConfirmation(study: ConfirmationStudy, consultation: Consu
       [
         ['model in use', code(REFERENCE_MODEL)],
         ['candidate', code(model)],
-        [
-          'prompt version',
-          code(heldOut.reference.classifier.promptVersion ?? CURRENT_PROMPT.triage),
-        ],
+        ['prompt version', code(heldOut.reference.classifier.promptVersion ?? TIER_PROMPT)],
         ['effort', `${code(MODEL_CONFIG.effort)}, sent to both`],
         ['dataset revision', code(heldOut.reference.datasetRevision)],
         ['slice', code(heldOut.reference.options.slice)],

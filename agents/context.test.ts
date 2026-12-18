@@ -19,6 +19,7 @@ import {
   siblingImplementation,
   stackPaths,
   type ContextField,
+  type ContextOptions,
 } from './context.js'
 import { FIELD_CAPS } from './sanitise.js'
 
@@ -556,13 +557,18 @@ describe('source for the agents that explain a verdict', () => {
 
 describe('ablation', () => {
   const full = input({ diff: gitDiff('app/board.ts'), testSource: 'it(...)' })
+  /** The options of a prompt that has every field, the page included. */
+  const without = (...fields: ContextField[]): ContextOptions => ({
+    explainsPage: true,
+    include: Object.fromEntries(fields.map((field) => [field, false])),
+  })
 
   /** The fields a prompt says the run never had. */
   const unavailableIn = (rendered: string): string[] =>
     /Not available for this failure: (.*)\./.exec(rendered)?.[1]?.split(', ') ?? []
 
   it.each(CONTEXT_FIELDS)('can run without %s', (field) => {
-    const bundle = assembleContext(full, { include: { [field]: false } })
+    const bundle = assembleContext(full, without(field))
     expect(bundle.omitted).toEqual([field])
     expect(renderContext(bundle)).toContain(
       `Withheld from this run on purpose (ablation): ${field}`,
@@ -570,9 +576,8 @@ describe('ablation', () => {
   })
 
   it.each(CONTEXT_FIELDS)('changes what the model sees when %s is dropped', (field) => {
-    const withField = renderContext(assembleContext(full))
-    const without = renderContext(assembleContext(full, { include: { [field]: false } }))
-    expect(without).not.toBe(withField)
+    const withField = renderContext(assembleContext(full, without()))
+    expect(renderContext(assembleContext(full, without(field)))).not.toBe(withField)
   })
 
   it('includes everything by default', () => {
@@ -602,10 +607,8 @@ describe('ablation', () => {
   it.each(CONTEXT_FIELDS)('never says %s is both withheld and unavailable', (field) => {
     // Once where the run had the field, and once where it had nothing to withhold.
     for (const given of [full, input()]) {
-      const before = unavailableIn(renderContext(assembleContext(given)))
-      const after = unavailableIn(
-        renderContext(assembleContext(given, { include: { [field]: false } })),
-      )
+      const before = unavailableIn(renderContext(assembleContext(given, without())))
+      const after = unavailableIn(renderContext(assembleContext(given, without(field))))
       expect(after).not.toContain(field)
       // Nothing else moves between the two: the withheld field is the only variable.
       expect(after).toEqual(before.filter((name) => name !== field))
@@ -613,11 +616,7 @@ describe('ablation', () => {
   })
 
   it('can drop everything at once', () => {
-    const nothing = Object.fromEntries(CONTEXT_FIELDS.map((f) => [f, false])) as Record<
-      ContextField,
-      boolean
-    >
-    const bundle = assembleContext(full, { include: nothing })
+    const bundle = assembleContext(full, without(...CONTEXT_FIELDS))
     expect(bundle.facts).toEqual([])
     expect(bundle.evidence.fields).toEqual([])
     // The source under test is no ablation's to withhold. Triage is never given it.
@@ -626,6 +625,44 @@ describe('ablation', () => {
     // No signals section at all rather than an empty heading, which would read
     // as "we measured nothing" instead of "we sent nothing".
     expect(renderContext(bundle)).not.toContain('MEASURED SIGNALS')
+  })
+})
+
+/**
+ * A prompt that does not say what the page is gets none (ADR-0013). The recorded
+ * answers of `triage.v2`, and those of the other two agents, are to such requests.
+ */
+describe('the page', () => {
+  const failed = input()
+  const { result } = failed.subject
+  const error = { message: 'element(s) not found', page: '- button "Completed" [pressed]' }
+  const shown: ClassificationInput = {
+    ...failed,
+    subject: { ...failed.subject, result: { ...result, error } },
+  }
+  const blind: ClassificationInput = {
+    ...failed,
+    subject: { ...failed.subject, result: { ...result, error: { message: error.message } } },
+  }
+  const prompt = (given: ClassificationInput, options?: ContextOptions): string =>
+    renderContext(assembleContext(given, options))
+
+  it('is fenced as data a pull request can write', () => {
+    expect(prompt(shown, { explainsPage: true })).toContain(
+      `[BEGIN UNTRUSTED DATA: pageSnapshot]\n${error.page}`,
+    )
+  })
+
+  it('is named as missing when the failure has none', () => {
+    expect(prompt(blind, { explainsPage: true })).toMatch(
+      /Not available for this failure: .*pageSnapshot/,
+    )
+  })
+
+  it('changes nothing for a prompt that does not know it, not even by a word about it', () => {
+    expect(prompt(shown)).toBe(prompt(blind))
+    expect(prompt(shown)).not.toContain('pageSnapshot')
+    expect(prompt(shown, { include: { pageSnapshot: false } })).toBe(prompt(blind))
   })
 })
 
