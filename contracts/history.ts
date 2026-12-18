@@ -45,7 +45,7 @@ export const HISTORY_SCHEMA_VERSION = 1
  * magnitude to store text no scoring function reads. What survives is what the
  * `determinism` axis is computed from, and nothing else.
  */
-export const HistoryEntrySchema = z
+const HistoryEntrySchema = z
   .object({
     /**
      * The run this outcome came from.
@@ -76,7 +76,7 @@ export const HistoryEntrySchema = z
   .strict()
 export type HistoryEntry = z.infer<typeof HistoryEntrySchema>
 
-export const TestHistorySchema = z
+const TestHistorySchema = z
   .object({
     /**
      * Stored rather than read off the oldest retained entry.
@@ -105,7 +105,7 @@ export const TestHistorySchema = z
   .strict()
 export type TestHistory = z.infer<typeof TestHistorySchema>
 
-export const HistorySchema = z
+const HistorySchema = z
   .object({
     schemaVersion: z.int().min(1),
 

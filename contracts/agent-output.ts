@@ -73,7 +73,7 @@ export function isHardQuadrant(c: Pick<Classification, 'owner' | 'determinism'>)
  */
 export const ALTERNATIVE_REQUIRED_BELOW = 0.7
 
-export const MechanismSchema = z.enum([
+const MechanismSchema = z.enum([
   'race',
   'null_handling',
   'state_leak',
@@ -82,7 +82,6 @@ export const MechanismSchema = z.enum([
   'timing',
   'other',
 ])
-export type Mechanism = z.infer<typeof MechanismSchema>
 
 export const RootCauseSchema = z
   .object({
@@ -205,7 +204,7 @@ export interface JsonSchemaObject {
   [key: string]: unknown
 }
 
-export interface JsonSchemaProperty {
+interface JsonSchemaProperty {
   type?: string | string[]
   enum?: string[]
   [key: string]: unknown

@@ -1,6 +1,6 @@
 import type { TriagedTest } from './pipeline.js'
 
-export interface DebtRow {
+interface DebtRow {
   testId: string
   unstableSince: string
   totalRuns: number

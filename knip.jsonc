@@ -1,9 +1,21 @@
 // `npm run knip` lists files, exports and dependencies that nothing uses, and CI fails
 // when there are any. What is ignored here is used in a way it cannot see.
-// It says nothing about the exports of an entry file: a script, or whatever a package
-// passes on from its index.ts.
 {
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // The exports of an entry file too: a script, or whatever a package passes on from its
+  // index.ts. knip leaves them out by default, for packages that somebody else installs.
+  // Every package here is private, so an export that nothing in this repository imports
+  // is not used at all. Tests and the configs of tools are still left out, and so is
+  // agents/fix-suggestion.ts: tests/unit/guardrails.test.ts holds its whole export list.
+  "includeEntryExports": true,
+  // What package.json runs. knip finds these by itself, but skips the exports of a file it
+  // found that way. Named here, they are checked like the rest.
+  "workspaces": {
+    ".": { "entry": ["scripts/*.{ts,mjs}"] },
+    "agents": { "entry": ["run.ts"] },
+    "eval": { "entry": ["run-eval.ts", "ablation.ts", "model-tier.ts", "hygiene.ts"] },
+    "prompts": { "entry": ["freeze.ts", "sync.ts"] },
+  },
   "ignore": [
     // Read as text: the source the demo shows the agents.
     "demo/sources/**",

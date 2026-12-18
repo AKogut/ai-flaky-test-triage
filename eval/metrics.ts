@@ -125,7 +125,7 @@ export function proportion(successes: number, n: number, z: number = Z_95): Prop
 // Per-class and per-axis
 // ---------------------------------------------------------------------------
 
-export interface ClassMetrics {
+interface ClassMetrics {
   label: string
   /** How many fixtures genuinely are this class. */
   support: number
@@ -140,7 +140,7 @@ export interface ClassMetrics {
   f1: number
 }
 
-export interface AxisMetrics {
+interface AxisMetrics {
   axis: string
   accuracy: Proportion
   /**

@@ -30,7 +30,7 @@ import { contextFor, withheldFrom, withhold, type InputName } from './variants.j
  */
 
 /** `sample` is the index of N self-consistency runs; it reaches the cassette key. */
-export type Classify = (input: ClassificationInput, sample: number) => Promise<Classification>
+type Classify = (input: ClassificationInput, sample: number) => Promise<Classification>
 
 export interface ClassifierContext {
   /** Named in the report so a set of numbers is attributable to a wording. */

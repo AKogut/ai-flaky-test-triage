@@ -156,7 +156,7 @@ const STATUS_LETTER: Record<string, string> = {
  * emit — but extending it is a labelling decision, not arithmetic: a longer
  * history can change what the right answer is. Tracked in #177.
  */
-export function checkSignal(name: string, payload: FixturePayload): Finding[] {
+function checkSignal(name: string, payload: FixturePayload): Finding[] {
   const { signal } = payload.subject
   const history = signal.statusHistory
   const findings: Finding[] = []
@@ -205,7 +205,7 @@ export function checkSignal(name: string, payload: FixturePayload): Finding[] {
  * classifier was being asked to reason about a contradiction on the cases the
  * dataset is hardest on.
  */
-export function checkRunIsPossible(name: string, payload: FixturePayload): Finding[] {
+function checkRunIsPossible(name: string, payload: FixturePayload): Finding[] {
   const { signal, result } = payload.subject
   const findings: Finding[] = []
 

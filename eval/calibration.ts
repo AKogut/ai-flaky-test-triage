@@ -31,7 +31,7 @@ export interface Point {
 /** Ten equal-width bins, the convention, so the number is comparable to published ones. */
 export const BIN_COUNT = 10
 
-export interface Bin {
+interface Bin {
   lower: number
   upper: number
   count: number
@@ -183,7 +183,7 @@ export const TARGET_ACCURACY = 0.7
  */
 export const MIN_SUPPORT = 5
 
-export interface SweepRow {
+interface SweepRow {
   threshold: number
   /** Predictions at or above this value, and the share of them that were right. */
   count: number
@@ -332,7 +332,7 @@ const pct = (value: number): string => `${(value * 100).toFixed(1)}%`
 // The verdict, in words
 // ---------------------------------------------------------------------------
 
-export type Usability = 'unusable' | 'weak' | 'usable'
+type Usability = 'unusable' | 'weak' | 'usable'
 
 export interface Verdict {
   usability: Usability

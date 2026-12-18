@@ -20,7 +20,6 @@ import { ClassificationInputSchema } from './analysis.js'
  */
 
 export const ProvenanceSchema = z.enum(['synthetic', 'captured', 'mutated'])
-export type Provenance = z.infer<typeof ProvenanceSchema>
 
 /**
  * Difficulty buckets from docs/eval-methodology.md.
@@ -49,13 +48,12 @@ export const BucketSchema = z.enum([
 export type Bucket = z.infer<typeof BucketSchema>
 
 /** The rules in docs/taxonomy.md, applied in order; the first that fires decides. */
-export const LabellingRuleSchema = z.enum([
+const LabellingRuleSchema = z.enum([
   'rule-1-no-assertion-reached',
   'rule-2-unsafe-test-assumption',
   'rule-3-reproduces-against-unchanged-product',
   'rule-4-default-app-code',
 ])
-export type LabellingRule = z.infer<typeof LabellingRuleSchema>
 
 /**
  * A classifier's input plus the dataset's own bookkeeping.

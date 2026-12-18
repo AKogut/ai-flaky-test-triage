@@ -31,7 +31,7 @@ const TARGETS: readonly string[] = ['README.md', 'wiki/Home.md', 'wiki/Getting-S
 
 const REPO = 'https://github.com/AKogut/ai-flaky-test-triage'
 
-export type MilestoneStatus = 'done' | 'in progress' | 'planned'
+type MilestoneStatus = 'done' | 'in progress' | 'planned'
 
 export interface Milestone {
   id: string

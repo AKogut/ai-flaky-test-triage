@@ -94,7 +94,7 @@ export const deliberately = (how: Determinism): string[] =>
     .filter(([, determinism]) => determinism === how)
     .map(([file]) => file)
 
-export interface Counts {
+interface Counts {
   passed: number
   failed: number
   /** Failed, then passed on a retry. Zero unless `SENTRA_E2E_RETRIES` is set. */
@@ -102,7 +102,7 @@ export interface Counts {
   skipped: number
 }
 
-export interface Failure {
+interface Failure {
   title: string
   file: string
   outcome: 'failed' | 'timed out' | 'flaky'
@@ -110,7 +110,7 @@ export interface Failure {
   deliberate: boolean
 }
 
-export interface Verdict {
+interface Verdict {
   /** Absent when there was no readable report to count. */
   counts?: Counts
   failures: Failure[]
@@ -118,7 +118,7 @@ export interface Verdict {
   problems: string[]
 }
 
-export interface JudgeInput {
+interface JudgeInput {
   /** The report's text, or `undefined` when the file was never written. */
   report: string | undefined
   /** `npm run test:e2e`'s exit status as the workflow passed it. Empty or absent when unknown. */
@@ -130,7 +130,7 @@ export interface JudgeInput {
 }
 
 /** Every test counted once. A test that failed and then passed is `flaky`, not `passed`. */
-export function count(run: TestRun): Counts {
+function count(run: TestRun): Counts {
   const counts: Counts = { passed: 0, failed: 0, flaky: 0, skipped: 0 }
   for (const result of run.results) {
     if (result.status === 'skipped') counts.skipped += 1
@@ -180,7 +180,7 @@ function globalErrors(raw: unknown): string[] {
   })
 }
 
-export function judge(input: JudgeInput): Verdict {
+function judge(input: JudgeInput): Verdict {
   const problems: string[] = []
 
   const exitCode = input.exitCode?.trim() ?? ''
@@ -268,7 +268,7 @@ export function judge(input: JudgeInput): Verdict {
 }
 
 /** The job fails on a problem, or on a failure outside the deliberately flaky specs. */
-export const passes = (verdict: Verdict): boolean =>
+const passes = (verdict: Verdict): boolean =>
   verdict.problems.length === 0 && verdict.failures.every((failure) => failure.deliberate)
 
 // ---------------------------------------------------------------------------
@@ -295,7 +295,7 @@ const cell = (text: string): string =>
 const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`
 
 /** The workflow commands for the Actions UI. Exactly one `::notice` when the job passes. */
-export function annotations(verdict: Verdict): string[] {
+function annotations(verdict: Verdict): string[] {
   if (passes(verdict) && verdict.counts !== undefined) {
     const { passed, failed, flaky, skipped } = verdict.counts
     const total = passed + failed + flaky + skipped
@@ -336,7 +336,7 @@ export function linker(env: NodeJS.ProcessEnv): (file: string) => string {
 }
 
 /** The Markdown for `$GITHUB_STEP_SUMMARY`. */
-export function render(verdict: Verdict, link: (file: string) => string): string {
+function render(verdict: Verdict, link: (file: string) => string): string {
   const lines = ['## E2E tests', '']
   const unexpected = verdict.failures.filter((failure) => !failure.deliberate)
 

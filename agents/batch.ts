@@ -221,7 +221,7 @@ export class BatchIncompleteError extends Error {
   }
 }
 
-export function renderUnanswered(unanswered: readonly Unanswered[]): string[] {
+function renderUnanswered(unanswered: readonly Unanswered[]): string[] {
   const width = Math.max(...unanswered.map((u) => u.label.length), 'request'.length)
   return [
     `  ${'request'.padEnd(width)}  ${'result'.padEnd(8)}  detail`,

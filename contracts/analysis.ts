@@ -72,7 +72,7 @@ export const FlakySignalSchema = z
   .strict()
 export type FlakySignal = z.infer<typeof FlakySignalSchema>
 
-export const AnalysedTestSchema = z
+const AnalysedTestSchema = z
   .object({
     result: TestResultSchema,
     signal: FlakySignalSchema,
@@ -144,7 +144,7 @@ export type Analysis = z.infer<typeof AnalysisSchema>
  * different test is noise for that — it would also multiply the field's token
  * cost by an order of magnitude to say nothing extra.
  */
-export const RunNeighbourSchema = z
+const RunNeighbourSchema = z
   .object({
     testId: z.string().min(1),
     title: z.string().min(1),
@@ -152,7 +152,6 @@ export const RunNeighbourSchema = z
     status: z.enum(['passed', 'failed', 'timedOut', 'skipped']),
   })
   .strict()
-export type RunNeighbour = z.infer<typeof RunNeighbourSchema>
 
 /**
  * What else happened in this run, for the one failure shape that needs it.
@@ -167,7 +166,7 @@ export type RunNeighbour = z.infer<typeof RunNeighbourSchema>
  * dying. A "what else went wrong in this run" field would have sounded useful
  * and missed the case it was built for.
  */
-export const RunContextSchema = z
+const RunContextSchema = z
   .object({
     /** The worker this test ran in, when the reporter said which. */
     workerIndex: z.int().min(0).optional(),

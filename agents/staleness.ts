@@ -23,13 +23,13 @@ export interface Expectation {
   request: ModelRequest
 }
 
-export interface Missing {
+interface Missing {
   source: string
   key: string
   file: string
 }
 
-export interface Extra {
+interface Extra {
   key: string
   file: string
   promptVersion: string

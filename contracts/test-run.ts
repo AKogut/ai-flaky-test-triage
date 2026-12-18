@@ -26,7 +26,7 @@ import { z } from 'zod'
 export const TestStatusSchema = z.enum(['passed', 'failed', 'timedOut', 'skipped'])
 export type TestStatus = z.infer<typeof TestStatusSchema>
 
-export const TestErrorSchema = z
+const TestErrorSchema = z
   .object({
     message: z.string(),
     stack: z.string().optional(),

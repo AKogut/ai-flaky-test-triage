@@ -245,7 +245,7 @@ const count = (text: string): number => [...text].length
 // One field
 // ---------------------------------------------------------------------------
 
-export interface FieldReport {
+interface FieldReport {
   field: UntrustedField
   /** Length after normalisation and redaction, before the cap was applied. */
   preparedChars: number
