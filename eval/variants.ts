@@ -36,7 +36,7 @@ import { analyse } from '@sentra/flakemetry'
  * ## Inputs, not fields
  *
  * The unit is an input — a part of `ClassificationInput` — rather than one of
- * the assembler's thirteen fields, because three of those fields are views of
+ * the assembler's fourteen fields, because three of those fields are views of
  * one string. `diffSummary`, `diffHunks` and `derivedDiffSignal` are all derived
  * from `diff`, and there is no raw-input operation that removes the hunks while
  * keeping the paths. Withholding by input keeps the two classifiers' deprivation
@@ -185,6 +185,13 @@ export const INPUTS = {
     blankedAs: 'no snippet',
     blank: (input) => withError(input, ({ snippet: _snippet, ...error }) => error),
     present: (input) => input.subject.result.error?.snippet !== undefined,
+  },
+  page: {
+    label: 'page',
+    fields: ['pageSnapshot'],
+    blankedAs: 'no page',
+    blank: (input) => withError(input, ({ page: _page, ...error }) => error),
+    present: (input) => input.subject.result.error?.page !== undefined,
   },
   history: {
     label: 'history',

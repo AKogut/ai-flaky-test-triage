@@ -91,7 +91,7 @@ import { contextFor, withheldFrom, type InputName } from './variants.js'
  * fixtures unless `--slice` says so — and then `main` logs the consultation the
  * way it logs every other one.
  *
- * `withheld` is an ablation variant's and `model` the model tier study's, each
+ * `withheld` is an ablation variant's, `model` and `promptVersion` a study's, each
  * taken the way the classifier seam takes it. Neither is the run `npm run eval`
  * makes.
  */
@@ -99,8 +99,9 @@ export function planRun(
   options: Pick<Options, 'slice' | 'samples'>,
   withheld: readonly InputName[] = [],
   model: string = MODEL_CONFIG.models.triage,
+  promptVersion: string = CURRENT_PROMPT.triage,
 ): PlannedRequest[] {
-  const prompt = loadPrompt(CURRENT_PROMPT.triage)
+  const prompt = loadPrompt(promptVersion)
   const config = withModel(model)
   const plan: PlannedRequest[] = []
 
@@ -162,6 +163,10 @@ export interface PaidRun {
 }
 
 const modelOf = (run: Pick<PaidRun, 'model'>): string => run.model ?? MODEL_CONFIG.models.triage
+
+/** The prompt its requests were planned under. A run has one: the prompt is never varied within it. */
+const promptOf = ({ parts }: Pick<PaidRun, 'parts'>): string =>
+  parts.flatMap(({ requests }) => requests)[0]?.request.promptVersion ?? CURRENT_PROMPT.triage
 
 /** `npm run eval -- --classifier=agent`, as a run to pay for. */
 export function evalRun(options: Options): PaidRun {
@@ -476,6 +481,7 @@ class Payments {
     limit: number,
     /** What the run asked for, whatever answered. */
     private readonly requestModel: string,
+    private readonly promptVersion: string,
   ) {
     this.budget = new TokenBudget(limit, this.ledger)
   }
@@ -541,7 +547,7 @@ class Payments {
 
   private note(billed: BilledResponse, result: DispatchResult): void {
     this.ledger.record({
-      promptVersion: CURRENT_PROMPT.triage,
+      promptVersion: this.promptVersion,
       requestModel: this.requestModel,
       model: billed.model,
       result,
@@ -706,7 +712,7 @@ async function prepareSynchronous(run: PaidRun, deps: PaidRunDeps = {}): Promise
   const live = connect(deps)
   const { pending, parts } = splitRun(run, deps.cassetteDir)
   const budget = tokenBudget(env)
-  const payments = new Payments(budget, modelOf(run))
+  const payments = new Payments(budget, modelOf(run), promptOf(run))
 
   if (run.maxUsd === null) {
     log(`\n${renderParts(parts)}\n`)
@@ -767,7 +773,7 @@ export async function prepareBatch(run: PaidRun, deps: PaidRunDeps = {}): Promis
   const live = connect(deps)
   const { whole, pending, parts } = splitRun(run, deps.cassetteDir)
   const budget = tokenBudget(env)
-  const payments = new Payments(budget, modelOf(run))
+  const payments = new Payments(budget, modelOf(run), promptOf(run))
   const store = storeForRun(deps.store ?? fileStore(run.statePath), whole, pending)
   const cap = run.maxUsd === null ? null : new SpendCap(run.maxUsd, () => payments.usd)
   if (run.reuse) log(`\n${renderParts(parts)}\n`)
@@ -777,7 +783,7 @@ export async function prepareBatch(run: PaidRun, deps: PaidRunDeps = {}): Promis
     store,
     maxWaitMs: run.waitMinutes * 60_000,
     model: modelOf(run),
-    promptVersion: whole[0]?.request.promptVersion ?? CURRENT_PROMPT.triage,
+    promptVersion: promptOf(run),
     admit: async (entries) => {
       const figures = await price(entries, live, deps, run)
       const alreadyBilledInput = payments.ledger.inputTokens

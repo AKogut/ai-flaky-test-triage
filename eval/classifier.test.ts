@@ -4,6 +4,7 @@ import {
   type ModelResponse,
   type Transport,
 } from '@sentra/agents'
+import { loadPrompt } from '@sentra/prompts'
 import { describe, expect, it } from 'vitest'
 import { chooseClassifier, DEFAULT_TOKEN_BUDGET, tokenBudget, unreachable } from './classifier.js'
 import { listFixtures, loadPayload } from './dataset.js'
@@ -179,6 +180,23 @@ describe('asking another model', () => {
     expect(
       await chooseClassifier('baseline', { model: 'claude-haiku-5-5' }).classify(payload(), 0),
     ).toEqual(await chooseClassifier('baseline').classify(payload(), 0))
+  })
+})
+
+describe('asking under another prompt version', () => {
+  it('loads that prompt, and says so in the results', async () => {
+    const transport = stub()
+    const chosen = chooseClassifier('agent', {
+      env: REPLAY_ENV,
+      transport,
+      promptVersion: 'triage.v1',
+    })
+    await chosen.classify(payload(), 0)
+    expect(chosen.context.promptVersion).toBe('triage.v1')
+    expect(transport.sent[0]).toMatchObject({
+      promptVersion: 'triage.v1',
+      system: loadPrompt('triage.v1').system,
+    })
   })
 })
 

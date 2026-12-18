@@ -632,7 +632,7 @@ by quadrant and by bucket, since a field may only matter for the hard cases. Cos
 beside accuracy, because a field is pruned on both. It is stated at the standard rate however the
 answers were paid for, so a replay prints the same figure as the run that bought them.
 
-**What is withheld is an input, not an assembler field.** Three of the assembler's thirteen fields —
+**What is withheld is an input, not an assembler field.** Three of the assembler's fourteen fields —
 the diff summary, its hunks and the derived diff signal — are views of one string, and no change to
 the raw input removes the hunks while keeping the paths. Withholding by input keeps the two
 classifiers' deprivation identical by construction.
@@ -1064,6 +1064,44 @@ a model once one of them is recorded, and names the command that buys the rest. 
 of `claude-opus-5-5` as well as those of the model in use. The larger model costs about $0.16 a fixture, or half of that
 as a batch. When that is no longer worth paying, the study can be closed: its report is committed, and its recordings
 and its check can go together.
+
+## The page in triage
+
+**Not measured yet.** #425 asks whether triage decides better when it sees the page as it was when an end-to-end test
+failed. [ADR-0013](adr/0013-triage-sees-the-page-at-the-failure.md) says how the page gets there. `triage.v3` is
+`triage.v2` with the page named in the list of evidence and one paragraph about what it is. It is written, and it is not in force.
+
+**16 of the 22 captured end-to-end fixtures carry a page**, 13 of them on the development slice. How they got it is in
+[the dataset's README](../eval/golden-dataset/README.md#captured-fixtures). On 8 of the 13 it is the whole page. On the
+other 5 it is one element, because the assertion found it, and that repeats the error.
+
+**Accuracy can show harm here and hardly any good.** 12 of the 13 count in the headline, and triage gets all 12
+right without the page. Its three misses are fixtures that have none. So the rule asks two things of the numbers, and
+looks for the good in what the answers say.
+
+### The rule for the page
+
+Merged before the first answer is bought. The development slice, five samples a fixture, `claude-haiku-5-5`. `triage.v3`
+goes into force if all four hold, and `triage.v2` stays otherwise:
+
+1. **No net loss over the 39 fixtures**, against the published result of `triage.v2`. A fixture is lost when both axes were
+   right and no longer are.
+2. **No net loss from the page itself**, over the 12 fixtures of the headline that carry one: `triage.v3` against the same
+   prompt with the page withheld. The first condition also holds the wording to account. This one leaves the page alone.
+3. **The cause of `top-row-missing-after-it-is-completed` is named in at least 3 of 5 answers**: the click went to the
+   "Completed" filter. It is named in none today.
+4. **The page is read elsewhere too.** On at least 4 of the 8 fixtures with a whole page, 3 of 5 answers or more quote
+   it in `evidence`. A quote counts when it is in the page and in no other part of the request.
+
+What to know about the rule:
+
+- **It can say no to a prompt that is as good.** Five new samples are five new draws. [The confirmation](#confirming-the-choice-on-held-out-fixtures)
+  allowed a net loss of one, because zero turns away an equal model one time in three. Here zero is meant: the page costs
+  tokens and lets in one more text that a pull request controls, so it is the page that has to earn its place.
+- **The third condition is on the fixture that started this.** The prompt was written by somebody who knew its cause. The
+  paragraph names no filter and no button, and the fourth condition is there because the third alone would prove little.
+- **The held-out slice is not asked.** It has no consultation left until 2027-01-15. The three held-out fixtures with a page
+  are scored then, with the rest.
 
 ## Source for an end-to-end failure
 

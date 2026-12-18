@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   TestResultSchema,
   normalisePlaywrightReport,
+  pageFrom,
   normaliseVitestReport,
   relativise,
   TestRunSchema,
@@ -269,5 +270,82 @@ describe('the two reporters agree on shape', () => {
     const other = vitestRun?.results[0]
     expect(sample?.testId.includes('›')).toBe(true)
     expect(other?.testId.includes('›')).toBe(true)
+  })
+})
+
+/**
+ * Playwright's file about a failed test: instructions to an AI, the error, the page,
+ * and the spec's source with its comments. Only the page is evidence (ADR-0013).
+ */
+describe('the page at the moment of a failure', () => {
+  const pinned = packageJson.devDependencies['@playwright/test'] ?? ''
+  /** Named by the pinned version, so a bump that changes the format cannot pass on the old files. */
+  const written = (name: string): string =>
+    readFileSync(join(fixtureDir, `playwright-${pinned}.${name}.error-context.md`), 'utf8')
+
+  it('is read from the error details when an assertion found no element', () => {
+    const page = pageFrom(written('missing-element'))
+    expect(page?.split('\n')[0]).toBe('- main:')
+    expect(page).toContain('- button "Completed" [pressed]')
+  })
+
+  it('is read from under its own heading otherwise, without the handles', () => {
+    const page = pageFrom(written('whole-page'))
+    expect(page?.split('\n')[0]).toBe('- main:')
+    expect(page).toContain('- button "Active" [active] [pressed]')
+    expect(page).toContain('paragraph: Review the incident timeline')
+    expect(page).not.toMatch(/\[ref=|\[cursor=/)
+  })
+
+  it.each(['missing-element', 'whole-page'])('is all that is taken from %s', (name) => {
+    const page = pageFrom(written(name)) ?? ''
+    for (const other of ['# Instructions', 'Explain why', 'expect(locator)', 'import {', '```']) {
+      expect(written(name)).toContain(other)
+      expect(page).not.toContain(other)
+    }
+  })
+
+  it('is absent from a file that has none', () => {
+    expect(pageFrom('')).toBeUndefined()
+    expect(pageFrom('# Error details\n\n```\nError: no\n```\n')).toBeUndefined()
+    expect(pageFrom('# Page snapshot\n\n```yaml\n\n```')).toBeUndefined()
+    expect(pageFrom('# Page snapshot\n\n```yaml\n- main')).toBeUndefined()
+  })
+
+  it('is not a block that the error message or the source of the test happens to hold', () => {
+    const block = (text: string) => ['```yaml', text, '```'].join('\n')
+    const source = ['# Test source', '', '```ts', '  1 | const x = `', block('- fake'), '```']
+    const file = ['', '```', 'Error: no', block('- printed'), '```', '', '# Page snapshot', '']
+    expect(pageFrom([...file, block('- main'), '', ...source].join('\n'))).toBe('- main')
+    expect(pageFrom(['# Error details', '', ...source].join('\n'))).toBeUndefined()
+  })
+
+  describe('in a report', () => {
+    const raw = read('playwright-1.65.2.json')
+    const pages = (run: TestRun) => run.results.flatMap(({ error }) => error?.page ?? [])
+
+    it('is read through the caller, by the path the report gives', () => {
+      const asked: string[] = []
+      const run = normalisePlaywrightReport(raw, {
+        ...meta,
+        repositoryRoot: '/repo',
+        readAttachment: (path) => {
+          asked.push(path)
+          return '\n```yaml\n- text: /repo/app\n```'
+        },
+      })
+      expect(asked.length).toBeGreaterThan(0)
+      expect(asked.every((path) => path.endsWith('/error-context.md'))).toBe(true)
+      // Relative, like every other text of the error.
+      expect(new Set(pages(run))).toEqual(new Set(['- text: app']))
+      expect(() => TestRunSchema.parse(run)).not.toThrow()
+    })
+
+    it('is absent when nobody can read it, or there is nothing there', () => {
+      expect(pages(normalisePlaywrightReport(raw, meta))).toEqual([])
+      expect(
+        pages(normalisePlaywrightReport(raw, { ...meta, readAttachment: () => null })),
+      ).toEqual([])
+    })
   })
 })

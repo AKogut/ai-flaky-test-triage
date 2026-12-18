@@ -24,5 +24,8 @@ eval/source-study/answers/
 # them would make them stop resembling the thing they are fixtures of.
 eval/golden-dataset/
 
+# What Playwright wrote about a failure. A fixture of its format, down to the byte.
+tests/fixtures/reporters/*.error-context.md
+
 # A report as the agent wrote it, kept byte for byte.
 docs/assets/pr-comment.md

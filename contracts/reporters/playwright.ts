@@ -41,6 +41,11 @@ const PlaywrightErrorSchema = z.looseObject({
   snippet: z.string().optional(),
 })
 
+const PlaywrightAttachmentSchema = z.looseObject({
+  name: z.string(),
+  path: z.string().optional(),
+})
+
 const PlaywrightResultSchema = z.looseObject({
   status: z.enum(['passed', 'failed', 'timedOut', 'skipped', 'interrupted']),
   duration: z.number(),
@@ -54,6 +59,7 @@ const PlaywrightResultSchema = z.looseObject({
   workerIndex: z.number().int().min(0).optional(),
   startTime: z.string().optional(),
   error: PlaywrightErrorSchema.optional(),
+  attachments: z.array(PlaywrightAttachmentSchema).optional(),
 })
 
 const PlaywrightAnnotationSchema = z.looseObject({
@@ -164,19 +170,76 @@ function withoutTrailingSlashes(path: string): string {
   return path.slice(0, end)
 }
 
+/** The attachment Playwright writes for a failed test. */
+const ERROR_CONTEXT = 'error-context'
+
+/**
+ * The page out of Playwright's `error-context.md`, and nothing else of that file.
+ *
+ * The rest must not reach a prompt. The file opens with instructions to an AI, to
+ * explain the failure and to propose a fix, and it ends with the test's source,
+ * comments included. Both are Playwright's own text around the one part that is
+ * evidence.
+ *
+ * The page is the last `yaml` block before the source, whichever of the two
+ * headings Playwright put it under. The last, because the error message comes
+ * first and a test can print a block of its own there. The source cannot be taken
+ * for the heading: each of its lines starts with a number.
+ *
+ * Under its own heading each element also carries a handle for a tool to click it
+ * by, and whether the cursor is a hand there. Neither says anything about the
+ * failure, and together they are a third of the text.
+ */
+export function pageFrom(errorContext: string): string | undefined {
+  const text = errorContext.replaceAll('\r\n', '\n')
+  const source = text.lastIndexOf('\n# Test source\n')
+  const before = source === -1 ? text : text.slice(0, source)
+
+  const open = before.lastIndexOf(PAGE_OPENS)
+  if (open === -1) return undefined
+  const close = before.lastIndexOf('\n```')
+  if (close <= open) return undefined
+  const page = before
+    .slice(open + PAGE_OPENS.length, close)
+    .replaceAll(HANDLES, '')
+    .trim()
+  return page === '' ? undefined : page
+}
+
+const PAGE_OPENS = '\n```yaml\n'
+const HANDLES = / \[(?:ref=\w+|cursor=pointer)\]/g
+
+/**
+ * Reads an attachment by the path the report gives it, or says there is none.
+ *
+ * Supplied by the caller, because this module touches no disk. The path is text the
+ * run under test wrote, so what it may open is the caller's to limit.
+ */
+export type ReadAttachment = (path: string) => string | null
+
 /** The title Playwright itself displays: suite path below the file, then the spec. */
 const TITLE_SEPARATOR = ' › '
 
+interface Source {
+  root: string
+  readAttachment: ReadAttachment
+}
+
 function toError(
-  raw: z.infer<typeof PlaywrightErrorSchema> | undefined,
-  root: string,
+  failing: z.infer<typeof PlaywrightResultSchema> | undefined,
+  { root, readAttachment }: Source,
 ): TestError | undefined {
+  const raw = failing?.error
   if (raw === undefined) return undefined
   const error: TestError = {
     message: relativise(raw.message ?? 'Playwright reported a failure with no message', root),
   }
   if (raw.stack !== undefined) error.stack = relativise(raw.stack, root)
   if (raw.snippet !== undefined) error.snippet = relativise(raw.snippet, root)
+
+  const path = failing?.attachments?.find(({ name }) => name === ERROR_CONTEXT)?.path
+  const page = path === undefined ? undefined : pageFrom(readAttachment(path) ?? '')
+  if (page !== undefined) error.page = relativise(page, root)
   return error
 }
 
@@ -184,7 +247,7 @@ function toResult(
   spec: z.infer<typeof PlaywrightSpecSchema>,
   test: z.infer<typeof PlaywrightTestSchema>,
   suitePath: string[],
-  root: string,
+  source: Source,
 ): TestResult {
   const title = [...suitePath, spec.title].join(TITLE_SEPARATOR)
   const file = normaliseFilePath(spec.file)
@@ -218,7 +281,7 @@ function toResult(
     ),
   }
 
-  const error = toError(failing?.error, root)
+  const error = toError(failing, source)
   if (error !== undefined) normalised.error = error
 
   return normalised
@@ -229,16 +292,16 @@ function collect(
   suitePath: string[],
   out: TestResult[],
   depth: number,
-  root: string,
+  source: Source,
 ): void {
   // The outermost suite is the file itself; its title is the filename and would
   // duplicate `file` in every test title.
   const path = depth === 0 ? [] : [...suitePath, suite.title]
 
   for (const spec of suite.specs) {
-    for (const test of spec.tests) out.push(toResult(spec, test, path, root))
+    for (const test of spec.tests) out.push(toResult(spec, test, path, source))
   }
-  for (const child of suite.suites ?? []) collect(child, path, out, depth + 1, root)
+  for (const child of suite.suites ?? []) collect(child, path, out, depth + 1, source)
 }
 
 /**
@@ -247,11 +310,12 @@ function collect(
  * `meta` is supplied by the caller because the reporter records none of it — the
  * run identity comes from CI, not from the test tool. `repositoryRoot` is
  * optional and, when given, is stripped out of every error's free text — see
- * `relativise` for why that is normalisation rather than editing.
+ * `relativise` for why that is normalisation rather than editing. Without
+ * `readAttachment` no error carries its page.
  */
 export function normalisePlaywrightReport(
   raw: unknown,
-  meta: RunMetadata & { repositoryRoot?: string },
+  meta: RunMetadata & { repositoryRoot?: string; readAttachment?: ReadAttachment },
 ): TestRun {
   const parsed = PlaywrightReportSchema.safeParse(raw)
   if (!parsed.success) {
@@ -266,8 +330,11 @@ export function normalisePlaywrightReport(
   }
 
   const results: TestResult[] = []
-  const root = meta.repositoryRoot ?? ''
-  for (const suite of parsed.data.suites) collect(suite, [], results, 0, root)
+  const source: Source = {
+    root: meta.repositoryRoot ?? '',
+    readAttachment: meta.readAttachment ?? (() => null),
+  }
+  for (const suite of parsed.data.suites) collect(suite, [], results, 0, source)
 
   return {
     runId: meta.runId,

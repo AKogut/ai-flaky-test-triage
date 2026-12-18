@@ -11,7 +11,7 @@
 | prompt version      | `triage.v2`                                  |
 | model calls         | `replay`                                     |
 | dataset             | 40 fixtures in `eval/golden-dataset`         |
-| dataset revision    | `de84f76903ae9b5f`                           |
+| dataset revision    | `616277d2addea1c7`                           |
 | slice               | `dev` — the held-out slice is never ablated  |
 | samples per fixture | 5 (agent), 1 (baseline)                      |
 | scored per variant  | 39 (1 excluded)                              |
@@ -250,6 +250,7 @@ from the same list, so neither classifier can be denied something the other stil
 | error message | `errorMessage`                                  | an empty message                                                                    |
 | stack         | `errorStack`                                    | no stack                                                                            |
 | snippet       | `errorSnippet`                                  | no snippet                                                                          |
+| page          | `pageSnapshot`                                  | no page                                                                             |
 | history       | `flakinessSignal`, `statusHistory`              | what the analyser emits on a cache miss — this run alone, `historyAvailable: false` |
 | test source   | `testSource`                                    | no test source                                                                      |
 | run context   | `runContext`                                    | no run context                                                                      |

@@ -38,13 +38,25 @@ const fixture = (predicate: (input: ClassificationInput) => boolean): Classifica
   return found
 }
 
-const withEverything = fixture(
+const captured = fixture(
   (input) =>
     input.diff !== undefined &&
     input.testSource !== undefined &&
     input.subject.result.error?.stack !== undefined &&
     input.subject.result.error.snippet !== undefined,
 )
+
+/** With a page, which no captured fixture had at first, so that its blank has something to remove. */
+const withEverything: ClassificationInput = {
+  ...captured,
+  subject: {
+    ...captured.subject,
+    result: {
+      ...captured.subject.result,
+      error: { message: '', ...captured.subject.result.error, page: '- main' },
+    },
+  },
+}
 
 /** The one input no committed fixture carries yet, added so its blank has something to remove. */
 const withRunContext: ClassificationInput = {
@@ -122,6 +134,8 @@ describe('withhold', () => {
     expect(error(['errorStack'])).not.toHaveProperty('stack')
     expect(error(['errorStack'])?.message).toBe(withEverything.subject.result.error?.message)
     expect(error(['errorSnippet'])).not.toHaveProperty('snippet')
+    expect(error(['page'])).not.toHaveProperty('page')
+    expect(error(['page'])?.snippet).toBe(withEverything.subject.result.error?.snippet)
     expect(error(['errorMessage'])?.message).toBe('')
     expect(error(['errorMessage'])?.stack).toBe(withEverything.subject.result.error?.stack)
   })

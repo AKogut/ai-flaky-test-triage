@@ -189,6 +189,9 @@ export interface Question {
   options: CallOptions<RootCause>
 }
 
+/** What triage ran on when the answers were bought. The verdicts are part of the questions. */
+const STUDY_TRIAGE = 'triage.v2'
+
 /**
  * The first recorded verdict that gives the failure to the application.
  *
@@ -197,7 +200,7 @@ export interface Question {
  * written by somebody who knew the cause.
  */
 async function verdictOn(fixture: string): Promise<Classification> {
-  const { system, version } = loadPrompt(CURRENT_PROMPT.triage)
+  const { system, version } = loadPrompt(STUDY_TRIAGE)
   const transport = new CassetteTransport(unreachable(), { mode: 'replay' })
   for (let sample = 0; sample < DEFAULT_SAMPLES.agent; sample++) {
     const { classification } = await triage(loadPayload(fixture).payload, {

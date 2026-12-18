@@ -47,7 +47,7 @@ import { redactSecrets } from './redact.js'
  * Sized by what the field is worth rather than uniformly. A test title carries
  * one line of meaning and a 300-character cap loses nothing real; diff hunks are
  * where the answer usually is, so they get the largest share. The absolute
- * numbers are conservative — roughly 13k tokens of evidence at the sum — because
+ * numbers are conservative — roughly 14k tokens of evidence at the sum — because
  * the interesting cost here is not the bill but the fact that a prompt which
  * grows without limit is one nobody can reason about.
  *
@@ -65,6 +65,7 @@ export const FIELD_CAPS = {
   errorMessage: 2_000,
   errorStack: 4_000,
   errorSnippet: 1_500,
+  pageSnapshot: 4_000,
   testSource: 6_000,
   runContext: 1_500,
   sourceUnderTest: 24_000,
@@ -99,7 +100,7 @@ export const MIN_CAP = 96
  * Both matter: the proof is the guarantee, the runtime check is what stops a
  * future override from quietly removing it.
  */
-export const EVIDENCE_CHAR_BUDGET = 56_000
+export const EVIDENCE_CHAR_BUDGET = 60_000
 
 export class EvidenceBudgetError extends Error {
   constructor(
@@ -497,6 +498,7 @@ const FIELD_NAMES: Record<UntrustedField, string> = {
   errorMessage: 'error message',
   errorStack: 'stack trace',
   errorSnippet: 'code at the failure',
+  pageSnapshot: 'page at the failure',
   testSource: 'test source',
   runContext: 'tests that ran before it',
   sourceUnderTest: 'source under test',

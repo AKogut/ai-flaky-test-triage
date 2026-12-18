@@ -35,6 +35,14 @@ const TestErrorSchema = z
     /** Present when the reporter distinguishes expected from actual. */
     expected: z.string().optional(),
     actual: z.string().optional(),
+    /**
+     * What the browser showed when the test failed, as an accessibility tree.
+     *
+     * Only Playwright has one, and only for a test that had a page open. The error
+     * says which element was missing; this says what was there instead. When the
+     * assertion did find its element, Playwright saves that element and not the page.
+     */
+    page: z.string().optional(),
   })
   .strict()
 export type TestError = z.infer<typeof TestErrorSchema>

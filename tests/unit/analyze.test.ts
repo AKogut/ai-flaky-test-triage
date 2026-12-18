@@ -343,6 +343,21 @@ describe('the command', () => {
     expect(analysis.tests.length).toBeGreaterThan(0)
   })
 
+  /** The agents run in another job, which has the analysis and not the reporter's files. */
+  it('carries the page of a failure, from the files beside the report', () => {
+    const pages = (files: Record<string, string>) =>
+      analysisFrom(run(['--report', 'ci/results.json'], { files })).tests.flatMap(
+        ({ result }) => result.error?.page ?? [],
+      )
+    const directory = 'sample-completion-toggle-settles-before-assertion-chromium'
+    const page = '# Page snapshot\n\n```yaml\n- button "Done"\n```'
+    const report = { 'ci/results.json': playwrightReport }
+    expect(pages(report)).toEqual([])
+    expect(pages({ ...report, [`ci/test-results/${directory}/error-context.md`]: page })).toEqual([
+      '- button "Done"',
+    ])
+  })
+
   it('analyses both reports into one document', () => {
     const files = analysisFrom(run([])).tests.map((t) => t.result.file)
     expect(files.some((f) => f.endsWith('.spec.ts'))).toBe(true)

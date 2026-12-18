@@ -20,6 +20,7 @@ old one and links back to it. A correction of fact is added in place and marked 
 | [0010](0010-the-model-runs-in-ci-only-when-asked.md)           | The model runs in CI only when a maintainer asks    | Accepted                                                                     |
 | [0011](0011-a-milestone-that-measures-ends-with-the-number.md) | A milestone that measures is finished by the number | Accepted                                                                     |
 | [0012](0012-triage-runs-on-the-smaller-model.md)               | Triage runs on the smaller model                    | Accepted                                                                     |
+| [0013](0013-triage-sees-the-page-at-the-failure.md)            | Triage sees the page at the failure                 | Proposed                                                                     |
 
 ## When an ADR is required
 
