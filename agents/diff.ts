@@ -1,4 +1,5 @@
 import { GIT_TRUNCATED, type GitReader } from './git.js'
+import { isRecording, RECORDINGS } from './recordings.js'
 import { secretAcross } from './redact.js'
 
 /**
@@ -35,6 +36,10 @@ export const DIFF_LIMIT = 20_000
 export const DIFF_CUT =
   '\n[diff cut here to fit the classification input; later files are not shown]'
 
+/** Said to the model in place of the patch of those files. See `recordings.ts`. */
+export const recordingsLeftOut = (files: number): string =>
+  `\n[${String(files)} file(s) with recorded answers of a model changed too, and are not shown]`
+
 /**
  * Which range "the change under test" means in this job.
  *
@@ -50,11 +55,16 @@ export function diffRange(env: NodeJS.ProcessEnv): string {
 
 export interface DiffRead {
   range: string
-  /** The patch text, capped to the contract. Absent when the read failed or the change is empty. */
+  /**
+   * The patch text without recorded answers, capped to the contract. Absent when the
+   * read failed or the change is empty.
+   */
   diff?: string
   /** How long the patch was before it was cut to the contract. Absent when it fitted. */
   cutFrom?: number
-  /** Every path the change touches, read from git when the patch was cut. Absent when it fitted. */
+  /** Files with recorded answers that the patch goes without. Absent when there are none. */
+  leftOut?: number
+  /** Every path the change touches. Absent when the patch is whole, and names them all itself. */
   changedPaths?: string[]
   /** Why the read failed, for the job log. Absent when it worked. */
   failure?: string
@@ -65,14 +75,23 @@ export async function readDiff(open: () => GitReader, env: NodeJS.ProcessEnv): P
   const range = diffRange(env)
   try {
     const git = open()
-    const text = await git.diff({ range })
-    if (text === '') return { range }
-    const diff = fitDiff(text)
-    if (diff === text) return { range, diff }
-    // Asked of git, not parsed from `text`: the facade has a ceiling of its own,
-    // so on a very long diff even `text` can be missing its last files.
-    const names = await git.diff({ range, namesOnly: true })
-    return { range, diff, cutFrom: text.length, changedPaths: pathList(names) }
+    // Asked of git, not parsed from the patch: the facade has a ceiling of its own,
+    // so a very long patch can be missing its last files.
+    const paths = pathList(await git.diff({ range, namesOnly: true }))
+    const leftOut = paths.filter(isRecording).length
+    const text = await git.diff({ range, leaveOut: RECORDINGS })
+    if (text === '' && leftOut === 0) return { range }
+
+    const note = leftOut === 0 ? '' : recordingsLeftOut(leftOut)
+    const fitted = fitDiff(text, DIFF_LIMIT - note.length)
+    const cut = fitted !== text
+    return {
+      range,
+      diff: fitted + note,
+      ...(cut && { cutFrom: text.length }),
+      ...(leftOut > 0 && { leftOut }),
+      ...((cut || leftOut > 0) && { changedPaths: paths }),
+    }
   } catch (error) {
     return { range, failure: error instanceof Error ? error.message : String(error) }
   }

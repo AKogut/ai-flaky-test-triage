@@ -256,6 +256,8 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   // Read once, handed to every classifier. A failed read is reported, not fatal.
   const change = await readDiff(deps.git ?? (() => openRepository()), env)
   if (change.failure !== undefined) log(`  no diff for ${change.range}: ${change.failure}`)
+  if (change.leftOut !== undefined)
+    log(`  ${String(change.leftOut)} file(s) of recorded answers are left out of the diff`)
 
   // Every notice comes from one table, so the report and the command cannot
   // describe the same degradation in two different sets of words.

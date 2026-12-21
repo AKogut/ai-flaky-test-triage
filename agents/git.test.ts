@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   GIT_OUTPUT_CAP,
@@ -10,6 +10,8 @@ import {
   openRepository,
   type GitReader,
 } from './git.js'
+import { diffHeaders } from './diff-headers.js'
+import { isRecording, RECORDINGS } from './recordings.js'
 
 /**
  * Against a real repository built by real git, not a mocked client.
@@ -125,6 +127,43 @@ describe('reading a diff', () => {
 
     const names = await openRepository({ cwd: dir }).diff({ namesOnly: true })
     expect(names).toBe('after.ts\0before.ts\0with a space.ts\0')
+  })
+
+  /** One list, read by git and by `isRecording`. If they differ, a file is hidden that nobody counted. */
+  it('leaves out the files `isRecording` knows, from any directory of the repository', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sentra-git-recordings-'))
+    const files = [
+      'agents/replay/cassettes/.hidden.json',
+      'agents/replay/cassettes/README.md',
+      'agents/replay/cassettes/older/triage.v1.0a.json',
+      'agents/replay/cassettes/triage.v2.0a.json',
+      'agents/replay/cassettesXjson',
+      'app/answers/a.json',
+      'eval/answers/a.json',
+      'eval/cause-study/answers/root-cause.v3.0b.json',
+      'eval/cause-study/marks.json',
+      'eval/cause-study/sheet.md',
+      'eval/one/two/answers/a.json',
+      'x.ts',
+    ]
+    git(dir, ['init', '--quiet', '--initial-branch=main'])
+    git(dir, ['commit', '--quiet', '--allow-empty', '-m', 'first'])
+    for (const file of files) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true })
+      writeFileSync(join(dir, file), 'x\n')
+    }
+    git(dir, ['add', '.'])
+    git(dir, ['commit', '--quiet', '-m', 'second'])
+
+    const kept = files.filter((file) => !isRecording(file))
+    expect(files.filter(isRecording)).toHaveLength(4)
+    for (const cwd of [dir, join(dir, 'app')]) {
+      const repository = openRepository({ cwd })
+      const names = await repository.diff({ namesOnly: true, leaveOut: RECORDINGS })
+      expect(names.split('\0').filter(Boolean)).toEqual(kept)
+      const patch = await repository.diff({ leaveOut: RECORDINGS })
+      expect(diffHeaders(patch).map(({ to }) => to)).toEqual(kept)
+    }
   })
 })
 
