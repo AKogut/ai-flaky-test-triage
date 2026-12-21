@@ -16,7 +16,23 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v1.2.0._
+_No user-facing changes since v1.3.0._
+
+## v1.3.0 — 2026-12-21
+
+### Features
+
+- **agents:** the element each step acted on, for a version that is not in force ([#432](https://github.com/AKogut/ai-flaky-test-triage/pull/432))
+- **agents:** the page at the failure, for a prompt that asks for it ([#426](https://github.com/AKogut/ai-flaky-test-triage/pull/426))
+- **agents:** the page explained beside the page, for a version that is not in force ([#429](https://github.com/AKogut/ai-flaky-test-triage/pull/429))
+- **agents:** the steps of a failed test in the report ([#435](https://github.com/AKogut/ai-flaky-test-triage/pull/435))
+
+### Documentation
+
+- **docs:** why one verdict of the live run went wrong ([#424](https://github.com/AKogut/ai-flaky-test-triage/pull/424))
+- **eval:** the page did not earn its place in triage ([#427](https://github.com/AKogut/ai-flaky-test-triage/pull/427))
+- **eval:** the page explained beside the page falls one answer short ([#430](https://github.com/AKogut/ai-flaky-test-triage/pull/430))
+- **eval:** the steps name the cause and cost one fixture ([#433](https://github.com/AKogut/ai-flaky-test-triage/pull/433))
 
 ## v1.2.0 — 2026-12-18
 
