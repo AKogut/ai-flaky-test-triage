@@ -14,13 +14,7 @@ import { TokenBudget } from './model-client.js'
 import { DEFAULT_CONCURRENCY, hasWork, workList } from './orchestrate.js'
 import { runPipeline, type PipelineDeps } from './pipeline.js'
 import { redactSecrets } from './redact.js'
-import {
-  BASELINE_MODEL,
-  DEGRADATIONS,
-  renderReport,
-  TRUNCATION_NOTICE,
-  type ReportInput,
-} from './report.js'
+import { BASELINE_MODEL, DEGRADATIONS, renderReport, type ReportInput } from './report.js'
 import {
   collectorFrom,
   RunSpans,
@@ -435,14 +429,15 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   }
 
   /**
-   * The report, cut to what a comment holds. When that loses something, the whole
-   * of it goes beside it, because the notice in the cut one says where it is.
+   * The report, cut to what a comment holds. When that loses something, a finding
+   * or only the steps, the whole of it goes beside it, because the notice in the
+   * cut one says where it is.
    */
   function writeReport(input: ReportInput): void {
     const report = renderReport(input)
     write(options.out, report)
-    if (report.includes(TRUNCATION_NOTICE))
-      write(fullReportPath(options.out), renderReport({ ...input, limit: Infinity }))
+    const full = renderReport({ ...input, limit: Infinity })
+    if (full !== report) write(fullReportPath(options.out), full)
   }
 
   /** Null when absent or unreadable — a footer is never worth failing the run over. */

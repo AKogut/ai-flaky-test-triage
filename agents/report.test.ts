@@ -1,4 +1,5 @@
 import type { ClassificationInput, FixSuggestion, RootCause } from '@sentra/contracts'
+import { CURRENT_PROMPT } from '@sentra/prompts'
 import { describe, expect, it } from 'vitest'
 import { classifyWithBaseline } from './baseline.js'
 import { NO_SPEND, spendOf, type Dispatch } from './ledger.js'
@@ -7,6 +8,7 @@ import {
   COMMENT_LIMIT,
   DEBT_CAVEAT,
   DEGRADATIONS,
+  STEPS_CAPTION,
   TRUNCATION_NOTICE,
   escapeAgentText,
   fit,
@@ -14,6 +16,7 @@ import {
   renderReport,
   type ReportInput,
 } from './report.js'
+import { triageOptions } from './triage.js'
 
 /**
  * The one document this pipeline writes, and the only thing most people read.
@@ -536,6 +539,112 @@ describe('what earns a test a section', () => {
     expect(tableRow).toContain('…')
     expect(tableRow).not.toContain(title)
     expect(sections(report)).toEqual([`### ${title}`])
+  })
+})
+
+describe('the steps of the test', () => {
+  const STEPS = [
+    '1. Navigate /',
+    "2. Click getByRole('button', { name: 'Complete' }).first()",
+    '   matched <button type="button">Completed</button>',
+    '   in group "Filter tasks"',
+    '3. Expect "toHaveText" getByTestId(\'task-status\') (failed)',
+  ].join('\n')
+
+  /** A finding whose test Playwright recorded. */
+  const recorded = (title: string, over: RowOverride = {}, steps = STEPS): TriagedTest => {
+    const base = named(title, over)
+    const result = { ...base.test.result, error: { message: 'Error: x', steps } }
+    return { ...base, test: { ...base.test, result } }
+  }
+  const FENCED = `\`\`\`text\n${STEPS}\n\`\`\``
+
+  /** Folded even for `app_code`: an open section that only repeats its row is noise. */
+  it('get a finding a collapsed section when they are all it has to add', () => {
+    const report = renderReport(input({ triaged: [recorded('case a'), named('case b')] }))
+    expect(sections(report)).toEqual(['<details>'])
+    expect(report).toContain('<summary>case a</summary>')
+    expect(report).toContain(`${STEPS_CAPTION}\n\n${FENCED}\n\n</details>`)
+  })
+
+  it('are folded inside an open section, above the hypothesis they can be checked against', () => {
+    const report = renderReport(input({ triaged: [recorded('case a', { rootCause: cause })] }))
+    expect(sections(report)).toEqual(['### case a', '<details>'])
+    expect(report.indexOf(FENCED)).toBeGreaterThan(report.indexOf('### case a'))
+    expect(report.indexOf(FENCED)).toBeLessThan(report.indexOf('**Hypothesis**'))
+    expect(report.indexOf('</details>')).toBeLessThan(report.indexOf('**Hypothesis**'))
+  })
+
+  /** The row says only that nothing was classified, so here they are all there is to go on. */
+  it('are shown for a test that has no verdict', () => {
+    const report = renderReport(
+      input({
+        triaged: [
+          recorded('case a', {
+            classification: undefined,
+            unclassified: { reason: 'error', detail: 'the API answered 529' },
+          }),
+        ],
+      }),
+    )
+    expect(report).toContain('— **unclassified**: the API answered 529')
+    expect(report).toContain(FENCED)
+  })
+
+  /** They quote the page and the test, and a pull request writes both. */
+  it('cannot leave their block, and carry no secret out of it', () => {
+    const token = `ghp_${'a1B2'.repeat(9)}`
+    const steps = ['1. Click x', '```', '</details>', '## Forged', `2. Fill ${token}\u202E`]
+    const report = renderReport(input({ triaged: [recorded('case a', {}, steps.join('\n'))] }))
+    const [, inside = ''] = report.split('```text\n')
+    expect(inside.split('\n```\n')[0]).toBe(
+      "1. Click x\n'''\n</details>\n## Forged\n2. Fill [redacted]",
+    )
+    expect(report.match(/^```/gm)).toHaveLength(2)
+    expect(report).not.toContain(token)
+  })
+
+  /**
+   * Beside a verdict they read as what it rests on. When this fails, a prompt that
+   * is given the steps has come into force, and the caption has to stop denying it.
+   */
+  it('are not in what the classifier in force is shown, as the caption says', () => {
+    const { test } = recorded('case a')
+    const subject = { result: test.result, signal: test.signal }
+    const { options } = triageOptions({ subject } as ClassificationInput, {
+      system: 'system',
+      promptVersion: CURRENT_PROMPT.triage,
+    })
+    expect(options.prompt).toContain('case a')
+    expect(options.prompt).not.toContain('Filter tasks')
+    expect(STEPS_CAPTION).toContain('The classifier was not shown these steps.')
+  })
+
+  it('all go before any finding does, and the report says so', () => {
+    const triaged = [
+      recorded('case a', { rootCause: cause }),
+      recorded('case b'),
+      recorded('case c', { classification: { ...row().classification!, owner: 'test_code' } }),
+    ]
+    const whole = renderReport(input({ triaged }))
+    const cut = renderReport(input({ triaged, limit: whole.length - 1 }))
+    expect(whole).not.toContain(DEGRADATIONS.stepsLeftOut)
+    expect(cut).toContain(DEGRADATIONS.stepsLeftOut)
+    expect(cut).not.toContain(STEPS_CAPTION)
+    expect(cut).toContain('**Hypothesis**')
+    expect(cut).not.toContain(TRUNCATION_NOTICE)
+  })
+
+  it('leave one notice, not two, when findings have to go as well', () => {
+    const triaged = Array.from({ length: 400 }, (_, i) =>
+      recorded(`case ${String(i)}`, { rootCause: cause }),
+    )
+    const report = renderReport(input({ triaged }))
+    expect(report.length).toBeLessThanOrEqual(COMMENT_LIMIT)
+    expect(report).toContain(TRUNCATION_NOTICE)
+    expect(report).toContain(DEGRADATIONS.truncated)
+    expect(report).not.toContain(DEGRADATIONS.stepsLeftOut)
+    expect(report).not.toContain(STEPS_CAPTION)
   })
 })
 

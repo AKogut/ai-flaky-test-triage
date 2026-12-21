@@ -548,9 +548,12 @@ nothing else. The verdict stands, and the finding says what is missing and why.
 3. A section for each finding the table could not hold: a reason or a test name that was cut to fit its
    row, what was cut or redacted from the evidence, the hypothesis, alternative, fix suggestion and
    risks, or why a finding that should have them does not. `app_code` sections are open.
-4. The other sections are collapsed, in `<details>`.
+4. The other sections are collapsed, in `<details>`. A failed end-to-end test has one even when its row says
+   the rest: it holds the steps of the test, as Playwright recorded them, with the element each one acted on.
+   No agent is given the steps, and the section says so. In an open section they are folded.
 5. A collapsed flaky-debt section, when there is any: each failure that predates the run, with the
-   date it became unstable. Truncation drops it before any finding.
+   date it became unstable. When the report is too long for a comment, the steps go first, then this section,
+   then findings from the end.
 6. Footer: model, the prompt version of each agent that took part, token count, cost, the measured accuracy of whichever
    classifier produced the report, the agent's on a live run and the baseline's on every other, and a link to the methodology. **The
    report states the classifier's own measured accuracy inline**, so nobody reads it as ground
