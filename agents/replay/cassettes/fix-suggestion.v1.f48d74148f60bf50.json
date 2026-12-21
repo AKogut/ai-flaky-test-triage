@@ -1,8 +1,8 @@
 {
-  "key": "06ab7b2b69b9650b",
+  "key": "f48d74148f60bf50",
   "promptVersion": "fix-suggestion.v1",
   "model": "claude-opus-5-5",
-  "recordedAt": "2026-12-16",
+  "recordedAt": "2026-12-21",
   "sample": 0,
   "request": {
     "effort": "high",
@@ -330,31 +330,31 @@
       "",
       "- classified as: app_code / intermittent (confidence 0.70)",
       "- mechanism: race",
-      "- hypothesis (another model's, not a measurement): Likely a client-side lost update in useTasks. complete() now paints status 'done' at once and never writes the server's reply back into state. rename() still replaces the whole task with the reply from api.updateTask. When the title save is answered from a snapshot taken before completeTask landed, that reply carries 'In progress' and overwrites the optimistic 'done'. Doubt: the stack names applyOptimistic at useTasks.ts:64, which is not in the source shown, and earlier failures in the history suggest a race older than this change.",
-      "- stated alternative: The lost update may be on the server: updateTask could read, modify and write the whole row, so a concurrent title save writes 'In progress' back over completeTask's 'done'. Before the change, complete()'s own reply often landed last and hid this. Telling the two apart needs the server's updateTask/completeTask handlers and app/client/src/api.ts, none of which were shown. The test's unscoped getByRole('checkbox') could also hit a different checkbox; TaskRow.tsx changes one checkbox's testid but was not shown.",
-      "- implicated files (verified to exist): app/client/src/useTasks.ts",
-      "- implicated symbols: complete, rename, applyOptimistic, api.updateTask, api.completeTask"
+      "- hypothesis (another model's, not a measurement): Since the diff, complete() paints status 'done' locally and discards the server's reply. rename() still replaces the whole task with the updateTask response. If the server handled the title update before completeTask, that response carries 'In progress' and, landing after the optimistic paint, overwrites 'done'. Before, complete() applied its own server reply, so 'done' usually won. The stack names applyOptimistic at useTasks.ts:64, which is not in the source shown; the TaskRow onChange wiring and the server handlers were not shown.",
+      "- stated alternative: The server's updateTask may write the full record and reset status, or completeTask may fail without any client rollback or surfaced error; the server source would be needed to tell. Or the test is not a valid detector: getByRole('checkbox') is page-wide rather than row-scoped, and the saveTitle helper is not shown, so the click may hit a different row's checkbox. The TaskRow data-testid rename does not affect this test, which does not use that id.",
+      "- implicated files (verified to exist): app/client/src/useTasks.ts, app/client/src/TaskRow.tsx",
+      "- implicated symbols: useTasks, complete, rename, api.updateTask, api.completeTask, applyOptimistic"
     ]
   },
-  "inputTokens": 6168,
+  "inputTokens": 6157,
   "response": {
     "raw": {
-      "summary": "Make rename() merge only the title from the server reply so a concurrent optimistic complete() is not overwritten; first confirm the server is not also losing the update.",
-      "approach": "On the shown code, rename() replaces the whole task with api.updateTask's reply. A reply from before completeTask landed carries the old status and overwrites the optimistic 'done'. The smallest fix is for each action to write back only the field it owns. Reverting complete() to replace the whole task from its reply only reverses the race, since that reply can carry a stale title. Two caveats. The stack names applyOptimistic at useTasks.ts:64, which is not in the source shown, so what ran may differ. If the server's updateTask does a whole-row read-modify-write, this patch only hides the bug on screen. The DB still holds 'In progress', and the fix then belongs in the handler (api.ts and the server were not shown).",
-      "patch": "--- a/app/client/src/useTasks.ts\n+++ b/app/client/src/useTasks.ts\n@@ async function rename(id: string, title: string) {\n     const updated = await api.updateTask(id, { title })\n-    setTasks((current) => current.map((t) => (t.id === id ? updated : t)))\n+    // Take only the field this action changed: a concurrent complete()/move()\n+    // may have changed status after this request was sent.\n+    setTasks((current) => current.map((t) => (t.id === id ? { ...t, title: updated.title } : t)))\n   }",
+      "summary": "Make rename() merge only the title from the updateTask reply, so a reply carrying a stale status cannot overwrite the optimistic 'done' painted by complete().",
+      "approach": "The race comes from rename() replacing the whole task with the server's reply. If that reply was produced before completeTask ran, it carries 'In progress' and wipes the optimistic 'done'. The smallest fix is to copy only `title` from the reply. Reverting complete() to apply its own reply would only restore the old behaviour, where 'done' usually won; it would not remove the race. Caveats: the stack names applyOptimistic at useTasks.ts:64, but that function is not in the source shown, so the code that ran may differ from this file. The server handlers were not shown either. If server updateTask itself resets status, this patch only hides the bug on the client. Also scope the test's checkbox to `row`.",
+      "patch": "--- a/app/client/src/useTasks.ts\n+++ b/app/client/src/useTasks.ts\n@@ export function useTasks() {\n   async function rename(id: string, title: string) {\n     const updated = await api.updateTask(id, { title })\n-    setTasks((current) => current.map((t) => (t.id === id ? updated : t)))\n+    // Apply only the field this call changed; a whole-record replace can carry\n+    // a status read before a concurrent complete() and undo it.\n+    setTasks((current) =>\n+      current.map((t) => (t.id === id ? { ...t, title: updated.title } : t)),\n+    )\n   }",
       "risks": [
-        "If the server's updateTask overwrites the whole row, the board shows 'Done' while the DB keeps 'In progress'. The next load() or page reload silently reverts it, and the test may pass while the product is still wrong.",
-        "Fields the server derives on rename (e.g. updatedAt, normalised title, version) no longer reach client state. Rows reading those fields go stale until reload.",
-        "move() has the same whole-object replace pattern and can still clobber a concurrent rename's title or an optimistic complete. Fixing only rename() leaves that path open.",
-        "The stack frame applyOptimistic at line 64 does not exist in the shown file, so the patched code may not be the code that failed. Verify against the actual commit before applying."
+        "Fields the server derives on rename (updatedAt, slug, normalised title) stop reaching the board until the next reload, because only `title` is copied from the reply.",
+        "If the server's updateTask writes the full record and resets status, the client now shows 'Done' while the server stores 'In progress'. The bug is hidden until reload instead of fixed.",
+        "The stack points at applyOptimistic (useTasks.ts:64), which is absent from the shown source. The deployed code may differ, so this patch could target the wrong function.",
+        "move() and reopen() keep the same whole-record replace and can still race with complete() in the same way."
       ],
-      "testGap": "Two tests are missing. A useTasks unit test should delay api.updateTask and return a reply with a stale status while complete() runs, then assert status stays 'done'. An e2e variant should reload the page after both changes and assert both title and 'Done' persist, which separates a client race from a server one. The e2e test should also scope the checkbox to the row (row.getByRole('checkbox')) so it cannot hit another checkbox."
+      "testGap": "Missing: a hook-level test of useTasks with manually resolved api mocks. Start complete(id), then start rename(id). Resolve the updateTask reply last with status 'in_progress' and assert the status stays 'done'. Also missing: a server test that a title-only updateTask leaves status untouched. The e2e test should use row.getByRole('checkbox') so it cannot click another row's checkbox."
     },
     "stopReason": "end_turn",
     "model": "claude-opus-5-5",
     "usage": {
-      "inputTokens": 6168,
-      "outputTokens": 2162
+      "inputTokens": 6157,
+      "outputTokens": 1619
     }
   }
 }

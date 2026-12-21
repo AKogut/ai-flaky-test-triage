@@ -420,12 +420,14 @@ const stepsOf = (entry: TriagedTest): string | undefined => entry.test.result.er
 /**
  * What stands above the steps.
  *
- * Beside a verdict they read as what it rests on, and they are not: no prompt in
- * use is given them (#431). A test holds the last sentence to the prompt in force.
+ * Beside a verdict they read as what it rests on, and they are not: triage is not
+ * given them (#431). The agent that looks for the cause is (#438), so a section with
+ * a hypothesis says that too. A test holds both sentences to the prompts in force.
  */
 export const STEPS_CAPTION =
   'What the test did up to the failure, as Playwright recorded it. Under a step is the element its ' +
   'locator matched, and the part of the page that holds it. The classifier was not shown these steps.'
+export const STEPS_SHOWN = 'The agent that wrote the hypothesis was.'
 
 /**
  * The steps as they were recorded, in a fence, where nothing is markup.
@@ -434,9 +436,10 @@ export const STEPS_CAPTION =
  * stands between them and this document, so they get here what a prompt would
  * have given them: secrets and invisible characters removed, and the same cap.
  */
-function stepLines(steps: string): string[] {
+function stepLines(steps: string, explained: boolean): string[] {
   const { text } = sanitiseField('testSteps', steps)
-  return [STEPS_CAPTION, '', '```text', text.replace(/```/g, "'''"), '```', '']
+  const caption = explained ? `${STEPS_CAPTION} ${STEPS_SHOWN}` : STEPS_CAPTION
+  return [caption, '', '```text', text.replace(/```/g, "'''"), '```', '']
 }
 
 const collapsible = (summary: string, lines: readonly string[]): string[] => [
@@ -477,7 +480,7 @@ function section(entry: TriagedTest, open: boolean, steps: string | undefined): 
   // Before the hypothesis, which can be checked against them. One click away in
   // either kind of section, so they are not folded twice.
   if (steps !== undefined) {
-    const shown = stepLines(steps)
+    const shown = stepLines(steps, entry.rootCause !== undefined)
     lines.push(...(open ? collapsible('What the test did', shown) : shown))
   }
 

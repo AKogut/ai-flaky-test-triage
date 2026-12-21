@@ -313,7 +313,7 @@ concurrency limit, token budget and partial failure; retries are in `agents/mode
 Triage runs on every test selected above. Root cause and fix suggestion run on the `app_code` verdicts at or above
 the confidence threshold in `eval/metrics.json`, which counts only when it was derived for the triage
 prompt in use; otherwise both stay off and the log says so. They are also given the source of the code
-the failure ran through, which triage is not. `agents/assembly.ts` picks it, and `npm run demo` and
+the failure ran through, which triage is not, and root cause the steps of a failed end-to-end test. `agents/assembly.ts` picks it, and `npm run demo` and
 `cassettes:check` put their runs together with the same code.
 
 Without credentials the triage call is replaced by the baseline heuristic, and the report says which

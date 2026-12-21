@@ -437,13 +437,19 @@ and the runner: none of the seven failures [measured above](#what-a-failure-cost
 file. The prompt then says the source is unavailable, and the agent works from the diff, the test and
 the error.
 
+**The steps of a failed end-to-end test** come with the evidence: what the test did, and which element each step acted on, out of
+Playwright's trace. A note above them says what they are. They are there because the verdict can be wrong in a way only they show: the
+test clicked something its author did not mean, and nothing is wrong with the application. With them the agent names that in 30 answers of
+30, and without them in 4 ([measured](eval-methodology.md#what-the-steps-did-for-root-cause), [ADR-0014](adr/0014-root-cause-is-given-the-steps.md)).
+A failure without steps is asked what it was asked before. Triage and fix suggestion are not given them.
+
 ### When the stack names no application file
 
-**This is written and not in force.** `root-cause.v1` and `fix-suggestion.v1` are the current prompts, and
-they call every file they are shown code the failure ran through. Under them an end-to-end failure still
+**This is written and not in force.** The current prompts are `root-cause.v3`, with the words of the first version, and
+`fix-suggestion.v1`. They call every file they are shown code the failure ran through. Under them an end-to-end failure still
 gets no source. The second versions can say that a file was chosen. Whether they do better was
 [not measured](eval-methodology.md#source-for-an-end-to-end-failure) (#355): the answers that compare the two were
-bought, and nobody marked them. So the first versions stay.
+bought, and nobody marked them. So the words of the first versions stay.
 
 The rule is in `agents/application-source.ts`. No model takes part in it.
 
@@ -550,7 +556,8 @@ nothing else. The verdict stands, and the finding says what is missing and why.
    risks, or why a finding that should have them does not. `app_code` sections are open.
 4. The other sections are collapsed, in `<details>`. A failed end-to-end test has one even when its row says
    the rest: it holds the steps of the test, as Playwright recorded them, with the element each one acted on.
-   No agent is given the steps, and the section says so. In an open section they are folded.
+   Triage is not given the steps and root cause is, and the section says which of them saw
+   them. In an open section they are folded.
 5. A collapsed flaky-debt section, when there is any: each failure that predates the run, with the
    date it became unstable. When the report is too long for a comment, the steps go first, then this section,
    then findings from the end.
