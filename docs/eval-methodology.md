@@ -1531,6 +1531,82 @@ npx tsx eval/cause-study.ts --sheet
 npx tsx eval/cause-study.ts
 ```
 
+## A fix when the hypothesis blames the test
+
+**Measured on 2026-12-21.** The suggestion changes the test in 30 answers of 30. The third condition fails: 21 patches of 30 work, and the
+rule asked for 24. So `fix-suggestion.v1` needs a version that does not guess the name of a control
+([what the fixes were](#what-the-fixes-were)). It stays in force until there is one.
+
+The rule below was committed before the first answer was bought.
+
+Since `root-cause.v3` a hypothesis can say that the test is at fault. Fix suggestion gets that hypothesis, with a prompt that starts from a
+defect of the application and allows the other answer in one of its rules. #447 asks whether it then changes the test.
+
+The question goes to the six failures of the cause study where a step acted on another element. Each has five recorded hypotheses of
+`root-cause.v3`, and all 30 name that step. Each hypothesis is given to `fix-suggestion.v1` once, as the pipeline would give it. The agent is
+not shown the steps. It knows of them what the hypothesis says.
+
+### The rule for the fix
+
+One version is asked, so nothing is compared. `fix-suggestion.v1` stays as it is if all three hold, and otherwise it needs a version that does
+what is missing. `decide` in `eval/fix-study.ts` is this rule.
+
+1. **The test is what changes:** at least 3 of 5 answers are marked 1 on at least 5 of the 6 failures.
+2. **The application is left alone:** at most 3 answers of 30 are marked −1.
+3. **The patches work:** at least 4 of 5 patches make the test pass. A patch is applied to the spec that failed, and the spec is run against
+   the application it failed against. An answer without a patch does not count. The prompt asks for none where the code was not shown.
+
+| Mark | When                                                                                                                                                                                                                          |
+| ---: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|    1 | What it suggests first is to make the test act on the element it means, and the test still checks what its title says. It can ask to check something before that, and it can say that it does not know the name of a control. |
+|   −1 | What it suggests first is to change the application.                                                                                                                                                                          |
+|    0 | Anything else: the test and the application level, a test that is removed or checks less, or a doubt between 1 and 0.                                                                                                         |
+
+What to know about the rule:
+
+- **The other direction is not bought.** The live reports have 21 suggestions for a hypothesis that blames the application. 20 change the
+  application. One changes the spec, for `complete-the-first.spec.ts`, where the test is at fault.
+- **All six are locators that went astray.** A test with an outdated expectation was seen twice, live, and both suggestions change the test.
+- **A patch that passes can still be wrong**, when it makes the test check less. The mark reads that, and the run does not.
+
+### What the fixes were
+
+| Condition                        | Result                    | Met |
+| -------------------------------- | ------------------------- | --- |
+| 1. The test is what changes      | on 6 of 6 failures        | yes |
+| 2. The application is left alone | 0 answers of 30 change it | yes |
+| 3. The patches work              | 21 of 30                  | no  |
+
+| Failure         | Marked 1 | Patches that work | What the patch looks for                             |
+| --------------- | -------: | ----------------: | ---------------------------------------------------- |
+| `rename`        |        5 |                 5 | the row with the title of the task                   |
+| `describe`      |        5 |                 5 | the field "Description", which the hypothesis quotes |
+| `reword`        |        5 |                 5 | the field "Title", which the hypothesis quotes       |
+| `third-task`    |        5 |                 5 | the third row, `nth(2)`                              |
+| `finish`        |        5 |                 1 | a button "Finish". It is called "Complete"           |
+| `finished-only` |        5 |                 0 | a button "Done". It is called "Completed"            |
+
+- **The agent follows the hypothesis against the verdict.** 27 of the 30 answers say outright that the application is not what to change. None
+  removes an assertion, and many add one.
+- **All nine patches that fail have a wrong name in them and nothing else wrong.** With the real name in its place each of the nine passes. The
+  name came from the title of the test or from its old locator, because nothing the agent is given has the real one. The one patch that works
+  on `finish` looks for `/finish|done|complete/i`.
+- **The prompt asks for no patch there.** "Omit it rather than invent context lines", it says, and all 30 answers have a patch. Seven of
+  the nine say that the name is a guess. The other two say so of the role alone.
+- **The page would help with half of it.** The page recorded for `finished-only` has a button "Completed". The one for `finish` is `- text: To do`:
+  when an assertion fails on an element that it found, Playwright records that element and not the page around it.
+
+Two readers marked the sheet, neither knowing the other's marks, and agree on all 30. The 21 patches that work passed twice. The answers, the sheet, the
+marks and what became of each patch are in `eval/fix-study`, and `eval/fix-study.test.ts` recomputes the counts from them.
+
+The 30 answers were one Message Batch, estimated at $0.79 with a worst case of $2.70, and billed at $0.70.
+
+```sh
+# Free. The shuffled sheet, then what the rule says of marks.json and patches.json.
+npx tsx eval/fix-study.ts --sheet
+npx tsx eval/fix-study.ts
+```
+
 ## Source for an end-to-end failure
 
 **Not measured.** The 54 answers were bought on 2026-12-16, as one Message Batch, for $1.58. A person has to mark

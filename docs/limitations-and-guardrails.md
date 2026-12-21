@@ -114,6 +114,10 @@ larger diff than a fixture.
   footer says so. The verdict behind a hypothesis is usually right; the hypothesis can still be wrong. And the
   threshold holds almost nothing back now: at 0.40 every `app_code` verdict of the development slice is explained,
   4 of the 108 wrongly blamed on the application.
+- **A suggested patch can have a made-up name in it.** On six failures where the hypothesis blames the test, the suggestion changes the test in all 30 answers.
+  Nine of those 30 patches do not work, because they look for a button by a name that the agent guessed
+  ([what the fixes were](eval-methodology.md#what-the-fixes-were)). Seven of the nine say that it is a guess. Check the name on the page
+  before using such a patch.
 - **A verdict without a ⚠️ is not a confirmed one.** The mark is there when the root cause says that it contradicts the verdict. Of 55
   recorded answers on failures that are not the application's, 27 say so, all of them where a step acted on the wrong element. The
   other 28 leave it open or explain a defect that is not there. Only `app_code` verdicts get a root cause, so no other verdict can have the mark.
