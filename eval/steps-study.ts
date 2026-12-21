@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { DATASET_DIR, listFixtures, loadLabels, loadPayload } from './dataset.js'
 import {
   ANSWERS,
+  askingTriage,
   FAILURES,
   isRight,
   markedStudy,
@@ -125,7 +126,7 @@ export const study = markedStudy<Version>({
     [FIRST]: earlier.causes[FIRST] ?? '',
     ...Object.fromEntries(Object.entries(ALL).map(([name, { cause }]) => [name, cause])),
   },
-  payloadsIn,
+  ...askingTriage<Version>(payloadsIn),
   answersIn: (name, version, own) => {
     if (version === STEPS || name in NEW_FAILURES) return own
     // The study before this one bought what it did not find with the dataset.

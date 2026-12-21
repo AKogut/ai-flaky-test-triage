@@ -1,0 +1,42 @@
+{
+  "name": "finished-only-narrows-the-board-to-finished-tasks",
+  "scenario": "A test clicks the word \"Done\" on the board and expects the finished tasks alone. Every task is still listed.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/finished-only.spec.ts›narrows the board to finished tasks",
+      "title": "narrows the board to finished tasks",
+      "file": "tests/e2e/finished-only.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 0,
+      "startedAt": "2026-12-21T09:52:58.986Z",
+      "flakyWithinRun": false,
+      "durationMs": 10211,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.task-title')\nTimeout: 10000ms\n\u001b[32m- Expected  - 0\u001b[39m\n\u001b[31m+ Received  + 4\u001b[39m\n\n\u001b[2m  Array [\u001b[22m\n\u001b[31m+   \"Write the incident postmortem\",\u001b[39m\n\u001b[31m+   \"Review the migration plan\",\u001b[39m\n\u001b[2m    \"Renew the staging certificate\",\u001b[22m\n\u001b[2m    \"Review the release checklist\",\u001b[22m\n\u001b[31m+   \"Draft the release notes\",\u001b[39m\n\u001b[31m+   \"Investigate the board spec\",\u001b[39m\n\u001b[2m  ]\u001b[22m\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title')\u001b[22m\n\u001b[2m    24 × locator resolved to 6 elements\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.task-title')\nTimeout: 10000ms\n\u001b[32m- Expected  - 0\u001b[39m\n\u001b[31m+ Received  + 4\u001b[39m\n\n\u001b[2m  Array [\u001b[22m\n\u001b[31m+   \"Write the incident postmortem\",\u001b[39m\n\u001b[31m+   \"Review the migration plan\",\u001b[39m\n\u001b[2m    \"Renew the staging certificate\",\u001b[22m\n\u001b[2m    \"Review the release checklist\",\u001b[22m\n\u001b[31m+   \"Draft the release notes\",\u001b[39m\n\u001b[31m+   \"Investigate the board spec\",\u001b[39m\n\u001b[2m  ]\u001b[22m\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title') with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title')\u001b[22m\n\u001b[2m    24 × locator resolved to 6 elements\u001b[22m\n\n    at tests/e2e/finished-only.spec.ts:11:30",
+        "snippet": "   9 |   await page.getByText('Done').first().click()\n  10 |\n> 11 |   await expect(titles(page)).toHaveText([\n     |                              ^\n  12 |     'Renew the staging certificate',\n  13 |     'Review the release checklist',\n  14 |   ])",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\"\n  - generic:\n    - generic: New task\n    - textbox \"New task\":\n      - /placeholder: What needs doing?\n    - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Write the incident postmortem\n        - paragraph: Due Friday. Include the timeline.\n      - generic:\n        - button \"Move up\" [disabled]\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Review the migration plan\n        - paragraph: Second pass — check the rollback path.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - paragraph: Renew the staging certificate\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - generic:\n        - paragraph: Review the release checklist\n        - paragraph: Signed off last week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Draft the release notes\n        - paragraph: Wait for the eval numbers first.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Investigate the board spec\n        - paragraph: It has failed four times this week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\" [disabled]\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"",
+        "steps": "1. Navigate /\n2. Expect \"toBeHidden\" getByTestId('loading-state')\n3. Click getByText('Done').first()\n   matched <span class=\"task-status\" data-testid=\"task-status\">Done</span>\n   in listitem \"Done Renew the staging certificate\"\n4. Expect \"toHaveText\" locator('.task-title') (failed)"
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/finished-only.spec.ts›narrows the board to finished tasks",
+      "flakinessScore": 0,
+      "consecutiveFailures": 5,
+      "totalRuns": 5,
+      "statusHistory": "FFFFF",
+      "firstSeenAt": "2026-12-21T09:50:40.858Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 0,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { open, titles } from './board.js'\nimport { expect, test } from './fixtures.js'\n\ntest.beforeEach(async ({ page }) => {\n  await open(page)\n})\n\ntest('narrows the board to finished tasks', async ({ page }) => {\n  await page.getByText('Done').first().click()\n\n  await expect(titles(page)).toHaveText([\n    'Renew the staging certificate',\n    'Review the release checklist',\n  ])\n})"
+}

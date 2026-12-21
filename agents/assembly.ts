@@ -90,10 +90,11 @@ export function locate(path: string, checkout: Checkout): string | null {
 /**
  * The prompts that call everything in `sourceUnderTest` code the failure ran
  * through. Under one of them a chosen file would be read as a traced one, so it
- * is not sent. Every later version tells the two apart.
+ * is not sent. The second versions tell the two apart.
  */
 const READS_EVERY_FILE_AS_TRACED: ReadonlySet<string> = new Set([
   'root-cause.v1',
+  'root-cause.v3',
   'fix-suggestion.v1',
 ])
 

@@ -78,13 +78,12 @@ export interface ContextOptions {
    * has none. `beside`: a note says it above the field, so a failure without one
    * hears nothing about it. Absent: nobody says it, and the field is neither sent
    * nor named as missing. The last two keep the requests of the prompts written
-   * before it what they were, to the character. Only triage sets it: see
-   * `triageOptions`.
+   * before it what they were, to the character. See `explainedTo`.
    */
   explained?: Explained
 }
 
-export type Explained = Partial<Record<LaterField, 'prompt' | 'beside'>>
+type Explained = Partial<Record<LaterField, 'prompt' | 'beside'>>
 
 /** Each with its text, where the failure has one. */
 const LATER_FIELDS = {
@@ -92,6 +91,27 @@ const LATER_FIELDS = {
   pageSnapshot: (error?: TestError) => error?.page,
 }
 type LaterField = keyof typeof LATER_FIELDS
+
+/**
+ * Which prompts are given the page and the steps of the test, and where each is
+ * told what they are.
+ *
+ * A version that is not here gets neither, and no word that one was left out. That
+ * holds for those written before them: their requests must not change, because
+ * published numbers rest on recorded answers to them.
+ */
+const EXPLAINED: Readonly<Partial<Record<string, Explained>>> = {
+  'triage.v3': { pageSnapshot: 'prompt' },
+  'triage.v4': { pageSnapshot: 'beside' },
+  'triage.v5': { testSteps: 'beside', pageSnapshot: 'beside' },
+  'root-cause.v3': { testSteps: 'beside' },
+}
+
+/** The part of the options that a prompt version settles. */
+export const explainedTo = (promptVersion: string): Pick<ContextOptions, 'explained'> => {
+  const explained = EXPLAINED[promptVersion]
+  return explained === undefined ? {} : { explained }
+}
 
 const isLater = (field: ContextField): field is LaterField => field in LATER_FIELDS
 
@@ -118,7 +138,7 @@ export const PAGE_NOTE = [
   'follows from what else is not in it.',
 ].join('\n')
 
-/** What the steps are. Frozen like `PAGE_NOTE`, as part of `triage.v5`. */
+/** What the steps are. Frozen like `PAGE_NOTE`, as part of `triage.v5` and `root-cause.v3`. */
 export const STEPS_NOTE = [
   'About testSteps: what Playwright recorded this end-to-end test doing, in order, up to the',
   'failure. Under a step is the element its locator matched, and the part of the page that holds',

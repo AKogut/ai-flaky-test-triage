@@ -1,0 +1,42 @@
+{
+  "name": "third-task-moves-the-third-task-up",
+  "scenario": "A test moves a task up by one and reads the title in the second row. It is the title that was there before.",
+  "subject": {
+    "result": {
+      "testId": "tests/e2e/third-task.spec.ts›moves the third task up",
+      "title": "moves the third task up",
+      "file": "tests/e2e/third-task.spec.ts",
+      "status": "failed",
+      "attempts": 1,
+      "workerIndex": 4,
+      "startedAt": "2026-12-21T09:53:20.567Z",
+      "flakyWithinRun": false,
+      "durationMs": 10317,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.task-title').nth(1)\nExpected: \u001b[32m\"Re\u001b[7mn\u001b[27mew the \u001b[7mstaging certificate\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Re\u001b[7mvi\u001b[27mew the \u001b[7mmigration plan\u001b[27m\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title').nth(1) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title').nth(1)\u001b[22m\n\u001b[2m    24 × locator resolved to <p class=\"task-title\">Review the migration plan</p>\u001b[22m\n\u001b[2m       - unexpected value \"Review the migration plan\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.task-title').nth(1)\nExpected: \u001b[32m\"Re\u001b[7mn\u001b[27mew the \u001b[7mstaging certificate\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Re\u001b[7mvi\u001b[27mew the \u001b[7mmigration plan\u001b[27m\"\u001b[39m\nTimeout:  10000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title').nth(1) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title').nth(1)\u001b[22m\n\u001b[2m    24 × locator resolved to <p class=\"task-title\">Review the migration plan</p>\u001b[22m\n\u001b[2m       - unexpected value \"Review the migration plan\"\u001b[22m\n\n    at tests/e2e/third-task.spec.ts:11:37",
+        "snippet": "   9 |   await items(page).nth(3).getByRole('button', { name: 'Move up' }).click()\n  10 |\n> 11 |   await expect(titles(page).nth(1)).toHaveText('Renew the staging certificate')\n     |                                     ^\n  12 | })\n  13 |",
+        "page": "- paragraph: Review the migration plan",
+        "steps": "1. Navigate /\n2. Expect \"toBeHidden\" getByTestId('loading-state')\n3. Click getByTestId('task-item').nth(3).getByRole('button', { name: 'Move up' })\n   matched <button type=\"button\">Move up</button>\n   in listitem \"Done Review the release checklist Signed off last week.\"\n4. Expect \"toHaveText\" locator('.task-title').nth(1) (failed)\n   matched <p class=\"task-title\">Review the migration plan</p>\n   in listitem \"To do Review the migration plan Second pass — check the rollback path.\""
+      }
+    },
+    "signal": {
+      "testId": "tests/e2e/third-task.spec.ts›moves the third task up",
+      "flakinessScore": 0,
+      "consecutiveFailures": 5,
+      "totalRuns": 5,
+      "statusHistory": "FFFFF",
+      "firstSeenAt": "2026-12-21T09:50:40.858Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 4,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { items, open, titles } from './board.js'\nimport { expect, test } from './fixtures.js'\n\ntest.beforeEach(async ({ page }) => {\n  await open(page)\n})\n\ntest('moves the third task up', async ({ page }) => {\n  await items(page).nth(3).getByRole('button', { name: 'Move up' }).click()\n\n  await expect(titles(page).nth(1)).toHaveText('Renew the staging certificate')\n})"
+}

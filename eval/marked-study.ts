@@ -34,14 +34,14 @@ import {
 import { parseArgs, type StudyOptions } from './source-study.js'
 
 /**
- * A study of one change to what triage is shown, where somebody has to read the
+ * A study of one change to what an agent is shown, where somebody has to read the
  * answers: a verdict can be counted, and whether the cause was named cannot.
  *
  * The question, the key and the rule are a plan, in a file of its own, and they are
  * committed before any answer is bought. What is the same for every plan is here.
  *
  * 1. `--estimate` prices it, and `--buy` pays for the answers.
- * 2. `--sheet` writes the reasoning of every answer, shuffled, without its version.
+ * 2. `--sheet` writes what every answer says, shuffled, without its version.
  * 3. `marks.json` is filled in from the sheet.
  * 4. With no options, the command says what the rule says.
  */
@@ -65,7 +65,7 @@ export interface Failure {
   verdict: Verdict | null
 }
 
-interface Plan<V extends string> {
+interface Plan<V extends string, A> {
   /** The study lives in `eval/<slug>.ts` and `eval/<slug>/`. */
   slug: string
   issue: number
@@ -77,24 +77,41 @@ interface Plan<V extends string> {
   asks: () => readonly (readonly [name: string, version: V])[]
   /** The failures whose answers are marked, in the order of the sheet, with the cause of each. */
   causes: Readonly<Record<string, string>>
-  payloadsIn: (name: string) => string
+  /** The request for one answer. */
+  ask: (name: string, version: V, sample: number) => CallOptions<A>
+  /** The part of an answer that is marked. Anything else could say who was shown what. */
+  said: (answer: A) => string
+  /** What a mark can be, when it is not only 1 for a cause that is named and 0. */
+  marks?: { allowed: readonly number[]; guide: string }
   /** Where the answers are recorded, given the study's own. Undefined: with those of the dataset. */
   answersIn: (name: string, version: V, own: string) => string | undefined
 }
 
-export interface Question<V extends string = string> {
+/** The half of a plan that every study of triage shares. */
+export const askingTriage = <V extends string>(payloadsIn: (name: string) => string) => ({
+  ask: (name: string, version: V, sample: number): CallOptions<Classification> => {
+    const { system } = loadPrompt(version)
+    const { payload } = loadPayload(name, payloadsIn(name))
+    return triageOptions(payload, { system, promptVersion: version, sample }).options
+  },
+  said: ({ reasoning }: Pick<Classification, 'reasoning'>): string => reasoning,
+})
+
+export interface Question<V extends string = string, A = Classification> {
   /** Says nothing about the version, and puts the answers of one failure in an order nobody chose. */
   id: string
   name: string
   version: V
   sample: number
-  options: CallOptions<Classification>
+  options: CallOptions<A>
 }
 
-export type Answered<V extends string = string> = Question<V> & { answer: Classification | null }
+export type Answered<V extends string = string, A = Classification> = Question<V, A> & {
+  answer: A | null
+}
 
-const MarkSchema = z.union([z.literal(0), z.literal(1)])
-export type Marks = Readonly<Record<string, 0 | 1>>
+const YES_OR_NO = [0, 1]
+export type Marks = Readonly<Record<string, number>>
 
 export interface Condition {
   asks: string
@@ -103,27 +120,24 @@ export interface Condition {
 }
 
 /** The study a plan describes. `dir` is always where its answers and marks are: a test has its own. */
-export function markedStudy<V extends string>(plan: Plan<V>) {
+export function markedStudy<V extends string, A = Classification>(plan: Plan<V, A>) {
   const home = `eval/${plan.slug}`
   const name = plan.slug.replaceAll('-', ' ')
   const config = withModel(plan.model)
 
-  const ask = (failure: string, version: V): Question<V>[] => {
-    const { system } = loadPrompt(version)
-    const { payload } = loadPayload(failure, plan.payloadsIn(failure))
-    return Array.from({ length: SAMPLES }, (_, sample) => {
-      const { options } = triageOptions(payload, { system, promptVersion: version, sample })
+  const ask = (failure: string, version: V): Question<V, A>[] =>
+    Array.from({ length: SAMPLES }, (_, sample) => {
+      const options = plan.ask(failure, version, sample)
       const id = createHash('sha256')
         .update(cassetteKey(buildRequest(options, config)))
         .digest('hex')
       return { id: id.slice(0, 8), name: failure, version, sample, options }
     })
-  }
 
-  const questions = (): Question<V>[] => plan.asks().flatMap((asked) => ask(...asked))
+  const questions = (): Question<V, A>[] => plan.asks().flatMap((asked) => ask(...asked))
 
   const paidRun = (
-    asked: readonly Question<V>[],
+    asked: readonly Question<V, A>[],
     options: PaidOptions = PAID_DEFAULTS,
   ): PaidRun => ({
     name: `the ${name} (#${String(plan.issue)})`,
@@ -146,10 +160,7 @@ export function markedStudy<V extends string>(plan: Plan<V>) {
   })
 
   /** Null for an answer that failed its schema twice. */
-  const answerTo = async (
-    { options }: Question<V>,
-    transport: Transport,
-  ): Promise<Classification | null> => {
+  const answerTo = async ({ options }: Question<V, A>, transport: Transport): Promise<A | null> => {
     try {
       return (await callModel(options, { transport, config })).value
     } catch (error) {
@@ -159,7 +170,7 @@ export function markedStudy<V extends string>(plan: Plan<V>) {
   }
 
   /** The recorded answers of one version on one failure, from wherever they were bought. */
-  const recorded = (failure: string, version: V, dir: string = home): Promise<Answered<V>[]> => {
+  const recorded = (failure: string, version: V, dir: string = home): Promise<Answered<V, A>[]> => {
     const bought = plan.answersIn(failure, version, join(dir, ANSWERS))
     const transport = new CassetteTransport(unreachable(), {
       mode: 'replay',
@@ -173,7 +184,7 @@ export function markedStudy<V extends string>(plan: Plan<V>) {
     )
   }
 
-  const toMark = async (dir: string): Promise<Answered<V>[]> =>
+  const toMark = async (dir: string): Promise<Answered<V, A>[]> =>
     (
       await Promise.all(
         Object.keys(plan.causes).flatMap((failure) =>
@@ -182,36 +193,36 @@ export function markedStudy<V extends string>(plan: Plan<V>) {
       )
     ).flat()
 
-  /** For one failure and one version, how many of its answers name the cause. */
-  const named = async (dir: string = home): Promise<(failure: string, version: V) => number> => {
+  /** For one failure and one version, how many of its answers have a mark: 1 when none is given. */
+  const named = async (
+    dir: string = home,
+  ): Promise<(failure: string, version: V, mark?: number) => number> => {
     const answers = await toMark(dir)
     const marks = readMarks(
       answers.map(({ id }) => id),
       dir,
+      plan.marks?.allowed,
     )
-    return (failure, version) =>
+    return (failure, version, mark = 1) =>
       answers.filter(
-        (one) => one.name === failure && one.version === version && marks[one.id] === 1,
+        (one) => one.name === failure && one.version === version && marks[one.id] === mark,
       ).length
   }
 
   const sheet = (
-    answers: readonly (Pick<Answered<V>, 'id' | 'name'> & {
-      answer: Pick<Classification, 'reasoning'> | null
-    })[],
+    answers: readonly (Pick<Answered<V, A>, 'id' | 'name'> & { said: string | null })[],
   ): string => {
     const lines = [
       `# The answers of the ${name}, without their versions`,
       '',
       `One mark each in \`${MARKS}\`, by the rule in \`docs/eval-methodology.md\`.`,
+      ...(plan.marks === undefined ? [] : ['', plan.marks.guide]),
     ]
     for (const [failure, cause] of Object.entries(plan.causes)) {
-      // Only the reasoning. The quotes would say who was shown what.
       lines.push('', `## ${failure}`, '', `**Cause:** ${cause}`)
       const own = answers.filter((one) => one.name === failure)
-      for (const { id, answer } of own.toSorted((a, b) => (a.id < b.id ? -1 : 1))) {
-        const said = answer === null ? 'No answer. Mark it 0.' : flat(answer.reasoning)
-        lines.push('', `### ${id}`, '', `> ${said}`)
+      for (const { id, said } of own.toSorted((a, b) => (a.id < b.id ? -1 : 1))) {
+        lines.push('', `### ${id}`, '', `> ${said === null ? 'No answer. Mark it 0.' : flat(said)}`)
       }
     }
     return `${lines.join('\n')}\n`
@@ -219,7 +230,12 @@ export function markedStudy<V extends string>(plan: Plan<V>) {
 
   const writeSheet = async (dir: string): Promise<void> => {
     const answers = await toMark(dir)
-    writeFileSync(join(dir, SHEET), await format(sheet(answers), { parser: 'markdown' }))
+    const read = answers.map(({ id, name: failure, answer }) => ({
+      id,
+      name: failure,
+      said: answer === null ? null : plan.said(answer),
+    }))
+    writeFileSync(join(dir, SHEET), await format(sheet(read), { parser: 'markdown' }))
     // Never over marks that are already given.
     if (existsSync(join(dir, MARKS))) return
     const ids = answers.map(({ id }) => id).toSorted()
@@ -255,7 +271,7 @@ export function markedStudy<V extends string>(plan: Plan<V>) {
     (no options)                  read ${MARKS} and say what the rule says; calls no model
     --buy                         buy the answers that are not recorded; needs SENTRA_RECORD=1
                                   and --max-usd
-    --sheet                       write the reasoning of the answers to ${home}/${SHEET},
+    --sheet                       write what the answers say to ${home}/${SHEET},
                                   shuffled and without their versions; calls no model
 
 ${PAID_FLAGS_USAGE}
@@ -319,17 +335,21 @@ const renderConditions = (conditions: readonly Condition[]): string =>
   )
 
 /** The marks, or an error that counts the answers without one. */
-export function readMarks(ids: readonly string[], dir: string): Marks {
+export function readMarks(
+  ids: readonly string[],
+  dir: string,
+  allowed: readonly number[] = YES_OR_NO,
+): Marks {
   const given = z
     .record(z.string(), z.unknown())
     .parse(JSON.parse(readFileSync(join(dir, MARKS), 'utf8')))
   const marks = ids.flatMap((id) => {
-    const mark = MarkSchema.safeParse(given[id])
-    return mark.success ? [[id, mark.data] as const] : []
+    const mark = allowed.find((one) => one === given[id])
+    return mark === undefined ? [] : [[id, mark] as const]
   })
   if (marks.length < ids.length) {
     throw new Error(
-      `${String(ids.length - marks.length)} answer(s) in ${join(dir, MARKS)} have no mark, or one other than 0 and 1`,
+      `${String(ids.length - marks.length)} answer(s) in ${join(dir, MARKS)} have no mark, or one other than ${allowed.join(', ')}`,
     )
   }
   return Object.fromEntries(marks)

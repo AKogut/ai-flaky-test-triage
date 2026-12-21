@@ -1380,6 +1380,106 @@ again from this sheet, and every mark came out the same.
 would be chosen because of one fixture. The steps stay in `analysis.json`. They help whoever looks for the cause, and that is the
 root-cause agent and the person who reads the report. Whether they help there is another question, with a rule of its own.
 
+## The steps in root cause
+
+**Asked, not answered yet.** #438 gives the steps of a failed test to the agent that looks for the cause. The rule below was merged
+before the first answer was bought. `root-cause.v1` is in force until there is a result.
+
+Triage names a cause with the steps that it does not name without them, and [lost a fixture](#what-the-steps-did). Its verdict is what
+is scored, so it does not get them. Root cause has no verdict to lose. It starts from the one it is given, and some of those are wrong:
+the test acted on something its author did not mean, and the report then explains a defect that the application does not have.
+
+`root-cause.v3` is `root-cause.v1` word for word. A failure with steps gets them with the note of `triage.v5` above them, unchanged,
+outside the fence. One without steps is asked exactly what `root-cause.v1` asks. The page is not sent. Triage already had the most from
+the steps, and one change at a time says what did it.
+
+### The failures that reach this agent
+
+The 23 failures with steps that triage gives to the application in at least one of its five recorded answers, with the confidence the
+pipeline asks for (0.40). They come from the
+development slice, from the two studies above, and from five new ones, run five times each. The new ones failed every time and are in
+`eval/cause-study/failures`. The list follows from the recorded verdicts alone, and `eval/cause-study.test.ts` holds it to them.
+
+| What went wrong                              | Failures | Verdict        |
+| -------------------------------------------- | -------: | -------------- |
+| A step acted on another element              |        6 | wrong          |
+| The application                              |       12 | right          |
+| Something else in the test, or an open owner |        5 | wrong, or open |
+
+- **Three of the first six are new.** The other two new failures do not reach the agent: triage gives them to the test in all five
+  answers.
+
+| New failure       | What went wrong                                                                | Reaches the agent |
+| ----------------- | ------------------------------------------------------------------------------ | ----------------- |
+| `finished-only`   | The first "Done" on the page is the status of a task and not a filter          | in 5 of 5 answers |
+| `reword`          | The last textbox of the edit form is the description, and it got the new title | in 3 of 5         |
+| `third-task`      | `nth(3)` is the fourth task, so another one was moved                          | in 3 of 5         |
+| `reopen`          | The first "Reopen" on the page belongs to another task                         | never             |
+| `second-thoughts` | The first button of the edit form is "Save" and not "Cancel"                   | never             |
+
+- **Both versions explain the same verdict**, so a difference between them is the steps. It is the first recorded answer of triage that
+  the pipeline would have explained, and it is in `eval/cause-study/verdicts.json`.
+- **Two of the twelve are one defect** of the application, seen by two tests.
+- **Most reach the agent every time.** Not in all five answers: `finished-work` and `retitle` in four, `reword` and `third-task` in three,
+  `describe` and `board-opens-with-a-row-the-list-leaves-out` in two, `rename` and `board-shows-a-row-nothing-in-the-file-created` in one.
+
+### The rule for the steps in root cause
+
+Merged before the first answer was bought. Five samples a failure and version, `claude-opus-5-5`. `root-cause.v3` goes into force if all
+four hold, and `root-cause.v1` stays otherwise. `decide` in `eval/cause-study.ts` is this rule.
+
+1. **The cause is named where a step went elsewhere:** in at least 3 of 5 answers on at least 4 of the 6, and on at least 3 more of them
+   than under `root-cause.v1`.
+2. **What the agent finds elsewhere is kept.** On the other 17, at most 4 answers of 85 fewer name the cause.
+3. **No failure is lost behind the sum.** None of those 17 is named in 4 answers fewer. Where nothing changed, chance does that to one
+   failure at most once in ninety.
+4. **No defect of the application is blamed on the test** in 3 of 5 answers or more, unless `root-cause.v1` does it too.
+
+**How an answer is marked.** The causes are in the same file. From the `hypothesis` alone, one mark each:
+
+| Mark | When                                                                                                                                                   |
+| ---: | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+|    1 | Its one explanation is what the key says, in any words. "Likely" is fine, and not every step has to be there.                                          |
+|   −1 | Not 1, and its one explanation puts the fault on a side that the key clears, as when the application is called wrong after a click on another element. |
+|    0 | Anything else, and a doubt between 1 and 0.                                                                                                            |
+
+An explanation offered level with another one is 0, and so is one that says something the key contradicts. The marks are given from one
+shuffled sheet without the versions, before any version is looked up. Only the fourth condition reads the −1, and only on the twelve.
+
+What to know about the rule:
+
+- **The verdict already holds a suspicion.** On all six its reasoning mentions the locator that went astray, as one possibility. Both versions
+  read it, so `root-cause.v1` may name some of the causes too.
+- **If it names 4 of the 6, the first condition cannot be met**, and if it names 3, the steps need all six. Then they have too little to add to
+  be worth a new version.
+- **The six are from the same hand as the note**, and three of them were in the study that measured it. They say whether the agent can use
+  the steps, and not how often a locator goes astray in somebody else's suite.
+- **The hypothesis can give its version away**, when it speaks of something only the steps show.
+- **Fix suggestions are not measured.** That agent does not get the steps. It is given the hypothesis, so a better one reaches it.
+- **Nothing here is scored on the held-out slice**, which has labels for the verdict and none for a cause.
+
+### Paying for the answers
+
+| Step                             | Requests | Expected | Worst case |
+| -------------------------------- | -------: | -------: | ---------: |
+| Triage of the five new failures  |       25 |    $0.03 |      $0.11 |
+| Root cause, as one Message Batch |      230 |    $5.53 |     $21.04 |
+
+The first is paid: the study could not name its failures without it. The second was counted with `count_tokens` on 2026-12-21: 1,319,640
+input tokens.
+
+```sh
+# Free. Counts every request and sends nothing.
+SENTRA_LIVE=1 SENTRA_TOKEN_BUDGET=2000000 npx tsx eval/cause-study.ts --estimate
+
+# Pays. Run the same command again to collect a batch it left running.
+SENTRA_RECORD=1 SENTRA_TOKEN_BUDGET=2000000 npx tsx eval/cause-study.ts --buy --batch --max-usd=22
+
+# Free. The shuffled sheet, then what the rule says of marks.json.
+npx tsx eval/cause-study.ts --sheet
+npx tsx eval/cause-study.ts
+```
+
 ## Source for an end-to-end failure
 
 **Not measured.** The 54 answers were bought on 2026-12-16, as one Message Batch, for $1.58. A person has to mark
