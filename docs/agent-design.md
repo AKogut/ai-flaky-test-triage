@@ -494,6 +494,12 @@ type RootCause = {
 explanation is the most dangerous output this system can produce; forcing a stated alternative
 makes uncertainty visible in the report rather than buried in a number.
 
+**When it contradicts the verdict.** The agent does not decide again who owns the failure. The prompt tells it to say in the
+hypothesis when what it finds contradicts the verdict, and `contradictsVerdict` looks for those words. The report then puts a ⚠️ beside the
+quadrant in the table, and a line under the table says what it means. The verdict, the counts and the measured accuracy stay the
+classifier's. The words are read, and there is no field for it, because a field would change every request: that takes a new prompt version and a
+paid study. What the words can be trusted with is [counted](eval-methodology.md#what-the-steps-did-for-root-cause).
+
 ## 3. Fix-suggestion agent
 
 **Runs for:** every root-cause output. It has no threshold of its own, so it runs exactly when the
@@ -550,7 +556,8 @@ nothing else. The verdict stands, and the finding says what is missing and why.
 1. Header: run summary, counts per quadrant, how many failures were already failing before the
    run, whether the run was degraded (no credentials, budget hit, missing history, a diff that could
    not be read or was too long).
-2. A table of every failure, one row each: test, quadrant, confidence, one-line reason.
+2. A table of every failure, one row each: test, quadrant, confidence, one-line reason. A ⚠️ beside the quadrant says that the root cause
+   contradicts the verdict.
 3. A section for each finding the table could not hold: a reason or a test name that was cut to fit its
    row, what was cut or redacted from the evidence, the hypothesis, alternative, fix suggestion and
    risks, or why a finding that should have them does not. `app_code` sections are open.

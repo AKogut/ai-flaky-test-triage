@@ -5,6 +5,8 @@ import { classifyWithBaseline } from './baseline.js'
 import { NO_SPEND, spendOf, type Dispatch } from './ledger.js'
 import type { TriagedTest } from './pipeline.js'
 import {
+  CONTRADICTED,
+  CONTRADICTED_NOTE,
   COMMENT_LIMIT,
   DEBT_CAVEAT,
   DEGRADATIONS,
@@ -319,6 +321,49 @@ describe('the document', () => {
   it('carries the degradation notices the run already knew about', () => {
     expect(renderReport(input({ notices: ['history was unreadable'] }))).toContain(
       'history was unreadable',
+    )
+  })
+})
+
+/** #445. The table said `app_code` while the hypothesis under it said that the test was stale. */
+describe('a verdict that its root cause contradicts', () => {
+  const doubted = named('case b', {
+    rootCause: {
+      ...cause,
+      hypothesis: 'The list is stale, which contradicts the app_code verdict.',
+    },
+  })
+  const rowOf = (report: string, title: string): string =>
+    report.split('\n').find((line) => line.includes(`›${title} |`)) ?? ''
+
+  it('is marked in its row, and in no other', () => {
+    const agreed = named('case a', { rootCause: cause })
+    const report = renderReport(input({ triaged: [agreed, doubted, named('case c')] }))
+    expect(rowOf(report, 'case a')).toContain('| app_code+intermittent | 0.82 |')
+    expect(rowOf(report, 'case b')).toContain(`| app_code+intermittent ${CONTRADICTED} | 0.82 |`)
+    expect(rowOf(report, 'case c')).toContain('| app_code+intermittent | 0.82 |')
+  })
+
+  /** A blank line first, or GitHub reads the note as one more row of the table. */
+  it('has the mark explained once, right under the table', () => {
+    const report = renderReport(input({ triaged: [doubted, named('case b', doubted)] }))
+    expect(report.split(CONTRADICTED_NOTE)).toHaveLength(2)
+    const lines = report.split('\n')
+    const note = lines.indexOf(`> ${CONTRADICTED_NOTE}`)
+    expect(lines[note - 1]).toBe('')
+    expect(lines[note - 2]).toContain('›case b |')
+    expect(lines[note + 1]).toBe('')
+  })
+
+  it('stays what the classifier said, and is counted as that', () => {
+    const report = renderReport(input({ triaged: [doubted] }))
+    expect(report).toContain('**app_code+intermittent** 1')
+    expect(report).toContain('### case b')
+  })
+
+  it('leaves no trace in a report without one', () => {
+    expect(renderReport(input({ triaged: [row({ rootCause: cause })] }))).not.toContain(
+      CONTRADICTED_NOTE,
     )
   })
 })

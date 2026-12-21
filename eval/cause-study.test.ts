@@ -2,7 +2,13 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { MODEL_CONFIG, STEPS_NOTE, rootCauseOptions, shouldInvestigate } from '@sentra/agents'
+import {
+  contradictsVerdict,
+  MODEL_CONFIG,
+  STEPS_NOTE,
+  rootCauseOptions,
+  shouldInvestigate,
+} from '@sentra/agents'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import {
   APPLICATION,
@@ -283,6 +289,18 @@ describe('the result', () => {
     }
     expect([await mean(WRONG_ELEMENT, V1), await mean(WRONG_ELEMENT, V3)]).toEqual([0.33, 0.59])
     expect([await mean(APPLICATION, V1), await mean(APPLICATION, V3)]).toEqual([0.44, 0.47])
+  })
+
+  /** What the mark in the report's table (#445) can be trusted with. Counted after the study, so no condition. */
+  it('has answers that say they contradict the verdict only where it is wrong', async () => {
+    const saying = async (names: object) => {
+      const answers = await Promise.all(Object.keys(names).map((name) => study.recorded(name, V3)))
+      const given = answers.flat().map(({ answer }) => answer)
+      return [given.filter((one) => one !== null && contradictsVerdict(one)).length, given.length]
+    }
+    expect(await saying(WRONG_ELEMENT)).toEqual([27, 30])
+    expect(await saying(APPLICATION)).toEqual([0, 60])
+    expect(await saying(NEITHER)).toEqual([0, 25])
   })
 
   it('is read from a sheet that says nothing about the versions', () => {

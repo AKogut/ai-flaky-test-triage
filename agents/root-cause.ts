@@ -187,6 +187,32 @@ function verdict(classification: Classification): string {
   ].join('\n')
 }
 
+const CONTRADICTION = /\bcontradict(?:s|ing)?(?:\s+[^\s.,;:!?]+){0,3}\s+verdict\b/gi
+const DENIAL = /\b(?:no|not|nothing|none|never|cannot|without)\b|n['’]t\b/i
+
+/**
+ * Whether a hypothesis says that the verdict it elaborates on is wrong, or may be.
+ *
+ * Read from its words, because the answer has no field for it. The prompt asks for
+ * them: "If what you find contradicts it, say so in the hypothesis". A test holds
+ * the prompt in force to that sentence, and `eval/cause-study.test.ts` counts how
+ * often the recorded answers use the word, and where.
+ *
+ * `false` is not agreement. An answer can leave the question open, or be wrong
+ * together with the verdict.
+ */
+export function contradictsVerdict({ hypothesis }: Pick<RootCause, 'hypothesis'>): boolean {
+  return [...hypothesis.matchAll(CONTRADICTION)].some(({ index }) => {
+    // Its own clause only: "the test, not the product, which contradicts the verdict".
+    const clause =
+      hypothesis
+        .slice(0, index)
+        .split(/[.,;:!?()]/)
+        .at(-1) ?? ''
+    return !DENIAL.test(clause)
+  })
+}
+
 /**
  * Split named paths into those the checkout has and those it does not.
  *
