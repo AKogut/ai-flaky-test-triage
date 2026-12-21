@@ -262,10 +262,9 @@ where it stood. They are listed here because a corrected page does not show that
   checked by triggering it until #84. It promised less confidence without a history, which nothing does, and
   it left out the hanging request, the stale comment and the truncated artifact listed above.
 - **That the diff holds the change under test and nothing else.** A commit that records answers has old requests in its patch, each with a diff
-  of its own. In a live run on `main` two verdicts
-  gave a change to the application as their reason, and the commit had none. It was in a
-  deleted recording, and that recording was all of the patch that fitted (#441). No published number is affected: they come from fixtures, which
-  bring their own diff.
+  of its own. In a live run on `main` three verdicts leaned on a change to the application, and the commit had none.
+  That change was in a deleted recording, which was all of the patch that fitted (#441). No published number is
+  affected: they come from fixtures, which bring their own diff.
 - **That the diff limit was 20,000 characters.** That is the first of two cuts. The model has never read more
   than 12,000.
 
