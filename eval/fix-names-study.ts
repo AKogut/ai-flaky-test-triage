@@ -141,7 +141,8 @@ async function patchedIn(version: Version, dir: string): Promise<Findings['patch
   return (failure, outcome) => (outcomes[failure] ?? []).filter((one) => one === outcome).length
 }
 
-const conditionsOf = async (version: Version, dir: string = HOME): Promise<Condition[]> => {
+/** What `decide` says of the recorded answers of one version. */
+export const conditionsOf = async (version: Version, dir: string = HOME): Promise<Condition[]> => {
   const named = await study.named(dir)
   return decide({
     named: (failure, mark) => named(failure, version, mark),

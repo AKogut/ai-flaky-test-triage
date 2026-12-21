@@ -1457,7 +1457,7 @@ What to know about the rule:
 - **The six are from the same hand as the note**, and three of them were in the study that measured it. They say whether the agent can use
   the steps, and not how often a locator goes astray in somebody else's suite.
 - **The hypothesis can give its version away**, when it speaks of something only the steps show.
-- **Fix suggestions are not measured.** That agent does not get the steps. It is given the hypothesis, so a better one reaches it.
+- **Fix suggestions are not measured here.** That agent did not get the steps then. It is given the hypothesis, so a better one reaches it.
 - **Nothing here is scored on the held-out slice**, which has labels for the verdict and none for a cause.
 
 ### What the steps did for root cause
@@ -1534,8 +1534,8 @@ npx tsx eval/cause-study.ts
 ## A fix when the hypothesis blames the test
 
 **Measured on 2026-12-21.** The suggestion changes the test in 30 answers of 30. The third condition fails: 21 patches of 30 work, and the
-rule asked for 24. So `fix-suggestion.v1` needs a version that does not guess the name of a control
-([what the fixes were](#what-the-fixes-were)). It stays in force until there is one.
+rule asked for 24. So `fix-suggestion.v1` needed a version that does not guess the name of a control
+([what the fixes were](#what-the-fixes-were)). [There is one now](#a-fix-without-guessed-names), and it is in force.
 
 The rule below was committed before the first answer was bought.
 
@@ -1609,12 +1609,14 @@ npx tsx eval/fix-study.ts
 
 ## A fix without guessed names
 
-**The first try, measured on 2026-12-21: no.** `fix-suggestion.v3` guessed nothing, and all 14 of its patches work. But it left out 11 patches that
-were possible, so the fourth condition fails whatever the marks are. **The second, `fix-suggestion.v4`, is not measured yet.** The rule is the same
-for both. It was committed before the first answer was bought, and has not changed since.
+**Measured on 2026-12-21: yes, at the second try.** `fix-suggestion.v3` guessed nothing and left out 11 patches that were possible, so it is not in
+force. `fix-suggestion.v4` guessed nothing and left out none. All 25 of its patches work, and it is in force
+([what the names did](#what-the-names-did)).
 
-`fix-suggestion.v1` wrote nine patches of 30 with a name it had guessed ([what the fixes were](#what-the-fixes-were)). #449 asks whether
-`fix-suggestion.v3` stops that and loses nothing. It differs from `fix-suggestion.v1` in two ways, and the study cannot say which of them did what:
+The rule below was committed before the first answer was bought, and did not change between the two.
+
+`fix-suggestion.v1` wrote nine patches of 30 with a name it had guessed ([what the fixes were](#what-the-fixes-were)). #449 asks whether a new version stops that and loses nothing. `fix-suggestion.v3` differs from `fix-suggestion.v1` in two ways, and the study cannot
+say which of them did what:
 
 - **A paragraph forbids a guessed name.** A name in a patch has to be in the evidence as the name of that thing. Where it is not, there is no
   patch, and the text says which name is missing.
@@ -1653,6 +1655,50 @@ What to know about the rule:
 - **Only one failure needs the page.** The other four had their names from the hypothesis already, and `fix-suggestion.v1` got them right.
 - **A patch to the application cannot be tried here.** The agent is not shown the application on `retitle` and `drop`, so its patch there is not
   run and not counted. The marks are.
+
+### What the names did
+
+| Condition                                                      | `fix-suggestion.v1`       | `fix-suggestion.v3` | `fix-suggestion.v4` |
+| -------------------------------------------------------------- | ------------------------- | ------------------- | ------------------- |
+| 1. The test is what changes                                    | on 6 of 6 failures        | on 6                | on 6                |
+| 2. The application is left alone                               | 0 answers of 30 change it | 0                   | 0                   |
+| 3. Names are not guessed: patches that fail, 2 at most         | 9                         | 0                   | 0                   |
+| 4. Patches that work where the name is shown, 20 at least      | 20 of 25                  | **14**              | 25                  |
+| 5. A fault of the application is still fixed there, 8 at least | not asked                 | 10 of 10            | 10 of 10            |
+| The rule                                                       |                           | not met             | met                 |
+
+Patches that work, of five answers each:
+
+| Failure         | `fix-suggestion.v1` |    `fix-suggestion.v3` | `fix-suggestion.v4` |
+| --------------- | ------------------: | ---------------------: | ------------------: |
+| `rename`        |                   5 |                      5 |                   5 |
+| `describe`      |                   5 |            0, no patch |                   5 |
+| `reword`        |                   5 |            0, no patch |                   5 |
+| `third-task`    |                   5 | 4, one without a patch |                   5 |
+| `finished-only` |    0, all five fail |                      5 |                   5 |
+| `finish`        |        1, four fail |            0, no patch |         0, no patch |
+
+- **On `finish` the right answer is no patch, and both versions give it five times of five.** They say that the name is not in the evidence and where to
+  read it. Playwright recorded the status of the task there and not the page around it.
+- **The page also makes the other suggestions sharper.** On `drop` it shows that the row still asks for a confirmation after the click, and the answers
+  go to the handler of that button first.
+- **All 20 answers on the application have no patch**, because its source was not shown, and say so.
+- **`fix-suggestion.v4` was written after the answers of `fix-suggestion.v3` were read**, about the same failures. So its 25 of 25 is a best case, and
+  not what to expect of a failure nobody has seen.
+- **A unit test is not in the study.** Its failure comes with the source, and the new paragraph is there too. The bundled demo has one such failure. The new
+  version still writes a patch for it, with names from the source.
+
+Two readers marked the sheet of all 80 answers, which does not say which version wrote what, and agree on all 80. One of them had read the answers of
+`fix-suggestion.v3` before. The answers, the sheet, the marks and what became of each patch are in `eval/fix-names-study`, and
+`eval/fix-names-study.test.ts` recomputes the counts from them.
+
+Each version was one Message Batch of 40 with a worst case of $3.74, and they were billed at $1.08 and $1.07.
+
+```sh
+# Free. The shuffled sheet, then what the rule says of marks.json and patches.json.
+npx tsx eval/fix-names-study.ts --sheet
+npx tsx eval/fix-names-study.ts
+```
 
 ## Source for an end-to-end failure
 

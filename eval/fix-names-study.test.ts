@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MODEL_CONFIG, PAGE_NOTE, STEPS_NOTE } from '@sentra/agents'
-import { loadPrompt } from '@sentra/prompts'
+import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { WRONG_ELEMENT } from './cause-study.js'
 import {
+  conditionsOf,
   CONTROL,
   decide,
   HYPOTHESES,
@@ -14,7 +15,7 @@ import {
   NAME_UNKNOWN,
   study,
 } from './fix-names-study.js'
-import { study as before, WRONG_SIDE, type Patches } from './fix-study.js'
+import { readPatches, study as before, WRONG_SIDE, type Patches } from './fix-study.js'
 
 /**
  * What the study asks and what its rule says of every kind of result were tested
@@ -117,6 +118,42 @@ describe('the rule', () => {
   it('does not count a patch on the sixth failure among those that were possible', () => {
     const patches = { [f1]: { none: 5 }, [f2]: { passes: 4, none: 1 } }
     expect(met({}, { ...patches, [NAME_UNKNOWN]: { passes: 5 } })[3]).toBe(false)
+  })
+})
+
+describe('the result', () => {
+  const result = async (version: (typeof VERSIONS)[number]) =>
+    (await conditionsOf(version)).map(({ found, met }) => [found, met])
+
+  it('is that the first version left out patches it could have written', async () => {
+    expect(await result('fix-suggestion.v3')).toEqual([
+      ['on 6', true],
+      ['0', true],
+      ['0', true],
+      ['14', false],
+      ['10', true],
+    ])
+  })
+
+  it('is that the second meets the rule, and it is in force', async () => {
+    expect(await result('fix-suggestion.v4')).toEqual([
+      ['on 6', true],
+      ['0', true],
+      ['0', true],
+      ['25', true],
+      ['10', true],
+    ])
+    expect(CURRENT_PROMPT['fix-suggestion']).toBe('fix-suggestion.v4')
+  })
+
+  it('has an outcome for every answer on a test at fault, and calls none a patch that has none', async () => {
+    const patches = readPatches(study.home)
+    const answers = (
+      await Promise.all(ALL.flatMap((name) => VERSIONS.map((v) => study.recorded(name, v))))
+    ).flat()
+    expect(Object.keys(patches).toSorted()).toEqual(answers.map(({ id }) => id).toSorted())
+    for (const { id, answer } of answers)
+      expect(patches[id] === 'none').toBe(answer?.patch === undefined)
   })
 })
 

@@ -47,8 +47,8 @@ is off by default, and a test asserts that too.
   isolation, bisect, or check whether a fix works. Every root cause is a hypothesis.
 - **It cannot see runtime state.** No heap, no logs beyond what the reporter captured, no network
   timeline. If the evidence is not in the report, the diff, or the source, it does not exist.
-- **It is not shown the page.** Playwright saves what was on the screen when an end-to-end test failed, as text,
-  in `error-context.md`. CI keeps the file, the analysis takes the page out of it, and no prompt in use is given it. For
+- **The classifier is not shown the page.** Playwright saves what was on the screen when an end-to-end test failed, as text,
+  in `error-context.md`. CI keeps the file, the analysis takes the page out of it, and of the prompts in use only fix suggestion is given it. For
   `complete-the-first.spec.ts` that text settles the verdict: the "Completed" filter is pressed, so the test
   clicked a filter and not a task. The agent is not told either that the next test in that file does the same
   through the task's own row and passes: it is given the tests that ran before, in the same worker. A prompt that
@@ -114,10 +114,10 @@ larger diff than a fixture.
   footer says so. The verdict behind a hypothesis is usually right; the hypothesis can still be wrong. And the
   threshold holds almost nothing back now: at 0.40 every `app_code` verdict of the development slice is explained,
   4 of the 108 wrongly blamed on the application.
-- **A suggested patch can have a made-up name in it.** On six failures where the hypothesis blames the test, the suggestion changes the test in all 30 answers.
-  Nine of those 30 patches do not work, because they look for a button by a name that the agent guessed
-  ([what the fixes were](eval-methodology.md#what-the-fixes-were)). Seven of the nine say that it is a guess. Check the name on the page
-  before using such a patch.
+- **A suggested fix can have no patch, or a name nobody confirmed.** The agent may use a name only if it stands in the evidence. When an assertion fails on
+  an element that it found, Playwright records that element and not the page, so the name of a button beside it is often missing. Then the
+  suggestion says so and has no patch. A name that is read off the text of a row is used without proof that it is a label. All 25 such patches
+  worked on [the failures it was measured on](eval-methodology.md#what-the-names-did), and the prompt was written with those in view.
 - **A verdict without a ⚠️ is not a confirmed one.** The mark is there when the root cause says that it contradicts the verdict. Of 55
   recorded answers on failures that are not the application's, 27 say so, all of them where a step acted on the wrong element. The
   other 28 leave it open or explain a defect that is not there. Only `app_code` verdicts get a root cause, so no other verdict can have the mark.
