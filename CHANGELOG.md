@@ -16,7 +16,18 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v1.3.0._
+_No user-facing changes since v1.4.0._
+
+## v1.4.0 — 2026-12-21
+
+### Features
+
+- **agents:** root cause is given the steps of the test ([#440](https://github.com/AKogut/ai-flaky-test-triage/pull/440))
+- **agents:** the steps of the test for root cause, in a version that is not in force ([#439](https://github.com/AKogut/ai-flaky-test-triage/pull/439))
+
+### Fixes
+
+- **agents:** recorded answers are left out of the diff a model reads ([#442](https://github.com/AKogut/ai-flaky-test-triage/pull/442))
 
 ## v1.3.0 — 2026-12-21
 
