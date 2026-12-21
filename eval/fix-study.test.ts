@@ -5,11 +5,19 @@ import { describe, expect, it } from 'vitest'
 import { MODEL_CONFIG } from '@sentra/agents'
 import { CURRENT_PROMPT } from '@sentra/prompts'
 import { WRONG_ELEMENT } from './cause-study.js'
-import { decide, HYPOTHESES, main, study, WRONG_SIDE, type Patches } from './fix-study.js'
+import {
+  decide,
+  HYPOTHESES,
+  main,
+  readPatches,
+  study,
+  WRONG_SIDE,
+  type Patches,
+} from './fix-study.js'
 
 /**
  * What the study asks and what its rule says of every kind of result were tested
- * before any answer was bought.
+ * before any answer was bought. The result came after.
  */
 
 const ALL = Object.keys(WRONG_ELEMENT)
@@ -63,6 +71,51 @@ describe('the rule', () => {
     expect(met({ [f1]: [2, 0], [f2]: [2, 0] }, patches(8, 2))).toEqual([false, true, true])
     expect(met({ [f1]: [3, 2], [f2]: [3, 2] }, patches(8, 2))).toEqual([true, false, true])
     expect(met({}, patches(7, 2))).toEqual([true, true, false])
+  })
+})
+
+describe('the result', () => {
+  const VERSION = 'fix-suggestion.v1'
+
+  it('is that the test is always what changes, and that too few patches work', async () => {
+    const named = await study.named()
+    const conditions = decide({
+      named: (failure, mark) => named(failure, VERSION, mark),
+      patches: readPatches(),
+    })
+    expect(conditions.map(({ found, met }) => [found, met])).toEqual([
+      ['on 6', true],
+      ['0', true],
+      ['21 of 30', false],
+    ])
+  })
+
+  it('has patches that fail on two failures alone, whose control has a name the agent was not told', async () => {
+    const patches = readPatches()
+    const passing = await Promise.all(
+      ALL.map(async (name) => {
+        const answers = await study.recorded(name, VERSION)
+        return [name, answers.filter(({ id }) => patches[id] === 'passes').length]
+      }),
+    )
+    const [finish = '', finishedOnly = ''] = ALL.filter((name) => name.startsWith('finish'))
+    expect(Object.fromEntries(passing)).toEqual({
+      ...Object.fromEntries(ALL.map((name) => [name, 5])),
+      [finish]: 1,
+      [finishedOnly]: 0,
+    })
+    for (const { name, options } of study.questions())
+      if (name === finish || name === finishedOnly)
+        expect(options.prompt).not.toMatch(/\bCompleted?\b/)
+  })
+
+  it('counts each answer once', () => {
+    expect(Object.keys(readPatches()).toSorted()).toEqual(
+      study
+        .questions()
+        .map(({ id }) => id)
+        .toSorted(),
+    )
   })
 })
 

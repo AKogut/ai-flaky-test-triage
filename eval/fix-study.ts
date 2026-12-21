@@ -95,7 +95,7 @@ export const study = markedStudy<typeof VERSION, FixSuggestion>({
 const PatchesSchema = z.record(z.string(), z.enum(['passes', 'fails', 'none']))
 export type Patches = z.infer<typeof PatchesSchema>
 
-const readPatches = (dir: string = HOME): Patches =>
+export const readPatches = (dir: string = HOME): Patches =>
   PatchesSchema.parse(JSON.parse(readFileSync(join(dir, 'patches.json'), 'utf8')))
 
 export interface Findings {
