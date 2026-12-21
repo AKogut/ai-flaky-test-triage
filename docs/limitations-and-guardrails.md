@@ -57,7 +57,8 @@ is off by default, and a test asserts that too.
   with the explanation beside the page, [lost nothing and is not in force either](eval-methodology.md#what-the-note-did) (#428): two answers of
   five saw it, and the rule asked for three. A third one was given the steps of the test as well, out of Playwright's trace, with the
   element each one acted on. All five answers named the cause, and it [is not in force](eval-methodology.md#what-the-steps-did) (#431)
-  because it lost a fixture. What ran after a test is still not sent.
+  because it lost a fixture. A person does get the steps: they are in the report, in the section of each failed
+  end-to-end test, and it says that the classifier was not shown them. What ran after a test is still not sent.
 - **It often explains code it was not shown.** The root-cause agent is given the source of the files a
   stack trace names, and an end-to-end failure names none: its stack stops at the spec. The agent then
   works from the diff, the test and the error, and its prompt tells it that the source is missing. A rule
@@ -198,7 +199,7 @@ into a prompt.
 - **Comment upsert relies on a marker.** If a user deletes the bot comment, the next run posts a
   fresh one. Harmless, occasionally confusing.
 - **A very long report is cut in the comment.** GitHub takes 65,536 characters in one. With 400 failures,
-  354 kept their row. The whole report is `report-full.md` in the `triage-report` artifact, which is kept
+  354 kept their row. The steps of the tests go before any finding does. The whole report is `report-full.md` in the `triage-report` artifact, which is kept
   for 30 days.
 - **Non-determinism in the eval gate.** Asked again, the model would not answer every fixture the same way,
   so the classifier's own eval is mildly flaky. That is why the gate uses a confidence lower bound

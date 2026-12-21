@@ -286,7 +286,7 @@ describe('a run with nothing to triage', () => {
 })
 
 describe('a run with more failures than a comment holds', () => {
-  const failing = (count: number): string => {
+  const failing = (count: number, error?: { message: string; steps: string }): string => {
     const document = JSON.parse(analysis()) as { tests: { result: Record<string, unknown> }[] }
     const [first] = document.tests
     const tests = Array.from({ length: count }, (_, i) => ({
@@ -295,6 +295,7 @@ describe('a run with more failures than a comment holds', () => {
         ...first?.result,
         testId: `a.test.ts›case ${String(i)}`,
         title: `case ${String(i)}`,
+        ...(error && { error }),
       },
     }))
     return JSON.stringify({ ...document, tests })
@@ -309,6 +310,17 @@ describe('a run with more failures than a comment holds', () => {
     expect(full).toContain('case 899')
     expect(full).not.toContain('truncated')
     expect(full.length).toBeGreaterThan(cut.length)
+  })
+
+  /** Every finding is still in the comment, so nothing says it was truncated. */
+  it('writes the whole report as well when only the steps had to go', async () => {
+    const error = { message: 'Error: x', steps: `1. Click ${'x'.repeat(2_000)} (failed)` }
+    const { written } = await run([], { env: {}, files: { 'analysis.json': failing(40, error) } })
+    const [cut = '', full = ''] = [written['report.md'], written['report-full.md']]
+    expect(cut).toContain('The version with the steps is report-full.md')
+    expect(cut).toContain('case 39')
+    expect(cut).not.toContain('1. Click')
+    expect(full.match(/1\. Click/g)).toHaveLength(40)
   })
 
   it('writes one file when nothing was cut', async () => {
