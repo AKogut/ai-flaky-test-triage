@@ -16,7 +16,15 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v1.4.0._
+_No user-facing changes since v1.5.0._
+
+## v1.5.0 — 2026-12-21
+
+### Features
+
+- **agents:** fix suggestion reads names from the page and guesses none ([#450](https://github.com/AKogut/ai-flaky-test-triage/pull/450))
+- **agents:** the report marks a verdict that its root cause contradicts ([#446](https://github.com/AKogut/ai-flaky-test-triage/pull/446))
+- **eval:** a fix changes the test when the hypothesis blames it ([#448](https://github.com/AKogut/ai-flaky-test-triage/pull/448))
 
 ## v1.4.0 — 2026-12-21
 
