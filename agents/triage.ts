@@ -5,10 +5,10 @@ import {
 } from '@sentra/contracts'
 import {
   assembleContext,
+  explainedTo,
   renderContext,
   type ContextBundle,
   type ContextOptions,
-  type Explained,
 } from './context.js'
 import {
   callModel,
@@ -87,20 +87,6 @@ export interface TriageResult {
 }
 
 /**
- * Which versions are given the page and the steps of the test, and where each is
- * told what they are.
- *
- * A version that is not here gets neither, and no word that one was left out. That
- * holds for those written before them: their requests must not change, because
- * published numbers rest on recorded answers to them.
- */
-const EXPLAINED: Readonly<Partial<Record<string, Explained>>> = {
-  'triage.v3': { pageSnapshot: 'prompt' },
-  'triage.v4': { pageSnapshot: 'beside' },
-  'triage.v5': { testSteps: 'beside', pageSnapshot: 'beside' },
-}
-
-/**
  * Everything a triage call is, before anything is sent.
  *
  * Split out so the cassette staleness check can compute the exact key this agent
@@ -112,10 +98,9 @@ export function triageOptions(
   input: ClassificationInput,
   deps: Pick<TriageDeps, 'system' | 'promptVersion' | 'context' | 'label' | 'sample'>,
 ): { options: CallOptions<Classification>; bundle: ContextBundle } {
-  const explained = EXPLAINED[deps.promptVersion]
   const bundle = assembleContext(input, {
     ...deps.context,
-    ...(explained !== undefined && { explained }),
+    ...explainedTo(deps.promptVersion),
   })
   return {
     bundle,

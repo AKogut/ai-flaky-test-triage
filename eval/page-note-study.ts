@@ -3,6 +3,7 @@ import { DATASET_DIR, listFixtures, loadLabels, loadPayload } from './dataset.js
 import {
   FAILURES,
   isRight,
+  askingTriage,
   markedStudy,
   most,
   quotesOf,
@@ -103,7 +104,7 @@ export const study = markedStudy<Version>({
     [FIRST]: FIRST_CAUSE,
     ...Object.fromEntries(NEW_NAMES.map((name) => [name, NEW_FAILURES[name]?.cause ?? ''])),
   },
-  payloadsIn,
+  ...askingTriage<Version>(payloadsIn),
   answersIn: (name, version, own) => (version === AFTER || name in NEW_FAILURES ? own : undefined),
 })
 

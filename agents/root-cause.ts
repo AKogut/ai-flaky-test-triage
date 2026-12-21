@@ -6,6 +6,7 @@ import {
 } from '@sentra/contracts'
 import {
   assembleContext,
+  explainedTo,
   renderContext,
   type ContextBundle,
   type ContextOptions,
@@ -125,7 +126,8 @@ export function rootCauseOptions(
   input: RootCauseInput,
   deps: Pick<RootCauseDeps, 'system' | 'promptVersion' | 'context' | 'label'>,
 ): { options: CallOptions<RootCause>; bundle: ContextBundle } {
-  const bundle = assembleContext(input, deps.context ?? {}, input.implicatedSource)
+  const context = { ...deps.context, ...explainedTo(deps.promptVersion) }
+  const bundle = assembleContext(input, context, input.implicatedSource)
   return {
     bundle,
     options: {

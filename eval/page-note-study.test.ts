@@ -224,8 +224,8 @@ describe('the result', () => {
 
 describe('the sheet', () => {
   const sheet = study.sheet([
-    { id: 'bbbb', name: FIRST, answer: { reasoning: 'The click\nchose a filter.' } },
-    { id: 'aaaa', name: FIRST, answer: null },
+    { id: 'bbbb', name: FIRST, said: 'The click\nchose a filter.' },
+    { id: 'aaaa', name: FIRST, said: null },
   ])
 
   it('has the reasoning alone, in the order of the ids', () => {

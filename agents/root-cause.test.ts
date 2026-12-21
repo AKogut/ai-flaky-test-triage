@@ -1,5 +1,7 @@
 import type { Classification } from '@sentra/contracts'
 import { describe, expect, it } from 'vitest'
+import { loadPrompt } from '@sentra/prompts'
+import { STEPS_NOTE } from './context.js'
 import { configOf, SchemaViolationError } from './model-client.js'
 import type { ModelRequest, ModelResponse, Transport } from './transport.js'
 import {
@@ -181,6 +183,28 @@ describe('the call it makes', () => {
     const [withSource, without] = transport.sent.map(({ prompt }) => prompt)
     expect(withSource).toContain('===== app/board.ts\nexport const reconcile = () => 0')
     expect(without).not.toContain('=====')
+  })
+
+  it('has the steps of the test beside the evidence, for the version that is given them', async () => {
+    const given = input()
+    const { result } = given.subject
+    const error = {
+      message: 'expected 3 to equal 4',
+      page: '- list "Board"',
+      steps: "1. Click getByText('Done')",
+    }
+    const asked = async (promptVersion: string): Promise<string> => {
+      const transport = stub()
+      const seen = { ...given, subject: { ...given.subject, result: { ...result, error } } }
+      await rootCause(seen, { ...deps(transport), promptVersion })
+      return transport.sent[0]?.prompt ?? ''
+    }
+    for (const old of ['root-cause.v1', 'root-cause.v2'])
+      expect(await asked(old)).not.toMatch(/testSteps|pageSnapshot/)
+    expect(await asked('root-cause.v3')).toContain(STEPS_NOTE)
+    expect(await asked('root-cause.v3')).toContain(error.steps)
+    expect(await asked('root-cause.v3')).not.toContain('pageSnapshot')
+    expect(loadPrompt('root-cause.v3').system).toBe(loadPrompt('root-cause.v1').system)
   })
 
   it('names the call site after the test, so a failure says which one', () => {

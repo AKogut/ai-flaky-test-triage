@@ -208,6 +208,7 @@ describe('the source behind a failure whose stack names no product file', () => 
     ['both are old', V1],
     ['only root cause is new', { ...V1, 'root-cause': 'root-cause.v2' }],
     ['only fix suggestion is new', { ...V1, 'fix-suggestion': 'fix-suggestion.v2' }],
+    ['root cause has the words of the first', { ...V2, 'root-cause': 'root-cause.v3' }],
   ])('is not sent when %s', (_name, prompts) => {
     expect(implicatedSource(endToEnd, searchable(), SPEC, prompts)).toEqual([])
   })

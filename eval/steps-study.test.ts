@@ -117,7 +117,7 @@ describe('what the study asks', () => {
 
 describe('the sheet', () => {
   it('has the reasoning alone, under the cause to compare with', () => {
-    const sheet = study.sheet([{ id: 'aaaa', name: FIRST, answer: { reasoning: 'A\nfilter.' } }])
+    const sheet = study.sheet([{ id: 'aaaa', name: FIRST, said: 'A\nfilter.' }])
     expect(sheet).toContain('> A filter.')
     expect(sheet).not.toContain('triage.v')
     expect(sheet.match(/\*\*Cause:\*\* \S/g)).toHaveLength(11)
