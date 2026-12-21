@@ -58,7 +58,7 @@ on another element, the cause is named in 30 answers of 30, and in 4 of 30 witho
 
 - **Steps that are all right can point away from the test.** `remove` deletes a task and never confirms it. Every step it has did what
   it should, so all five answers blame the application, and three did before. The step that is missing is not in the list.
-- The verdict in the table stays wrong. The correction is in the section below it.
+- The verdict in the table stays wrong. The correction is in the section below it. Since #445 the row has a mark that says so.
 - A request is longer by the steps, 5,000 characters at most.
 
 ### What would make us revisit this

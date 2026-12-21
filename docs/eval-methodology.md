@@ -1494,6 +1494,9 @@ Answers of five that name the cause, and in brackets those that blame a side the
   the steps. Without them 17 of the 30 explain a defect the application does not have, and with them none does.
 - **The agent is surer where it is right.** Its own confidence on those six goes from 0.33 to 0.59 on average. On the application it stays
   where it was, 0.44 and 0.47.
+- **It says so when it contradicts the verdict.** 27 of the 30 answers use that word, and the other three leave the question open. None of
+  the 60 on the application does, and none of the 25 on the rest, where the verdict is wrong as well. The report marks such a verdict
+  in its table (#445). This was counted after the answers were read, so it describes them and was not predicted.
 - **`third-task` did not need the steps.** The title of the test says "third" and its code says `nth(3)`.
 - **`remove` got worse.** Its one step clicked the right Delete, and the test never confirms. All five answers go from the right step to a
   broken deletion, and three did before. The steps show what a test did and not what it left out. No condition reads this, and it is in

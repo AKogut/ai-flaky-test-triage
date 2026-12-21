@@ -1,10 +1,11 @@
 import type { Classification } from '@sentra/contracts'
 import { describe, expect, it } from 'vitest'
-import { loadPrompt } from '@sentra/prompts'
+import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { STEPS_NOTE } from './context.js'
 import { configOf, SchemaViolationError } from './model-client.js'
 import type { ModelRequest, ModelResponse, Transport } from './transport.js'
 import {
+  contradictsVerdict,
   rootCause,
   rootCauseOptions,
   shouldInvestigate,
@@ -315,5 +316,41 @@ describe('the alternative a low confidence requires', () => {
   it('does not demand one at or above 0.7', async () => {
     const result = await rootCause(input(), deps(stub({ ...VALID, confidence: 0.7 })))
     expect(result.rootCause.alternativeHypothesis).toBeUndefined()
+  })
+})
+
+/** #445. The first six are how recorded answers and live runs have put it. */
+describe('a hypothesis that contradicts the verdict', () => {
+  it.each([
+    'This contradicts the app_code verdict. Step 3 matched the Edit button of another row.',
+    'The recorded steps contradict the app_code verdict.',
+    'The fault is which button was clicked, which contradicts a plain app_code verdict.',
+    'This points at the test, not the app, which contradicts the app_code verdict.',
+    'So the hardcoded list may just be stale, which contradicts the app_code verdict.',
+    'This may contradict the app_code verdict.',
+    'The board is right,\ncontradicting the `app_code`\nverdict.',
+    'Nothing is wrong with the save. The steps contradict the verdict.',
+  ])('is one that says so: %s', (hypothesis) => {
+    expect(contradictsVerdict({ hypothesis })).toBe(true)
+  })
+
+  it.each([
+    VALID.hypothesis,
+    'The steps do not contradict the app_code verdict.',
+    'The steps don’t contradict the verdict.',
+    'Nothing in the diff contradicts the app_code verdict.',
+    'The stored row contradicts the page. That fits the app_code verdict.',
+    'The stored row contradicts what the page shows, which fits the app_code verdict.',
+    'If the locator is the cause, this is test_code, not app_code.',
+  ])('is not this one: %s', (hypothesis) => {
+    expect(contradictsVerdict({ hypothesis })).toBe(false)
+  })
+
+  /** The word is looked for because the prompt asks for it. A prompt that stops asking has to be noticed. */
+  it('is asked for by the prompt in force', () => {
+    const { system } = loadPrompt(CURRENT_PROMPT['root-cause'])
+    expect(system.replace(/\s+/g, ' ')).toContain(
+      'If what you find contradicts it, say so in the hypothesis',
+    )
   })
 })

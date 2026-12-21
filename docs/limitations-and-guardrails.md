@@ -114,6 +114,9 @@ larger diff than a fixture.
   footer says so. The verdict behind a hypothesis is usually right; the hypothesis can still be wrong. And the
   threshold holds almost nothing back now: at 0.40 every `app_code` verdict of the development slice is explained,
   4 of the 108 wrongly blamed on the application.
+- **A verdict without a ⚠️ is not a confirmed one.** The mark is there when the root cause says that it contradicts the verdict. Of 55
+  recorded answers on failures that are not the application's, 27 say so, all of them where a step acted on the wrong element. The
+  other 28 leave it open or explain a defect that is not there. Only `app_code` verdicts get a root cause, so no other verdict can have the mark.
 - **A right verdict for a wrong reason.** The score compares labels and not reasons. The fixture made from
   `complete-the-first.spec.ts` has 20 recorded answers, from both models, and all 20 say `test_code`, which is
   right. None of them names the cause. They go by the locator that timed out, or by the order of the list, at a

@@ -3,6 +3,7 @@ import { flakyDebt, type FlakyDebt } from './debt.js'
 import { GIT_OUTPUT_CAP } from './git.js'
 import { formatSpend, type Spend } from './ledger.js'
 import type { Gap, TriagedTest } from './pipeline.js'
+import { contradictsVerdict } from './root-cause.js'
 import { FIELD_CAPS, sanitiseField } from './sanitise.js'
 
 /**
@@ -283,6 +284,7 @@ function assemble(
     '| --- | --- | --- | --- |',
     ...input.triaged.map(row),
     '',
+    ...(input.triaged.some(isContradicted) ? [`> ${CONTRADICTED_NOTE}`, ''] : []),
   ]
 
   // `app_code` is what a reader has to act on, so it is open. Everything else is
@@ -365,6 +367,22 @@ function gapLines(gaps: readonly TriagedTest[]): string[] {
   ]
 }
 
+/**
+ * Beside the quadrant of a verdict that its own root cause contradicts.
+ *
+ * The table is what most people read, and there the verdict looked settled while the
+ * hypothesis under it said that the test was at fault (#445). A mark and not another
+ * quadrant: the measured accuracy is the classifier's, and nothing measures how
+ * often the other agent is right to disagree.
+ */
+export const CONTRADICTED = '⚠️'
+export const CONTRADICTED_NOTE =
+  `${CONTRADICTED} beside a quadrant: the root cause of that test contradicts the verdict, or says that it may. ` +
+  'The verdict and the counts above stay as the classifier gave them. The section of the test has the reason.'
+
+const isContradicted = ({ rootCause }: TriagedTest): boolean =>
+  rootCause !== undefined && contradictsVerdict(rootCause)
+
 function row(entry: TriagedTest): string {
   const name = cell(entry.test.result.testId, ROW_NAME)
   if (entry.classification === undefined) {
@@ -373,7 +391,7 @@ function row(entry: TriagedTest): string {
   return [
     '',
     name,
-    quadrantOf(entry.classification),
+    `${quadrantOf(entry.classification)}${isContradicted(entry) ? ` ${CONTRADICTED}` : ''}`,
     entry.classification.confidence.toFixed(2),
     cell(entry.classification.reasoning, ROW_REASON),
     '',
