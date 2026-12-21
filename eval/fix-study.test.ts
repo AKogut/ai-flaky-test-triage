@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MODEL_CONFIG } from '@sentra/agents'
-import { CURRENT_PROMPT } from '@sentra/prompts'
 import { WRONG_ELEMENT } from './cause-study.js'
 import {
   decide,
@@ -31,10 +30,10 @@ describe('what the study asks', () => {
     expect(new Set(asked.map(({ options }) => options.prompt)).size).toBe(30)
   })
 
-  it('is what the pipeline asks, of the model it asks', () => {
+  it('is what the pipeline asked then, of the model it asks', () => {
     expect(study.paidRun(asked).model).toBe(MODEL_CONFIG.models['fix-suggestion'])
     for (const { version, options } of asked) {
-      expect(version).toBe(CURRENT_PROMPT['fix-suggestion'])
+      expect(version).toBe('fix-suggestion.v1')
       expect(options.prompt).toContain('- classified as: app_code / ')
       expect(options.prompt).toContain('- hypothesis (another model')
       expect(options.prompt).not.toContain('testSteps')

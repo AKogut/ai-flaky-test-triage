@@ -74,7 +74,7 @@ export type Agent = 'triage' | 'root-cause' | 'fix-suggestion'
 export const CURRENT_PROMPT: Readonly<Record<Agent, string>> = {
   triage: 'triage.v2',
   'root-cause': 'root-cause.v3',
-  'fix-suggestion': 'fix-suggestion.v1',
+  'fix-suggestion': 'fix-suggestion.v4',
 }
 
 export class PromptError extends Error {

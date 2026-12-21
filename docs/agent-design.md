@@ -441,12 +441,13 @@ the error.
 Playwright's trace. A note above them says what they are. They are there because the verdict can be wrong in a way only they show: the
 test clicked something its author did not mean, and nothing is wrong with the application. With them the agent names that in 30 answers of
 30, and without them in 4 ([measured](eval-methodology.md#what-the-steps-did-for-root-cause), [ADR-0014](adr/0014-root-cause-is-given-the-steps.md)).
-A failure without steps is asked what it was asked before. Triage and fix suggestion are not given them.
+A failure without steps is asked what it was asked before. Triage is not given them. Fix suggestion is, with the page
+([below](#3-fix-suggestion-agent)).
 
 ### When the stack names no application file
 
-**This is written and not in force.** The current prompts are `root-cause.v3`, with the words of the first version, and
-`fix-suggestion.v1`. They call every file they are shown code the failure ran through. Under them an end-to-end failure still
+**This is written and not in force.** The current prompts are `root-cause.v3` and `fix-suggestion.v4`, and both have the words of the first versions about source.
+They call every file they are shown code the failure ran through. Under them an end-to-end failure still
 gets no source. The second versions can say that a file was chosen. Whether they do better was
 [not measured](eval-methodology.md#source-for-an-end-to-end-failure) (#355): the answers that compare the two were
 bought, and nobody marked them. So the words of the first versions stay.
@@ -507,6 +508,11 @@ root-cause agent does.
 
 **Input:** the triage verdict, the hypothesis, the same evidence bundle and the same source, described in the
 same words. It is never told more about where a file came from than the root-cause agent was.
+
+**The steps of a failed end-to-end test and the page it ended on** come with the evidence. The agent writes locators, and they are where it can read
+what a control is called. Its prompt forbids a name that is not in the evidence: then there is no patch, and the text says which name is missing. The
+version before had neither, and 9 of its 30 patches looked for a button by a name it had guessed. None of 25 does now
+([measured](eval-methodology.md#what-the-names-did), [ADR-0015](adr/0015-fix-suggestion-reads-names-from-the-page.md)).
 
 **Output:**
 

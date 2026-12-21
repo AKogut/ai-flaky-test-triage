@@ -2,6 +2,7 @@ import type { ClassificationInput, FixSuggestion, RootCause } from '@sentra/cont
 import { CURRENT_PROMPT } from '@sentra/prompts'
 import { describe, expect, it } from 'vitest'
 import { classifyWithBaseline } from './baseline.js'
+import { fixSuggestionOptions } from './fix-suggestion.js'
 import { NO_SPEND, spendOf, type Dispatch } from './ledger.js'
 import type { TriagedTest } from './pipeline.js'
 import {
@@ -12,6 +13,7 @@ import {
   DEGRADATIONS,
   STEPS_CAPTION,
   STEPS_SHOWN,
+  STEPS_SHOWN_TO_BOTH,
   TRUNCATION_NOTICE,
   escapeAgentText,
   fit,
@@ -681,6 +683,21 @@ describe('the steps of the test', () => {
       said,
     )
     expect(renderReport(input({ triaged: [recorded('case a')] }))).not.toContain(STEPS_SHOWN)
+  })
+
+  it('are in what fix suggestion in force is shown, and a section with a fix says so', () => {
+    const { test } = recorded('case a')
+    const subject = { result: test.result, signal: test.signal }
+    const { options } = fixSuggestionOptions(
+      { subject, historyAvailable: true, classification: row().classification!, rootCause: cause },
+      { system: 'system', promptVersion: CURRENT_PROMPT['fix-suggestion'] },
+    )
+    expect(options.prompt).toContain('Filter tasks')
+
+    const explained = recorded('case a', { rootCause: cause, fixSuggestion: fix })
+    const report = renderReport(input({ triaged: [explained] }))
+    expect(report).toContain(`${STEPS_CAPTION} ${STEPS_SHOWN_TO_BOTH}`)
+    expect(report).not.toContain(STEPS_SHOWN)
   })
 
   it('all go before any finding does, and the report says so', () => {

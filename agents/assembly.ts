@@ -96,6 +96,8 @@ const READS_EVERY_FILE_AS_TRACED: ReadonlySet<string> = new Set([
   'root-cause.v1',
   'root-cause.v3',
   'fix-suggestion.v1',
+  'fix-suggestion.v3',
+  'fix-suggestion.v4',
 ])
 
 /** Both, because the two agents are given the same files. */

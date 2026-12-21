@@ -2,6 +2,7 @@ import type { Classification, RootCause } from '@sentra/contracts'
 import { describe, expect, it } from 'vitest'
 import { configOf, SchemaViolationError } from './model-client.js'
 import type { ModelRequest, ModelResponse, Transport } from './transport.js'
+import { PAGE_NOTE, STEPS_NOTE } from './context.js'
 import { fixSuggestionOptions, suggestFix, type FixSuggestionInput } from './fix-suggestion.js'
 
 /**
@@ -180,6 +181,27 @@ describe('what it is told', () => {
     expect(transport.sent[0]?.prompt).toContain(
       '===== app/board.ts\nexport const reconcile = () => 0',
     )
+  })
+
+  it('has the steps and the page beside the evidence, for the versions that are given them', async () => {
+    const given = input()
+    const { result } = given.subject
+    const error = {
+      message: 'expected 3 to equal 4',
+      page: '- button "Archive"',
+      steps: "1. Click getByText('Done')",
+    }
+    const asked = async (promptVersion: string, seen = error): Promise<string> => {
+      const transport = stub()
+      const subject = { ...given.subject, result: { ...result, error: seen } }
+      await suggestFix({ ...given, subject }, { ...deps(transport), promptVersion })
+      return transport.sent[0]?.prompt ?? ''
+    }
+    for (const old of ['fix-suggestion.v1', 'fix-suggestion.v2'])
+      expect(await asked(old)).not.toMatch(/testSteps|pageSnapshot/)
+    for (const given of ['fix-suggestion.v3', 'fix-suggestion.v4'])
+      for (const part of [STEPS_NOTE, error.steps, PAGE_NOTE, error.page])
+        expect(await asked(given)).toContain(part)
   })
 
   it('passes on the stated alternative when there is one', async () => {
