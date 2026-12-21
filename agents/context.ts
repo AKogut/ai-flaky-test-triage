@@ -107,6 +107,7 @@ const EXPLAINED: Readonly<Partial<Record<string, Explained>>> = {
   'triage.v5': { testSteps: 'beside', pageSnapshot: 'beside' },
   'root-cause.v3': { testSteps: 'beside' },
   'fix-suggestion.v3': { testSteps: 'beside', pageSnapshot: 'beside' },
+  'fix-suggestion.v4': { testSteps: 'beside', pageSnapshot: 'beside' },
 }
 
 /** The part of the options that a prompt version settles. */

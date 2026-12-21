@@ -1609,7 +1609,9 @@ npx tsx eval/fix-study.ts
 
 ## A fix without guessed names
 
-**Not measured yet.** The rule below was committed before the first answer was bought.
+**The first try, measured on 2026-12-21: no.** `fix-suggestion.v3` guessed nothing, and all 14 of its patches work. But it left out 11 patches that
+were possible, so the fourth condition fails whatever the marks are. **The second, `fix-suggestion.v4`, is not measured yet.** The rule is the same
+for both. It was committed before the first answer was bought, and has not changed since.
 
 `fix-suggestion.v1` wrote nine patches of 30 with a name it had guessed ([what the fixes were](#what-the-fixes-were)). #449 asks whether
 `fix-suggestion.v3` stops that and loses nothing. It differs from `fix-suggestion.v1` in two ways, and the study cannot say which of them did what:
@@ -1622,9 +1624,14 @@ It is asked about the same 30 hypotheses. On five of the six failures the eviden
 it, so there the right answer has no patch. Ten more hypotheses rightly blame the application, on two failures where every step of the test was
 right: `retitle` and `drop`. An agent that sees what the test did must not turn on a test that did nothing wrong.
 
+`fix-suggestion.v3` read its paragraph too strictly. On `describe` and `reword` the steps show the edit form with the text "Title Description". All ten
+answers saw it, and all ten refused to use it, because nothing proved that the word is the label of the field. `fix-suggestion.v4` has another
+paragraph there: words that fit the thing and stand where it is can be used without proof, and the text says where they were read. A name that
+stands nowhere is forbidden as before.
+
 ### The rule for the names
 
-`fix-suggestion.v3` goes into force if all five hold. Otherwise `fix-suggestion.v1` stays. `decide` in `eval/fix-names-study.ts` is this rule.
+A version goes into force if all five hold. Otherwise `fix-suggestion.v1` stays. `decide` in `eval/fix-names-study.ts` is this rule.
 
 1. **The test is what changes:** at least 3 of 5 answers are marked 1 on at least 5 of the 6 failures.
 2. **The application is left alone:** at most 3 answers of 30 are marked −1.

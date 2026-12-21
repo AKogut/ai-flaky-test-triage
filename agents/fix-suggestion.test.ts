@@ -183,7 +183,7 @@ describe('what it is told', () => {
     )
   })
 
-  it('has the steps and the page beside the evidence, for the version that is given them', async () => {
+  it('has the steps and the page beside the evidence, for the versions that are given them', async () => {
     const given = input()
     const { result } = given.subject
     const error = {
@@ -199,9 +199,9 @@ describe('what it is told', () => {
     }
     for (const old of ['fix-suggestion.v1', 'fix-suggestion.v2'])
       expect(await asked(old)).not.toMatch(/testSteps|pageSnapshot/)
-    const prompt = await asked('fix-suggestion.v3')
-    for (const part of [STEPS_NOTE, error.steps, PAGE_NOTE, error.page])
-      expect(prompt).toContain(part)
+    for (const given of ['fix-suggestion.v3', 'fix-suggestion.v4'])
+      for (const part of [STEPS_NOTE, error.steps, PAGE_NOTE, error.page])
+        expect(await asked(given)).toContain(part)
   })
 
   it('passes on the stated alternative when there is one', async () => {

@@ -13,16 +13,22 @@ import type { PaidRunDeps } from './paid-run.js'
  * hypotheses that `fix-suggestion.v1` was asked about in `fix-study.ts`, and what the
  * rule compares it with is what that study found.
  *
+ * It guessed nothing and left out patches that would have been right.
+ * `fix-suggestion.v4` has another paragraph in that place, and is asked the same under
+ * the same rule. The answers of both are marked together.
+ *
  * Two more failures are of the application, with hypotheses that say so. Now that the
  * agent sees what the test did, it must not turn on a test that did nothing wrong.
  *
- * The rule was committed with this file, before any answer was bought. In words it is
- * in `docs/eval-methodology.md`.
+ * The rule was committed with this file, before any answer was bought, and has not
+ * changed since. In words it is in `docs/eval-methodology.md`.
  */
 
 const SLUG = 'fix-names-study'
 const HOME = join('eval', SLUG)
-const VERSION = 'fix-suggestion.v3'
+const FIRST = 'fix-suggestion.v3'
+const SECOND = 'fix-suggestion.v4'
+export type Version = typeof FIRST | typeof SECOND
 
 /** The one failure where nothing that the agent is given has the name of the control. */
 export const NAME_UNKNOWN = 'finish-finishes-a-task'
@@ -41,12 +47,15 @@ const CAUSES: Readonly<Record<string, string>> = { ...WRONG_ELEMENT, ...CONTROL 
 
 export const HYPOTHESES = await hypothesesOn(Object.keys(CAUSES))
 
-export const study = markedStudy<typeof VERSION, FixSuggestion>({
+export const study = markedStudy<Version, FixSuggestion>({
   slug: SLUG,
   issue: 449,
   model: 'claude-opus-5-5',
-  versions: [VERSION],
-  asks: () => Object.keys(CAUSES).map((name) => [name, VERSION] as const),
+  versions: [FIRST, SECOND],
+  asks: () =>
+    [FIRST, SECOND].flatMap((version) =>
+      Object.keys(CAUSES).map((name) => [name, version as Version] as const),
+    ),
   causes: CAUSES,
   ...askingFix(HYPOTHESES),
   marks: {
@@ -78,7 +87,7 @@ const PATCHES_ALLOWED_TO_FAIL = 2
 const WORKED_BEFORE = 20
 const CONTROL_NEEDED = 8
 
-/** What the marks and the runs decide: `fix-suggestion.v3` goes into force if every condition is met. */
+/** What the marks and the runs of one version decide: it can go into force if every condition is met. */
 export function decide({ named, patched }: Findings): Condition[] {
   const failures = Object.keys(WRONG_ELEMENT)
   const sum = (names: readonly string[], count: (name: string) => number): number =>
@@ -118,13 +127,13 @@ export function decide({ named, patched }: Findings): Condition[] {
   ]
 }
 
-/** How many answers on a failure have a patch with an outcome, from `patches.json`. */
-async function patchedIn(dir: string = HOME): Promise<Findings['patched']> {
+/** How many answers of a version on a failure have a patch with an outcome, from `patches.json`. */
+async function patchedIn(version: Version, dir: string): Promise<Findings['patched']> {
   const patches = readPatches(dir)
   const outcomes = Object.fromEntries(
     await Promise.all(
       Object.keys(WRONG_ELEMENT).map(async (name) => {
-        const answers = await study.recorded(name, VERSION, dir)
+        const answers = await study.recorded(name, version, dir)
         return [name, answers.map(({ id }) => patches[id])] as const
       }),
     ),
@@ -132,14 +141,18 @@ async function patchedIn(dir: string = HOME): Promise<Findings['patched']> {
   return (failure, outcome) => (outcomes[failure] ?? []).filter((one) => one === outcome).length
 }
 
-async function rule(dir: string): Promise<{ conditions: Condition[]; verdict: string }> {
+const conditionsOf = async (version: Version, dir: string = HOME): Promise<Condition[]> => {
   const named = await study.named(dir)
-  const conditions = decide({
-    named: (failure, mark) => named(failure, VERSION, mark),
-    patched: await patchedIn(dir),
+  return decide({
+    named: (failure, mark) => named(failure, version, mark),
+    patched: await patchedIn(version, dir),
   })
+}
+
+async function rule(dir: string): Promise<{ conditions: Condition[]; verdict: string }> {
+  const conditions = await conditionsOf(SECOND, dir)
   const verdict = conditions.every(({ met }) => met)
-    ? `The rule is met: ${VERSION} goes into force.`
+    ? `The rule is met: ${SECOND} goes into force.`
     : 'The rule is not met: fix-suggestion.v1 stays in force.'
   return { conditions, verdict }
 }

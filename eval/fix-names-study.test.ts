@@ -18,21 +18,25 @@ import { study as before, WRONG_SIDE, type Patches } from './fix-study.js'
 
 /**
  * What the study asks and what its rule says of every kind of result were tested
- * before any answer was bought.
+ * before any answer was bought. The second version was written after the answers of
+ * the first, and the rule was not touched.
  */
 
 const ALL = Object.keys(WRONG_ELEMENT)
+const VERSIONS = ['fix-suggestion.v3', 'fix-suggestion.v4'] as const
 const asked = study.questions()
 const on = (name: string) => asked.filter((question) => question.name === name)
 
 describe('what the study asks', () => {
   it('is about the hypotheses of the study before it, and ten that blame the application', () => {
     expect(Object.keys(CONTROL)).toHaveLength(2)
-    expect(asked).toHaveLength(40)
+    expect(asked).toHaveLength(80)
     for (const name of [...ALL, ...Object.keys(CONTROL)]) expect(HYPOTHESES[name]).toHaveLength(5)
     for (const { name, sample, options } of before.questions()) {
       const line = /^- hypothesis .*$/m.exec(options.prompt)?.[0] ?? 'none'
-      expect(on(name)[sample]?.options.prompt).toContain(line)
+      const same = on(name).filter((question) => question.sample === sample)
+      expect(same.map(({ version }) => version)).toEqual(VERSIONS)
+      for (const question of same) expect(question.options.prompt).toContain(line)
     }
   })
 
@@ -57,13 +61,13 @@ describe('what the study asks', () => {
   })
 
   it('has it nowhere on the sixth', () => {
-    expect(on(NAME_UNKNOWN)).toHaveLength(5)
+    expect(on(NAME_UNKNOWN)).toHaveLength(10)
     for (const { options } of on(NAME_UNKNOWN)) expect(options.prompt).not.toMatch(/\bComplete/)
   })
 
-  it('sends no cause from the key, and the prompt has no name from it', () => {
-    const { system } = loadPrompt('fix-suggestion.v3')
-    expect(system).not.toMatch(/Complete|Finish|"Done"/)
+  it('sends no cause from the key, and no prompt has a name from it', () => {
+    for (const version of VERSIONS)
+      expect(loadPrompt(version).system).not.toMatch(/Complete|Finish|"Done"|Description/)
     for (const { options } of asked)
       for (const cause of Object.values(study.causes))
         expect(options.prompt).not.toContain(cause.slice(0, 30))
