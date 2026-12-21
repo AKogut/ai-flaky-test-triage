@@ -1378,12 +1378,14 @@ again from this sheet, and every mark came out the same.
 
 **What another try would need.** Not a fourth version on this slice: it has been asked three times, and a version chosen now
 would be chosen because of one fixture. The steps stay in `analysis.json`. They help whoever looks for the cause, and that is the
-root-cause agent and the person who reads the report. Whether they help there is another question, with a rule of its own.
+root-cause agent and the person who reads the report. Whether they help there is another question, with [a rule of its own](#the-steps-in-root-cause).
 
 ## The steps in root cause
 
-**Asked, not answered yet.** #438 gives the steps of a failed test to the agent that looks for the cause. The rule below was merged
-before the first answer was bought. `root-cause.v1` is in force until there is a result.
+**Measured on 2026-12-21, and the answer is yes.** All four conditions below hold, so `root-cause.v3` is in force
+([what the steps did for root cause](#what-the-steps-did-for-root-cause), [ADR-0014](adr/0014-root-cause-is-given-the-steps.md)).
+
+#438 gives the steps of a failed test to the agent that looks for the cause. The rule below was merged before the first answer was bought.
 
 Triage names a cause with the steps that it does not name without them, and [lost a fixture](#what-the-steps-did). Its verdict is what
 is scored, so it does not get them. Root cause has no verdict to lose. It starts from the one it is given, and some of those are wrong:
@@ -1458,15 +1460,61 @@ What to know about the rule:
 - **Fix suggestions are not measured.** That agent does not get the steps. It is given the hypothesis, so a better one reaches it.
 - **Nothing here is scored on the held-out slice**, which has labels for the verdict and none for a cause.
 
+### What the steps did for root cause
+
+| Condition                                             | Result                                    | Met |
+| ----------------------------------------------------- | ----------------------------------------- | --- |
+| 1. The cause is named where a step went elsewhere     | on 6 of 6, and on 1 under `root-cause.v1` | yes |
+| 2. What the agent finds elsewhere is kept             | 54 answers of 85, and 50 before           | yes |
+| 3. No failure is lost behind the sum                  | none                                      | yes |
+| 4. No defect of the application is blamed on the test | none                                      | yes |
+
+Answers of five that name the cause, and in brackets those that blame a side the key clears:
+
+| Failure                                         | `root-cause.v1` | `root-cause.v3` | What went wrong                  |
+| ----------------------------------------------- | --------------- | --------------- | -------------------------------- |
+| `rename`                                        | 0 (2)           | 5               | a step acted on another element  |
+| `describe`                                      | 0 (4)           | 5               | a step acted on another element  |
+| `finish`                                        | 0 (5)           | 5               | a step acted on another element  |
+| `finished-only`                                 | 0 (3)           | 5               | a step acted on another element  |
+| `reword`                                        | 0 (3)           | 5               | a step acted on another element  |
+| `third-task`                                    | 4               | 5               | a step acted on another element  |
+| `added-task-listed-twice-after-a-refresh`       | 3               | 5               | the application                  |
+| `refused-title-is-gone-from-the-field`          | 4               | 5               | the application                  |
+| `finished-work`                                 | 2               | 4               | the application                  |
+| `oversized-body-answered-with-a-500`            | 0               | 0               | the application                  |
+| the other eight of the application              | 40 of 40        | 40 of 40        | the application                  |
+| `remove`                                        | 0 (3)           | 0 (5)           | the deletion was never confirmed |
+| `board-shows-a-row-nothing-in-the-file-created` | 1 (4)           | 0 (3)           | another test left the row        |
+| `board-opens-with-a-row-the-list-leaves-out`    | 0               | 0               | the expected list is out of date |
+| `descriptive-title`                             | 0               | 0               | the server refused the title     |
+| `starting-tasks`                                | 0               | 0               | the server could not be reached  |
+
+- **The steps correct the verdict.** Where a step acted on another element, the cause is named in 30 answers of 30, and in 4 of 30 without
+  the steps. Without them 17 of the 30 explain a defect the application does not have, and with them none does.
+- **The agent is surer where it is right.** Its own confidence on those six goes from 0.33 to 0.59 on average. On the application it stays
+  where it was, 0.44 and 0.47.
+- **`third-task` did not need the steps.** The title of the test says "third" and its code says `nth(3)`.
+- **`remove` got worse.** Its one step clicked the right Delete, and the test never confirms. All five answers go from the right step to a
+  broken deletion, and three did before. The steps show what a test did and not what it left out. No condition reads this, and it is in
+  [the limitations](limitations-and-guardrails.md).
+- **Nothing helps where the cause is outside the test**: a refused title, a server out of reach, a row from another file. The page names two
+  of those three [in triage](#what-the-note-did), and root cause is not given the page.
+
+The marks were given before any version was looked up. A second reading, made without the first marks and without the versions, differs on 7
+answers of 230, and every condition comes out the same. The answers, the sheet and the marks are in `eval/cause-study`, and
+`eval/cause-study.test.ts` recomputes the tables from them.
+
 ### Paying for the answers
 
-| Step                             | Requests | Expected | Worst case |
-| -------------------------------- | -------: | -------: | ---------: |
-| Triage of the five new failures  |       25 |    $0.03 |      $0.11 |
-| Root cause, as one Message Batch |      230 |    $5.53 |     $21.04 |
+| Step                                    | Requests | Expected | Worst case | Billed |
+| --------------------------------------- | -------: | -------: | ---------: | -----: |
+| Triage of the five new failures         |       25 |    $0.03 |      $0.11 |  $0.03 |
+| Root cause, as one Message Batch        |      230 |    $5.53 |     $21.04 |  $4.44 |
+| The demo, recorded again for the switch |        2 |    $0.12 |      $0.37 |  $0.11 |
 
-The first is paid: the study could not name its failures without it. The second was counted with `count_tokens` on 2026-12-21: 1,319,640
-input tokens.
+The first came before the rule: the study could not name its failures without it. The second was counted with `count_tokens` on
+2026-12-21: 1,319,640 input tokens. No answer had to be asked again.
 
 ```sh
 # Free. Counts every request and sends nothing.

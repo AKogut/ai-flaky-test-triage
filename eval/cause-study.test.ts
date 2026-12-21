@@ -1,9 +1,9 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MODEL_CONFIG, STEPS_NOTE, rootCauseOptions, shouldInvestigate } from '@sentra/agents'
-import { loadPrompt } from '@sentra/prompts'
+import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import {
   APPLICATION,
   decide,
@@ -26,7 +26,7 @@ import { NEW_FAILURES as SECOND_FIVE, study as stepsStudy } from './steps-study.
 
 /**
  * What the study asks, what its sheet gives away and what its rule says of every kind
- * of result are tested before any answer is bought.
+ * of result were tested before any answer was bought. The result came after.
  */
 
 const V1 = 'root-cause.v1'
@@ -221,6 +221,74 @@ describe('the rule', () => {
       true,
       true,
     ])
+  })
+})
+
+/** The numbers in "What the steps did for root cause" (docs/eval-methodology.md), from the answers and the marks. */
+describe('the result', () => {
+  it('meets every condition, so root-cause.v3 is in force', async () => {
+    const found = decide({ named: await study.named() })
+    expect(found.map(({ met }) => met)).toEqual([true, true, true, true])
+    expect(found.map((condition) => condition.found)).toEqual([
+      'on 6, and on 1 before',
+      '54, and 50 before',
+      'none',
+      'none',
+    ])
+    expect(CURRENT_PROMPT['root-cause']).toBe(V3)
+  })
+
+  /** Named before and after, then blamed on a side the key clears, before and after. */
+  const expected: Readonly<Record<string, readonly [number, number, number, number]>> = {
+    rename: [0, 5, 2, 0],
+    describe: [0, 5, 4, 0],
+    'finish-': [0, 5, 5, 0],
+    'finished-only': [0, 5, 3, 0],
+    reword: [0, 5, 3, 0],
+    'third-task': [4, 5, 0, 0],
+    'added-task': [3, 5, 0, 0],
+    'refused-title': [4, 5, 0, 0],
+    'finished-work': [2, 4, 0, 0],
+    'oversized-body': [0, 0, 0, 0],
+    remove: [0, 0, 3, 5],
+    'board-shows': [1, 0, 4, 3],
+    'board-opens': [0, 0, 0, 0],
+    'descriptive-title': [0, 0, 0, 0],
+    'starting-tasks': [0, 0, 0, 0],
+  }
+
+  it('is these many answers of five, and five of five on the other eight', async () => {
+    const named = await study.named()
+    const row = (name: string) => [
+      named(name, V1),
+      named(name, V3),
+      named(name, V1, WRONG_SIDE),
+      named(name, V3, WRONG_SIDE),
+    ]
+    const others = ALL.filter((name) => !Object.keys(expected).some((one) => name.startsWith(one)))
+    expect(others).toHaveLength(8)
+    for (const name of others) expect(row(name)).toEqual([5, 5, 0, 0])
+    for (const [start, counts] of Object.entries(expected)) {
+      const [name = '', ...rest] = ALL.filter((one) => one.startsWith(start))
+      expect(rest).toEqual([])
+      expect([start, row(name)]).toEqual([start, counts])
+    }
+  })
+
+  it('has an agent that is surer where a step went elsewhere, and as sure as it was of the application', async () => {
+    const mean = async (names: object, version: typeof V1 | typeof V3) => {
+      const answers = await Promise.all(Object.keys(names).map((n) => study.recorded(n, version)))
+      const given = answers.flat().map(({ answer }) => answer?.confidence ?? 0)
+      return Number((given.reduce((a, b) => a + b, 0) / given.length).toFixed(2))
+    }
+    expect([await mean(WRONG_ELEMENT, V1), await mean(WRONG_ELEMENT, V3)]).toEqual([0.33, 0.59])
+    expect([await mean(APPLICATION, V1), await mean(APPLICATION, V3)]).toEqual([0.44, 0.47])
+  })
+
+  it('is read from a sheet that says nothing about the versions', () => {
+    const sheet = readFileSync(join(study.home, 'sheet.md'), 'utf8')
+    expect(sheet.match(/^### [0-9a-f]{8}$/gm)).toHaveLength(230)
+    expect(sheet).not.toMatch(/root-cause\.v\d/)
   })
 })
 

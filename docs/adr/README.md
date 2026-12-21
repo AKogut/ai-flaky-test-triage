@@ -21,6 +21,7 @@ old one and links back to it. A correction of fact is added in place and marked 
 | [0011](0011-a-milestone-that-measures-ends-with-the-number.md) | A milestone that measures is finished by the number | Accepted                                                                     |
 | [0012](0012-triage-runs-on-the-smaller-model.md)               | Triage runs on the smaller model                    | Accepted                                                                     |
 | [0013](0013-triage-is-not-shown-the-page.md)                   | Triage is not shown the page at the failure         | Accepted                                                                     |
+| [0014](0014-root-cause-is-given-the-steps.md)                  | Root cause is given the steps of the test           | Accepted                                                                     |
 
 ## When an ADR is required
 

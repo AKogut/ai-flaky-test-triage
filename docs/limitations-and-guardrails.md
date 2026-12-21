@@ -58,7 +58,10 @@ is off by default, and a test asserts that too.
   five saw it, and the rule asked for three. A third one was given the steps of the test as well, out of Playwright's trace, with the
   element each one acted on. All five answers named the cause, and it [is not in force](eval-methodology.md#what-the-steps-did) (#431)
   because it lost a fixture. A person does get the steps: they are in the report, in the section of each failed
-  end-to-end test, and it says that the classifier was not shown them. What ran after a test is still not sent.
+  end-to-end test, and it says that the classifier was not shown them. The root-cause agent is given them (#438). What ran after a test is still not sent.
+- **It takes right steps for a right test.** The root-cause agent sees which element each step of an end-to-end test acted on. It does not
+  see a step that is missing. For a test that deletes a task and never confirms it, all five answers say that the
+  application fails to delete ([what the steps did for root cause](eval-methodology.md#what-the-steps-did-for-root-cause)).
 - **It often explains code it was not shown.** The root-cause agent is given the source of the files a
   stack trace names, and an end-to-end failure names none: its stack stops at the spec. The agent then
   works from the diff, the test and the error, and its prompt tells it that the source is missing. A rule
@@ -106,7 +109,8 @@ larger diff than a fixture.
   and the baseline 2. On the held-out ones it misses one of four. A fork PR only has the baseline, and so does every run here that nobody asked to be
   live, so that is where this bites.
 - **Nothing scores a root cause or a suggested fix.** The golden dataset labels who owns a failure and how
-  it behaves, not why it happened. The accuracy in a report's footer covers the verdicts alone, and the
+  it behaves, not why it happened. Root causes were read once, 230 of them on 23 failures, to
+  [decide on the steps](eval-methodology.md#what-the-steps-did-for-root-cause). That compares two prompts. It is not an accuracy. The accuracy in a report's footer covers the verdicts alone, and the
   footer says so. The verdict behind a hypothesis is usually right; the hypothesis can still be wrong. And the
   threshold holds almost nothing back now: at 0.40 every `app_code` verdict of the development slice is explained,
   4 of the 108 wrongly blamed on the application.

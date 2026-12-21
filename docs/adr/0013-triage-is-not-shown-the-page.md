@@ -45,7 +45,7 @@ decision stands ([what the note did](../eval-methodology.md#what-the-note-did)).
 the cause in 22 answers of 25 where a step had acted on another element, and `triage.v2` in none. It also lost a fixture, and
 [its rule](../eval-methodology.md#the-rule-for-the-steps) allowed none. So the decision stands
 ([what the steps did](../eval-methodology.md#what-the-steps-did)). The steps travel in `analysis.json` as `error.steps`, under the same
-guards as the page.
+guards as the page. Root cause is given them since #438 ([ADR-0014](0014-root-cause-is-given-the-steps.md)). Triage is not.
 
 ## Options considered
 

@@ -9,6 +9,7 @@ import {
   DEBT_CAVEAT,
   DEGRADATIONS,
   STEPS_CAPTION,
+  STEPS_SHOWN,
   TRUNCATION_NOTICE,
   escapeAgentText,
   fit,
@@ -16,6 +17,7 @@ import {
   renderReport,
   type ReportInput,
 } from './report.js'
+import { rootCauseOptions } from './root-cause.js'
 import { triageOptions } from './triage.js'
 
 /**
@@ -618,6 +620,22 @@ describe('the steps of the test', () => {
     expect(options.prompt).toContain('case a')
     expect(options.prompt).not.toContain('Filter tasks')
     expect(STEPS_CAPTION).toContain('The classifier was not shown these steps.')
+  })
+
+  it('are in what root cause in force is shown, and only a section with a hypothesis says so', () => {
+    const { test } = recorded('case a')
+    const subject = { result: test.result, signal: test.signal }
+    const { options } = rootCauseOptions(
+      { subject, historyAvailable: true, classification: row().classification! },
+      { system: 'system', promptVersion: CURRENT_PROMPT['root-cause'] },
+    )
+    expect(options.prompt).toContain('Filter tasks')
+
+    const said = `${STEPS_CAPTION} ${STEPS_SHOWN}`
+    expect(renderReport(input({ triaged: [recorded('case a', { rootCause: cause })] }))).toContain(
+      said,
+    )
+    expect(renderReport(input({ triaged: [recorded('case a')] }))).not.toContain(STEPS_SHOWN)
   })
 
   it('all go before any finding does, and the report says so', () => {
