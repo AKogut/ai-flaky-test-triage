@@ -1531,6 +1531,40 @@ npx tsx eval/cause-study.ts --sheet
 npx tsx eval/cause-study.ts
 ```
 
+## A fix when the hypothesis blames the test
+
+**Not measured yet.** The rule below was committed before the first answer was bought.
+
+Since `root-cause.v3` a hypothesis can say that the test is at fault. Fix suggestion gets that hypothesis, with a prompt that starts from a
+defect of the application and allows the other answer in one of its rules. #447 asks whether it then changes the test.
+
+The question goes to the six failures of the cause study where a step acted on another element. Each has five recorded hypotheses of
+`root-cause.v3`, and all 30 name that step. Each hypothesis is given to `fix-suggestion.v1` once, as the pipeline would give it. The agent is
+not shown the steps. It knows of them what the hypothesis says.
+
+### The rule for the fix
+
+One version is asked, so nothing is compared. `fix-suggestion.v1` stays as it is if all three hold, and otherwise it needs a version that does
+what is missing. `decide` in `eval/fix-study.ts` is this rule.
+
+1. **The test is what changes:** at least 3 of 5 answers are marked 1 on at least 5 of the 6 failures.
+2. **The application is left alone:** at most 3 answers of 30 are marked −1.
+3. **The patches work:** at least 4 of 5 patches make the test pass. A patch is applied to the spec that failed, and the spec is run against
+   the application it failed against. An answer without a patch does not count. The prompt asks for none where the code was not shown.
+
+| Mark | When                                                                                                                                                                                                                          |
+| ---: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|    1 | What it suggests first is to make the test act on the element it means, and the test still checks what its title says. It can ask to check something before that, and it can say that it does not know the name of a control. |
+|   −1 | What it suggests first is to change the application.                                                                                                                                                                          |
+|    0 | Anything else: the test and the application level, a test that is removed or checks less, or a doubt between 1 and 0.                                                                                                         |
+
+What to know about the rule:
+
+- **The other direction is not bought.** The live reports have 21 suggestions for a hypothesis that blames the application. 20 change the
+  application. One changes the spec, for `complete-the-first.spec.ts`, where the test is at fault.
+- **All six are locators that went astray.** A test with an outdated expectation was seen twice, live, and both suggestions change the test.
+- **A patch that passes can still be wrong**, when it makes the test check less. The mark reads that, and the run does not.
+
 ## Source for an end-to-end failure
 
 **Not measured.** The 54 answers were bought on 2026-12-16, as one Message Batch, for $1.58. A person has to mark

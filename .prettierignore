@@ -23,6 +23,7 @@ eval/page-study/answers/
 eval/page-note-study/answers/
 eval/steps-study/answers/
 eval/cause-study/answers/
+eval/fix-study/answers/
 
 # Golden-dataset fixtures are byte-compared against reporter output; formatting
 # them would make them stop resembling the thing they are fixtures of.
