@@ -90,7 +90,7 @@ function stub(fail?: Error, seen: ModelRequest[] = []): Transport {
 
 /**
  * A git facade with no repository behind it. `diff` answers with whatever it is
- * given — text, or a failure — and records the range it was asked for. `paths`
+ * given — text, or a failure — and records the range of the patch it was asked for. `paths`
  * is what it says when asked for the changed files alone.
  */
 const fakeGit = (
@@ -101,7 +101,7 @@ const fakeGit = (
   let opened = 0
   const reader: GitReader = {
     diff: (options) => {
-      ranges.push(options?.range ?? '')
+      if (options?.namesOnly !== true) ranges.push(options?.range ?? '')
       if (answer instanceof Error) return Promise.reject(answer)
       return Promise.resolve(options?.namesOnly === true ? paths.join('\0') : answer)
     },
@@ -1234,6 +1234,18 @@ describe('the diff', () => {
     const result = await run([], { git: fakeGit('').open, transport: stub() })
     expect(result.written['report.md']).not.toContain('could not be read from git')
     expect(result.output).not.toContain('no diff')
+  })
+
+  /** #441, on a run: the hunk of a recording does not reach the model, and the log says so. */
+  it('leaves recorded answers out of what the model reads', async () => {
+    const seen: ModelRequest[] = []
+    const cassette = 'agents/replay/cassettes/triage.v2.0a.json'
+    const git = fakeGit(DIFF, [cassette, 'app/client/useTasks.ts'])
+    const result = await run([], { env: PR, git: git.open, transport: stub(undefined, seen) })
+    expect(seen[0]?.prompt).toContain('[1 file(s) with recorded answers of a model changed too')
+    expect(seen[0]?.prompt).toContain('- files changed: 2 (2 outside tests)')
+    expect(seen[0]?.prompt).not.toContain(cassette)
+    expect(result.output).toContain('1 file(s) of recorded answers are left out of the diff')
   })
 
   describe('when the evidence does not fit', () => {

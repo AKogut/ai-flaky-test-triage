@@ -156,6 +156,10 @@ larger diff than a fixture.
   has already lost its end by then: it is cut to that length first, in the order git prints files, not by
   what matters to the test. The measured signals are computed from every changed file, so they hold. The
   finding's section says how much was cut. The notice at the top of the report appears only past 20,000.
+- **It is not shown recorded answers of a model.** The files that `agents/recordings.ts` lists are left out of the patch: a recording
+  holds a whole old request, with a diff that is not this one. The model is told how many files that was, and so is the
+  job log. They count as changed files in the measured signals. For a test that fails because a recording changed, that number is
+  all it gets. A fixture of the golden dataset is not on the list, so a pull request that adds one still shows it, labels included.
 - **A comment can give the answer away.** The agent reads the failing test's source, comments included. A
   comment that explains a known failure hands it the verdict, and the report then looks better than the
   classifier is. This repository's own specs did that until #340, and a test now keeps the labels out of them.
@@ -257,6 +261,10 @@ where it stood. They are listed here because a corrected page does not show that
   [architecture.md](architecture.md#failure-modes-and-degradation) was written before the pipeline and not
   checked by triggering it until #84. It promised less confidence without a history, which nothing does, and
   it left out the hanging request, the stale comment and the truncated artifact listed above.
+- **That the diff holds the change under test and nothing else.** A commit that records answers has old requests in its patch, each with a diff
+  of its own. In a live run on `main` three verdicts leaned on a change to the application, and the commit had none.
+  That change was in a deleted recording, which was all of the patch that fitted (#441). No published number is
+  affected: they come from fixtures, which bring their own diff.
 - **That the diff limit was 20,000 characters.** That is the first of two cuts. The model has never read more
   than 12,000.
 

@@ -598,7 +598,7 @@ escape, cap** — and the order is the design:
    pattern, leaving a partial key in the prompt and a redaction count of zero to say all was well.
    One cut does come earlier: `agents/diff.ts` shortens a diff to 20,000 characters before this step sees
    it. That cut is made at a line boundary and never inside a secret. If one lies across it, the diff ends
-   on the line before.
+   on the line before. Recorded answers of a model are never in it (`agents/recordings.ts`).
 3. **Escape.** The three markers the harness owns — the two fences and the truncation notice — are
    replaced wherever they occur in content, case-insensitively. No input can close its own block
    and continue as though it were the harness talking, and no input can fake a notice that

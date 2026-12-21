@@ -1,6 +1,7 @@
 import type { AnalysedTest, ClassificationInput, RunContext, TestError } from '@sentra/contracts'
 import { isTestPath } from './baseline.js'
 import { diffHeaders } from './diff-headers.js'
+import { isRecording } from './recordings.js'
 import { assembleEvidence, type Evidence, type FieldCaps, type UntrustedInput } from './sanitise.js'
 
 /**
@@ -435,10 +436,26 @@ export function diffSignal(subject: AnalysedTest, paths: readonly string[]): Dif
   }
 }
 
-/** `3 files changed: app/board.ts, app/board.spec.ts, ...` — paths, so it is untrusted text. */
+/**
+ * `3 files changed: app/board.ts, app/board.spec.ts, ...` — paths, so it is untrusted text.
+ *
+ * Recorded answers come last, a line for each directory. A commit that records them has
+ * hundreds, and the cap on this field would leave no room for the files that matter.
+ */
 const summariseDiff = (paths: readonly string[]): string => {
   if (paths.length === 0) return ''
-  return `${String(paths.length)} file(s) changed:\n${paths.map((path) => `- ${path}`).join('\n')}`
+  const recorded = new Map<string, number>()
+  for (const path of paths.filter(isRecording)) {
+    const directory = path.slice(0, path.lastIndexOf('/') + 1)
+    recorded.set(directory, (recorded.get(directory) ?? 0) + 1)
+  }
+  const lines = [
+    ...paths.filter((path) => !isRecording(path)),
+    ...[...recorded].map(
+      ([at, files]) => `${at}: ${String(files)} file(s) with recorded answers of a model`,
+    ),
+  ]
+  return `${String(paths.length)} file(s) changed:\n${lines.map((line) => `- ${line}`).join('\n')}`
 }
 
 // ---------------------------------------------------------------------------

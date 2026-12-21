@@ -47,6 +47,8 @@ interface DiffOptions {
    * with a space or a newline in it stays one path. A rename gives both names.
    */
   namesOnly?: boolean
+  /** Files to leave out, as git globs from the root of the repository. */
+  leaveOut?: readonly string[]
 }
 
 /**
@@ -142,6 +144,10 @@ export function openRepository(options: OpenOptions = {}): GitReader {
       const args = [
         ...(diffOptions.namesOnly === true ? ['--name-only', '--no-renames', '-z'] : []),
         diffOptions.range ?? 'HEAD~1..HEAD',
+        // Git leaves them out, and not the caller: they would spend the ceiling below first.
+        ...(diffOptions.leaveOut === undefined
+          ? []
+          : ['--', ':/', ...diffOptions.leaveOut.map((glob) => `:(top,exclude,glob)${glob}`)]),
       ]
       return capped(await read(`git diff ${args.join(' ')}`, () => git.diff(args)))
     },

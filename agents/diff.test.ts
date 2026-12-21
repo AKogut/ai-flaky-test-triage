@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ClassificationInputSchema } from '@sentra/contracts'
 import { describe, expect, it, vi } from 'vitest'
-import { DIFF_CUT, DIFF_LIMIT, diffRange, fitDiff, readDiff } from './diff.js'
+import { DIFF_CUT, DIFF_LIMIT, diffRange, fitDiff, readDiff, recordingsLeftOut } from './diff.js'
 import { GIT_TRUNCATED, openRepository, type GitReader } from './git.js'
+import { RECORDINGS } from './recordings.js'
 import { redactSecrets } from './redact.js'
 
 /**
@@ -23,6 +24,12 @@ vi.setConfig({ testTimeout: 30_000 })
 const reader = (diff: GitReader['diff']): GitReader => ({
   diff,
 })
+
+/** A repository that says `patch` changed, in the files `paths`. */
+const answering = (patch: string, paths: readonly string[]): GitReader =>
+  reader((options) =>
+    Promise.resolve(options?.namesOnly === true ? paths.map((p) => `${p}\0`).join('') : patch),
+  )
 
 describe('the range', () => {
   it('is everything since the merge base on a pull request', () => {
@@ -51,7 +58,7 @@ describe('reading it', () => {
         }),
       { GITHUB_BASE_REF: 'main' },
     )
-    expect(ranges).toEqual(['origin/main...HEAD'])
+    expect(new Set(ranges)).toEqual(new Set(['origin/main...HEAD']))
     expect(read).toEqual({ range: 'origin/main...HEAD', diff: 'diff --git a/x.ts b/x.ts\n' })
   })
 
@@ -106,8 +113,8 @@ describe('reading it', () => {
       { GITHUB_BASE_REF: 'main' },
     )
     expect(asked).toEqual([
-      { range: 'origin/main...HEAD' },
       { range: 'origin/main...HEAD', namesOnly: true },
+      { range: 'origin/main...HEAD', leaveOut: RECORDINGS },
     ])
     expect(read.changedPaths).toEqual(['x.ts', 'app/board.ts'])
   })
@@ -129,18 +136,40 @@ describe('reading it', () => {
     })
   })
 
-  it('claims no cut, and asks for no list, when the diff fitted', async () => {
-    let reads = 0
-    const read = await readDiff(
-      () =>
-        reader(() => {
-          reads += 1
-          return Promise.resolve('diff --git a/x b/x\n')
-        }),
-      {},
-    )
+  it('claims no cut, and gives no list, when the diff fitted', async () => {
+    const read = await readDiff(() => answering('diff --git a/x b/x\n', ['x']), {})
     expect(read).toEqual({ range: 'HEAD~1..HEAD', diff: 'diff --git a/x b/x\n' })
-    expect(reads).toBe(1)
+  })
+})
+
+/** #441. A recording quotes a change of its own, and that was read as the change under test. */
+describe('recorded answers in the change', () => {
+  const CASSETTE = 'agents/replay/cassettes/triage.v2.0a.json'
+  const ANSWER = 'eval/cause-study/answers/root-cause.v3.0b.json'
+  const PATCH = 'diff --git a/x.ts b/x.ts\n+one\n'
+
+  it('are left out, with their number in their place and every path kept', async () => {
+    const paths = [CASSETTE, ANSWER, 'x.ts']
+    expect(await readDiff(() => answering(PATCH, paths), {})).toEqual({
+      range: 'HEAD~1..HEAD',
+      diff: `${PATCH}${recordingsLeftOut(2)}`,
+      leftOut: 2,
+      changedPaths: paths,
+    })
+  })
+
+  /** An empty diff would say that nothing changed. */
+  it('are still named when nothing else changed', async () => {
+    const read = await readDiff(() => answering('', [CASSETTE]), {})
+    expect(read.diff).toBe(recordingsLeftOut(1))
+    expect(read.changedPaths).toEqual([CASSETTE])
+  })
+
+  it('are named after a cut too, inside the contract', async () => {
+    const read = await readDiff(() => answering('+line\n'.repeat(10_000), [CASSETTE, 'x.ts']), {})
+    expect(read.diff?.endsWith(`${DIFF_CUT}${recordingsLeftOut(1)}`)).toBe(true)
+    expect(read.diff?.length).toBeLessThanOrEqual(DIFF_LIMIT)
+    expect(read.cutFrom).toBe(60_000)
   })
 })
 

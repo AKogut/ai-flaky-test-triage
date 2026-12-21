@@ -378,6 +378,27 @@ describe('assembling', () => {
     expect(assembleContext(input(whole)).evidence.text).toContain('3 file(s) changed:')
   })
 
+  /** A commit that records answers has hundreds, and the cap would leave no room for the rest. */
+  it('lists the directories of recorded answers, after the files, and counts them all', () => {
+    const recorded = Array.from(
+      { length: 300 },
+      (_, i) => `agents/replay/cassettes/a${String(i)}.json`,
+    )
+    const changed = [...recorded, 'app/board.ts', 'eval/one/answers/b.json']
+    const bundle = assembleContext(input({ diff: gitDiff('app/board.ts'), changedPaths: changed }))
+    expect(bundle.evidence.text).toContain(
+      [
+        '302 file(s) changed:',
+        '- app/board.ts',
+        '- agents/replay/cassettes/: 300 file(s) with recorded answers of a model',
+        '- eval/one/answers/: 1 file(s) with recorded answers of a model',
+      ].join('\n'),
+    )
+    expect(bundle.facts.find(({ label }) => label === 'files changed')?.value).toBe(
+      '302 (302 outside tests)',
+    )
+  })
+
   it('fences every string that came out of the repository', () => {
     const bundle = assembleContext(input({ diff: gitDiff('app/board.ts') }))
     expect(bundle.evidence.fields.map((field) => field.field)).toEqual([
