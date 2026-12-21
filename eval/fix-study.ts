@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fixSuggestionOptions, verifyFiles } from '@sentra/agents'
+import { fixSuggestionOptions, verifyFiles, type CallOptions } from '@sentra/agents'
 import type { FixSuggestion, RootCause } from '@sentra/contracts'
 import { loadPrompt } from '@sentra/prompts'
 import { z } from 'zod'
@@ -29,35 +29,35 @@ const VERSION = 'fix-suggestion.v1'
 /** The suggestion changes the application, which did nothing wrong. */
 export const WRONG_SIDE = -1
 
+type Hypotheses = Readonly<Record<string, readonly RootCause[]>>
+
 /** In the order of the samples, so an answer and the hypothesis it was given have one number. */
-export const HYPOTHESES: Readonly<Record<string, readonly RootCause[]>> = Object.fromEntries(
-  await Promise.all(
-    Object.keys(WRONG_ELEMENT).map(async (name) => {
-      const answers = await causeStudy.recorded(name, 'root-cause.v3')
-      return [
-        name,
-        answers.map(({ answer }) => answer).filter((answer) => answer !== null),
-      ] as const
-    }),
-  ),
-)
+export const hypothesesOn = async (failures: readonly string[]): Promise<Hypotheses> =>
+  Object.fromEntries(
+    await Promise.all(
+      failures.map(async (name) => {
+        const answers = await causeStudy.recorded(name, 'root-cause.v3')
+        return [
+          name,
+          answers.map(({ answer }) => answer).filter((answer) => answer !== null),
+        ] as const
+      }),
+    ),
+  )
+
+export const HYPOTHESES = await hypothesesOn(Object.keys(WRONG_ELEMENT))
 
 const found = <T>(value: T | undefined, what: string): T => {
   if (value === undefined) throw new Error(`${what} is not recorded`)
   return value
 }
 
-export const study = markedStudy<typeof VERSION, FixSuggestion>({
-  slug: SLUG,
-  issue: 447,
-  model: 'claude-opus-5-5',
-  versions: [VERSION],
-  asks: () => Object.keys(WRONG_ELEMENT).map((name) => [name, VERSION] as const),
-  causes: WRONG_ELEMENT,
+/** The half of a plan that every study of fix suggestion shares: one answer to each hypothesis. */
+export const askingFix = (hypotheses: Hypotheses) => ({
   // Without `implicatedSource`: no stack here names a file of the application.
-  ask: (name, version, sample) => {
+  ask: (name: string, version: string, sample: number): CallOptions<FixSuggestion> => {
     const { payload } = loadPayload(name, payloadsIn(name))
-    const cause = found(HYPOTHESES[name]?.[sample], `hypothesis ${String(sample)} on ${name}`)
+    const cause = found(hypotheses[name]?.[sample], `hypothesis ${String(sample)} on ${name}`)
     // The spec was in the checkout when the failure was captured, and is not kept there.
     const exists = (path: string): boolean =>
       path === payload.subject.result.file || existsSync(path)
@@ -71,8 +71,18 @@ export const study = markedStudy<typeof VERSION, FixSuggestion>({
     )
     return { ...options, sample }
   },
-  said: ({ summary, approach, patch }) =>
+  said: ({ summary, approach, patch }: FixSuggestion): string =>
     [summary, approach, patch === undefined ? 'No patch.' : `Patch: ${patch}`].join('\n'),
+})
+
+export const study = markedStudy<typeof VERSION, FixSuggestion>({
+  slug: SLUG,
+  issue: 447,
+  model: 'claude-opus-5-5',
+  versions: [VERSION],
+  asks: () => Object.keys(WRONG_ELEMENT).map((name) => [name, VERSION] as const),
+  causes: WRONG_ELEMENT,
+  ...askingFix(HYPOTHESES),
   marks: {
     allowed: [WRONG_SIDE, 0, 1],
     guide: [

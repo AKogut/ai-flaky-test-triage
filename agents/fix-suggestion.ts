@@ -6,6 +6,7 @@ import {
 } from '@sentra/contracts'
 import {
   assembleContext,
+  explainedTo,
   renderContext,
   type ContextBundle,
   type ContextOptions,
@@ -75,7 +76,8 @@ export function fixSuggestionOptions(
   input: FixSuggestionInput,
   deps: Pick<FixSuggestionDeps, 'system' | 'promptVersion' | 'context' | 'label'>,
 ): { options: CallOptions<FixSuggestion>; bundle: ContextBundle } {
-  const bundle = assembleContext(input, deps.context ?? {}, input.implicatedSource)
+  const context = { ...deps.context, ...explainedTo(deps.promptVersion) }
+  const bundle = assembleContext(input, context, input.implicatedSource)
   return {
     bundle,
     options: {

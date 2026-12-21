@@ -106,6 +106,7 @@ const EXPLAINED: Readonly<Partial<Record<string, Explained>>> = {
   'triage.v4': { pageSnapshot: 'beside' },
   'triage.v5': { testSteps: 'beside', pageSnapshot: 'beside' },
   'root-cause.v3': { testSteps: 'beside' },
+  'fix-suggestion.v3': { testSteps: 'beside', pageSnapshot: 'beside' },
 }
 
 /** The part of the options that a prompt version settles. */
@@ -139,7 +140,7 @@ export const PAGE_NOTE = [
   'follows from what else is not in it.',
 ].join('\n')
 
-/** What the steps are. Frozen like `PAGE_NOTE`, as part of `triage.v5` and `root-cause.v3`. */
+/** What the steps are. Frozen like `PAGE_NOTE`, as part of every version that names it above. */
 export const STEPS_NOTE = [
   'About testSteps: what Playwright recorded this end-to-end test doing, in order, up to the',
   'failure. Under a step is the element its locator matched, and the part of the page that holds',

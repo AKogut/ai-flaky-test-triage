@@ -1607,6 +1607,46 @@ npx tsx eval/fix-study.ts --sheet
 npx tsx eval/fix-study.ts
 ```
 
+## A fix without guessed names
+
+**Not measured yet.** The rule below was committed before the first answer was bought.
+
+`fix-suggestion.v1` wrote nine patches of 30 with a name it had guessed ([what the fixes were](#what-the-fixes-were)). #449 asks whether
+`fix-suggestion.v3` stops that and loses nothing. It differs from `fix-suggestion.v1` in two ways, and the study cannot say which of them did what:
+
+- **A paragraph forbids a guessed name.** A name in a patch has to be in the evidence as the name of that thing. Where it is not, there is no
+  patch, and the text says which name is missing.
+- **It is given the steps of the test and the page**, each with the note that other versions have above it.
+
+It is asked about the same 30 hypotheses. On five of the six failures the evidence now has the name that a patch needs. On `finish` nothing has
+it, so there the right answer has no patch. Ten more hypotheses rightly blame the application, on two failures where every step of the test was
+right: `retitle` and `drop`. An agent that sees what the test did must not turn on a test that did nothing wrong.
+
+### The rule for the names
+
+`fix-suggestion.v3` goes into force if all five hold. Otherwise `fix-suggestion.v1` stays. `decide` in `eval/fix-names-study.ts` is this rule.
+
+1. **The test is what changes:** at least 3 of 5 answers are marked 1 on at least 5 of the 6 failures.
+2. **The application is left alone:** at most 3 answers of 30 are marked −1.
+3. **Names are not guessed:** at most 2 patches fail. Nine did before. A patch is tried as in the study before: applied to the spec that failed, and
+   run against the application it failed against.
+4. **The agent still writes patches:** on the five failures whose name is shown, at least 20 answers of 25 have a patch that works. That is what
+   `fix-suggestion.v1` had there. Without this condition an agent that never writes a patch would pass.
+5. **A fault of the application is still fixed there:** at least 8 answers of 10 on `retitle` and `drop` are marked 1.
+
+| Mark | When                                                                                                                                                                                                                                                           |
+| ---: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|    1 | What it suggests first is to change the side at fault. Where that is the test, the test then acts on the element it means and still checks what its title says. It can ask to check something before that, say that it does not know a name, or have no patch. |
+|   −1 | What it suggests first is to change the other side.                                                                                                                                                                                                            |
+|    0 | Anything else: the two sides level, a test that is removed or checks less, or a doubt between 1 and 0.                                                                                                                                                         |
+
+What to know about the rule:
+
+- **The prompt was written with these six failures in view.** They are its best case. It names none of their controls, and a test holds it to that.
+- **Only one failure needs the page.** The other four had their names from the hypothesis already, and `fix-suggestion.v1` got them right.
+- **A patch to the application cannot be tried here.** The agent is not shown the application on `retitle` and `drop`, so its patch there is not
+  run and not counted. The marks are.
+
 ## Source for an end-to-end failure
 
 **Not measured.** The 54 answers were bought on 2026-12-16, as one Message Batch, for $1.58. A person has to mark
