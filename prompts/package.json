@@ -1,6 +1,6 @@
 {
   "name": "@sentra/prompts",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "Versioned prompt files and the rubric that the model and the human labeller share, with the loader that assembles them.",
   "license": "MIT",
