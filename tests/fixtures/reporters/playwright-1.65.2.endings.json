@@ -13,7 +13,7 @@
     "grepInvert": null,
     "maxFailures": 0,
     "metadata": {
-      "actualWorkers": 2
+      "actualWorkers": 3
     },
     "preserveOutput": "always",
     "projects": [
@@ -22,7 +22,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 2
+          "actualWorkers": 3
         },
         "id": "api",
         "name": "api",
@@ -36,7 +36,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 2
+          "actualWorkers": 3
         },
         "id": "",
         "name": "",
@@ -54,7 +54,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 2
+          "actualWorkers": 3
         },
         "name": "api",
         "testDir": "/repo/tests",
@@ -74,7 +74,7 @@
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
-          "actualWorkers": 2
+          "actualWorkers": 3
         },
         "name": "",
         "testDir": "/repo/e2e",
@@ -111,6 +111,121 @@
   },
   "suites": [
     {
+      "title": "hook.spec.ts",
+      "file": "hook.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "with a hook that throws",
+          "file": "hook.spec.ts",
+          "line": 3,
+          "column": 6,
+          "specs": [
+            {
+              "title": "is given the error of the hook",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 0,
+                      "error": {
+                        "message": "Error: the database is not there",
+                        "stack": "Error: the database is not there\n    at /repo/tests/hook.spec.ts:5:11",
+                        "location": {
+                          "file": "/repo/tests/hook.spec.ts",
+                          "column": 11,
+                          "line": 5
+                        },
+                        "snippet": "  3 | test.describe('with a hook that throws', () => {\n  4 |   test.beforeAll(() => {\n> 5 |     throw new Error('the database is not there')\n    |           ^\n  6 |   })\n  7 |\n  8 |   test('is given the error of the hook', () => {"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/repo/tests/hook.spec.ts",
+                            "column": 11,
+                            "line": 5
+                          },
+                          "message": "Error: the database is not there\n\n  3 | test.describe('with a hook that throws', () => {\n  4 |   test.beforeAll(() => {\n> 5 |     throw new Error('the database is not there')\n    |           ^\n  6 |   })\n  7 |\n  8 |   test('is given the error of the hook', () => {\n    at /repo/tests/hook.spec.ts:5:11"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-22T13:49:32.619Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/repo/test-results/hook-with-a-hook-that-throws-is-given-the-error-of-the-hook-api/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/repo/tests/hook.spec.ts",
+                        "column": 11,
+                        "line": 5
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "3787db49bcd2fffd9ac5-ec3d3fb3122d7798b0ce",
+              "file": "hook.spec.ts",
+              "line": 8,
+              "column": 3
+            },
+            {
+              "title": "never ran",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-22T13:49:32.651Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "3787db49bcd2fffd9ac5-913832b1195a9643b969",
+              "file": "hook.spec.ts",
+              "line": 12,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "known.spec.ts",
       "file": "known.spec.ts",
       "column": 0,
@@ -138,10 +253,10 @@
               "projectName": "api",
               "results": [
                 {
-                  "workerIndex": 0,
-                  "parallelIndex": 0,
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
                   "status": "failed",
-                  "duration": 3,
+                  "duration": 6,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n    at /repo/tests/known.spec.ts:4:13",
@@ -165,7 +280,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-22T13:37:31.401Z",
+                  "startTime": "2026-12-22T13:49:32.617Z",
                   "annotations": [
                     {
                       "type": "fail",
@@ -220,15 +335,15 @@
               "projectName": "api",
               "results": [
                 {
-                  "workerIndex": 0,
-                  "parallelIndex": 0,
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
                   "status": "passed",
-                  "duration": 0,
+                  "duration": 3,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-22T13:37:31.430Z",
+                  "startTime": "2026-12-22T13:49:32.653Z",
                   "annotations": [
                     {
                       "type": "fail",
@@ -263,15 +378,15 @@
               "projectName": "api",
               "results": [
                 {
-                  "workerIndex": 2,
+                  "workerIndex": 3,
                   "parallelIndex": 0,
                   "status": "passed",
-                  "duration": 3,
+                  "duration": 4,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-22T13:37:31.802Z",
+                  "startTime": "2026-12-22T13:49:32.915Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -305,10 +420,10 @@
               "projectName": "",
               "results": [
                 {
-                  "workerIndex": 1,
-                  "parallelIndex": 1,
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
                   "status": "failed",
-                  "duration": 4,
+                  "duration": 8,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"open\"\u001b[39m\nReceived: \u001b[31m\"closed\"\u001b[39m",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"open\"\u001b[39m\nReceived: \u001b[31m\"closed\"\u001b[39m\n    at /repo/e2e/shop.spec.ts:4:20",
@@ -332,7 +447,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-22T13:37:31.413Z",
+                  "startTime": "2026-12-22T13:49:32.607Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -361,11 +476,11 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-22T13:37:31.077Z",
-    "duration": 799.7460000000001,
+    "startTime": "2026-12-22T13:49:32.265Z",
+    "duration": 728.0680000000001,
     "expected": 2,
-    "skipped": 0,
-    "unexpected": 2,
+    "skipped": 1,
+    "unexpected": 3,
     "flaky": 0
   }
 }

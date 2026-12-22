@@ -26,6 +26,8 @@ export interface SuiteHome {
 const LONGEST_PATH = 4096
 /** Files tried. One that is there is enough, and a report can name a hundred thousand. */
 const FILES_TRIED = 10
+/** Files looked for once each, where a mistake would give every test another id. */
+const FILES_LOOKED_UP = 1_000
 
 /**
  * By index, not `/\/+$/`. The expression tried every slash in the path as the
@@ -100,8 +102,15 @@ export function checkoutOf(
   checkout: string,
   inCheckout: InCheckout | undefined,
 ): string {
-  for (const file of files.slice(0, FILES_TRIED)) {
-    const path = file.replaceAll('\\', '/')
+  // A suite can run a copy in `dist/` as well, so one file that is where it says settles it.
+  const plain = `${withoutTrailingSlashes(checkout.replaceAll('\\', '/'))}/`
+  const named = files.slice(0, FILES_LOOKED_UP).map((file) => file.replaceAll('\\', '/'))
+  if (
+    named.some((path) => path.startsWith(plain) && inCheckout?.(path.slice(plain.length)) === true)
+  ) {
+    return checkout
+  }
+  for (const path of named.slice(0, FILES_TRIED)) {
     const slash = path.lastIndexOf('/')
     const home = homeOf(path.slice(0, slash), [path.slice(slash + 1)], checkout, inCheckout)
     if (home !== null) return home.root
@@ -137,20 +146,25 @@ export function relativise(text: string, root: string): string {
   if (trimmed === '' || trimmed.length > LONGEST_PATH) return text
   const path = trimmed.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
   const checkout = /^[a-z]:/i.test(trimmed)
-    ? new RegExp(`(?:file:///)?${path.replaceAll('/', String.raw`[\\/]`)}[\\\\/]([^\\s:()]*)`, 'g')
+    ? new RegExp(`(?:file:///)?${path.replaceAll('/', String.raw`[\\/]`)}[\\\\/]([^\\s:()]*)`, 'gi')
     : new RegExp(`(?:file://)?${path}/()`, 'g')
   return text.replace(checkout, (found: string, rest: string, at: number) =>
-    startsPath(text, at) ? rest.replaceAll('\\', '/') : found,
+    found.startsWith('file:') || startsPath(text, at) ? rest.replaceAll('\\', '/') : found,
   )
 }
 
-/** Whether a path can start here: not in the middle of one, and a colour does not count. */
+/**
+ * Whether a path can start here. What may stand before one is listed, because what may not
+ * has no end: `@/app/cart` is an alias, and the `/app/` of `${baseURL}/app/cart` a part of a URL.
+ */
 function startsPath(text: string, at: number): boolean {
-  const before = text.slice(Math.max(0, at - 16), at)
-  return !/[\p{L}\p{N}_.\-/\\]$/u.test(before) || COLOUR.test(before)
+  const before = text.slice(Math.max(0, at - LONGEST_COLOUR), at)
+  return before === '' || /[\s'"`([<=,;:]$/.test(before) || COLOUR.test(before)
 }
 // eslint-disable-next-line no-control-regex -- the escape that colours a terminal starts with one.
 const COLOUR = /\u001B\[[\d;]*m$/
+/** One of 16 million colours, `ESC[38;2;255;255;255m`. */
+const LONGEST_COLOUR = 24
 
 /**
  * The same for every checkout a report can name: the one of the machine that ran the
