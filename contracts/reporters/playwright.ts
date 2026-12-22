@@ -2,12 +2,14 @@ import { z } from 'zod'
 import {
   deriveTestId,
   normaliseFilePath,
+  outsideTest,
   type TestError,
   type TestResult,
   type TestRun,
   type TestStatus,
 } from '../test-run.js'
 import { stepsFrom, type Trace } from './playwright-trace.js'
+import { homeOf, relativiser, under, type InCheckout } from './suite-home.js'
 
 /**
  * Playwright JSON reporter → `TestRun`.
@@ -17,7 +19,7 @@ import { stepsFrom, type Trace } from './playwright-trace.js'
  * corrupting `analysis.json` three stages downstream where the symptom is
  * "every test suddenly looks new".
  *
- * Three things in the source format carry signal that is easy to lose:
+ * Five things in the source format carry signal that is easy to lose:
  *
  *  - Suites nest recursively, and a test's identity is its **full** title. Taking
  *    only the leaf would merge `reorder › moves up` with any other `moves up`.
@@ -26,6 +28,9 @@ import { stepsFrom, type Trace } from './playwright-trace.js'
  *    exists nowhere else once the run is over.
  *  - The final result of a flaky test is the *passing* one, so its error is
  *    absent. The error worth reporting comes from the attempt that failed.
+ *  - One spec runs once per browser project. Those are different tests to a history:
+ *    one can fail on every run while the other never does.
+ *  - A suite that never started has no tests at all, and says why in `errors`.
  */
 
 // ---------------------------------------------------------------------------
@@ -40,6 +45,8 @@ const PlaywrightErrorSchema = z.looseObject({
   message: z.string().optional(),
   stack: z.string().optional(),
   snippet: z.string().optional(),
+  /** Read only for an error outside any test, which has no spec to name its file. */
+  location: z.looseObject({ file: z.string().optional() }).optional(),
 })
 
 const PlaywrightAttachmentSchema = z.looseObject({
@@ -69,6 +76,7 @@ const PlaywrightAnnotationSchema = z.looseObject({
 })
 
 const PlaywrightTestSchema = z.looseObject({
+  projectName: z.string().optional(),
   status: z.enum(['expected', 'unexpected', 'flaky', 'skipped']),
   annotations: z.array(PlaywrightAnnotationSchema).default([]),
   results: z.array(PlaywrightResultSchema),
@@ -101,7 +109,17 @@ const PlaywrightSuiteSchema: z.ZodType<PlaywrightSuite> = z.lazy(() =>
 )
 
 const PlaywrightReportSchema = z.looseObject({
+  // Optional, like the worker and the start above: without them a report is read as
+  // one of a single project whose files are named from the repository.
+  config: z
+    .looseObject({
+      rootDir: z.string().optional(),
+      projects: z.array(z.looseObject({ name: z.string().optional() })).optional(),
+    })
+    .optional(),
   suites: z.array(PlaywrightSuiteSchema),
+  /** What went wrong outside any test: a server that did not start, a spec that does not load. */
+  errors: z.array(PlaywrightErrorSchema).optional(),
   stats: z.looseObject({
     startTime: z.string(),
     duration: z.number(),
@@ -131,44 +149,6 @@ export interface RunMetadata {
   runId: string
   commitSha: string
   branch: string
-}
-
-/**
- * Strip the checkout's absolute path out of free text.
- *
- * Playwright relativises `spec.file`; it does not touch the stack, the snippet
- * or the message, which carry `/Users/someone/work/repo/tests/e2e/…` exactly as
- * the machine saw it. Three consequences, and none of them announces itself:
- *
- * - the text goes into a prompt, and later into a **public** pull-request
- *   comment, carrying somebody's home directory with it;
- * - a fixture captured from a real run is then specific to the machine that
- *   captured it, so two people's fixtures differ by their usernames;
- * - and the golden dataset's leakage lint reads every string in a payload,
- *   where an absolute path is a sentence nobody wrote.
- *
- * The last one is how this was found: the repository's own directory name
- * contains a word from the label vocabulary, and the check fired on a path
- * rather than on prose.
- */
-export function relativise(text: string, root: string): string {
-  const trimmed = withoutTrailingSlashes(root)
-  if (trimmed === '') return text
-  // A stack names an ES module by its URL, so that form goes first.
-  return text.replaceAll(`file://${trimmed}/`, '').replaceAll(`${trimmed}/`, '')
-}
-
-/**
- * By index, not `/\/+$/`. The expression tried every slash in the path as the
- * start of the trailing run and read on to the next non-slash to find out it was
- * not, so a root of 100,000 slashes and a letter took 3.9 seconds. The pipeline
- * passes the checkout, but `scripts/capture.ts` takes the root from the report's
- * `config.rootDir`, which the run under test wrote.
- */
-function withoutTrailingSlashes(path: string): string {
-  let end = path.length
-  while (end > 0 && path[end - 1] === '/') end -= 1
-  return path.slice(0, end)
 }
 
 /** The attachments Playwright writes for a failed test, the second where the config asks for it. */
@@ -226,34 +206,40 @@ export type ReadTrace = (path: string) => Trace | null
 const TITLE_SEPARATOR = ' › '
 
 interface Source {
-  root: string
+  /** Where the specs are in the repository, when the report names them from somewhere else. */
+  directory: string
+  /** Takes the checkout's own path out of free text. */
+  relative: (text: string) => string
+  /** Whether a title has to say which browser project the result is of. */
+  severalProjects: boolean
+  inCheckout: InCheckout
   readAttachment: ReadAttachment
   readTrace: ReadTrace
 }
 
 function toError(
-  failing: z.infer<typeof PlaywrightResultSchema> | undefined,
-  { root, readAttachment, readTrace }: Source,
+  failing: Pick<z.infer<typeof PlaywrightResultSchema>, 'error' | 'attachments'> | undefined,
+  { relative, readAttachment, readTrace }: Source,
 ): TestError | undefined {
   const raw = failing?.error
   if (raw === undefined) return undefined
   const error: TestError = {
-    message: relativise(raw.message ?? 'Playwright reported a failure with no message', root),
+    message: relative(raw.message ?? 'Playwright reported a failure with no message'),
   }
-  if (raw.stack !== undefined) error.stack = relativise(raw.stack, root)
-  if (raw.snippet !== undefined) error.snippet = relativise(raw.snippet, root)
+  if (raw.stack !== undefined) error.stack = relative(raw.stack)
+  if (raw.snippet !== undefined) error.snippet = relative(raw.snippet)
 
   const pathOf = (attachment: string): string | undefined =>
     failing?.attachments?.find(({ name }) => name === attachment)?.path
 
   const context = pathOf(ERROR_CONTEXT)
   const page = context === undefined ? undefined : pageFrom(readAttachment(context) ?? '')
-  if (page !== undefined) error.page = relativise(page, root)
+  if (page !== undefined) error.page = relative(page)
 
   const archive = pathOf(TRACE)
   const trace = archive === undefined ? null : readTrace(archive)
   const steps = trace === null ? undefined : stepsFrom(trace)
-  if (steps !== undefined) error.steps = relativise(steps, root)
+  if (steps !== undefined) error.steps = relative(steps)
   return error
 }
 
@@ -263,8 +249,12 @@ function toResult(
   suitePath: string[],
   source: Source,
 ): TestResult {
-  const title = [...suitePath, spec.title].join(TITLE_SEPARATOR)
-  const file = normaliseFilePath(spec.file)
+  // In front and in brackets, as Playwright itself prints it.
+  const project = source.severalProjects ? (test.projectName ?? '') : ''
+  const title = [...(project === '' ? [] : [`[${project}]`]), ...suitePath, spec.title].join(
+    TITLE_SEPARATOR,
+  )
+  const file = under(source.directory, normaliseFilePath(spec.file))
 
   const attempts = test.results
   const last = attempts.at(-1)
@@ -318,19 +308,56 @@ function collect(
   for (const child of suite.suites ?? []) collect(child, path, out, depth + 1, source)
 }
 
+/** Every spec, for its file and its projects, before any of them is read. */
+function* specsOf(
+  suites: readonly PlaywrightSuite[],
+): Generator<z.infer<typeof PlaywrightSpecSchema>> {
+  for (const suite of suites) {
+    yield* suite.specs
+    yield* specsOf(suite.suites ?? [])
+  }
+}
+
+/** Said after the reason why a suite has no tests, and true of it as well. */
+const NO_TESTS = 'Error: No tests found'
+
+/**
+ * What went wrong outside any test, as results of their own.
+ *
+ * Without them a run whose server did not start is a run with nothing to triage. Most
+ * of these have no file. A spec that does not compile has one.
+ */
+function outsideTests(
+  errors: readonly z.infer<typeof PlaywrightErrorSchema>[],
+  source: Source,
+): TestResult[] {
+  const reasons = errors.filter(({ message }) => !(message ?? '').startsWith(NO_TESTS))
+  return (reasons.length > 0 ? reasons : errors).map((error, index) => {
+    const named = normaliseFilePath(source.relative(error.location?.file ?? ''))
+    return outsideTest(
+      source.inCheckout(named) ? named : '(no file)',
+      `Playwright failed outside any test${index === 0 ? '' : ` (${String(index + 1)})`}`,
+      toError({ error }, source),
+    )
+  })
+}
+
 /**
  * Validate a Playwright JSON report and normalise it.
  *
  * `meta` is supplied by the caller because the reporter records none of it — the
  * run identity comes from CI, not from the test tool. `repositoryRoot` is
  * optional and, when given, is stripped out of every error's free text — see
- * `relativise` for why that is normalisation rather than editing. Without
- * `readAttachment` no error carries its page, and without `readTrace` its steps.
+ * `relativise` for why that is normalisation rather than editing. With `inCheckout`
+ * the same is done for the checkout of another machine, and a spec gets the directory
+ * that the report leaves out: see `suite-home.ts`. Without `readAttachment` no error
+ * carries its page, and without `readTrace` its steps.
  */
 export function normalisePlaywrightReport(
   raw: unknown,
   meta: RunMetadata & {
     repositoryRoot?: string
+    inCheckout?: InCheckout
     readAttachment?: ReadAttachment
     readTrace?: ReadTrace
   },
@@ -347,13 +374,29 @@ export function normalisePlaywrightReport(
     )
   }
 
+  const { config, suites, errors = [] } = parsed.data
+  const specs = [...specsOf(suites)]
+  const files = [...new Set(specs.map(({ file }) => normaliseFilePath(file)))]
+  const checkout = meta.repositoryRoot ?? ''
+  const home = homeOf(config?.rootDir ?? '', files, checkout, meta.inCheckout)
+  const projects = new Set(
+    [
+      ...(config?.projects ?? []).map(({ name }) => name),
+      ...specs.flatMap(({ tests }) => tests.map(({ projectName }) => projectName)),
+    ].filter((name) => name !== undefined && name !== ''),
+  )
+
   const results: TestResult[] = []
   const source: Source = {
-    root: meta.repositoryRoot ?? '',
+    directory: home?.directory ?? '',
+    relative: relativiser([checkout, home?.root ?? '']),
+    severalProjects: projects.size > 1,
+    inCheckout: meta.inCheckout ?? (() => false),
     readAttachment: meta.readAttachment ?? (() => null),
     readTrace: meta.readTrace ?? (() => null),
   }
-  for (const suite of parsed.data.suites) collect(suite, [], results, 0, source)
+  for (const suite of suites) collect(suite, [], results, 0, source)
+  results.push(...outsideTests(errors, source))
 
   return {
     runId: meta.runId,

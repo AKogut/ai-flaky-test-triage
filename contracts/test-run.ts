@@ -88,6 +88,16 @@ export const TestResultSchema = z
     workerIndex: z.int().min(0).optional(),
     startedAt: z.iso.datetime().optional(),
 
+    /**
+     * Set when this is no test, but what went wrong outside every test of a file or of
+     * the run: a file that did not load, a hook that threw, a server that did not start.
+     *
+     * It is triaged like a failure, because it is why the run is red. It is kept out of
+     * the history, because it is recorded only when it happens. A test has its passes on
+     * record too, and this would read as something that has never worked.
+     */
+    outsideTests: z.literal(true).optional(),
+
     error: TestErrorSchema.optional(),
     annotations: z.array(z.string()).default([]),
   })
@@ -127,6 +137,22 @@ export function deriveTestId(file: string, title: string): string {
 /** Repository-relative, forward slashes, no leading `./` or `/`. */
 export function normaliseFilePath(file: string): string {
   return file.replaceAll('\\', '/').replace(/^\.\//, '').replace(/^\/+/, '')
+}
+
+/** A failure that belongs to no test. See `outsideTests` in the schema. */
+export function outsideTest(file: string, title: string, error: TestError | undefined): TestResult {
+  return {
+    testId: deriveTestId(file, title),
+    title,
+    file,
+    status: 'failed',
+    attempts: 1,
+    flakyWithinRun: false,
+    durationMs: 0,
+    outsideTests: true,
+    ...(error === undefined ? {} : { error }),
+    annotations: [],
+  }
 }
 
 /**

@@ -9,6 +9,15 @@ and that belief is exactly what breaks on an upgrade.
 | `playwright-1.65.2.json` | `@playwright/test` JSON reporter, `retries: 2` | nested suites, a pass, an assertion failure retried to exhaustion, a test that failed then passed on retry, a `test.skip` with an annotation, and a timeout |
 | `vitest-5.1.2.json`      | Vitest JSON reporter                           | a nested `describe`, a pass, a failed assertion, a thrown `TypeError`, and an `it.skip`                                                                     |
 
+Three more come from [`source/usual/`](source/usual/), a project with the settings most projects have and this repository does
+not: specs in a directory of their own, two browser projects, and a Vitest suite beside them.
+
+| File                                  | Produced by                                                       | Contains                                                                                                    |
+| ------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `playwright-1.65.2.two-projects.json` | `npx playwright test`                                             | one spec that passes in `desktop` and fails in `mobile`                                                     |
+| `playwright-1.65.2.no-server.json`    | `NO_SERVER=1 npx playwright test --output other`                  | no tests, and in `errors` why: the `webServer` did not start                                                |
+| `vitest-5.1.2.outside-tests.json`     | `npx vitest run unit --reporter=json --outputFile=<name of file>` | a file that does not load, and two whose hook threw: one with the reason and one, a `beforeAll`, without it |
+
 Two more are the `error-context.md` that Playwright writes for a failed test. They come from this
 repository's own end-to-end suite, because the sample specs open no page:
 

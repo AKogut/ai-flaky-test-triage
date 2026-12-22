@@ -498,6 +498,26 @@ describe('the command', () => {
   })
 })
 
+/** Before #453 these runs had "nothing to triage". */
+describe('a run that broke outside its tests', () => {
+  const noServer = readFileSync(
+    join(root, 'tests/fixtures/reporters/playwright-1.65.2.no-server.json'),
+    'utf8',
+  )
+  const broken = () => run(['--write-history'], { files: { 'results.json': noServer } })
+
+  it('is there to triage, with this run as all of its history', () => {
+    const [test] = analysisFrom(broken()).tests
+    expect(test?.result.error?.message).toContain('config.webServer was not able to start')
+    expect(test?.signal).toMatchObject({ statusHistory: 'F', consecutiveFailures: 1, isNew: true })
+  })
+
+  /** It is on record only when it happens, so every record of it would be a failure. */
+  it('is not written into the history', () => {
+    expect(broken().histories[0]?.history.tests).toEqual({})
+  })
+})
+
 describe('when it cannot do its job', () => {
   const quiet = <T>(body: () => T): { value: T; errors: string } => {
     const errors: string[] = []

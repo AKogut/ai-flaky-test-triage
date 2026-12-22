@@ -144,6 +144,7 @@ export function readHistory(file: string = HISTORY_FILE): History {
  *    `consecutiveFailures` reads the tail of that order; getting it wrong would
  *    turn a fixed test into a failing streak.
  * 6. The oldest entries beyond `cap` are dropped.
+ * 7. What failed outside every test is not recorded: see `outsideTests` in the contract.
  */
 export function mergeRun(history: History, run: TestRun, options: MergeOptions = {}): History {
   const cap = options.cap ?? DEFAULT_RUN_CAP
@@ -157,6 +158,7 @@ export function mergeRun(history: History, run: TestRun, options: MergeOptions =
   const tests: Record<string, TestHistory> = { ...history.tests }
 
   for (const result of run.results) {
+    if (result.outsideTests === true) continue
     const previous = tests[result.testId]
     const entry: HistoryEntry = {
       runId: run.runId,

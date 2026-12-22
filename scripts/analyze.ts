@@ -24,7 +24,7 @@ import {
   scoreStatusHistory,
   writeHistory,
 } from '@sentra/flakemetry'
-import { pagesIn, tracesIn } from './pages.js'
+import { filesUnder, pagesIn, tracesIn } from './pages.js'
 import { metadata } from './run-metadata.js'
 
 /**
@@ -313,6 +313,7 @@ export function main(argv: string[], deps: AnalyzeDeps = {}): number {
   const meta = {
     ...metadata(env, root, localRunId(sources.map((s) => s.contents))),
     repositoryRoot: root,
+    inCheckout: filesUnder(root),
   }
 
   const runs: TestRun[] = []

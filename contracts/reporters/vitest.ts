@@ -2,12 +2,14 @@ import { z } from 'zod'
 import {
   deriveTestId,
   normaliseFilePath,
+  outsideTest,
   type TestError,
   type TestResult,
   type TestRun,
   type TestStatus,
 } from '../test-run.js'
-import { relativise, type RunMetadata } from './playwright.js'
+import type { RunMetadata } from './playwright.js'
+import { homeOf, relativiser, type InCheckout } from './suite-home.js'
 
 /**
  * Vitest JSON reporter → `TestRun`.
@@ -36,6 +38,10 @@ const VitestAssertionSchema = z.looseObject({
 const VitestFileSchema = z.looseObject({
   /** Absolute path on the machine that ran the suite. */
   name: z.string(),
+  /** `failed` with no failed test in it is a file that did not load, or a hook that threw. */
+  status: z.string().optional(),
+  /** What the file itself failed with. Empty when a test in it, or a suite's hook, did. */
+  message: z.string().optional(),
   assertionResults: z.array(VitestAssertionSchema),
   startTime: z.number().optional(),
   endTime: z.number().optional(),
@@ -75,10 +81,12 @@ export function toRepositoryPath(absolute: string, repositoryRoot: string): stri
  *
  * The checkout's path is taken out of both, for the reasons `relativise` gives.
  */
-function toError(messages: string[], root: string): TestError | undefined {
-  const first = messages[0]
+function toError(
+  first: string | undefined,
+  relative: (text: string) => string,
+): TestError | undefined {
   if (first === undefined || first.trim() === '') return undefined
-  const raw = relativise(first, root)
+  const raw = relative(first)
 
   const lines = raw.split('\n')
   const firstFrame = lines.findIndex((line) => /^\s+at\s/.test(line))
@@ -90,16 +98,52 @@ function toError(messages: string[], root: string): TestError | undefined {
   return error
 }
 
+/** The checkout of the machine that ran the suite, by the first file that is in this one. */
+function checkoutOf(
+  names: readonly string[],
+  checkout: string,
+  inCheckout: InCheckout | undefined,
+): string {
+  for (const name of names.slice(0, FILES_TRIED)) {
+    const path = name.replaceAll('\\', '/')
+    const slash = path.lastIndexOf('/')
+    const home = homeOf(path.slice(0, slash), [path.slice(slash + 1)], checkout, inCheckout)
+    if (home !== null) return home.root
+  }
+  return checkout
+}
+const FILES_TRIED = 10
+
+/**
+ * What a file failed with outside its tests, or null when it did not.
+ *
+ * Vitest gives a hook of a suite no message at all: the file has failed, its tests were
+ * skipped, and the report does not say why.
+ */
+function outsideItsTests(
+  { status, message = '', assertionResults }: z.infer<typeof VitestFileSchema>,
+  relative: (text: string) => string,
+): TestError | null {
+  if (status !== 'failed' || assertionResults.some((test) => test.status === 'failed')) return null
+  return (
+    toError(message, relative) ?? {
+      message:
+        'Vitest marked the file as failed and gave no reason. No test in it failed, so a hook did.',
+    }
+  )
+}
+
 /**
  * Validate a Vitest JSON report and normalise it.
  *
  * `repositoryRoot` is required rather than inferred from `process.cwd()`: this
  * has to stay a pure function so it can be tested without a filesystem, and
- * because the path that matters is the checkout root, not wherever the CLI ran.
+ * because the path that matters is the checkout root, not wherever the CLI ran. With
+ * `inCheckout` the checkout of another machine is found too: see `suite-home.ts`.
  */
 export function normaliseVitestReport(
   raw: unknown,
-  meta: RunMetadata & { repositoryRoot: string },
+  meta: RunMetadata & { repositoryRoot: string; inCheckout?: InCheckout },
 ): TestRun {
   const parsed = VitestReportSchema.safeParse(raw)
   if (!parsed.success) {
@@ -115,9 +159,12 @@ export function normaliseVitestReport(
 
   const results: TestResult[] = []
   let latestEnd = parsed.data.startTime
+  const names = parsed.data.testResults.map(({ name }) => name)
+  const root = checkoutOf(names, meta.repositoryRoot, meta.inCheckout)
+  const relative = relativiser([root, meta.repositoryRoot])
 
   for (const file of parsed.data.testResults) {
-    const path = toRepositoryPath(file.name, meta.repositoryRoot)
+    const path = toRepositoryPath(file.name, root)
     latestEnd = Math.max(latestEnd, file.endTime ?? parsed.data.startTime)
 
     for (const assertion of file.assertionResults) {
@@ -144,11 +191,15 @@ export function normaliseVitestReport(
               : [],
       }
 
-      const error = toError(assertion.failureMessages, meta.repositoryRoot)
+      const error = toError(assertion.failureMessages[0], relative)
       if (error !== undefined) result.error = error
 
       results.push(result)
     }
+
+    const outside = outsideItsTests(file, relative)
+    if (outside !== null)
+      results.push(outsideTest(path, 'the file failed outside its tests', outside))
   }
 
   return {
