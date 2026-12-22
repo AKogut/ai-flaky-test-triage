@@ -96,7 +96,7 @@ After the job that runs your Playwright or Vitest suite:
 
 ```yaml
 # in a job of its own, with `needs: test` and `if: ${{ !cancelled() }}`
-- uses: AKogut/ai-flaky-test-triage@v1.6.0
+- uses: AKogut/ai-flaky-test-triage@v1.7.0
   with:
     reports: results.json
 ```
