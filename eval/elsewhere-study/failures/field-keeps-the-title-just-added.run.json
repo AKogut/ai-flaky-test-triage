@@ -1,0 +1,43 @@
+{
+  "name": "field-keeps-the-title-just-added",
+  "scenario": "The field for a new task still holds the title of the one before.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/create.spec.ts›is ready for the next task after one is added",
+      "title": "is ready for the next task after one is added",
+      "file": "specs/tasks/create.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:28:11.596Z",
+      "flakyWithinRun": false,
+      "durationMs": 15915,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveValue\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByPlaceholder('What needs doing?')\nExpected: \u001b[32m\"\"\u001b[39m\nReceived: \u001b[31m\"Book the meeting room\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveValue\" getByPlaceholder('What needs doing?') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByPlaceholder('What needs doing?')\u001b[22m\n\u001b[2m    14 × locator resolved to <input id=\"new-task-title\" value=\"Book the meeting room\" placeholder=\"What needs doing?\"/>\u001b[22m\n\u001b[2m       - unexpected value \"Book the meeting room\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveValue\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByPlaceholder('What needs doing?')\nExpected: \u001b[32m\"\"\u001b[39m\nReceived: \u001b[31m\"Book the meeting room\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveValue\" getByPlaceholder('What needs doing?') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByPlaceholder('What needs doing?')\u001b[22m\n\u001b[2m    14 × locator resolved to <input id=\"new-task-title\" value=\"Book the meeting room\" placeholder=\"What needs doing?\"/>\u001b[22m\n\u001b[2m       - unexpected value \"Book the meeting room\"\u001b[22m\n\n    at specs/tasks/create.spec.ts:15:31",
+        "snippet": "  13 |\n  14 |   await expect(board.row('Book the meeting room')).toBeVisible()\n> 15 |   await expect(board.newTask).toHaveValue('')\n     |                               ^\n  16 | })\n  17 |",
+        "page": "- textbox \"New task\":\n  - /placeholder: What needs doing?\n  - text: Book the meeting room",
+        "steps": "1. Navigate /\n2. the board answers\n3. Fill getByPlaceholder('What needs doing?')\n   matched <input value=\"\" id=\"new-task-title\" placeholder=\"What needs doing?\"/>\n   in form \"New task Due\"\n4. Click getByRole('button', { name: 'Add task' })\n   matched <button type=\"submit\">Add task</button>\n   in form \"New task Due\"\n5. Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Book the meeting room', { exact: true }) })\n   matched <li data-task-id=\"7\" draggable=\"true\" data-testid=\"task-item\" class=\"task task-active\">…</li>\n6. Expect \"toHaveValue\" getByPlaceholder('What needs doing?') (failed)\n   matched <input id=\"new-task-title\" value=\"…\" placeholder=\"What needs doing?\"/>\n   in form \"New task Due\""
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/create.spec.ts›is ready for the next task after one is added",
+      "flakinessScore": 0.13,
+      "consecutiveFailures": 2,
+      "totalRuns": 10,
+      "statusHistory": "PPPPPPPPFF",
+      "firstSeenAt": "2026-12-22T17:26:59.229Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('puts a new task at the end of the board', async ({ board }) => {\n  await board.open()\n  await board.add('Book the meeting room')\n\n  await expect(board.titles().last()).toHaveText('Book the meeting room')\n})\n\ntest('is ready for the next task after one is added', async ({ board }) => {\n  await board.open()\n  await board.add('Book the meeting room')\n\n  await expect(board.row('Book the meeting room')).toBeVisible()\n  await expect(board.newTask).toHaveValue('')\n})",
+  "testPaths": ["."]
+}

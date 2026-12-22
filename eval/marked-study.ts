@@ -367,10 +367,10 @@ export function quotesOf(field: string, prompt: string, evidence: readonly strin
 
 export const most = (answers: number): boolean => answers * 2 > SAMPLES
 
-/** Whether the consensus of the answers is the verdict. */
-export function isRight(answers: readonly Answered[], truth: Verdict): boolean {
+/** Whether the consensus of the answers is the verdict, or the part of it that is given. */
+export function isRight(answers: readonly Answered[], truth: Partial<Verdict>): boolean {
   const given = answers.flatMap(({ answer }) => (answer === null ? [] : [answer]))
   if (given.length === 0) return false
   const { owner, determinism } = consensus(given)
-  return owner === truth.owner && determinism === truth.determinism
+  return owner === (truth.owner ?? owner) && determinism === (truth.determinism ?? determinism)
 }

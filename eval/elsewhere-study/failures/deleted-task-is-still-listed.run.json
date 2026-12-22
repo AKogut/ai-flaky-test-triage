@@ -1,0 +1,44 @@
+{
+  "name": "deleted-task-is-still-listed",
+  "scenario": "A task is still on the board after it was deleted.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/delete.spec.ts›deletes a task once it is confirmed",
+      "title": "deletes a task once it is confirmed",
+      "file": "specs/tasks/delete.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:37:28.141Z",
+      "flakyWithinRun": false,
+      "durationMs": 16484,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Investigate the board spec', { exact: true }) })\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m1\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Investigate the board spec', { exact: true }) }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Investigate the board spec', { exact: true }) })\u001b[22m\n\u001b[2m    14 × locator resolved to 1 element\u001b[22m\n\u001b[2m       - unexpected value \"1\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Investigate the board spec', { exact: true }) })\nExpected: \u001b[32m0\u001b[39m\nReceived: \u001b[31m1\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Investigate the board spec', { exact: true }) }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Investigate the board spec', { exact: true }) })\u001b[22m\n\u001b[2m    14 × locator resolved to 1 element\u001b[22m\n\u001b[2m       - unexpected value \"1\"\u001b[22m\n\n    at specs/tasks/delete.spec.ts:8:40",
+        "snippet": "   6 |   await board.remove(TASKS.board)\n   7 |\n>  8 |   await expect(board.row(TASKS.board)).toHaveCount(0)\n     |                                        ^\n   9 |   await expect(board.rows).toHaveCount(5)\n  10 | })\n  11 |",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\"\n  - generic:\n    - generic: New task\n    - textbox \"New task\":\n      - /placeholder: What needs doing?\n    - generic: Due\n    - textbox \"Due\"\n    - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Write the incident postmortem\n        - paragraph: Due Friday. Include the timeline.\n      - generic:\n        - button \"Move up\" [disabled]\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Review the migration plan\n        - paragraph: Second pass — check the rollback path.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - paragraph: Renew the staging certificate\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - generic:\n        - paragraph: Review the release checklist\n        - paragraph: Signed off last week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Draft the release notes\n        - paragraph: Wait for the eval numbers first.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Investigate the board spec\n        - paragraph: It has failed four times this week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\" [disabled]\n        - button \"Complete\"\n        - button \"Edit\"\n        - generic:\n          - button \"Confirm delete\"\n          - button \"Cancel\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByTestId('task-item').filter({ has: getByText('Investigate the board spec', { exact: true }) }).getByRole('button', { name: 'Delete', exact: true })\n   matched <button type=\"button\">Delete</button>\n   in listitem \"To do Investigate the board spec It has failed four times this week.\"\n4. Expect \"toHaveCount\" getByTestId('task-item').filter({ has: getByText('Investigate the board spec', { exact: true }) }) (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/delete.spec.ts›deletes a task once it is confirmed",
+      "flakinessScore": 0.14,
+      "consecutiveFailures": 1,
+      "totalRuns": 10,
+      "statusHistory": "PPPPPPPPPF",
+      "firstSeenAt": "2026-12-22T17:26:51.692Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('deletes a task once it is confirmed', async ({ board }) => {\n  await board.open()\n  await board.remove(TASKS.board)\n\n  await expect(board.row(TASKS.board)).toHaveCount(0)\n  await expect(board.rows).toHaveCount(5)\n})",
+  "diff": "diff --git a/src/data/tasks.ts b/src/data/tasks.ts\nindex 9cc847a..7c21774 100644\n--- a/src/data/tasks.ts\n+++ b/src/data/tasks.ts\n@@ -10,5 +10,4 @@ export const TASKS = {\n export const BUTTONS = {\n   add: 'Add task',\n   save: 'Save',\n-  confirmDelete: 'Confirm delete',\n } as const\ndiff --git a/src/pages/board.page.ts b/src/pages/board.page.ts\nindex 9ad9d87..5c9257c 100644\n--- a/src/pages/board.page.ts\n+++ b/src/pages/board.page.ts\n@@ -47,7 +47,6 @@ export class BoardPage {\n \n   async remove(title: string): Promise<void> {\n     await this.press(title, 'Delete')\n-    await this.page.getByRole('button', { name: BUTTONS.confirmDelete }).click()\n   }\n \n   async show(filter: 'All' | 'Active' | 'Completed'): Promise<void> {\n",
+  "testPaths": ["."]
+}

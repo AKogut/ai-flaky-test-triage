@@ -70,6 +70,14 @@ export function isTestPath(path: string, declared: readonly string[] = []): bool
   return TEST_DIRECTORY.test(path) || TEST_FILE.test(path) || declared.some(covers(path))
 }
 
+/** The whole repository, in the ways there are to declare it. */
+const EVERYTHING: readonly string[] = ['.', '**']
+const directory = (declared: string): string => normalize(declared).replace(/\/$/, '')
+
+/** The repository says that all of it is test code, so the product is somewhere else. */
+export const holdsNoProduct = (declared: readonly string[] = []): boolean =>
+  declared.some((path) => EVERYTHING.includes(directory(path)))
+
 const DEEPEST = 32
 
 /**
@@ -83,8 +91,8 @@ const covers = (path: string) => {
   const segments = path.split('/').slice(-DEEPEST)
   const ends = path.startsWith('/') ? segments.map((_, at) => segments.slice(at).join('/')) : [path]
   return (declared: string): boolean => {
-    const pattern = normalize(declared).replace(/\/$/, '')
-    if (pattern === '.') return true
+    const pattern = directory(declared)
+    if (EVERYTHING.includes(pattern)) return true
     return ends.some((end) => end.startsWith(`${pattern}/`) || matchesGlob(end, pattern))
   }
 }

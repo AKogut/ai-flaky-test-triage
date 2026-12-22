@@ -1,0 +1,44 @@
+{
+  "name": "reopened-task-shows-as-done",
+  "scenario": "A task that was completed and reopened shows as done.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/reopen.spec.ts›reopens a task right after it is completed",
+      "title": "reopens a task right after it is completed",
+      "file": "specs/tasks/reopen.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:31:32.693Z",
+      "flakyWithinRun": false,
+      "durationMs": 17936,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"To do\"\u001b[39m\nReceived: \u001b[31m\"Done\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status')\u001b[22m\n\u001b[2m    14 × locator resolved to <span class=\"task-status\" data-testid=\"task-status\">Done</span>\u001b[22m\n\u001b[2m       - unexpected value \"Done\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"To do\"\u001b[39m\nReceived: \u001b[31m\"Done\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status')\u001b[22m\n\u001b[2m    14 × locator resolved to <span class=\"task-status\" data-testid=\"task-status\">Done</span>\u001b[22m\n\u001b[2m       - unexpected value \"Done\"\u001b[22m\n\n    at specs/tasks/reopen.spec.ts:14:43",
+        "snippet": "  12 |   await Promise.all(settled)\n  13 |\n> 14 |   await expect(board.status(TASKS.notes)).toHaveText('To do')\n     |                                           ^\n  15 | })\n  16 |",
+        "page": "- text: Done",
+        "steps": "1. Navigate /\n2. the board answers\n3. Wait for event \"response\"\n4. Wait for event \"response\"\n5. Click getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByRole('button', { name: 'Complete', exact: true })\n   matched <button type=\"button\">Complete</button>\n   in listitem \"To do Draft the release notes Wait for the eval numbers first.\"\n6. Click getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByRole('button', { name: 'Reopen', exact: true })\n   matched <button type=\"button\">Reopen</button>\n   in listitem \"Done Draft the release notes Wait for the eval numbers first.\"\n7. Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status') (failed)\n   matched <span class=\"task-status\" data-testid=\"task-status\">Done</span>\n   in listitem \"Done Draft the release notes Wait for the eval numbers first.\""
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/reopen.spec.ts›reopens a task right after it is completed",
+      "flakinessScore": 0.66,
+      "consecutiveFailures": 1,
+      "totalRuns": 9,
+      "statusHistory": "PPFPPPFPF",
+      "firstSeenAt": "2026-12-22T17:30:20.762Z",
+      "lastPassedAt": "2026-12-22T17:31:16.251Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('reopens a task right after it is completed', async ({ board, page }) => {\n  await board.open()\n  const settled = [\n    page.waitForResponse('**/complete'),\n    page.waitForResponse(/\\/api\\/tasks\\/\\d+$/),\n  ]\n  await board.press(TASKS.notes, 'Complete')\n  await board.press(TASKS.notes, 'Reopen')\n  await Promise.all(settled)\n\n  await expect(board.status(TASKS.notes)).toHaveText('To do')\n})",
+  "diff": "diff --git a/README.md b/README.md\nindex d899623..b7f1d1c 100644\n--- a/README.md\n+++ b/README.md\n@@ -9,4 +9,10 @@ npm ci\n npx playwright test\n ```\n \n+One file at a time, with the browser on screen:\n+\n+```sh\n+npx playwright test specs/board/open.spec.ts --headed\n+```\n+\n The address of the board is in the settings of the job.\n",
+  "testPaths": ["."]
+}

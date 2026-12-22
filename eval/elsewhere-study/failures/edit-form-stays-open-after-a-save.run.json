@@ -1,0 +1,44 @@
+{
+  "name": "edit-form-stays-open-after-a-save",
+  "scenario": "The form is still there after the title was saved.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/edit.spec.ts›saves another title",
+      "title": "saves another title",
+      "file": "specs/tasks/edit.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:27:50.771Z",
+      "flakyWithinRun": false,
+      "durationMs": 16105,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeHidden\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('edit-form')\nExpected: hidden\nReceived: visible\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toBeHidden\" getByTestId('edit-form') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('edit-form')\u001b[22m\n\u001b[2m    14 × locator resolved to <form data-testid=\"edit-form\" class=\"task-text edit-form\">…</form>\u001b[22m\n\u001b[2m       - unexpected value \"visible\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeHidden\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('edit-form')\nExpected: hidden\nReceived: visible\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toBeHidden\" getByTestId('edit-form') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('edit-form')\u001b[22m\n\u001b[2m    14 × locator resolved to <form data-testid=\"edit-form\" class=\"task-text edit-form\">…</form>\u001b[22m\n\u001b[2m       - unexpected value \"visible\"\u001b[22m\n\n    at specs/tasks/edit.spec.ts:8:47",
+        "snippet": "   6 |   await board.rename(TASKS.migration, 'Review the rollback plan')\n   7 |\n>  8 |   await expect(page.getByTestId('edit-form')).toBeHidden()\n     |                                               ^\n   9 |   await expect(board.row('Review the rollback plan')).toBeVisible()\n  10 | })\n  11 |",
+        "page": "- text: Title\n- textbox \"Title\": Review the rollback plan\n- text: Description\n- textbox \"Description\": Second pass — check the rollback path.\n- button \"Save\"\n- button \"Cancel\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByRole('button', { name: 'Edit', exact: true })\n   matched <button type=\"button\">Edit</button>\n   in listitem \"To do Review the migration plan Second pass — check the rollback path.\"\n4. Fill getByLabel('Title')\n   matched <input id=\"title-2\" value=\"…\"/>\n   in listitem \"To do Title Description\"\n5. Click getByRole('button', { name: 'Save' })\n   matched <button type=\"submit\">Save</button>\n   in listitem \"To do Title Description\"\n6. Expect \"toBeHidden\" getByTestId('edit-form') (failed)\n   matched <form data-testid=\"edit-form\" class=\"task-text edit-form\">…</form>\n   in listitem \"To do Title Description\""
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/edit.spec.ts›saves another title",
+      "flakinessScore": 0.13,
+      "consecutiveFailures": 1,
+      "totalRuns": 11,
+      "statusHistory": "PPPPPPPPPPF",
+      "firstSeenAt": "2026-12-22T17:26:51.766Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('saves another title', async ({ board, page }) => {\n  await board.open()\n  await board.rename(TASKS.migration, 'Review the rollback plan')\n\n  await expect(page.getByTestId('edit-form')).toBeHidden()\n  await expect(board.row('Review the rollback plan')).toBeVisible()\n})\n\ntest('keeps the description of a task that is renamed', async ({ board }) => {\n  await board.open()\n  await board.rename(TASKS.migration, 'Review the rollback plan')\n\n  await expect(board.row('Review the rollback plan')).toContainText('check the rollback path')\n})",
+  "diff": "diff --git a/specs/board/title.spec.ts b/specs/board/title.spec.ts\nnew file mode 100644\nindex 0000000..9b295c5\n--- /dev/null\n+++ b/specs/board/title.spec.ts\n@@ -0,0 +1,7 @@\n+import { expect, test } from '../../src/fixtures.js'\n+\n+test('says what the board is for', async ({ board, page }) => {\n+  await board.open()\n+\n+  await expect(page).toHaveTitle(/TaskFlow/)\n+})\n",
+  "testPaths": ["."]
+}

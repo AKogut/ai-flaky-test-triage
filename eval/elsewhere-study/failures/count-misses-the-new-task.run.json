@@ -1,0 +1,44 @@
+{
+  "name": "count-misses-the-new-task",
+  "scenario": "The board has six rows where seven are expected.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/count.spec.ts›counts a new task in",
+      "title": "counts a new task in",
+      "file": "specs/tasks/count.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:30:24.192Z",
+      "flakyWithinRun": false,
+      "durationMs": 1764,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m7\u001b[39m\nReceived: \u001b[31m6\u001b[39m",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m7\u001b[39m\nReceived: \u001b[31m6\u001b[39m\n    at specs/tasks/count.spec.ts:10:36",
+        "snippet": "   8 |   await page.waitForTimeout(250)\n   9 |\n> 10 |   expect(await board.rows.count()).toBe(7)\n     |                                    ^\n  11 | })\n  12 |",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\"\n  - generic:\n    - generic: New task\n    - textbox \"New task\":\n      - /placeholder: What needs doing?\n      - text: Print the badges\n    - generic: Due\n    - textbox \"Due\"\n    - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Write the incident postmortem\n        - paragraph: Due Friday. Include the timeline.\n      - generic:\n        - button \"Move up\" [disabled]\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Review the migration plan\n        - paragraph: Second pass — check the rollback path.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - paragraph: Renew the staging certificate\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - generic:\n        - paragraph: Review the release checklist\n        - paragraph: Signed off last week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Draft the release notes\n        - paragraph: Wait for the eval numbers first.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Investigate the board spec\n        - paragraph: It has failed four times this week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\" [disabled]\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Expect \"toHaveCount\" getByTestId('task-item')\n4. Fill getByPlaceholder('What needs doing?')\n   matched <input value=\"\" id=\"new-task-title\" placeholder=\"What needs doing?\"/>\n   in form \"New task Due\"\n5. Click getByRole('button', { name: 'Add task' })\n   matched <button type=\"submit\">Add task</button>\n   in form \"New task Due\"\n6. Wait for timeout\n7. Query count getByTestId('task-item')\n8. Expect \"toBe\" (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/count.spec.ts›counts a new task in",
+      "flakinessScore": 0.17,
+      "consecutiveFailures": 1,
+      "totalRuns": 8,
+      "statusHistory": "PPPPPPPF",
+      "firstSeenAt": "2026-12-22T17:26:59.077Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('counts a new task in', async ({ board, page }) => {\n  await board.open()\n  await expect(board.rows).toHaveCount(6)\n\n  await board.add('Print the badges')\n  await page.waitForTimeout(250)\n\n  expect(await board.rows.count()).toBe(7)\n})",
+  "diff": "diff --git a/specs/board/title.spec.ts b/specs/board/title.spec.ts\nnew file mode 100644\nindex 0000000..9b295c5\n--- /dev/null\n+++ b/specs/board/title.spec.ts\n@@ -0,0 +1,7 @@\n+import { expect, test } from '../../src/fixtures.js'\n+\n+test('says what the board is for', async ({ board, page }) => {\n+  await board.open()\n+\n+  await expect(page).toHaveTitle(/TaskFlow/)\n+})\n",
+  "testPaths": ["."]
+}

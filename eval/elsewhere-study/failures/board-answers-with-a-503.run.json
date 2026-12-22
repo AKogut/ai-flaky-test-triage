@@ -1,0 +1,43 @@
+{
+  "name": "board-answers-with-a-503",
+  "scenario": "The page opens with another status than 200.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/edit.spec.ts›saves another title",
+      "title": "saves another title",
+      "file": "specs/tasks/edit.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:30:23.698Z",
+      "flakyWithinRun": false,
+      "durationMs": 792,
+      "annotations": [],
+      "error": {
+        "message": "Error: the board answers\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m503\u001b[39m",
+        "stack": "Error: the board answers\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m503\u001b[39m\n    at BoardPage.open (src/pages/board.page.ts:17:53)\n    at specs/tasks/edit.spec.ts:5:3",
+        "snippet": "   at src/pages/board.page.ts:17\n\n  15 |   async open(query = ''): Promise<void> {\n  16 |     const response = await this.page.goto(`/${query}`)\n> 17 |     expect(response?.status(), 'the board answers').toBe(200)\n     |                                                     ^\n  18 |   }\n  19 |\n  20 |   row(title: string): Locator {",
+        "page": "- heading \"503 Service Unavailable\" [level=1]",
+        "steps": "1. Navigate /\n2. the board answers (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/edit.spec.ts›saves another title",
+      "flakinessScore": 0.23,
+      "consecutiveFailures": 1,
+      "totalRuns": 6,
+      "statusHistory": "PPPPPF",
+      "firstSeenAt": "2026-12-22T17:26:59.392Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('saves another title', async ({ board, page }) => {\n  await board.open()\n  await board.rename(TASKS.migration, 'Review the rollback plan')\n\n  await expect(page.getByTestId('edit-form')).toBeHidden()\n  await expect(board.row('Review the rollback plan')).toBeVisible()\n})\n\ntest('keeps the description of a task that is renamed', async ({ board }) => {\n  await board.open()\n  await board.rename(TASKS.migration, 'Review the rollback plan')\n\n  await expect(board.row('Review the rollback plan')).toContainText('check the rollback path')\n})",
+  "testPaths": ["."]
+}

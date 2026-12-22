@@ -1,0 +1,42 @@
+{
+  "name": "board-has-no-heading",
+  "scenario": "The heading of the board is not on the page.",
+  "subject": {
+    "result": {
+      "testId": "specs/board/open.spec.ts›greets with the name of the product",
+      "title": "greets with the name of the product",
+      "file": "specs/board/open.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:29:19.687Z",
+      "flakyWithinRun": false,
+      "durationMs": 15420,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'TaskFlow' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'TaskFlow' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'TaskFlow' })\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('heading', { name: 'TaskFlow' })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('heading', { name: 'TaskFlow' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('heading', { name: 'TaskFlow' })\u001b[22m\n\n    at specs/board/open.spec.ts:13:65",
+        "snippet": "  11 |   await board.open()\n  12 |\n> 13 |   await expect(page.getByRole('heading', { name: 'TaskFlow' })).toBeVisible()\n     |                                                                 ^\n  14 | })\n  15 |",
+        "steps": "1. Navigate /\n2. the board answers\n3. Expect \"toBeVisible\" getByRole('heading', { name: 'TaskFlow' }) (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/board/open.spec.ts›greets with the name of the product",
+      "flakinessScore": 0.52,
+      "consecutiveFailures": 1,
+      "totalRuns": 3,
+      "statusHistory": "PPF",
+      "firstSeenAt": "2026-12-22T17:27:06.099Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('lists the tasks of the team in their order', async ({ board }) => {\n  await board.open()\n\n  await expect(board.titles()).toHaveText(Object.values(TASKS))\n})\n\ntest('greets with the name of the product', async ({ board, page }) => {\n  await board.open()\n\n  await expect(page.getByRole('heading', { name: 'TaskFlow' })).toBeVisible()\n})",
+  "testPaths": ["."]
+}

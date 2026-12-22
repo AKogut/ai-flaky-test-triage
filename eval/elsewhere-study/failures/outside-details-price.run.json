@@ -1,0 +1,44 @@
+{
+  "name": "outside-details-price",
+  "scenario": "The price is not found on the page of a product.",
+  "subject": {
+    "result": {
+      "testId": "tests/smoke/product-details.spec.ts›[smoke-chromium] › product details show the name and price of the list @smoke @regression",
+      "title": "[smoke-chromium] › product details show the name and price of the list @smoke @regression",
+      "file": "tests/smoke/product-details.spec.ts",
+      "status": "failed",
+      "attempts": 2,
+      "workerIndex": 11,
+      "startedAt": "2026-12-22T17:33:25.855Z",
+      "flakyWithinRun": false,
+      "durationMs": 22709,
+      "annotations": [],
+      "error": {
+        "message": "TimeoutError: locator.innerText: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#inventory_item_container').locator('.inventory_details_cost')\u001b[22m\n",
+        "stack": "TimeoutError: locator.innerText: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#inventory_item_container').locator('.inventory_details_cost')\u001b[22m\n\n    at ProductDetailsPage.getText (src/page-objects/base.page.ts:23:26)\n    at ProductDetailsPage.getPrice (src/page-objects/product-details.page.ts:36:30)\n    at tests/smoke/product-details.spec.ts:15:35",
+        "snippet": "   at ../src/page-objects/base.page.ts:23\n\n  21 |\n  22 |   async getText(target: Locator): Promise<string> {\n> 23 |     return (await target.innerText()).trim();\n     |                          ^\n  24 |   }\n  25 |\n  26 |   async waitForVisible(target: Locator): Promise<void> {",
+        "page": "- generic:\n  - generic:\n    - banner:\n      - generic:\n        - generic:\n          - button \"Open Menu\"\n          - img \"Open Menu\"\n        - generic: Swag Labs\n        - button \"Cart, empty\"\n      - button \"Back to products\"\n    - main:\n      - generic:\n        - img \"Sauce Labs Backpack\"\n        - generic:\n          - generic: Sauce Labs Backpack\n          - generic: carry.allTheThings() with the sleek, streamlined Sly Pack that melds uncompromising style with unequaled laptop and tablet protection.\n          - generic: $29.99\n          - button \"Add to cart\"\n  - contentinfo:\n    - list:\n      - listitem:\n        - link \"X\":\n          - /url: https://x.com/saucelabs\n      - listitem:\n        - link \"Facebook\":\n          - /url: https://www.facebook.com/saucelabs\n      - listitem:\n        - link \"LinkedIn\":\n          - /url: https://www.linkedin.com/company/sauce-labs/\n    - generic: © 2026 Sauce Labs. All Rights Reserved. Terms of Service | Privacy Policy",
+        "steps": "1. Navigate /\n2. Wait for selector locator('[data-test=\"login-button\"]')\n   matched <input type=\"submit\" value=\"…\" id=\"login-button\" name=\"login-button\" data-test=\"login-button\" class=\"submit-button btn_action\"/>\n3. Fill locator('[data-test=\"username\"]')\n   matched <input value=\"\" type=\"text\" id=\"user-name\" name=\"user-name\" autocorrect=\"off\" data-test=\"username\" aria-label=\"Username\" autocapitalize=\"none\" placeholder=\"Username\" class=\"input_error form_input\"/>\n   in form \"Login\"\n4. Fill locator('[data-test=\"password\"]')\n   matched <input value=\"\" id=\"password\" type=\"password\" name=\"password\" autocorrect=\"off\" data-test=\"password\" aria-label=\"Password\" autocapitalize=\"none\" placeholder=\"Password\" class=\"input_error form_input\"/>\n   in form \"Login\"\n5. Click locator('[data-test=\"login-button\"]')\n   matched <input type=\"submit\" value=\"…\" id=\"login-button\" name=\"login-button\" data-test=\"login-button\" class=\"submit-button btn_action\"/>\n   in form \"Login\"\n6. Wait for load state\n7. Wait for selector locator('.title')\n   matched <span class=\"title\" data-test=\"title\">Products</span>\n8. Wait for selector locator('.inventory_list')\n   matched <div class=\"inventory_list\" data-test=\"inventory-list\">…</div>\n9. Get inner text locator('.inventory_item').filter({ hasText: 'Sauce Labs Backpack' }).locator('.inventory_item_price')\n   matched <div class=\"inventory_item_price\" data-test=\"inventory-item-price\">$29.99</div>\n10. Click locator('.inventory_item_name').filter({ hasText: 'Sauce Labs Backpack' })\n   matched <div class=\"inventory_item_name \" data-test=\"inventory-item-name\">Sauce Labs Backpack</div>\n11. Wait for load state\n12. Wait for selector locator('#inventory_item_container').locator('.inventory_details_name')\n   matched <div data-test=\"inventory-item-name\" class=\"inventory_details_name large_size\">Sauce Labs Backpack</div>\n13. Get inner text locator('#inventory_item_container').locator('.inventory_details_name')\n   matched <div data-test=\"inventory-item-name\" class=\"inventory_details_name large_size\">Sauce Labs Backpack</div>\n14. Expect \"toBe\"\n15. Get inner text locator('#inventory_item_container').locator('.inventory_details_cost') (failed)"
+      }
+    },
+    "signal": {
+      "testId": "tests/smoke/product-details.spec.ts›[smoke-chromium] › product details show the name and price of the list @smoke @regression",
+      "flakinessScore": 0.36,
+      "consecutiveFailures": 1,
+      "totalRuns": 4,
+      "statusHistory": "PPPF",
+      "firstSeenAt": "2026-12-22T17:32:45.347Z",
+      "lastPassedAt": "2026-12-22T17:38:04.613Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 11,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { test, expect } from '@fx/ui';\n\ntest('product details show the name and price of the list @smoke @regression', async ({\n  auth,\n  productsPage,\n  productDetailsPage,\n  products,\n}) => {\n  await auth.loginAsStandardUser();\n  const listPrice = await productsPage.getItemPrice(products.backpack);\n  await productsPage.openProductDetails(products.backpack);\n  await productDetailsPage.waitUntilLoaded();\n\n  expect(await productDetailsPage.getName()).toBe(products.backpack);\n  expect(await productDetailsPage.getPrice()).toBe(listPrice);\n});\n\ntest('product details: add and remove the product @smoke @regression', async ({\n  auth,\n  productsPage,\n  productDetailsPage,\n  cartPage,\n  products,\n}) => {\n  await auth.loginAsStandardUser();\n  await productsPage.openProductDetails(products.backpack);\n  await productDetailsPage.waitUntilLoaded();\n\n  await productDetailsPage.addToCart();\n  await expect(productDetailsPage.cartBadge).toHaveText('1');\n  await productDetailsPage.removeFromCart();\n  await expect(productDetailsPage.cartBadge).toHaveCount(0);\n\n  await productDetailsPage.addToCart();\n  await productsPage.openCart();\n  await expect(cartPage.productNameItem(products.backpack)).toBeVisible();\n});\n\ntest('product details: back to products keeps the cart @smoke @regression', async ({\n  auth,\n  productsPage,\n  productDetailsPage,\n  products,\n}) => {\n  await auth.loginAsStandardUser();\n  await productsPage.openProductDetails(products.backpack);\n  await productDetailsPage.waitUntilLoaded();\n  await productDetailsPage.addToCart();\n  await expect(productDetailsPage.cartBadge).toHaveText('1');\n\n  await productDetailsPage.backToProducts();\n  await productsPage.waitUntilLoaded();\n  await expect(productsPage.cartBadge).toHaveText('1');\n  await productsPage.removeProductFromCart(products.backpack);\n  await expect(productsPage.cartBadge).toHaveCount(0);\n});",
+  "diff": "diff --git a/src/data/known-defects.ts b/src/data/known-defects.ts\nindex 24475dc..589d178 100644\n--- a/src/data/known-defects.ts\n+++ b/src/data/known-defects.ts\n@@ -12,9 +12,6 @@ const REMOVE_DOES_NOTHING = 'Remove does nothing for this product';\n \n export const KNOWN_DEFECTS: DefectRegistry = {\n   problem: {\n-    'unique-images': 'every product shows the same image',\n-    sorting: 'sorting leaves the order unchanged',\n-    'last-name': 'the last-name field does not keep what is typed',\n     'remove:backpack': REMOVE_DOES_NOTHING,\n     'remove:bikeLight': REMOVE_DOES_NOTHING,\n     'remove:onesie': REMOVE_DOES_NOTHING,\ndiff --git a/src/selectors/product-details.selectors.ts b/src/selectors/product-details.selectors.ts\nindex ed34a3a..8224787 100644\n--- a/src/selectors/product-details.selectors.ts\n+++ b/src/selectors/product-details.selectors.ts\n@@ -1,7 +1,7 @@\n export const productDetailsSelectors = {\n   root: '#inventory_item_container',\n   name: '.inventory_details_name',\n-  price: '.inventory_details_price',\n+  price: '.inventory_details_cost',\n   addToCartButton: 'button[data-test^=\"add-to-cart\"]',\n   removeButton: 'button[data-test^=\"remove\"]',\n   backLink: '[data-test=\"back-to-products\"]',\n",
+  "testPaths": ["."]
+}
