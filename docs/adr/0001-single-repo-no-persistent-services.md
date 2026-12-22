@@ -64,3 +64,6 @@ database is required to run, demo, or develop the project.
 
 A second repository genuinely wanting to consume this pipeline. That is the point at which the
 service architecture starts paying for itself — and not before.
+
+**Updated after acceptance.** The decision holds, and one cost did not come true. Using this in another repository was an extension and not a
+rewrite, and it needed no service: [ADR-0016](0016-other-repositories-use-it-as-an-action.md).

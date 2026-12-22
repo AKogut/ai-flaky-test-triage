@@ -23,6 +23,7 @@ old one and links back to it. A correction of fact is added in place and marked 
 | [0013](0013-triage-is-not-shown-the-page.md)                   | Triage is not shown the page at the failure              | Accepted                                                                     |
 | [0014](0014-root-cause-is-given-the-steps.md)                  | Root cause is given the steps of the test                | Accepted                                                                     |
 | [0015](0015-fix-suggestion-reads-names-from-the-page.md)       | Fix suggestion reads the names of controls from the page | Accepted                                                                     |
+| [0016](0016-other-repositories-use-it-as-an-action.md)         | Other repositories use it as an action                   | Accepted                                                                     |
 
 ## When an ADR is required
 

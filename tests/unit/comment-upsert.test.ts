@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 // Imported here rather than awaited inside the one test that uses it. Loading
 // `agents/report.ts` and its imports took 5s on a busy machine, all of it charged
@@ -11,104 +12,105 @@ import { NO_SPEND } from '../../agents/ledger.js'
 import { renderReport } from '../../agents/report.js'
 
 /**
- * The comment upsert, asserted against the workflow that contains it.
+ * The comment upsert: `scripts/comment.mjs`, and the two places that run it.
  *
- * It is a dozen lines of JavaScript embedded in YAML, which is the least
- * testable place in the repository — no types, no imports, and it only ever runs
- * where a mistake is visible to everyone watching the pull request. So the
- * properties are checked here, and the behaviour was watched on real pull
- * requests: #192 created one, #196 edited that same comment in place.
+ * It only ever runs where a mistake is visible to everyone watching the pull request,
+ * so its behaviour is checked here, and it was watched on real pull requests: #192
+ * created a comment, #196 edited that same one in place.
  *
- * The failure this guards against is not a crash, and never was — it is a wall of stale analysis. It is a fresh comment per
- * push, which turns an active pull request into a wall of stale analysis and
+ * The failure this guards against is not a crash, and never was — it is a fresh comment
+ * per push, which turns an active pull request into a wall of stale analysis and
  * guarantees the feature is muted within a week.
  */
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
-const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')
-const parsed = parse(workflow) as {
-  jobs: Record<string, { steps?: { name?: string; if?: string; with?: { script?: string } }[] }>
+const yaml = (path: string): unknown => parse(readFileSync(join(root, path), 'utf8'))
+
+interface Step {
+  name?: string
+  if?: string
+  uses?: string
+  env?: Record<string, string>
+  with?: Record<string, string>
 }
+const inCi = (
+  yaml('.github/workflows/ci.yml') as { jobs: Record<string, { steps: Step[] } | undefined> }
+).jobs.analyze?.steps.find((step) => step.name === 'Upsert PR comment')
+const inAction = (yaml('action.yml') as { runs: { steps: Step[] } }).runs.steps.find(
+  (step) => step.name === 'Keep the comment',
+)
 
-const step = parsed.jobs.analyze?.steps?.find((s) => s.name === 'Upsert PR comment')
-const script = step?.with?.script ?? ''
-
-describe('the upsert step', () => {
-  it('exists, in the one job with permission to comment', () => {
-    expect(script).not.toBe('')
-  })
-
-  /** Written by `agents/report.ts`, which owns the document, and matched here. */
-  it('finds its own comment by a hidden marker', () => {
-    expect(script).toContain('<!-- sentra:report -->')
-    expect(script).toContain('startsWith(MARKER)')
-  })
-
+describe('the step that comments', () => {
   /**
-   * An old pull request has more comments than one page holds, and `listComments`
-   * without pagination would silently stop looking — then post a second comment
-   * beside the one it failed to find.
-   */
-  it('paginates, so an old pull request still finds its comment', () => {
-    expect(script).toContain('github.paginate')
-    expect(script).not.toMatch(/await github\.rest\.issues\.listComments\(/)
-  })
-
-  it('updates when it finds one and creates when it does not', () => {
-    expect(script).toContain('updateComment')
-    expect(script).toContain('createComment')
-    // A deleted comment simply is not found, so the create branch handles it —
-    // no special case, and nothing to throw.
-    expect(script).toMatch(/if \(existing\)[\s\S]*else[\s\S]*createComment/)
-  })
-
-  /** Replaced wholesale. Appending would grow a comment nobody finishes reading. */
-  it('replaces the body rather than appending to it', () => {
-    expect(script).toContain("fs.readFileSync('report.md', 'utf8')")
-    expect(script).not.toContain('existing.body +')
-  })
-
-  /**
-   * And nothing else in the condition. With no status function in it, GitHub runs
-   * the step only when the ones before it succeeded, so a missing report means a
-   * green run and not a crash.
+   * And nothing else in the condition but the switch of the action. With no status
+   * function in it, GitHub runs the step only when the ones before it succeeded, so a
+   * missing report means a green run and not a crash.
    */
   it('does not run outside a pull request, or after a triage that failed', () => {
-    expect(step?.if).toBe("github.event_name == 'pull_request'")
+    expect(inCi?.if).toBe("github.event_name == 'pull_request'")
+    expect(inAction?.if).toBe("inputs.comment == 'true' && github.event_name == 'pull_request'")
+  })
+
+  it('runs the shared script, under the same version of the same action', () => {
+    expect(inCi?.uses).toMatch(/^actions\/github-script@[0-9a-f]{40}$/)
+    expect(inAction?.uses).toBe(inCi?.uses)
+    for (const step of [inCi, inAction]) {
+      expect(step?.with?.script).toMatch(
+        /await import\(`\$\{process\.env\.\w+\}\/scripts\/comment\.mjs`\)/,
+      )
+    }
+  })
+
+  /** A path is text, and text put into a script is code. */
+  it('gets every value from its environment, and none written into the script', () => {
+    expect(inAction?.with?.script).not.toContain('${{')
+    expect(inAction?.env?.SENTRA_REPORT).toBe('${{ steps.triage.outputs.report }}')
   })
 })
 
-/** The script itself, run against a client that records what it was asked to do. */
-describe('the script, run', () => {
+describe('the script', () => {
   interface Comment {
     id: number
     body?: string
     user?: { login: string }
   }
-  const REPORT = '<!-- sentra:report -->\n## Flaky-test triage'
-  // An arrow that is not async has the plain Function constructor, which refuses `await`.
-  // eslint-disable-next-line @typescript-eslint/require-await
-  const AsyncFunction = (async () => undefined).constructor as new (
-    ...args: string[]
-  ) => (github: unknown, context: unknown, require: unknown) => Promise<void>
+  let comment: (given: object) => Promise<void>
+  beforeAll(async () => {
+    const script = join(root, 'scripts/comment.mjs')
+    comment = ((await import(script)) as { default: typeof comment }).default
+  })
 
-  const upsert = async (comments: Comment[], report: string | null = REPORT): Promise<string[]> => {
+  const REPORT = '<!-- sentra:report -->\n## Flaky-test triage'
+  const report = join(mkdtempSync(join(tmpdir(), 'sentra-comment-')), 'report.md')
+  writeFileSync(report, REPORT)
+
+  const upsert = async (
+    comments: Comment[],
+    path = report,
+    refusal?: { status: number },
+  ): Promise<string[]> => {
     const calls: string[] = []
     const issues = {
       listComments: 'list',
       updateComment: ({ comment_id, body }: { comment_id: number; body: string }) =>
         void calls.push(`update ${String(comment_id)}: ${body}`),
-      createComment: ({ body }: { body: string }) => void calls.push(`create: ${body}`),
+      createComment: ({ body }: { body: string }) => {
+        if (refusal !== undefined) throw Object.assign(new Error('refused'), refusal)
+        calls.push(`create: ${body}`)
+      },
     }
-    await new AsyncFunction('github', 'context', 'require', script)(
-      { rest: { issues }, paginate: () => Promise.resolve(comments) },
-      {
+    await comment({
+      // Only through `paginate`: an old pull request has more comments than one page
+      // holds, and a second comment would go beside the one that was not found.
+      github: { rest: { issues }, paginate: () => Promise.resolve(comments) },
+      context: {
         repo: { owner: 'o', repo: 'r' },
         issue: { number: 1 },
         payload: { pull_request: { head: { sha: 'abcdef1234567890' } } },
       },
-      () => ({ existsSync: () => report !== null, readFileSync: () => report }),
-    )
+      core: { notice: (message: string) => void calls.push(`notice: ${message}`) },
+      report: path,
+    })
     return calls
   }
   const bot = { login: 'github-actions[bot]' }
@@ -125,13 +127,16 @@ describe('the script, run', () => {
     expect(await upsert(comments)).toEqual([`update 7: ${REPORT}`])
   })
 
-  it('says nothing on a pull request that never had a failure', async () => {
-    expect(await upsert([{ id: 1, body: 'nice work', user: bot }], null)).toEqual([])
+  it.each([
+    ['there is no file', '/nowhere/report.md'],
+    ['the action names none', ''],
+  ])('says nothing on a pull request that never had a failure, when %s', async (_name, path) => {
+    expect(await upsert([{ id: 1, body: 'nice work', user: bot }], path)).toEqual([])
   })
 
   it('clears the comment of an earlier push once nothing fails, and fills it again', async () => {
     const before = [{ id: 7, body: `${REPORT}\n| a test | app_code |`, user: bot }]
-    const [cleared = ''] = await upsert(before, null)
+    const [cleared = ''] = await upsert(before, '')
     expect(cleared).toMatch(/^update 7: <!-- sentra:report -->\n## Flaky-test triage\n/)
     expect(cleared).toContain('No failing or flaky test in the results of `abcdef1`.')
     expect(cleared).not.toContain('app_code')
@@ -146,6 +151,13 @@ describe('the script, run', () => {
     expect(await upsert([planted, { id: 9, body: REPORT, user: bot }])).toEqual([
       `update 9: ${REPORT}`,
     ])
+  })
+
+  /** What every pull request from a fork gets, and the report is not lost with it. */
+  it('says where the report is when the token may only read, and fails on anything else', async () => {
+    const [notice = ''] = await upsert([], report, { status: 403 })
+    expect(notice).toMatch(/^notice: .* summary of the run and in its triage-report artifact/)
+    await expect(upsert([], report, { status: 500 })).rejects.toThrow('refused')
   })
 })
 

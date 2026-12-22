@@ -1,0 +1,48 @@
+import { existsSync, readFileSync } from 'node:fs'
+
+/**
+ * Keeps one comment on a pull request: written, then edited in place on every push.
+ *
+ * Run by `actions/github-script`, in `.github/workflows/ci.yml` and in `action.yml`.
+ * JavaScript, because it runs on the Node of that action and not on the one set up here.
+ *
+ * `report` is the path of the report, or empty when nothing was triaged.
+ *
+ * @public Imported by the two YAML files, where knip does not look.
+ */
+export default async function comment({ github, context, core, report }) {
+  // The marker is written by agents/report.ts, which owns the document.
+  // Prepending a second one here put it in the comment twice — visible
+  // in the first report this pipeline ever posted.
+  const MARKER = '<!-- sentra:report -->'
+  // No report means the step before found nothing to triage. Nothing is
+  // posted for that, but a comment from an earlier push must not go on
+  // listing failures that are gone.
+  const failing = report !== '' && existsSync(report)
+  const head = context.payload.pull_request.head.sha.slice(0, 7)
+  const body = failing
+    ? readFileSync(report, 'utf8')
+    : `${MARKER}\n## Flaky-test triage\n\nNo failing or flaky test in the results of \`${head}\`. What this comment listed before is gone from that run.\n`
+  const { owner, repo } = context.repo
+  const issue_number = context.issue.number
+  try {
+    // Anyone can post the marker, so the author is checked as well: a
+    // report written into a stranger's comment is theirs to edit.
+    const existing = (
+      await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number })
+    ).find((c) => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(MARKER))
+    if (existing) {
+      await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
+    } else if (failing) {
+      await github.rest.issues.createComment({ owner, repo, issue_number, body })
+    }
+  } catch (error) {
+    // A pull request from a fork gets a token that can only read (ADR-0007). So does a
+    // job without `pull-requests: write`. The report is still in the run.
+    if (error.status !== 403) throw error
+    core.notice(
+      'The token of this job may not comment on the pull request, as on every fork. ' +
+        'The report is in the summary of the run and in its triage-report artifact.',
+    )
+  }
+}

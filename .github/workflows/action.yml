@@ -1,0 +1,87 @@
+name: Action
+
+# Uses action.yml the way another repository does. The unit tests hold the parts. Only this
+# shows that the action installs, finds its own files and reads a repository beside them.
+#
+# The project it makes is not this one: specs in `tests/`, two browser projects, a Vitest file
+# that does not load, and reports from a machine whose checkout was somewhere else. It fails in
+# four places, and all four have to be in the report.
+#
+# A workflow of its own, because an artifact has one name in a run, and ci.yml uploads a
+# `triage-report` too.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  use:
+    name: Use the action in another repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: sentra
+          persist-credentials: false
+
+      - name: Make another repository around it
+        run: |
+          cp -R sentra/tests/fixtures/reporters/source/usual/. .
+          mkdir reports
+          cp sentra/tests/fixtures/reporters/playwright-1.65.2.two-projects.json reports/e2e.json
+          cp sentra/tests/fixtures/reporters/vitest-5.1.2.outside-tests.json reports/unit.json
+          printf 'sentra/\nreports/\n' > .gitignore
+
+          git init --quiet --initial-branch=main .
+          git config user.name shop
+          git config user.email shop@example.invalid
+          git add --all
+          git commit --quiet --message 'the shop'
+          git update-ref refs/remotes/origin/main HEAD
+          mkdir src
+          echo 'export const total = (prices: number[]): number => prices.length' > src/cart.ts
+          git add --all
+          git commit --quiet --message 'count the items'
+
+      # No key, so nothing is sent anywhere. No comment, because the one on this pull
+      # request is about this repository.
+      - name: Use the action
+        id: sentra
+        uses: ./sentra
+        with:
+          reports: reports/*.json
+          comment: false
+
+      - name: The report has every failure, the change and nothing else
+        env:
+          TRIAGED: ${{ steps.sentra.outputs.triaged }}
+          REPORT: ${{ steps.sentra.outputs.report }}
+        run: |
+          cat "$REPORT"
+          has() { grep -qF -- "$1" "$REPORT" || { echo "::error::The report does not have: $1"; exit 1; }; }
+          hasnt() { ! grep -qF -- "$1" "$REPORT" || { echo "::error::The report has: $1"; exit 1; }; }
+
+          [ "$TRIAGED" = 4 ] || { echo "::error::$TRIAGED failures were triaged, not 4"; exit 1; }
+          has 'tests/cart.spec.ts›&#91;mobile] › cart › shows how many items there are'
+          has 'unit/does-not-load.test.ts›the file failed outside its tests'
+          has 'unit/hook.test.ts›the file failed outside its tests'
+          has 'unit/last-hook.test.ts›the file failed outside its tests'
+          has 'the commit changes product source'
+          has 'Sentra’s own golden dataset'
+          hasnt '[desktop]'
+          hasnt '/repo/'
+          hasnt 'The diff could not be read'
+
+          changed=$(git status --porcelain)
+          [ -z "$changed" ] || { echo "::error::The action wrote into the checkout: $changed"; exit 1; }

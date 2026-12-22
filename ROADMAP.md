@@ -274,7 +274,8 @@ the application's source helps root cause on an end-to-end failure
 
 ## Explicitly out of scope for v1
 
-- Multi-repository support, or any form of hosted service ([ADR-0001](docs/adr/0001-single-repo-no-persistent-services.md))
+- Any form of hosted service ([ADR-0001](docs/adr/0001-single-repo-no-persistent-services.md)). Other repositories were out of
+  scope for v1.0 too, and [use it as an action](docs/use-it.md) since v1.6.0 (#454)
 - Auto-fix, auto-merge, or any agent write access ([guardrails](docs/limitations-and-guardrails.md))
 - Fine-tuning
 - A live dashboard (a static eval report is already published on the

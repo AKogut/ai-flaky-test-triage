@@ -339,7 +339,7 @@ Jaeger as well is optional and off by default; see
 [Optional: view spans in Jaeger](agent-design.md#optional-view-spans-in-jaeger).
 
 ```
-npm run agents:analyze [-- --analysis <path> --out <path> --spans <path> --budget <tokens> --concurrency <calls>]
+npm run agents:analyze [-- --analysis <path> --root <path> --out <path> --spans <path> --budget <tokens> --concurrency <calls>]
 ```
 
 `--budget` is the input tokens the run may spend, and `--concurrency` is how many model calls are in
@@ -356,6 +356,14 @@ On a pull request from a fork this step cannot post: GitHub gives that run a rea
 `GITHUB_TOKEN`. The report is still written and uploaded as the `triage-report` artifact, and the
 job's `continue-on-error` keeps the refusal out of the build's status. Not yet tried with a real
 fork.
+
+### In another repository
+
+[`action.yml`](../action.yml) runs stages 2 to 5 for a repository that is not this one
+([ADR-0016](adr/0016-other-repositories-use-it-as-an-action.md)). The tool stays in the directory GitHub unpacked it to, where its
+prompts and its scores are, and `--root` tells both commands where the code under test is. `scripts/action.ts` turns the inputs
+into their arguments, and everything they write goes into the runner's temporary directory.
+[Use it in your repository](use-it.md) is for whoever sets it up.
 
 ## State between runs
 

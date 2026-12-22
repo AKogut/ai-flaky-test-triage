@@ -157,9 +157,13 @@ secrets in the environment. It is not used here and a CI check asserts it never 
 
 ## Will it work on my repository?
 
-Not without work, and the project does not claim otherwise. The prompts, the heuristic, and the
-dataset are tuned to one application's failure modes and one test stack. Generalising is a different
-project with a different set of problems.
+It runs there, as a GitHub Action after a Playwright or Vitest suite.
+[Use it in your repository](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/use-it.md) has
+the workflow, the permissions and the price.
+
+How often it is right there, nobody knows. The prompts and the dataset come from one application's
+failures, and the report says in its footer that the accuracy was measured on those. Read a verdict as a
+hint about where to look first.
 
 ## Why is the evaluation itself slightly flaky?
 

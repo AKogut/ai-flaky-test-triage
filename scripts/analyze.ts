@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import {
   HistoryUnreadableError,
   emptyHistory,
@@ -65,6 +65,8 @@ export interface AnalyzeOptions {
   writeHistory: boolean
   cap?: number | undefined
   halfLife?: number | undefined
+  /** The repository the reports are of, when it is not the working directory. */
+  root?: string | undefined
 }
 
 export interface AnalyzeDeps {
@@ -86,6 +88,7 @@ export const USAGE = `
   npm run flakemetry:analyze -- [options]
 
     --report <path>      a report to analyse, repeatable   (default: ${PLAYWRIGHT_REPORT}, ${VITEST_REPORT})
+    --root <path>        the repository the reports are of (default: the working directory)
     --history <path>     the history to score against      (default: ${HISTORY_FILE})
     --out <path>         where the analysis is written     (default: ${ANALYSIS})
     --cap <runs>         runs of history kept per test     (default: ${String(DEFAULT_RUN_CAP)})
@@ -95,7 +98,7 @@ export const USAGE = `
   Every flag but --write-history is also accepted as --flag=value.
 `
 
-const PATH_FLAGS = ['report', 'history', 'out']
+const PATH_FLAGS = ['report', 'root', 'history', 'out']
 const NUMBER_FLAGS = ['cap', 'half-life']
 
 /** What `mergeRun` accepts as a cap, checked here so the refusal is a message and not a stack. */
@@ -129,6 +132,7 @@ export function parseArgs(argv: string[]): AnalyzeOptions {
   let writeHistory = false
   let cap: number | undefined
   let halfLife: number | undefined
+  let root: string | undefined
   let taken = -1
 
   for (const [i, arg] of argv.entries()) {
@@ -158,6 +162,7 @@ export function parseArgs(argv: string[]): AnalyzeOptions {
     if (inline === undefined) taken = i + 1
 
     if (flag === 'report') reports.push(value)
+    else if (flag === 'root') root = value
     else if (flag === 'history') history = value
     else if (flag === 'out') out = value
     else if (flag === 'cap') cap = wholeNumber(flag, value)
@@ -172,6 +177,7 @@ export function parseArgs(argv: string[]): AnalyzeOptions {
     writeHistory,
     cap,
     halfLife,
+    root,
   }
 }
 
@@ -276,7 +282,7 @@ export function main(argv: string[], deps: AnalyzeDeps = {}): number {
     return 2
   }
   const env = deps.env ?? process.env
-  const root = deps.root ?? process.cwd()
+  const root = resolve(options.root ?? deps.root ?? process.cwd())
   const read = deps.read ?? ((path: string) => readFileSync(path, 'utf8'))
   const exists = deps.exists ?? ((path: string) => existsSync(path))
   const log =
