@@ -1,0 +1,43 @@
+{
+  "name": "active-filter-lists-finished-tasks",
+  "scenario": "The board lists six tasks under the filter that should leave four.",
+  "subject": {
+    "result": {
+      "testId": "specs/board/filter.spec.ts›shows only what is left to do",
+      "title": "shows only what is left to do",
+      "file": "specs/board/filter.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:27:50.372Z",
+      "flakyWithinRun": false,
+      "durationMs": 15975,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.task-title')\nTimeout: 5000ms\n\u001b[32m- Expected  - 0\u001b[39m\n\u001b[31m+ Received  + 2\u001b[39m\n\n\u001b[2m  Array [\u001b[22m\n\u001b[2m    \"Write the incident postmortem\",\u001b[22m\n\u001b[2m    \"Review the migration plan\",\u001b[22m\n\u001b[31m+   \"Renew the staging certificate\",\u001b[39m\n\u001b[31m+   \"Review the release checklist\",\u001b[39m\n\u001b[2m    \"Draft the release notes\",\u001b[22m\n\u001b[2m    \"Investigate the board spec\",\u001b[22m\n\u001b[2m  ]\u001b[22m\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title')\u001b[22m\n\u001b[2m    14 × locator resolved to 6 elements\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: locator('.task-title')\nTimeout: 5000ms\n\u001b[32m- Expected  - 0\u001b[39m\n\u001b[31m+ Received  + 2\u001b[39m\n\n\u001b[2m  Array [\u001b[22m\n\u001b[2m    \"Write the incident postmortem\",\u001b[22m\n\u001b[2m    \"Review the migration plan\",\u001b[22m\n\u001b[31m+   \"Renew the staging certificate\",\u001b[39m\n\u001b[31m+   \"Review the release checklist\",\u001b[39m\n\u001b[2m    \"Draft the release notes\",\u001b[22m\n\u001b[2m    \"Investigate the board spec\",\u001b[22m\n\u001b[2m  ]\u001b[22m\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title')\u001b[22m\n\u001b[2m    14 × locator resolved to 6 elements\u001b[22m\n\n    at specs/board/filter.spec.ts:8:32",
+        "snippet": "   6 |   await board.show('Active')\n   7 |\n>  8 |   await expect(board.titles()).toHaveText([\n     |                                ^\n   9 |     TASKS.postmortem,\n  10 |     TASKS.migration,\n  11 |     TASKS.notes,",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\"\n  - generic:\n    - generic: New task\n    - textbox \"New task\":\n      - /placeholder: What needs doing?\n    - generic: Due\n    - textbox \"Due\"\n    - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\"\n    - button \"Active\" [active] [pressed]\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Write the incident postmortem\n        - paragraph: Due Friday. Include the timeline.\n      - generic:\n        - button \"Move up\" [disabled]\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Review the migration plan\n        - paragraph: Second pass — check the rollback path.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - paragraph: Renew the staging certificate\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - generic:\n        - paragraph: Review the release checklist\n        - paragraph: Signed off last week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Draft the release notes\n        - paragraph: Wait for the eval numbers first.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Investigate the board spec\n        - paragraph: It has failed four times this week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\" [disabled]\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByRole('button', { name: 'Active', exact: true })\n   matched <button type=\"button\" aria-pressed=\"false\">Active</button>\n   in group \"Filter tasks\"\n4. Expect \"toHaveText\" locator('.task-title') (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/board/filter.spec.ts›shows only what is left to do",
+      "flakinessScore": 0.36,
+      "consecutiveFailures": 1,
+      "totalRuns": 4,
+      "statusHistory": "PPPF",
+      "firstSeenAt": "2026-12-22T17:27:05.558Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('shows only what is left to do', async ({ board }) => {\n  await board.open()\n  await board.show('Active')\n\n  await expect(board.titles()).toHaveText([\n    TASKS.postmortem,\n    TASKS.migration,\n    TASKS.notes,\n    TASKS.board,\n  ])\n})\n\ntest('opens a shared link with its filter on', async ({ board, page }) => {\n  await board.open('?filter=completed')\n\n  await expect(page.getByRole('button', { name: 'Completed' })).toHaveAttribute(\n    'aria-pressed',\n    'true',\n  )\n  await expect(board.rows).toHaveCount(2)\n})",
+  "testPaths": ["."]
+}

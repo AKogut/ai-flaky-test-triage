@@ -1,0 +1,43 @@
+{
+  "name": "dated-task-is-not-added",
+  "scenario": "A task with a due day does not appear on the board.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/due.spec.ts›adds a task that is due on a day",
+      "title": "adds a task that is due on a day",
+      "file": "specs/tasks/due.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:37:28.857Z",
+      "flakyWithinRun": false,
+      "durationMs": 16884,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Send the invoices', { exact: true }) })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Send the invoices', { exact: true }) }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Send the invoices', { exact: true }) })\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Send the invoices', { exact: true }) })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Send the invoices', { exact: true }) }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Send the invoices', { exact: true }) })\u001b[22m\n\n    at specs/tasks/due.spec.ts:7:48",
+        "snippet": "  5 |   await board.add('Send the invoices', '2026-12-21')\n  6 |\n> 7 |   await expect(board.row('Send the invoices')).toBeVisible()\n    |                                                ^\n  8 | })\n  9 |",
+        "page": "- main:\n  - heading \"TaskFlow\" [level=1]\n  - button \"Refresh\"\n  - text: New task\n  - textbox \"New task\":\n    - /placeholder: What needs doing?\n    - text: Send the invoices\n  - text: Due\n  - textbox \"Due\": 2026-12-21\n  - button \"Add task\"\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - alert:\n    - paragraph: The due date is in the past.\n    - button \"Dismiss\"\n  - list:\n    - listitem:\n      - text: To do\n      - paragraph: Write the incident postmortem\n      - paragraph: Due Friday. Include the timeline.\n      - button \"Move up\" [disabled]\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Review the migration plan\n      - paragraph: Second pass — check the rollback path.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Renew the staging certificate\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Review the release checklist\n      - paragraph: Signed off last week.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Draft the release notes\n      - paragraph: Wait for the eval numbers first.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Investigate the board spec\n      - paragraph: It has failed four times this week.\n      - button \"Move up\"\n      - button \"Move down\" [disabled]\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Fill getByPlaceholder('What needs doing?')\n   matched <input value=\"\" id=\"new-task-title\" placeholder=\"What needs doing?\"/>\n   in form \"New task Due\"\n4. Fill getByLabel('Due')\n   matched <input value=\"\" type=\"date\" id=\"new-task-due\"/>\n   in form \"New task Due\"\n5. Click getByRole('button', { name: 'Add task' })\n   matched <button type=\"submit\">Add task</button>\n   in form \"New task Due\"\n6. Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Send the invoices', { exact: true }) }) (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/due.spec.ts›adds a task that is due on a day",
+      "flakinessScore": 0.23,
+      "consecutiveFailures": 1,
+      "totalRuns": 6,
+      "statusHistory": "PPPPPF",
+      "firstSeenAt": "2026-12-22T17:26:59.392Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('adds a task that is due on a day', async ({ board }) => {\n  await board.open()\n  await board.add('Send the invoices', '2026-12-21')\n\n  await expect(board.row('Send the invoices')).toBeVisible()\n})",
+  "testPaths": ["."]
+}

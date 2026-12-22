@@ -1,0 +1,42 @@
+{
+  "name": "board-cannot-be-reached",
+  "scenario": "The page does not open.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/reorder.spec.ts›moves a task up the board",
+      "title": "moves a task up the board",
+      "file": "specs/tasks/reorder.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:30:22.807Z",
+      "flakyWithinRun": false,
+      "durationMs": 1197,
+      "annotations": [],
+      "error": {
+        "message": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4910/\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:4910/\", waiting until \"load\"\u001b[22m\n",
+        "stack": "Error: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4910/\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:4910/\", waiting until \"load\"\u001b[22m\n\n    at BoardPage.open (src/pages/board.page.ts:16:38)\n    at specs/tasks/reorder.spec.ts:5:15",
+        "snippet": "   at src/pages/board.page.ts:16\n\n  14 |\n  15 |   async open(query = ''): Promise<void> {\n> 16 |     const response = await this.page.goto(`/${query}`)\n     |                                      ^\n  17 |     expect(response?.status(), 'the board answers').toBe(200)\n  18 |   }\n  19 |",
+        "steps": "1. Navigate / (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/reorder.spec.ts›moves a task up the board",
+      "flakinessScore": 0.14,
+      "consecutiveFailures": 1,
+      "totalRuns": 10,
+      "statusHistory": "PPPPPPPPPF",
+      "firstSeenAt": "2026-12-22T17:26:51.692Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('moves a task up the board', async ({ board }) => {\n  await board.open()\n  await board.press(TASKS.migration, 'Move up')\n\n  await expect(board.titles().first()).toHaveText(TASKS.migration)\n})",
+  "testPaths": ["."]
+}

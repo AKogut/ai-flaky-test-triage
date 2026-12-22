@@ -1700,6 +1700,72 @@ npx tsx eval/fix-names-study.ts --sheet
 npx tsx eval/fix-names-study.ts
 ```
 
+## A product that lives elsewhere
+
+**The rule below is merged and nothing is bought yet.** #460 asks for triage to tell a regression from a failure that comes and goes when the
+product is not in the repository.
+
+A suite can have a repository of its own. The product then changes without a commit there. A test that passed yesterday fails today, and nothing in the
+evidence says why. The rubric counts earlier passes unless the evidence names a cause that is there on every run. So the first failing run after
+a green history is `intermittent`, whatever its retries did, and a reader runs it again
+([measured on one suite](limitations-and-guardrails.md#in-a-repository-that-is-not-this-one)).
+
+`triage.v6` is `triage.v2` with one more part in its rubric ([`rubric.v3.md`](../prompts/rubric.v3.md)):
+
+- **It applies only where the repository says that it holds no product**, with `test-paths: .` in the workflow. A measured signal then says so.
+  Every other failure is asked in the same words as before, all 55 fixtures of the dataset included. So the published accuracy is not in play.
+- **For `determinism`** the attempts of this run decide. Every attempt failed, there were at least two, and every run before this streak passed: that
+  is `deterministic`. It is not where the test also failed now and then before, or where the evidence names a cause that comes and goes.
+- **For `owner`** a test that the diff does not touch did not become wrong by itself. A wait that runs out is no evidence against it. An unsafe
+  assumption in its source still is.
+
+### The failures
+
+All 46 were run on 2026-12-22 and are in `eval/elsewhere-study/failures`. Every attempt of each failed.
+
+| Failures                 | Number | What went wrong                                                                                          | Verdict                                          |
+| ------------------------ | -----: | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| New regressions          |     10 | The application was broken in one place each, after 2 to 12 green runs                                   | `app_code`, deterministic                        |
+| The test is at fault     |      4 | A change to the suite in three, a fixed date that has passed in one                                      | `test_code`, deterministic                       |
+| Come and go              |      6 | A slow or unreachable server for one run. Three have a mixed history, and three fail for the first time  | two of each owner, intermittent                  |
+| Known failures           |     21 | playwright-ecommerce-framework for two users for whom its application is broken, after three green runs  | `app_code`, deterministic                        |
+| The cause is in the diff |      4 | The same suite after [a pull request](https://github.com/AKogut/playwright-ecommerce-framework/pull/185) | three `app_code`, one `test_code`, deterministic |
+| Comes back later         |      1 | One of the six above, on the first run in which it failed                                                | `app_code`, intermittent                         |
+
+- **The new part of the rubric was written from the known failures.** The 21 in the other rows with a suite of their own, all but the known ones and
+  the four with their cause in the diff, were recorded after it was written. That suite was made for this, in the shape of a repository of its own,
+  against a copy of TaskFlow. The same hand wrote it and the rubric.
+- **The verdicts were checked by running the tests once more.** The six that come and go passed. The regressions that were tried again, five of the
+  ten, failed again.
+- **The known failures are every test that fails for one of the two users.** Six tests differ in the product alone, and of those there is only the first.
+- **The last one is there to show a price.** A product that fails now and then can fail in all attempts of the first run. Nothing in the evidence tells that from a
+  regression, and `triage.v6` is expected to call it one. No condition reads it.
+
+### The rule for a product elsewhere
+
+Merged before the first answer was bought. Five samples a failure and version, `claude-haiku-5-5`. If all six hold, `triage.v6` goes into force in
+repositories that say they hold no product, and `triage.v2` stays in force in all others. Otherwise `triage.v2` stays everywhere. `decide` in
+`eval/elsewhere-study.ts` is this rule. An answer is right when the consensus is right on both axes.
+
+1. **The new regressions are caught:** at least 7 of the 10, and at least 5 more than under `triage.v2`.
+2. **So are the known failures:** at least half of the 21.
+3. **Without a history nothing gets worse.** The known failures are asked about once more as on a run that had none. The owner is right on at least as many of them as under `triage.v2`.
+4. **No failure that comes and goes is newly called deterministic.**
+5. **Nothing is lost where the test is at fault or the diff has the cause**, of the 8 failures of that kind.
+6. **At most one of 20 fixtures is lost.** They are those of the development slice without a diff, asked as though their product were elsewhere.
+   `triage.v2` would be asked the same as before, so its recorded answers stand.
+
+What to know about the rule:
+
+- **The fourth condition is the one that matters most for trust.** A regression called intermittent is run again, and one called deterministic is looked at.
+  The new part of the rubric moves answers to the second kind, and this says whether it moves the wrong ones.
+- **One fixture may be lost by chance.** Some of the twenty have three right answers of five, and [one such fixture](#what-the-steps-did) once decided a study.
+- **The held-out slice cannot confirm this.** None of its fixtures says that its product is elsewhere, so it is asked the same as before.
+- **Two applications and two suites are examples**, one of them written for this. They say whether the rubric can be followed, and not how often a suite meets
+  each kind.
+- **An intended change is not told from a defect.** A renamed button breaks a test as a broken one does. The rubric gives both to the product, and
+  asks the reasoning to say so. For the first the fix goes into the test.
+
 ## Source for an end-to-end failure
 
 **Not measured.** The 54 answers were bought on 2026-12-16, as one Message Batch, for $1.58. A person has to mark

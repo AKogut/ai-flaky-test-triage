@@ -13,6 +13,7 @@ import {
   changedPaths,
   coveredPaths,
   diffSignal,
+  explainedTo,
   PAGE_NOTE,
   RUN_CONTEXT_NEIGHBOURS,
   renderContext,
@@ -322,6 +323,24 @@ describe('the derived diff signal', () => {
       }).facts.find(({ label }) => label === 'files changed')?.value
     expect(files()).toBe('2 (2 outside tests)')
     expect(files(['app/board.ts'])).toBe('2 (1 outside tests)')
+  })
+
+  /** #460. The diff cannot show a change of a product that is somewhere else, so something has to say so. */
+  it('says that the product is elsewhere, to a prompt that knows what follows from it', () => {
+    const told = (promptVersion: string, testPaths?: string[], diff?: string) =>
+      assembleContext(
+        {
+          ...input(diff === undefined ? {} : { diff }),
+          ...(testPaths === undefined ? {} : { testPaths }),
+        },
+        explainedTo(promptVersion),
+      ).facts.find(({ label }) => label === 'product under test')?.value
+
+    expect(told('triage.v6', ['.'])).toMatch(/^not in this repository/)
+    expect(told('triage.v6', ['.'], gitDiff('src/pages/board.ts'))).toMatch(/^not in this/)
+    expect(told('triage.v6', ['src/pages'])).toBeUndefined()
+    expect(told('triage.v6')).toBeUndefined()
+    expect(told('triage.v2', ['.'])).toBeUndefined()
   })
 
   /** A 40-file refactor makes the signal nearly always true; the count is what says so. */

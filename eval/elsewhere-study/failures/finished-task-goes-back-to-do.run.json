@@ -1,0 +1,44 @@
+{
+  "name": "finished-task-goes-back-to-do",
+  "scenario": "A task that was finished shows as not done.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/complete.spec.ts›keeps a finished task finished",
+      "title": "keeps a finished task finished",
+      "file": "specs/tasks/complete.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:29:18.804Z",
+      "flakyWithinRun": false,
+      "durationMs": 15868,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"Done\"\u001b[39m\nReceived: \u001b[31m\"To do\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status')\u001b[22m\n\u001b[2m    14 × locator resolved to <span class=\"task-status\" data-testid=\"task-status\">To do</span>\u001b[22m\n\u001b[2m       - unexpected value \"To do\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status')\nExpected: \u001b[32m\"Done\"\u001b[39m\nReceived: \u001b[31m\"To do\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status')\u001b[22m\n\u001b[2m    14 × locator resolved to <span class=\"task-status\" data-testid=\"task-status\">To do</span>\u001b[22m\n\u001b[2m       - unexpected value \"To do\"\u001b[22m\n\n    at specs/tasks/complete.spec.ts:10:43",
+        "snippet": "   8 |   await saved\n   9 |\n> 10 |   await expect(board.status(TASKS.notes)).toHaveText('Done')\n     |                                           ^\n  11 |   await board.open('?filter=completed')\n  12 |   await expect(board.row(TASKS.notes)).toBeVisible()\n  13 | })",
+        "page": "- text: To do",
+        "steps": "1. Navigate /\n2. the board answers\n3. Wait for event \"response\"\n4. Click getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByRole('button', { name: 'Complete', exact: true })\n   matched <button type=\"button\">Complete</button>\n   in listitem \"To do Draft the release notes Wait for the eval numbers first.\"\n5. Expect \"toHaveText\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByTestId('task-status') (failed)\n   matched <span class=\"task-status\" data-testid=\"task-status\">To do</span>\n   in listitem \"To do Draft the release notes Wait for the eval numbers first.\""
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/complete.spec.ts›keeps a finished task finished",
+      "flakinessScore": 0.2,
+      "consecutiveFailures": 1,
+      "totalRuns": 7,
+      "statusHistory": "PPPPPPF",
+      "firstSeenAt": "2026-12-22T17:26:59.237Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('keeps a finished task finished', async ({ board }) => {\n  await board.open()\n  const saved = board.answered('PATCH')\n  await board.press(TASKS.notes, 'Complete')\n  await saved\n\n  await expect(board.status(TASKS.notes)).toHaveText('Done')\n  await board.open('?filter=completed')\n  await expect(board.row(TASKS.notes)).toBeVisible()\n})",
+  "diff": "diff --git a/.github/workflows/e2e.yml b/.github/workflows/e2e.yml\nindex c55a9a8..08f560a 100644\n--- a/.github/workflows/e2e.yml\n+++ b/.github/workflows/e2e.yml\n@@ -14,8 +14,9 @@ jobs:\n       - run: npm ci\n       - run: npx playwright install --with-deps chromium\n       - run: npx playwright test\n-      - uses: actions/upload-artifact@v5\n+      - uses: actions/upload-artifact@v6\n         if: failure()\n         with:\n           name: test-results\n           path: test-results\n+          retention-days: 7\n",
+  "testPaths": ["."]
+}

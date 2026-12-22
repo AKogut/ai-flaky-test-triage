@@ -1,0 +1,44 @@
+{
+  "name": "new-task-lands-on-top",
+  "scenario": "A new task appears above the others.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/create.spec.ts›puts a new task at the end of the board",
+      "title": "puts a new task at the end of the board",
+      "file": "specs/tasks/create.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:27:50.334Z",
+      "flakyWithinRun": false,
+      "durationMs": 16083,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.task-title').last()\nExpected: \u001b[32m\"Book the meeting room\"\u001b[39m\nReceived: \u001b[31m\"Investigate the board spec\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title').last() with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title').last()\u001b[22m\n\u001b[2m    14 × locator resolved to <p class=\"task-title\">Investigate the board spec</p>\u001b[22m\n\u001b[2m       - unexpected value \"Investigate the board spec\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.task-title').last()\nExpected: \u001b[32m\"Book the meeting room\"\u001b[39m\nReceived: \u001b[31m\"Investigate the board spec\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title').last() with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title').last()\u001b[22m\n\u001b[2m    14 × locator resolved to <p class=\"task-title\">Investigate the board spec</p>\u001b[22m\n\u001b[2m       - unexpected value \"Investigate the board spec\"\u001b[22m\n\n    at specs/tasks/create.spec.ts:7:39",
+        "snippet": "   5 |   await board.add('Book the meeting room')\n   6 |\n>  7 |   await expect(board.titles().last()).toHaveText('Book the meeting room')\n     |                                       ^\n   8 | })\n   9 |\n  10 | test('is ready for the next task after one is added', async ({ board }) => {",
+        "page": "- paragraph: Investigate the board spec",
+        "steps": "1. Navigate /\n2. the board answers\n3. Fill getByPlaceholder('What needs doing?')\n   matched <input value=\"\" id=\"new-task-title\" placeholder=\"What needs doing?\"/>\n   in form \"New task Due\"\n4. Click getByRole('button', { name: 'Add task' })\n   matched <button type=\"submit\">Add task</button>\n   in form \"New task Due\"\n5. Expect \"toHaveText\" locator('.task-title').last() (failed)\n   matched <p class=\"task-title\">Investigate the board spec</p>\n   in listitem \"To do Investigate the board spec It has failed four times this week.\""
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/create.spec.ts›puts a new task at the end of the board",
+      "flakinessScore": 0.23,
+      "consecutiveFailures": 1,
+      "totalRuns": 6,
+      "statusHistory": "PPPPPF",
+      "firstSeenAt": "2026-12-22T17:26:59.392Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('puts a new task at the end of the board', async ({ board }) => {\n  await board.open()\n  await board.add('Book the meeting room')\n\n  await expect(board.titles().last()).toHaveText('Book the meeting room')\n})\n\ntest('is ready for the next task after one is added', async ({ board }) => {\n  await board.open()\n  await board.add('Book the meeting room')\n\n  await expect(board.row('Book the meeting room')).toBeVisible()\n  await expect(board.newTask).toHaveValue('')\n})",
+  "diff": "diff --git a/README.md b/README.md\nindex d899623..b7f1d1c 100644\n--- a/README.md\n+++ b/README.md\n@@ -9,4 +9,10 @@ npm ci\n npx playwright test\n ```\n \n+One file at a time, with the browser on screen:\n+\n+```sh\n+npx playwright test specs/board/open.spec.ts --headed\n+```\n+\n The address of the board is in the settings of the job.\n",
+  "testPaths": ["."]
+}

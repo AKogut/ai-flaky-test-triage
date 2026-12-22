@@ -1,0 +1,43 @@
+{
+  "name": "renamed-task-loses-its-description",
+  "scenario": "A task has no description after its title was changed.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/edit.spec.ts›keeps the description of a task that is renamed",
+      "title": "keeps the description of a task that is renamed",
+      "file": "specs/tasks/edit.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:29:47.151Z",
+      "flakyWithinRun": false,
+      "durationMs": 16047,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoContainText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) })\nExpected substring: \u001b[32m\"\u001b[7mcheck\u001b[27m the rollback p\u001b[7math\u001b[27m\"\u001b[39m\nReceived string:    \u001b[31m\"\u001b[7mTo doReview\u001b[27m the rollback p\u001b[7mlanMove upMove downCompleteEditDelete\u001b[27m\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"toContainText\" getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) })\u001b[22m\n\u001b[2m    14 × locator resolved to <li data-task-id=\"2\" draggable=\"true\" data-testid=\"task-item\" class=\"task task-active\">…</li>\u001b[22m\n\u001b[2m       - unexpected value \"To doReview the rollback planMove upMove downCompleteEditDelete\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoContainText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) })\nExpected substring: \u001b[32m\"\u001b[7mcheck\u001b[27m the rollback p\u001b[7math\u001b[27m\"\u001b[39m\nReceived string:    \u001b[31m\"\u001b[7mTo doReview\u001b[27m the rollback p\u001b[7mlanMove upMove downCompleteEditDelete\u001b[27m\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"toContainText\" getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) })\u001b[22m\n\u001b[2m    14 × locator resolved to <li data-task-id=\"2\" draggable=\"true\" data-testid=\"task-item\" class=\"task task-active\">…</li>\u001b[22m\n\u001b[2m       - unexpected value \"To doReview the rollback planMove upMove downCompleteEditDelete\"\u001b[22m\n\n    at specs/tasks/edit.spec.ts:16:55",
+        "snippet": "  14 |   await board.rename(TASKS.migration, 'Review the rollback plan')\n  15 |\n> 16 |   await expect(board.row('Review the rollback plan')).toContainText('check the rollback path')\n     |                                                       ^\n  17 | })\n  18 |",
+        "page": "- listitem:\n  - text: To do\n  - paragraph: Review the rollback plan\n  - button \"Move up\"\n  - button \"Move down\"\n  - button \"Complete\"\n  - button \"Edit\"\n  - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByRole('button', { name: 'Edit', exact: true })\n   matched <button type=\"button\">Edit</button>\n   in listitem \"To do Review the migration plan Second pass — check the rollback path.\"\n4. Fill getByLabel('Title')\n   matched <input id=\"title-2\" value=\"…\"/>\n   in listitem \"To do Title Description\"\n5. Click getByRole('button', { name: 'Save' })\n   matched <button type=\"submit\">Save</button>\n   in listitem \"To do Title Description\"\n6. Expect \"toContainText\" getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) }) (failed)\n   matched <li data-task-id=\"2\" draggable=\"true\" data-testid=\"task-item\" class=\"task task-active\">…</li>"
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/edit.spec.ts›keeps the description of a task that is renamed",
+      "flakinessScore": 0.17,
+      "consecutiveFailures": 1,
+      "totalRuns": 8,
+      "statusHistory": "PPPPPPPF",
+      "firstSeenAt": "2026-12-22T17:26:59.077Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('saves another title', async ({ board, page }) => {\n  await board.open()\n  await board.rename(TASKS.migration, 'Review the rollback plan')\n\n  await expect(page.getByTestId('edit-form')).toBeHidden()\n  await expect(board.row('Review the rollback plan')).toBeVisible()\n})\n\ntest('keeps the description of a task that is renamed', async ({ board }) => {\n  await board.open()\n  await board.rename(TASKS.migration, 'Review the rollback plan')\n\n  await expect(board.row('Review the rollback plan')).toContainText('check the rollback path')\n})",
+  "testPaths": ["."]
+}

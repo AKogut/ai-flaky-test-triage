@@ -1,0 +1,44 @@
+{
+  "name": "shared-link-opens-without-its-filter",
+  "scenario": "A link with a filter opens the whole board.",
+  "subject": {
+    "result": {
+      "testId": "specs/board/filter.spec.ts›opens a shared link with its filter on",
+      "title": "opens a shared link with its filter on",
+      "file": "specs/board/filter.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-22T17:29:59.978Z",
+      "flakyWithinRun": false,
+      "durationMs": 15561,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveAttribute\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('button', { name: 'Completed' })\nExpected: \u001b[32m\"\u001b[7mtru\u001b[27me\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mfals\u001b[27me\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveAttribute\" getByRole('button', { name: 'Completed' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Completed' })\u001b[22m\n\u001b[2m    14 × locator resolved to <button type=\"button\" aria-pressed=\"false\">Completed</button>\u001b[22m\n\u001b[2m       - unexpected value \"false\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveAttribute\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('button', { name: 'Completed' })\nExpected: \u001b[32m\"\u001b[7mtru\u001b[27me\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mfals\u001b[27me\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveAttribute\" getByRole('button', { name: 'Completed' }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Completed' })\u001b[22m\n\u001b[2m    14 × locator resolved to <button type=\"button\" aria-pressed=\"false\">Completed</button>\u001b[22m\n\u001b[2m       - unexpected value \"false\"\u001b[22m\n\n    at specs/board/filter.spec.ts:19:65",
+        "snippet": "  17 |   await board.open('?filter=completed')\n  18 |\n> 19 |   await expect(page.getByRole('button', { name: 'Completed' })).toHaveAttribute(\n     |                                                                 ^\n  20 |     'aria-pressed',\n  21 |     'true',\n  22 |   )",
+        "page": "- button \"Completed\"",
+        "steps": "1. Navigate /?filter=…\n2. the board answers\n3. Expect \"toHaveAttribute\" getByRole('button', { name: 'Completed' }) (failed)\n   matched <button type=\"button\" aria-pressed=\"false\">Completed</button>\n   in group \"Filter tasks\""
+      }
+    },
+    "signal": {
+      "testId": "specs/board/filter.spec.ts›opens a shared link with its filter on",
+      "flakinessScore": 0.17,
+      "consecutiveFailures": 3,
+      "totalRuns": 7,
+      "statusHistory": "PPPPFFF",
+      "firstSeenAt": "2026-12-22T17:27:06.080Z",
+      "lastPassedAt": "2026-12-22T17:27:06.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('shows only what is left to do', async ({ board }) => {\n  await board.open()\n  await board.show('Active')\n\n  await expect(board.titles()).toHaveText([\n    TASKS.postmortem,\n    TASKS.migration,\n    TASKS.notes,\n    TASKS.board,\n  ])\n})\n\ntest('opens a shared link with its filter on', async ({ board, page }) => {\n  await board.open('?filter=completed')\n\n  await expect(page.getByRole('button', { name: 'Completed' })).toHaveAttribute(\n    'aria-pressed',\n    'true',\n  )\n  await expect(board.rows).toHaveCount(2)\n})",
+  "diff": "diff --git a/.github/workflows/e2e.yml b/.github/workflows/e2e.yml\nindex c55a9a8..c0bb391 100644\n--- a/.github/workflows/e2e.yml\n+++ b/.github/workflows/e2e.yml\n@@ -2,7 +2,7 @@ name: E2E\n on:\n   pull_request:\n   schedule:\n-    - cron: '0 5 * * *'\n+    - cron: '0 3 * * *'\n jobs:\n   e2e:\n     runs-on: ubuntu-latest\n",
+  "testPaths": ["."]
+}

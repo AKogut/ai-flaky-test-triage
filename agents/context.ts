@@ -1,5 +1,5 @@
 import type { AnalysedTest, ClassificationInput, RunContext, TestError } from '@sentra/contracts'
-import { isTestPath } from './baseline.js'
+import { holdsNoProduct, isTestPath } from './baseline.js'
 import { diffHeaders } from './diff-headers.js'
 import { isRecording } from './recordings.js'
 import { assembleEvidence, type Evidence, type FieldCaps, type UntrustedInput } from './sanitise.js'
@@ -82,6 +82,11 @@ export interface ContextOptions {
    * before it what they were, to the character. See `explainedTo`.
    */
   explained?: Explained
+  /**
+   * Say that the product is not in this repository, where the repository says so. Only
+   * for a prompt with a rule about it: to the others it would be a signal without a use.
+   */
+  saysWhereTheProductIs?: boolean
 }
 
 type Explained = Partial<Record<LaterField, 'prompt' | 'beside'>>
@@ -110,10 +115,18 @@ const EXPLAINED: Readonly<Partial<Record<string, Explained>>> = {
   'fix-suggestion.v4': { testSteps: 'beside', pageSnapshot: 'beside' },
 }
 
+/** Those whose rubric has a part for a product that is not in the repository. */
+const KNOWS_OF_A_PRODUCT_ELSEWHERE: readonly string[] = ['triage.v6']
+
 /** The part of the options that a prompt version settles. */
-export const explainedTo = (promptVersion: string): Pick<ContextOptions, 'explained'> => {
+export const explainedTo = (
+  promptVersion: string,
+): Pick<ContextOptions, 'explained' | 'saysWhereTheProductIs'> => {
   const explained = EXPLAINED[promptVersion]
-  return explained === undefined ? {} : { explained }
+  return {
+    ...(explained !== undefined && { explained }),
+    ...(KNOWS_OF_A_PRODUCT_ELSEWHERE.includes(promptVersion) && { saysWhereTheProductIs: true }),
+  }
 }
 
 const isLater = (field: ContextField): field is LaterField => field in LATER_FIELDS
@@ -620,6 +633,13 @@ export function assembleContext(
         value: 'not recorded — the last letter is this run, earlier ones may predate the change',
       })
     }
+  }
+  if (options.saysWhereTheProductIs === true && holdsNoProduct(input.testPaths)) {
+    facts.push({
+      label: 'product under test',
+      value:
+        'not in this repository — it is deployed from elsewhere, and changes without a commit here',
+    })
   }
   if (derived !== null) {
     facts.push(

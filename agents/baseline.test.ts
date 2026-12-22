@@ -1,7 +1,7 @@
 import type { ClassificationInput } from '@sentra/contracts'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { classifyWithBaseline, isTestPath } from './baseline.js'
+import { classifyWithBaseline, holdsNoProduct, isTestPath } from './baseline.js'
 
 /**
  * The path rules as they were, each one alternation, kept as the reference the
@@ -110,6 +110,19 @@ describe('the path rules, as pairs of expressions', () => {
     ['src/cart.ts', [], false],
   ])('reads %s as a test when the repository declares %j: %s', (path, declared, expected) => {
     expect(isTestPath(path, declared)).toBe(expected)
+  })
+
+  it.each([
+    [['.'], true],
+    [['./'], true],
+    [['**'], true],
+    [['src/pages', '.'], true],
+    [['src/**'], false],
+    [['src', 'specs'], false],
+    [[], false],
+    [undefined, false],
+  ])('take %j to say that the repository holds no product: %s', (declared, expected) => {
+    expect(holdsNoProduct(declared)).toBe(expected)
   })
 
   /** The path is out of a stack, which the code under test prints, and the glob is a workflow's. */
