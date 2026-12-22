@@ -41,8 +41,8 @@ guarantee that is not yet enforced says so.
   or the API fails. Then every test is listed as unclassified.
 - **Work well without history.** A CI cache miss means every test looks new and the `determinism`
   axis falls back to within-run retries.
-- **Generalise beyond this repository.** Prompts, heuristics, and the dataset are tuned to one app's
-  failure modes and one test stack.
+- **Say how well it does on your repository.** It runs there as an action, but the prompts, the heuristic and the
+  dataset come from one app's failures and one test stack, and every figure is of them.
 
 ## Where it will be wrong
 

@@ -6,31 +6,35 @@ import { existsSync, readFileSync } from 'node:fs'
  * Run by `actions/github-script`, in `.github/workflows/ci.yml` and in `action.yml`.
  * JavaScript, because it runs on the Node of that action and not on the one set up here.
  *
- * `report` is the path of the report, or empty when nothing was triaged.
+ * `report` is the path of the report, or empty when nothing was triaged. `workflow` tells the
+ * comments of two workflows apart. Without it the one that finishes last would take the
+ * failures of the other out of the comment.
  *
  * @public Imported by the two YAML files, where knip does not look.
  */
-export default async function comment({ github, context, core, report }) {
+export default async function comment({ github, context, core, report, workflow = '' }) {
   // The marker is written by agents/report.ts, which owns the document.
   // Prepending a second one here put it in the comment twice — visible
   // in the first report this pipeline ever posted.
-  const MARKER = '<!-- sentra:report -->'
+  const WRITTEN = '<!-- sentra:report -->'
+  const MARKER = workflow === '' ? WRITTEN : `<!-- sentra:report ${workflow} -->`
   // No report means the step before found nothing to triage. Nothing is
   // posted for that, but a comment from an earlier push must not go on
   // listing failures that are gone.
   const failing = report !== '' && existsSync(report)
   const head = context.payload.pull_request.head.sha.slice(0, 7)
   const body = failing
-    ? readFileSync(report, 'utf8')
+    ? readFileSync(report, 'utf8').replace(WRITTEN, () => MARKER)
     : `${MARKER}\n## Flaky-test triage\n\nNo failing or flaky test in the results of \`${head}\`. What this comment listed before is gone from that run.\n`
   const { owner, repo } = context.repo
   const issue_number = context.issue.number
   try {
     // Anyone can post the marker, so the author is checked as well: a
     // report written into a stranger's comment is theirs to edit.
+    const me = await author(github)
     const existing = (
       await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number })
-    ).find((c) => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(MARKER))
+    ).find((c) => me.includes(c.user?.login) && c.body?.startsWith(MARKER))
     if (existing) {
       await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
     } else if (failing) {
@@ -44,5 +48,15 @@ export default async function comment({ github, context, core, report }) {
       'The token of this job may not comment on the pull request, as on every fork. ' +
         'The report is in the summary of the run and in its triage-report artifact.',
     )
+  }
+}
+
+/** Whom this token comments as. A job can be given another one than its own. */
+async function author(github) {
+  try {
+    const { viewer } = await github.graphql('{ viewer { login } }')
+    return [viewer.login, `${viewer.login}[bot]`]
+  } catch {
+    return ['github-actions[bot]']
   }
 }

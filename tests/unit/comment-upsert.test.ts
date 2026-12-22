@@ -88,6 +88,7 @@ describe('the script', () => {
     comments: Comment[],
     path = report,
     refusal?: { status: number },
+    { viewer = 'github-actions[bot]', ...given }: { viewer?: string; workflow?: string } = {},
   ): Promise<string[]> => {
     const calls: string[] = []
     const issues = {
@@ -102,7 +103,14 @@ describe('the script', () => {
     await comment({
       // Only through `paginate`: an old pull request has more comments than one page
       // holds, and a second comment would go beside the one that was not found.
-      github: { rest: { issues }, paginate: () => Promise.resolve(comments) },
+      github: {
+        rest: { issues },
+        paginate: () => Promise.resolve(comments),
+        graphql: () =>
+          viewer === ''
+            ? Promise.reject(new Error('no'))
+            : Promise.resolve({ viewer: { login: viewer } }),
+      },
       context: {
         repo: { owner: 'o', repo: 'r' },
         issue: { number: 1 },
@@ -110,6 +118,7 @@ describe('the script', () => {
       },
       core: { notice: (message: string) => void calls.push(`notice: ${message}`) },
       report: path,
+      ...given,
     })
     return calls
   }
@@ -151,6 +160,29 @@ describe('the script', () => {
     expect(await upsert([planted, { id: 9, body: REPORT, user: bot }])).toEqual([
       `update 9: ${REPORT}`,
     ])
+  })
+
+  /** Two workflows on one pull request. The green one must not clear the list of the red one. */
+  it('finds the comment of its own workflow, and leaves that of another alone', async () => {
+    const e2e = { id: 7, body: '<!-- sentra:report e2e.yml -->\n| a test |', user: bot }
+    const unit = { workflow: 'unit.yml' }
+    expect(await upsert([e2e], '', undefined, unit)).toEqual([])
+    expect(await upsert([e2e], report, undefined, unit)).toEqual([
+      'create: <!-- sentra:report unit.yml -->\n## Flaky-test triage',
+    ])
+    expect(await upsert([e2e], report, undefined, { workflow: 'e2e.yml' })).toEqual([
+      'update 7: <!-- sentra:report e2e.yml -->\n## Flaky-test triage',
+    ])
+  })
+
+  it('finds what another token wrote, and the job’s own when it cannot ask', async () => {
+    const by = (login: string) => [{ id: 7, body: REPORT, user: { login } }]
+    const as = (viewer: string, comments: Comment[]) =>
+      upsert(comments, report, undefined, { viewer })
+    expect(await as('sentra-bot', by('sentra-bot'))).toEqual([`update 7: ${REPORT}`])
+    expect(await as('our-app', by('our-app[bot]'))).toEqual([`update 7: ${REPORT}`])
+    expect(await as('sentra-bot', by('github-actions[bot]'))).toEqual([`create: ${REPORT}`])
+    expect(await as('', by('github-actions[bot]'))).toEqual([`update 7: ${REPORT}`])
   })
 
   /** What every pull request from a fork gets, and the report is not lost with it. */

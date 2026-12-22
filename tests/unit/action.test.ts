@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +24,21 @@ import { main, reportsIn, writesHistory } from '../../scripts/action.js'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const fixtures = join(root, 'tests/fixtures/reporters')
+
+interface Step {
+  name?: string
+  uses?: string
+  if?: string
+  run?: string
+  env?: Record<string, string>
+  with?: Record<string, string>
+}
+const action = parse(readFileSync(join(root, 'action.yml'), 'utf8')) as {
+  inputs: Record<string, { default?: string }>
+  runs: { steps: Step[] }
+}
+const { steps } = action.runs
+const step = (name: string): Step | undefined => steps.find((one) => one.name === name)
 
 let shop: string
 let temp: string
@@ -91,6 +114,13 @@ describe('a run of the action', () => {
     expect(summary).not.toContain('<!--')
   })
 
+  /** The analysis has every error as the test wrote it, and anybody can download an artifact. */
+  it('leaves only what was searched for secrets where the upload takes it from', async () => {
+    await act()
+    expect(readdirSync(join(temp, 'sentra')).sort()).toEqual(['otel-spans.json', 'report.md'])
+    expect(step('Upload the report')?.with?.path).toBe('${{ runner.temp }}/sentra')
+  })
+
   /** It is somebody else's checkout, and a `report.md` in it may be theirs. */
   it('writes nothing there', async () => {
     const git = (...args: string[]): string =>
@@ -109,7 +139,7 @@ describe('a run of the action', () => {
   it('writes the history on the default branch, and reads it on the next run', async () => {
     const push = { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/trunk' }
     expect((await act(push)).outputs['history-written']).toBe('true')
-    const history = join(temp, 'sentra/history.json')
+    const history = join(temp, 'sentra-state/history.json')
     const before = readFileSync(history, 'utf8')
     expect(before).toContain('[mobile] › cart')
 
@@ -181,6 +211,13 @@ describe('the reports', () => {
       missing: [],
     })
   })
+
+  it('are files, where a glob finds the directory beside them or a line is one', () => {
+    mkdirSync(join(shop, 'reports/test-results'))
+    const { found, missing } = reportsIn('reports/*\nreports', shop)
+    expect(found).toHaveLength(2)
+    expect(missing).toEqual(['reports'])
+  })
 })
 
 describe('who writes the history', () => {
@@ -210,22 +247,6 @@ describe('who writes the history', () => {
 })
 
 describe('action.yml', () => {
-  interface Step {
-    name?: string
-    uses?: string
-    if?: string
-    run?: string
-    env?: Record<string, string>
-    with?: Record<string, string>
-  }
-  const text = readFileSync(join(root, 'action.yml'), 'utf8')
-  const action = parse(text) as {
-    inputs: Record<string, { default?: string }>
-    runs: { steps: Step[] }
-  }
-  const { steps } = action.runs
-  const step = (name: string): Step | undefined => steps.find((one) => one.name === name)
-
   /** A stranger's workflow trusts these as it trusts us, and a tag can be moved. */
   it('pins every action it uses to the commit that CI uses', () => {
     const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')
@@ -264,6 +285,28 @@ describe('action.yml', () => {
     expect(save?.with?.path).toBe(restore?.with?.path)
     expect(save?.with?.key).toBe(restore?.with?.key)
     expect(save?.with?.key?.startsWith(restore?.with?.['restore-keys'] ?? '-')).toBe(true)
+  })
+
+  /** Or the workflow that finishes last leaves the other one without a history. */
+  it.each([
+    ['o/r/.github/workflows/e2e.yml@refs/heads/a@b', 'e2e.yml'],
+    ['o/r/.github/workflows/my tests, all.yml@refs/pull/7/merge', 'my-tests--all.yml'],
+  ])('keeps the history of each workflow apart, by the file of %s', (ref, name) => {
+    const output = join(temp, 'name')
+    spawnSync('bash', ['-c', step('Name the workflow')?.run ?? ''], {
+      env: { ...process.env, GITHUB_WORKFLOW_REF: ref, GITHUB_OUTPUT: output },
+    })
+    expect(readFileSync(output, 'utf8')).toBe(`name=${name}\n`)
+    expect(step('Restore the run history')?.with?.['restore-keys']).toBe(
+      'sentra-history-${{ steps.workflow.outputs.name }}-',
+    )
+  })
+
+  /** A secret is empty on a fork, and an empty input does not fall back to its default. */
+  it('has a token to comment with, whatever the workflow gives it', () => {
+    expect(step('Keep the comment')?.with?.['github-token']).toBe(
+      '${{ inputs.github-token || github.token }}',
+    )
   })
 
   /** The notice in a cut report sends its reader to this name. */

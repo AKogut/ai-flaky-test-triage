@@ -58,14 +58,23 @@ runs:
           --workspace @sentra/agents --workspace @sentra/contracts \
           --workspace @sentra/flakemetry --workspace @sentra/prompts
 
+    # Two workflows of one repository may both use this, one for each suite. Each has a
+    # history and a comment of its own, by the name of its file.
+    - name: Name the workflow
+      id: workflow
+      shell: bash
+      run: |
+        file="$(basename "${GITHUB_WORKFLOW_REF%%@*}")"
+        echo "name=${file//[^A-Za-z0-9._-]/-}" >> "$GITHUB_OUTPUT"
+
     # ADR-0004. The key is never one that exists, so this is a search for the newest entry
     # with the prefix. Only the default branch writes one, and every branch can read it.
     - name: Restore the run history
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.temp }}/sentra/history.json
-        key: sentra-history-${{ github.run_id }}-${{ github.run_attempt }}
-        restore-keys: sentra-history-
+        path: ${{ runner.temp }}/sentra-state/history.json
+        key: sentra-history-${{ steps.workflow.outputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: sentra-history-${{ steps.workflow.outputs.name }}-
 
     - name: Triage the failures
       id: triage
@@ -91,19 +100,16 @@ runs:
       if: steps.triage.outputs.history-written == 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.temp }}/sentra/history.json
-        key: sentra-history-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/sentra-state/history.json
+        key: sentra-history-${{ steps.workflow.outputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Upload the report
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: always()
       with:
         name: triage-report
-        path: |
-          ${{ runner.temp }}/sentra/report.md
-          ${{ runner.temp }}/sentra/report-full.md
-          ${{ runner.temp }}/sentra/analysis.json
-          ${{ runner.temp }}/sentra/otel-spans.json
+        # One line: in a container job the runner translates the first path of a value only.
+        path: ${{ runner.temp }}/sentra
         if-no-files-found: ignore
 
     - name: Keep the comment
@@ -112,8 +118,11 @@ runs:
       env:
         SENTRA_ACTION: ${{ github.action_path }}
         SENTRA_REPORT: ${{ steps.triage.outputs.report }}
+        SENTRA_WORKFLOW: ${{ steps.workflow.outputs.name }}
       with:
-        github-token: ${{ inputs.github-token }}
+        # The default is not used for an input that is there and empty, as a secret is on a fork.
+        github-token: ${{ inputs.github-token || github.token }}
         script: |
           const { default: comment } = await import(`${process.env.SENTRA_ACTION}/scripts/comment.mjs`)
-          await comment({ github, context, core, report: process.env.SENTRA_REPORT })
+          const { SENTRA_REPORT: report, SENTRA_WORKFLOW: workflow } = process.env
+          await comment({ github, context, core, report, workflow })

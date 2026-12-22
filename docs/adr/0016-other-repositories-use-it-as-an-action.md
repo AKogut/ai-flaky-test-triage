@@ -29,7 +29,7 @@ explicit input leads to a paid run, and `pull_request_target` is refused.
 ### Option A — A composite action in this repository (chosen)
 
 - **Pros:** one file over the commands that exist. A release is a version of the tool, its prompts and its measured accuracy together.
-- **Cons:** it installs 36 packages on every run, about four seconds, and Node 26 into the job.
+- **Cons:** it installs some 35 packages on every run, three or four seconds, and Node 26 into the job.
 
 ### Option B — A bundled JavaScript action
 
@@ -50,12 +50,12 @@ explicit input leads to a paid run, and `pull_request_target` is refused.
 
 ### Positive
 
-- The pipeline meets reports that it did not write. The first such project showed five faults in how they were read (#453).
+- The pipeline meets reports that it did not write. The first such projects showed a dozen faults in how they were read (#453).
 - `.github/workflows/action.yml` uses the action on a project that is not this one, on every pull request.
 
 ### Negative / accepted costs
 
-- What a workflow of somebody else relies on cannot change without a word: the inputs, the outputs, the names of the artifact and of the cache key.
+- What a workflow of somebody else relies on cannot change without a word: the inputs, the outputs, the names of the artifact and of the cache key, the marker of the comment.
 - The accuracy elsewhere is unknown, and nothing reports back.
 - The history of this repository stays under its own cache key. `ci.yml` runs the two commands as separate jobs, and only the script that comments is shared.
 

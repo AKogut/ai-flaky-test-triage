@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, existsSync, globSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, globSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { parseAnalysis, selectForTriage } from '@sentra/contracts'
 import { main as triage } from '../agents/run.js'
@@ -15,7 +15,9 @@ import { main as analyze } from './analyze.js'
  * - **Who writes the history.** One branch does (ADR-0004), and only for an event that
  *   is about that branch. A pull request that wrote it would be judged by itself.
  * - **Where files go.** Into the runner's temporary directory. The checkout belongs to
- *   somebody else, and a `report.md` there may be theirs.
+ *   somebody else, and a `report.md` there may be theirs. What is in `sentra/` is uploaded.
+ *   The analysis is not: it has the errors as the tests wrote them, unlike the report, which
+ *   was searched for secrets.
  * - **When not to run at all.** `pull_request_target` gives a stranger's change the
  *   secrets of the repository (ADR-0007), so the action refuses that event.
  *
@@ -59,12 +61,13 @@ export function reportsIn(
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line !== '')
+  const isFile = (path: string): boolean =>
+    statSync(resolve(workspace, path), { throwIfNoEntry: false })?.isFile() === true
   const found = new Set<string>()
   const missing: string[] = []
   for (const line of lines) {
-    const paths = existsSync(resolve(workspace, line))
-      ? [line]
-      : globSync(line, { cwd: workspace }).sort()
+    // A glob for the reports of some shards finds the `test-results/` beside them as well.
+    const paths = isFile(line) ? [line] : globSync(line, { cwd: workspace }).filter(isFile).sort()
     if (paths.length === 0) missing.push(line)
     for (const path of paths) found.add(resolve(workspace, path))
   }
@@ -100,7 +103,11 @@ export async function main(deps: ActionDeps = {}): Promise<number> {
   const { found, missing } = reportsIn(env.SENTRA_INPUT_REPORTS ?? '', workspace)
   for (const line of missing) {
     log(
-      command('warning', 'A test report is missing', `${line} is not there, so it is not triaged.`),
+      command(
+        'warning',
+        'A test report is missing',
+        `${line} leads to no file, so nothing of it is triaged.`,
+      ),
     )
   }
   if (found.length === 0) {
@@ -112,8 +119,9 @@ export async function main(deps: ActionDeps = {}): Promise<number> {
   }
 
   const dir = join(temp, 'sentra')
-  mkdirSync(dir, { recursive: true })
-  const analysis = join(dir, 'analysis.json')
+  const state = join(temp, 'sentra-state')
+  for (const each of [dir, state]) mkdirSync(each, { recursive: true })
+  const analysis = join(state, 'analysis.json')
   const report = join(dir, 'report.md')
   const persists = writesHistory(env)
 
@@ -127,7 +135,7 @@ export async function main(deps: ActionDeps = {}): Promise<number> {
       [
         ...found.flatMap((path) => ['--report', path]),
         ...['--root', workspace],
-        ...['--history', join(dir, 'history.json')],
+        ...['--history', join(state, 'history.json')],
         ...['--out', analysis],
         ...(persists ? ['--write-history'] : []),
       ],

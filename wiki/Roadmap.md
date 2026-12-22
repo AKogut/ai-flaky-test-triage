@@ -57,7 +57,8 @@ the dataset grew to 39. There have been two prompts, and each was scored on the 
 
 ## Deliberately out of scope for v1
 
-- Multi-repository support or any hosted service — [ADR-0001](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0001-single-repo-no-persistent-services.md)
+- Any hosted service — [ADR-0001](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0001-single-repo-no-persistent-services.md).
+  Other repositories were out of scope for v1.0 too, and [use it as an action](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/use-it.md) since v1.6.0
 - Auto-fix, auto-merge, or any agent write access — [Limitations and Guardrails](Limitations-and-Guardrails)
 - Fine-tuning — the eval harness exists partly to establish whether prompting suffices
 - A live dashboard; a static eval report is already published on the [project site](https://akogut.github.io/ai-flaky-test-triage/)

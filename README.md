@@ -95,13 +95,14 @@ cause and a fix, and about $0.002 for a verdict alone.
 After the job that runs your Playwright or Vitest suite:
 
 ```yaml
+# in a job of its own, with `needs: test` and `if: ${{ !cancelled() }}`
 - uses: AKogut/ai-flaky-test-triage@v1.6.0
   with:
     reports: results.json
 ```
 
-Without a key it calls no model and costs nothing. [How to set it up](docs/use-it.md), with the permissions, what is
-sent where and what it costs. How often it is right was measured here and not on your failures.
+[How to set it up](docs/use-it.md) has the whole workflow, what is sent where and what it costs. Without a key it calls no
+model. How often it is right was measured here and not on your failures.
 
 ### Here
 

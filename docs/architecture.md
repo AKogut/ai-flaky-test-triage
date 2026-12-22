@@ -548,5 +548,5 @@ Actions cache and only `main` writes it back ([ADR-0004](adr/0004-history-persis
 - **No vector store.** History is structured data read by key: a few thousand tests, at most fifty runs each.
   It is a JSON file.
 - **No fine-tuning.** The eval harness exists partly to prove whether prompting is sufficient.
-- **No cross-repo service.** Generalising this to arbitrary repositories is a different project
-  with a different set of problems (auth, multi-tenancy, data retention).
+- **No cross-repo service.** Another repository runs the [action](use-it.md) in its own CI, with its own cache and its own key.
+  Something that ran it for them would have to solve auth, multi-tenancy and data retention.
