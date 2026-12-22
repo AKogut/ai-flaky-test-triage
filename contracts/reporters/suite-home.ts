@@ -40,16 +40,29 @@ function withoutTrailingSlashes(path: string): string {
   return path.slice(0, end)
 }
 
-export const under = (directory: string, file: string): string =>
-  directory === '' ? file : `${directory}/${file}`
+/**
+ * A file in a directory. A project with a `testDir` of its own beside the suite's names
+ * its specs `../e2e/cart.spec.ts`, and a path with `..` in it is no path of a checkout.
+ */
+export function under(directory: string, file: string): string {
+  const path = directory === '' ? file : `${directory}/${file}`
+  if (!path.includes('../')) return path
+  const kept: string[] = []
+  for (const segment of path.split('/')) {
+    if (segment === '..' && kept.length > 0 && kept.at(-1) !== '..') kept.pop()
+    else kept.push(segment)
+  }
+  return kept.join('/')
+}
 
 /**
  * The home of files that were named from `dir`, or null when nothing says.
  *
- * On the machine that ran the suite `dir` starts with the checkout, and that settles
- * it. On another one, the longest end of `dir` is taken under which one of the files
- * is in this checkout: of `/__w/shop/shop/tests` that is `tests`, and the rest is
- * where that machine had the checkout.
+ * On the machine that ran the suite `dir` starts with the checkout. On another one, the
+ * longest end of `dir` is taken under which one of the files is in this checkout: of
+ * `/__w/shop/shop/tests` that is `tests`, and the rest is where that machine had the
+ * checkout. The second is tried too when `dir` starts with the checkout and none of the
+ * files is there: a job may have checked out into a directory below it.
  */
 export function homeOf(
   dir: string,
@@ -60,20 +73,40 @@ export function homeOf(
   if (dir.length > LONGEST_PATH) return null
   const at = withoutTrailingSlashes(dir.replaceAll('\\', '/'))
   const here = withoutTrailingSlashes(checkout.replaceAll('\\', '/'))
-  if (here !== '' && at === here) return { root: here, directory: '' }
-  if (here !== '' && at.startsWith(`${here}/`)) {
-    return { root: here, directory: at.slice(here.length + 1) }
-  }
+  const tried = files.slice(0, FILES_TRIED)
+  const isHere = (directory: string): boolean =>
+    tried.some((file) => inCheckout(under(directory, file)))
+
+  const plain =
+    here !== '' && `${at}/`.startsWith(`${here}/`)
+      ? { root: here, directory: at.slice(here.length + 1) }
+      : null
+  if (plain !== null && isHere(plain.directory)) return plain
 
   const segments = at.split('/')
-  const tried = files.slice(0, FILES_TRIED)
   for (let from = 1; from <= segments.length; from++) {
     const directory = segments.slice(from).join('/')
-    if (tried.some((file) => inCheckout(under(directory, file)))) {
-      return { root: segments.slice(0, from).join('/'), directory }
-    }
+    if (isHere(directory)) return { root: segments.slice(0, from).join('/'), directory }
   }
-  return null
+  return plain
+}
+
+/**
+ * The checkout of the machine that ran the suite, by the first of these files that is in
+ * this one. They are named by absolute paths.
+ */
+export function checkoutOf(
+  files: readonly string[],
+  checkout: string,
+  inCheckout: InCheckout | undefined,
+): string {
+  for (const file of files.slice(0, FILES_TRIED)) {
+    const path = file.replaceAll('\\', '/')
+    const slash = path.lastIndexOf('/')
+    const home = homeOf(path.slice(0, slash), [path.slice(slash + 1)], checkout, inCheckout)
+    if (home !== null) return home.root
+  }
+  return checkout
 }
 
 /**
@@ -93,13 +126,31 @@ export function homeOf(
  * The last one is how this was found: the repository's own directory name
  * contains a word from the label vocabulary, and the check fired on a path
  * rather than on prose.
+ *
+ * Only where a path starts. A container has its checkout in `/app` as often as not, and
+ * `/app/` is also in the middle of `http://localhost:3000/app/cart` and of
+ * `src/app/cart/total.ts`. A stack names an ES module by its URL, so that form goes too.
+ * Windows writes the same path with either slash, and what follows gets ours.
  */
 export function relativise(text: string, root: string): string {
-  const trimmed = withoutTrailingSlashes(root)
-  if (trimmed === '') return text
-  // A stack names an ES module by its URL, so that form goes first.
-  return text.replaceAll(`file://${trimmed}/`, '').replaceAll(`${trimmed}/`, '')
+  const trimmed = withoutTrailingSlashes(root.replaceAll('\\', '/'))
+  if (trimmed === '' || trimmed.length > LONGEST_PATH) return text
+  const path = trimmed.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
+  const checkout = /^[a-z]:/i.test(trimmed)
+    ? new RegExp(`(?:file:///)?${path.replaceAll('/', String.raw`[\\/]`)}[\\\\/]([^\\s:()]*)`, 'g')
+    : new RegExp(`(?:file://)?${path}/()`, 'g')
+  return text.replace(checkout, (found: string, rest: string, at: number) =>
+    startsPath(text, at) ? rest.replaceAll('\\', '/') : found,
+  )
 }
+
+/** Whether a path can start here: not in the middle of one, and a colour does not count. */
+function startsPath(text: string, at: number): boolean {
+  const before = text.slice(Math.max(0, at - 16), at)
+  return !/[\p{L}\p{N}_.\-/\\]$/u.test(before) || COLOUR.test(before)
+}
+// eslint-disable-next-line no-control-regex -- the escape that colours a terminal starts with one.
+const COLOUR = /\u001B\[[\d;]*m$/
 
 /**
  * The same for every checkout a report can name: the one of the machine that ran the

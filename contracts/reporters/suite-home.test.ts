@@ -68,6 +68,14 @@ describe('where a suite ran', () => {
     expect(homeOf('/a'.repeat(50_000), ['a.spec.ts'], '/work', () => true)).toBeNull()
   })
 
+  /** A job that checked out with `path: shop`, read by one that did not. */
+  it('is looked for further down, when no file is where the path says', () => {
+    const found = homeOf('/work/shop/shop/tests', ['cart.spec.ts'], '/work/shop', inTests)
+    expect(found).toEqual({ root: '/work/shop/shop', directory: 'tests' })
+    const gone = homeOf('/work/shop/dist/tests', ['gone.spec.ts'], '/work/shop', inTests)
+    expect(gone).toEqual({ root: '/work/shop', directory: 'dist/tests' })
+  })
+
   it('is asked about a few files, however many a report names', () => {
     const asked = new Set<string>()
     const files = Array.from({ length: 5_000 }, (_, i) => `${String(i)}.spec.ts`)
@@ -80,6 +88,33 @@ describe('the checkout in free text', () => {
   it('goes for both machines, the longer path first', () => {
     const relative = relativiser(['/work', '/work/shop', ''])
     expect(relative('at /work/shop/a.ts:1 and file:///work/b.ts:2')).toBe('at a.ts:1 and b.ts:2')
+  })
+
+  /** A container has its checkout in `/app`, and a Next.js application its pages in `src/app`. */
+  it.each([
+    ['at total (/app/src/app/cart/total.ts:1:85)', 'at total (src/app/cart/total.ts:1:85)'],
+    ['at src/app/cart/total.ts:1', 'at src/app/cart/total.ts:1'],
+    ['goto http://localhost:3000/app/cart', 'goto http://localhost:3000/app/cart'],
+    ['at file:///app/a.ts:1, https://app/b', 'at a.ts:1, https://app/b'],
+    ['\u001B[90m/app/a.ts:1', '\u001B[90ma.ts:1'],
+    ['/app/a.ts and "/app/b.ts" in /my-app/c.ts', 'a.ts and "b.ts" in /my-app/c.ts'],
+  ])('goes only where a path starts: %j', (text, expected) => {
+    expect(relativiser(['/app'])(text)).toBe(expected)
+  })
+
+  it.each(['D:\\a\\shop', 'D:/a/shop'])('goes with either slash of Windows, from %s', (root) => {
+    const text = String.raw`at (D:\a\shop\src\cart.ts:1:8) D:/a/shop/b.ts file:///D:/a/shop/c.ts D:\a\shops\d.ts`
+    expect(relativiser([root])(text)).toBe(
+      String.raw`at (src/cart.ts:1:8) b.ts c.ts D:\a\shops\d.ts`,
+    )
+  })
+
+  it('takes a root for what it says and not for an expression, and a long text in its stride', () => {
+    expect(relativiser(['/a.b(c)'])('/a.b(c)/x /aXb(c)/x')).toBe('x /aXb(c)/x')
+    const text = `${'/app'.repeat(50_000)} ${'\u001B[0'.repeat(50_000)}`
+    const start = performance.now()
+    relativiser(['/app', 'D:/app'])(text)
+    expect(performance.now() - start).toBeLessThan(1_000)
   })
 })
 
@@ -117,6 +152,47 @@ describe('Playwright with specs in a directory and two browser projects', () => 
   })
 })
 
+describe('Playwright with a project that has no name and a directory of its own', () => {
+  const run = normalisePlaywrightReport(fixture('playwright-1.65.2.endings.json'), {
+    ...meta,
+    inCheckout: has('e2e/shop.spec.ts'),
+  })
+  const at = (index: number) => run.results[index]
+
+  it('names the file from the repository, and marks only the project with a name', () => {
+    expect(() => TestRunSchema.parse(run)).not.toThrow()
+    expect(ids(run)).toEqual([
+      'tests/known.spec.ts›[api] › a known bug that is still there',
+      'tests/known.spec.ts›[api] › a known bug that is gone',
+      'tests/known.spec.ts›[api] › (no title)',
+      'e2e/shop.spec.ts›opens',
+    ])
+    expect(JSON.stringify(run)).not.toContain('/repo/')
+  })
+
+  it('has nothing to say of a test that failed as it was expected to', () => {
+    expect(at(0)).toMatchObject({ status: 'passed', flakyWithinRun: false })
+    expect(at(0)).not.toHaveProperty('error')
+  })
+
+  it('has a failure where one was expected and the test passed', () => {
+    expect(at(1)).toMatchObject({
+      status: 'failed',
+      error: { message: 'Expected to fail, but passed.' },
+    })
+  })
+})
+
+describe('Playwright stopped by `maxFailures`', () => {
+  it('has the failure, and neither the stop nor the test it cut short', () => {
+    const run = normalisePlaywrightReport(fixture('playwright-1.65.2.stopped.json'), meta)
+    expect(run.results.map(({ file, status }) => [file, status])).toEqual([
+      ['fails.spec.ts', 'failed'],
+      ['runs.spec.ts', 'skipped'],
+    ])
+  })
+})
+
 describe('what went wrong outside any test', () => {
   it('is a result, when the server of a Playwright suite did not start', () => {
     const run = normalisePlaywrightReport(fixture('playwright-1.65.2.no-server.json'), meta)
@@ -151,6 +227,32 @@ describe('what went wrong outside any test', () => {
         at('<anonymous>'),
       ).results.map(({ file }) => file),
     ).toEqual(['tests/a.spec.ts', '(no file)', '(no file)'])
+  })
+
+  /** Playwright then writes no suite, so only the error says where the checkout was. */
+  it('names the file on another machine too, and takes that checkout out of the text', () => {
+    const run = normalisePlaywrightReport(
+      {
+        config: { rootDir: '/__w/shop/shop/tests' },
+        suites: [],
+        errors: [
+          {
+            message: 'SyntaxError: /__w/shop/shop/tests/a.spec.ts: Unexpected token',
+            location: { file: '/__w/shop/shop/tests/a.spec.ts', line: 1, column: 1 },
+          },
+        ],
+        stats: { startTime: '2026-12-22T00:00:00.000Z', duration: 1 },
+      },
+      { ...meta, inCheckout: has('tests/a.spec.ts') },
+    )
+    expect(run.results).toEqual([
+      expect.objectContaining({
+        file: 'tests/a.spec.ts',
+        error: expect.objectContaining({
+          message: 'SyntaxError: tests/a.spec.ts: Unexpected token',
+        }) as unknown,
+      }),
+    ])
   })
 
   it('leaves out "No tests found" beside the reason for it, and keeps it alone', () => {

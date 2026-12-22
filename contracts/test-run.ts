@@ -139,6 +139,10 @@ export function normaliseFilePath(file: string): string {
   return file.replaceAll('\\', '/').replace(/^\.\//, '').replace(/^\/+/, '')
 }
 
+/** The title both runners display: the suites, then the test. Both take a test without a title. */
+export const titleOf = (suites: readonly string[], test: string): string =>
+  [...suites, test.trim() === '' ? '(no title)' : test].join(' › ')
+
 /** A failure that belongs to no test. See `outsideTests` in the schema. */
 export function outsideTest(file: string, title: string, error: TestError | undefined): TestResult {
   return {

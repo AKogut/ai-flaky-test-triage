@@ -65,6 +65,10 @@ absolute path. `contracts/reporters/suite-home.ts` turns both into paths of the 
 reads the report and for another one, such as a container's. Where a Playwright run has several projects, a title
 starts with its project, `[mobile] › cart › …`, because one test can fail on one of them alone.
 
+A result is what the runner made of it. A `test.fail()` that failed has passed, and one that passed has failed. A test that
+`maxFailures` cut short is a skipped one. A Vitest test that passed when it was retried still has the message it failed with,
+and that is how it is known to be flaky: Vitest's report has no attempts.
+
 ```ts
 type TestRun = {
   runId: string
