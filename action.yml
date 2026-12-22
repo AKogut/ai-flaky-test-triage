@@ -74,7 +74,10 @@ runs:
       with:
         path: ${{ runner.temp }}/sentra-state/history.json
         key: sentra-history-${{ steps.workflow.outputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
-        restore-keys: sentra-history-${{ steps.workflow.outputs.name }}-
+        # The second is for a workflow that runs on pull requests only and writes none itself.
+        restore-keys: |
+          sentra-history-${{ steps.workflow.outputs.name }}-
+          sentra-history-
 
     - name: Triage the failures
       id: triage

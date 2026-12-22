@@ -284,7 +284,9 @@ describe('action.yml', () => {
     expect(save?.if).toBe("steps.triage.outputs.history-written == 'true'")
     expect(save?.with?.path).toBe(restore?.with?.path)
     expect(save?.with?.key).toBe(restore?.with?.key)
-    expect(save?.with?.key?.startsWith(restore?.with?.['restore-keys'] ?? '-')).toBe(true)
+    for (const prefix of restore?.with?.['restore-keys']?.trim().split('\n') ?? ['-']) {
+      expect(save?.with?.key?.startsWith(prefix)).toBe(true)
+    }
   })
 
   /** Or the workflow that finishes last leaves the other one without a history. */
@@ -297,8 +299,9 @@ describe('action.yml', () => {
       env: { ...process.env, GITHUB_WORKFLOW_REF: ref, GITHUB_OUTPUT: output },
     })
     expect(readFileSync(output, 'utf8')).toBe(`name=${name}\n`)
+    // Its own first. A workflow for pull requests alone has none, and reads the newest there is.
     expect(step('Restore the run history')?.with?.['restore-keys']).toBe(
-      'sentra-history-${{ steps.workflow.outputs.name }}-',
+      'sentra-history-${{ steps.workflow.outputs.name }}-\nsentra-history-\n',
     )
   })
 

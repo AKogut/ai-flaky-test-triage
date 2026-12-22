@@ -105,6 +105,9 @@ its name, and one line finds them all:
     reports: results-*/results.json
 ```
 
+A matrix that runs the _same_ tests twice, on two versions of Node for example, gives them one history, and a failure on one
+of them then looks as if it came and went. Hand over the report of one.
+
 Playwright's `merge-reports` works too, but the merged report has lost the page and the steps.
 
 ## What you get, with a key and without
@@ -158,7 +161,8 @@ measurement.
   ([ADR-0007](adr/0007-no-github-app-no-pull-request-target.md)).
 - **Browser projects are told apart.** With more than one, each test has its project in front, `[webkit] › …`, and a history of
   its own. Adding a second project therefore starts the histories again.
-- **Two workflows are told apart**, by the names of their files. Each has a comment and a history.
+- **Two workflows are told apart**, by the names of their files. Each has a comment and a history. A workflow that runs on pull
+  requests only reads the newest history of any, so with several suites keep `push` and `pull_request` in the file of each.
 - **A run that broke outside its tests is triaged too:** a server that did not start, a file that did not load, a hook that threw.
 - **A test that is expected to fail and does is not a failure,** and one that no longer does is.
 

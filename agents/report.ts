@@ -26,8 +26,12 @@ import { FIELD_CAPS, sanitiseField } from './sanitise.js'
  * One thing in it no model wrote or read: the steps of the test. See `stepLines`.
  */
 
-/** GitHub refuses an issue comment above this. Being refused is worse than being short. */
-export const COMMENT_LIMIT = 65_536
+/**
+ * GitHub refuses an issue comment above 65,536 characters. Being refused is worse than being
+ * short, and `scripts/comment.mjs` may add the name of a workflow to the marker, which is the
+ * name of a file and so no longer than 255.
+ */
+export const COMMENT_LIMIT = 65_536 - 300
 
 /** Room kept for the footer and the truncation notice, so the cap never cuts them off. */
 const RESERVE = 2_000
