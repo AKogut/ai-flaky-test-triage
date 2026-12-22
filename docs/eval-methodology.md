@@ -1702,8 +1702,12 @@ npx tsx eval/fix-names-study.ts
 
 ## A product that lives elsewhere
 
-**The rule below is merged and nothing is bought yet.** #460 asks for triage to tell a regression from a failure that comes and goes when the
-product is not in the repository.
+**Measured on 2026-12-22, and the answer is no, by two fixtures.** Five of the six conditions below hold, and all ten new regressions are caught
+where none was before. The last condition allows one fixture to be lost, and three are, so `triage.v2` stays in force everywhere
+([what the rubric did](#what-the-rubric-for-a-product-elsewhere-did)).
+
+#460 asks for triage to tell a regression from a failure that comes and goes when the product is not in the repository. The rule below was
+merged before the first answer was bought.
 
 A suite can have a repository of its own. The product then changes without a commit there. A test that passed yesterday fails today, and nothing in the
 evidence says why. The rubric counts earlier passes unless the evidence names a cause that is there on every run. So the first failing run after
@@ -1765,6 +1769,55 @@ What to know about the rule:
   each kind.
 - **An intended change is not told from a defect.** A renamed button breaks a test as a broken one does. The rubric gives both to the product, and
   asks the reasoning to say so. For the first the fix goes into the test.
+
+### What the rubric for a product elsewhere did
+
+| Condition                                                               | Result                  | Met |
+| ----------------------------------------------------------------------- | ----------------------- | --- |
+| 1. 7 of the 10 new regressions are caught, and 5 more than before       | on 10, and on 0 before  | yes |
+| 2. Half of the 21 known failures are right after green runs             | on 19, and on 0 before  | yes |
+| 3. Without a history the owner of the known failures is named as often  | on 18, and on 13 before | yes |
+| 4. No failure that comes and goes is newly called deterministic         | none                    | yes |
+| 5. Nothing is lost where the test is at fault or the diff has the cause | none                    | yes |
+| 6. At most one of 20 fixtures is lost                                   | three                   | no  |
+
+Right answers, five a failure:
+
+| Failures                          | Answers | Both, `triage.v2` | Both, `triage.v6` | `owner` | `determinism` |
+| --------------------------------- | ------: | ----------------: | ----------------: | ------- | ------------- |
+| New regressions                   |      50 |                 1 |                49 | 32 → 49 | 1 → 50        |
+| The test is at fault              |      20 |                 7 |                14 | 10 → 14 | 15 → 20       |
+| Come and go                       |      30 |                20 |                20 | 20 → 20 | 30 → 30       |
+| Known failures, after green runs  |     105 |                 0 |                94 | 51 → 95 | 0 → 101       |
+| Known failures, without a history |     105 |                70 |                90 | 70 → 90 | 105 → 102     |
+| The cause is in the diff          |      20 |                20 |                20 | 20 → 20 | 20 → 20       |
+| Fixtures without a diff           |     100 |                98 |                85 | 98 → 85 | 100 → 100     |
+| Comes back later                  |       5 |                 4 |                 0 | 4 → 5   | 5 → 0         |
+
+- **The part for `determinism` did what it was written for.** A regression is told from a failure that comes and goes, in both suites, and no
+  fixture lost its answer on that axis.
+- **What was lost is the owner, and each time the test's.** The three are `added-row-not-on-screen-inside-the-allowed-time`,
+  `board-opens-with-a-row-the-list-leaves-out` and `top-row-missing-after-it-is-completed`. All are `test_code`, and every wrong answer
+  says `app_code`.
+- **The rubric says too much there.** It says that a test which the diff does not touch "did not become wrong by itself". Two of the three have
+  no pass in their history, so nobody has seen that test right. The third allows 120 ms for a row to appear. All five answers mention that, and
+  none counts it as an unsafe assumption.
+- **It is not one unsteady fixture.** `board-opens-with-a-row-the-list-leaves-out` has three right answers of five under `triage.v2` and has decided
+  [a study before](#what-the-steps-did). Without it two are still lost, and one is allowed.
+- **The price that was expected is there.** The failure that comes back later is called deterministic in all five answers on its first run.
+- **A fixed date in the test is still missed.** `dated-task-is-not-added` adds a task for a day that has passed. The rubric names a fixed
+  date as its first example, and one answer of five blames the test.
+- **Five questions got no answer,** all under `triage.v6`: the reasoning was too long for the schema, and still was when asked again. They count as wrong.
+
+The rule is not moved after the fact. On these failures more was gained than lost. But the sixth condition is there to notice a rubric that
+takes failures from the test, and this one does.
+
+The run cost $0.78, for 770 answers and 80 that had to be asked again. The answers are in `eval/elsewhere-study/answers`, and
+`eval/elsewhere-study.test.ts` recomputes both tables from them.
+
+**What another try would need** is in #466: the part for `determinism` as it is, and the part for `owner` only where the test has passed before.
+The three fixtures have been seen now, so they can show that nothing got worse and not that new words work. That takes new failures of
+tests that never passed.
 
 ## Source for an end-to-end failure
 
