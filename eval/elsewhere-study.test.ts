@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MODEL_CONFIG, triageOptions } from '@sentra/agents'
 import { CURRENT_PROMPT, loadPrompt, loadRubric } from '@sentra/prompts'
-import { listFixtures, loadPayload } from './dataset.js'
+import { listFixtures, loadLabels, loadPayload } from './dataset.js'
 import {
   COME_AND_GO,
   decide,
@@ -26,7 +26,8 @@ import { inSlice } from './slices.js'
 
 /**
  * What the study asks and what its rule says of every kind of result were tested before
- * any answer was bought.
+ * any answer was bought. The result is read off the answers here, so that the tables in
+ * docs/eval-methodology.md cannot say anything else.
  */
 
 const NAMES = Object.keys(KEY)
@@ -194,6 +195,92 @@ describe('the rule', () => {
     ['two fixtures are lost', { lost: ['one', 'two'] }, 5],
   ])('says no when %s', (_name, over, failed) => {
     expect(met(over)).toEqual([0, 1, 2, 3, 4, 5].map((i) => i !== failed))
+  })
+})
+
+describe('the result', () => {
+  type Version = typeof v2 | typeof v6
+  /** Answers with both right, with the owner right and with the determinism right. */
+  const right = async (name: string, version: Version): Promise<[number, number, number]> => {
+    const truth = KEY[name.replace(/ without a history$/, '')] ?? loadLabels(name)
+    const answers = (await study.recorded(name, version)).map(({ answer }) => answer)
+    const owner = answers.map((answer) => answer?.owner === truth.owner)
+    const determinism = answers.map((answer) => answer?.determinism === truth.determinism)
+    const count = (all: readonly boolean[]): number => all.filter(Boolean).length
+    return [
+      count(owner.map((ok, i) => ok && determinism[i] === true)),
+      count(owner),
+      count(determinism),
+    ]
+  }
+  const total = async (names: readonly string[], version: Version) =>
+    (await Promise.all(names.map((name) => right(name, version)))).reduce((a, b) => [
+      a[0] + b[0],
+      a[1] + b[1],
+      a[2] + b[2],
+    ])
+  const LOST = [
+    'added-row-not-on-screen-inside-the-allowed-time',
+    'board-opens-with-a-row-the-list-leaves-out',
+    'top-row-missing-after-it-is-completed',
+  ]
+
+  it('meets every condition but the last, so triage.v2 stays in force', async () => {
+    const found = await findings()
+    expect(decide(found).map(({ met }) => met)).toEqual([true, true, true, true, true, false])
+    expect(found.lost).toEqual(LOST)
+    const of = (names: readonly string[], version: Version) =>
+      names.filter((name) => found.right[version].includes(name)).length
+    expect([of(REGRESSIONS, v2), of(REGRESSIONS, v6)]).toEqual([0, 10])
+    expect([of(KNOWN, v2), of(KNOWN, v6)]).toEqual([0, 19])
+    expect([of(TESTS_AT_FAULT, v2), of(TESTS_AT_FAULT, v6)]).toEqual([1, 3])
+    expect([found.owned[v2].length, found.owned[v6].length]).toEqual([13, 18])
+    expect(CURRENT_PROMPT.triage).toBe(v2)
+  })
+
+  it.each<[string, readonly string[], number, number[], number[]]>([
+    ['new regressions', REGRESSIONS, 50, [1, 32, 1], [49, 49, 50]],
+    ['tests at fault', TESTS_AT_FAULT, 20, [7, 10, 15], [14, 14, 20]],
+    ['come and go', Object.keys(COME_AND_GO), 30, [20, 20, 30], [20, 20, 30]],
+    ['known, after green runs', KNOWN, 105, [0, 51, 0], [94, 95, 101]],
+    ['known, without a history', KNOWN.map(unrecorded), 105, [70, 70, 105], [90, 90, 102]],
+    ['the cause is in the diff', Object.keys(IN_THE_DIFF), 20, [20, 20, 20], [20, 20, 20]],
+    ['fixtures without a diff', fixtures(), 100, [98, 98, 100], [85, 85, 100]],
+    ['comes back later', [FIRST_TIME], 5, [4, 4, 5], [0, 5, 0]],
+  ])('has these many right answers: %s', async (_name, names, of, before, after) => {
+    expect(names.length * 5).toBe(of)
+    expect([await total(names, v2), await total(names, v6)]).toEqual([before, after])
+  })
+
+  it('takes all three from the test, and two of them never passed', async () => {
+    for (const name of LOST) {
+      expect(loadLabels(name).owner).toBe('test_code')
+      const wrong = (await study.recorded(name, v6)).filter(
+        ({ answer }) => answer?.owner !== 'test_code',
+      )
+      expect(wrong.map(({ answer }) => answer?.owner)).toEqual(wrong.map(() => 'app_code'))
+    }
+    const passed = (name: string) =>
+      loadPayload(name).payload.subject.signal.statusHistory.includes('P')
+    expect(LOST.map(passed)).toEqual([true, false, false])
+    expect(await Promise.all(LOST.map(async (name) => (await right(name, v2))[0]))).toEqual([
+      5, 3, 5,
+    ])
+    expect(await Promise.all(LOST.map(async (name) => (await right(name, v6))[0]))).toEqual([
+      0, 0, 1,
+    ])
+  })
+
+  it('leaves five questions without an answer, all of them under triage.v6', async () => {
+    const silent = async (version: Version) =>
+      (
+        await Promise.all(
+          [...NAMES, ...KNOWN.map(unrecorded)].map((n) => study.recorded(n, version)),
+        )
+      )
+        .flat()
+        .filter(({ answer }) => answer === null).length
+    expect([await silent(v2), await silent(v6)]).toEqual([0, 5])
   })
 })
 

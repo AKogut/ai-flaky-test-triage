@@ -126,7 +126,9 @@ with:
 ```
 
 The product is not there, so nothing in the change explains it when the product breaks. A test that was green until then is called
-`intermittent` on its first failing run, even when every retry failed (#460). The report says how many attempts failed. Read that first.
+`intermittent` on its first failing run, even when every retry failed. The report says how many attempts failed. Read that first.
+A rubric that corrects this [was measured](eval-methodology.md#what-the-rubric-for-a-product-elsewhere-did) and is not in force, because it
+blamed the product for failures that were the test's (#466).
 
 ## What you get, with a key and without
 
