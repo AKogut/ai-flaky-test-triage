@@ -16,7 +16,17 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v1.5.0._
+_No user-facing changes since v1.6.0._
+
+## v1.6.0 — 2026-12-22
+
+### Features
+
+- **ci:** a GitHub Action for other repositories ([#456](https://github.com/AKogut/ai-flaky-test-triage/pull/456))
+
+### Fixes
+
+- **flakemetry:** read the reports of a project with the usual settings ([#455](https://github.com/AKogut/ai-flaky-test-triage/pull/455))
 
 ## v1.5.0 — 2026-12-21
 
