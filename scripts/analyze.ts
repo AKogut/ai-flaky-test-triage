@@ -347,8 +347,8 @@ export function main(argv: string[], deps: AnalyzeDeps = {}): number {
           reporter === 'playwright'
             ? normalisePlaywrightReport(raw, {
                 ...meta,
-                readAttachment: pagesIn(dirname(path)),
-                readTrace: tracesIn(dirname(path)),
+                readAttachment: pagesIn(dirname(path), root),
+                readTrace: tracesIn(dirname(path), root),
               })
             : normaliseVitestReport(raw, meta),
           path,

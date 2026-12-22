@@ -76,6 +76,89 @@ describe('the pages beside a report', () => {
   })
 })
 
+/**
+ * Where a page is depends on how it got here, and the report names it by the path it had
+ * on the machine of the suite. Each of these is how some project does it (#459).
+ */
+describe('the page of a failed test is found', () => {
+  const ran = '/__w/shop/shop'
+  const at = (report: string, file: string): ((reported: string) => string | null) => {
+    const root = mkdtempSync(join(tmpdir(), 'sentra-layout-'))
+    for (const path of [report, file]) {
+      mkdirSync(join(root, path, '..'), { recursive: true })
+      writeFileSync(join(root, path), 'the page')
+    }
+    return pagesIn(join(root, report, '..'), root)
+  }
+  const page = 'cart-chromium/error-context.md'
+
+  it.each([
+    [
+      'around a report that lies in the same directory',
+      'test-results/json/results.json',
+      `test-results/artifacts/${page}`,
+      `test-results/artifacts/${page}`,
+    ],
+    [
+      'in an artifact that was made of that directory, and lost its name',
+      'downloaded/test-results-smoke/json/results.json',
+      `downloaded/test-results-smoke/artifacts/${page}`,
+      `test-results/artifacts/${page}`,
+    ],
+    [
+      'beside the directory of the report',
+      'reports/results.json',
+      `test-results/${page}`,
+      `test-results/${page}`,
+    ],
+    [
+      'in a directory of the project’s own choice',
+      'results.json',
+      `e2e/output/${page}`,
+      `e2e/output/${page}`,
+    ],
+  ])('%s', (_name, report, here, there) => {
+    expect(at(report, here)(`${ran}/${there}`)).toBe('the page')
+  })
+
+  it('nearest to its report, when two jobs saved one under the same name', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sentra-layout-'))
+    for (const job of ['firefox', 'webkit']) {
+      mkdirSync(join(root, job, 'json'), { recursive: true })
+      mkdirSync(join(root, job, 'artifacts/cart'), { recursive: true })
+      writeFileSync(join(root, job, 'artifacts/cart/error-context.md'), `the page in ${job}`)
+    }
+    const reported = `${ran}/test-results/artifacts/cart/error-context.md`
+    for (const job of ['firefox', 'webkit']) {
+      expect(pagesIn(join(root, job, 'json'), root)(reported)).toBe(`the page in ${job}`)
+    }
+  })
+
+  it('and not above the root, in a hidden directory, or by its own name alone', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sentra-layout-'))
+    for (const path of ['repo/json', 'repo/.git', 'cart']) {
+      mkdirSync(join(root, path), { recursive: true })
+    }
+    for (const path of ['cart', 'repo/.git', 'repo']) {
+      writeFileSync(join(root, path, 'error-context.md'), 'not for the report')
+    }
+    const read = pagesIn(join(root, 'repo/json'), join(root, 'repo'))
+    for (const path of ['cart', '.git', 'gone']) {
+      expect(read(`${ran}/${path}/error-context.md`)).toBeNull()
+    }
+    expect(pagesIn(join(root, 'cart'), join(root, 'repo'))(`${ran}/cart/error-context.md`)).toBe(
+      null,
+    )
+  })
+
+  it('without looking for ever, whatever the report says', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sentra-layout-'))
+    const started = performance.now()
+    expect(pagesIn(root)(`${'a/'.repeat(500_000)}error-context.md`)).toBeNull()
+    expect(performance.now() - started).toBeLessThan(1_000)
+  })
+})
+
 /** Asked of names that a report made up, to find where the suite had its checkout. */
 describe('the files of the checkout', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sentra-checkout-'))

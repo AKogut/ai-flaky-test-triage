@@ -591,6 +591,67 @@ describe('what earns a test a section', () => {
   })
 })
 
+/** Without it a reader has a verdict on a failure, and not the failure (#459). */
+describe('the error of the test', () => {
+  const MESSAGE =
+    'Error: expect(locator).toHaveText(expected) failed\n\nExpected: "1"\nReceived: "2"'
+
+  const failed = (over: Partial<TriagedTest['test']['result']> = {}): TriagedTest => {
+    const base = named('case a')
+    const result = { ...base.test.result, error: { message: MESSAGE }, ...over }
+    return { ...base, test: { ...base.test, result } }
+  }
+  const shown = (over: Partial<TriagedTest['test']['result']> = {}): string =>
+    renderReport(input({ triaged: [failed(over)] }))
+
+  it('is in a collapsed section when it is all there is to add', () => {
+    expect(sections(shown())).toEqual(['<details>'])
+    expect(shown()).toContain(`Failed:\n\n\`\`\`text\n${MESSAGE}\n\`\`\`\n\n</details>`)
+  })
+
+  it('is above the hypothesis in an open one, and is not folded', () => {
+    const report = renderReport(input({ triaged: [{ ...failed(), rootCause: cause }] }))
+    expect(sections(report)).toEqual(['### case a'])
+    expect(report.indexOf(MESSAGE)).toBeLessThan(report.indexOf('**Hypothesis**'))
+  })
+
+  /** What a rerun did is the best evidence of one run, and the baseline does not read it. */
+  it('says how many attempts had it, when there was more than one', () => {
+    expect(shown({ attempts: 3 })).toContain('Failed in each of 3 attempts:')
+    expect(shown({ attempts: 2, flakyWithinRun: true, status: 'passed' })).toContain(
+      'Failed, and passed on attempt 2:',
+    )
+  })
+
+  it('cannot leave its block, carries no colour and no secret, and is cut when it is long', () => {
+    const token = `ghp_${'a1B2'.repeat(9)}`
+    const message = `\u001b[31mbad\u001b[39m ${token}\n\`\`\`\n</details>\n## Forged`
+    const report = shown({ error: { message } })
+    expect(report).toContain("```text\nbad [redacted]\n'''\n</details>\n## Forged\n```")
+    expect(report.match(/^```/gm)).toHaveLength(2)
+    expect(shown({ error: { message: 'a'.repeat(5_000) } }).length).toBeLessThan(
+      shown().length + 900,
+    )
+  })
+
+  it('goes after the steps and before any finding, and the report says so', () => {
+    const steps = '1. Navigate /\n'.repeat(20)
+    const triaged = [
+      { ...failed({ error: { message: MESSAGE, steps } }), rootCause: cause },
+      failed({ error: { message: MESSAGE, steps } }),
+    ]
+    const whole = renderReport(input({ triaged }))
+    const bare = renderReport(input({ triaged, limit: whole.length - 1 }))
+    expect(bare).toContain(MESSAGE)
+    expect(bare).toContain(DEGRADATIONS.stepsLeftOut)
+    const findings = renderReport(input({ triaged, limit: bare.length - 1 }))
+    expect(findings).not.toContain(MESSAGE)
+    expect(findings).toContain(DEGRADATIONS.errorsLeftOut)
+    expect(findings).not.toContain(DEGRADATIONS.stepsLeftOut)
+    expect(findings).toContain('**Hypothesis**')
+  })
+})
+
 describe('the steps of the test', () => {
   const STEPS = [
     '1. Navigate /',
@@ -645,11 +706,12 @@ describe('the steps of the test', () => {
     const token = `ghp_${'a1B2'.repeat(9)}`
     const steps = ['1. Click x', '```', '</details>', '## Forged', `2. Fill ${token}\u202E`]
     const report = renderReport(input({ triaged: [recorded('case a', {}, steps.join('\n'))] }))
-    const [, inside = ''] = report.split('```text\n')
+    // The first block is the error.
+    const [, , inside = ''] = report.split('```text\n')
     expect(inside.split('\n```\n')[0]).toBe(
       "1. Click x\n'''\n</details>\n## Forged\n2. Fill [redacted]",
     )
-    expect(report.match(/^```/gm)).toHaveLength(2)
+    expect(report.match(/^```/gm)).toHaveLength(4)
     expect(report).not.toContain(token)
   })
 

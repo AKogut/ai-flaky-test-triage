@@ -1,3 +1,4 @@
+import { matchesGlob } from 'node:path/posix'
 import type { Classification, ClassificationInput } from '@sentra/contracts'
 import { diffHeaders } from './diff-headers.js'
 
@@ -61,9 +62,29 @@ const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/
  * `context.ts` uses this rather than a copy. The definition lives here, with the
  * control, so a change to what counts as a test is a change to the control and
  * is reviewed as one.
+ *
+ * `declared` is what the repository itself says is test code. This one says nothing, and
+ * neither does the dataset, so it moves no figure.
  */
-export function isTestPath(path: string): boolean {
-  return TEST_DIRECTORY.test(path) || TEST_FILE.test(path)
+export function isTestPath(path: string, declared: readonly string[] = []): boolean {
+  return TEST_DIRECTORY.test(path) || TEST_FILE.test(path) || declared.some(covers(path))
+}
+
+/**
+ * A glob, or a directory for everything in it. `.` is the whole repository.
+ *
+ * A stack may print the whole path of the machine that ran the test. The glob is of the
+ * repository, so then any end of the path will do, as in `samePath`.
+ */
+const covers = (path: string) => {
+  const ends = path.startsWith('/')
+    ? path.split('/').map((_, at, segments) => segments.slice(at).join('/'))
+    : [path]
+  return (declared: string): boolean => {
+    const pattern = declared.replace(/^(\.\/)+/, '').replace(/\/+$/, '')
+    if (pattern === '' || pattern === '.') return true
+    return ends.some((end) => end.startsWith(`${pattern}/`) || matchesGlob(end, pattern))
+  }
 }
 
 /**
@@ -110,10 +131,14 @@ const CONFIDENCE = {
  * From the input's own list when it has one, which means the diff was cut and its
  * headers no longer name every file.
  */
-function changedProductPaths({ diff = '', changedPaths }: ClassificationInput): string[] {
+function changedProductPaths({
+  diff = '',
+  changedPaths,
+  testPaths,
+}: ClassificationInput): string[] {
   const paths = changedPaths ?? diffHeaders(diff).map(({ from }) => from)
   return paths.filter(
-    (p) => p !== '' && SOURCE_EXTENSION.test(p) && !isTestPath(p) && !isNotProduct(p),
+    (p) => p !== '' && SOURCE_EXTENSION.test(p) && !isTestPath(p, testPaths) && !isNotProduct(p),
   )
 }
 

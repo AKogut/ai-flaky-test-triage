@@ -68,8 +68,9 @@ jobs:
             results-unit.json
 ```
 
-Leave out the report you do not have, in both places. Playwright's `test-results/` has to lie beside its report, under that name:
-that is where the page and the steps of a failed test are read from.
+Leave out the report you do not have, in both places. Playwright's `test-results/`, or the `outputDir` you gave it, goes into the
+same artifact as the report: the page and the steps of a failed test are read from there. The report may lie beside that directory or
+inside it.
 
 **3. See it work.** Break a test on a branch and open a pull request. The first comment has three warnings, that there is no
 history, that no model ran and that a heuristic answered, and all three are right. When nothing fails there is no comment, and
@@ -93,22 +94,39 @@ anthropic-api-key: ${{ contains(github.event.pull_request.labels.*.name, 'triage
 
 ### Several jobs, a matrix or shards
 
-Give each job an artifact of its own, `results-${{ matrix.shard }}` for example. `download-artifact` puts each into a directory with
-its name, and one line finds them all:
+Give each job an artifact of its own, `results-${{ matrix.shard }}` for example. One line finds the reports of all:
 
 ```yaml
 - uses: actions/download-artifact@v8
   with:
     pattern: results-*
+    path: results
 - uses: AKogut/ai-flaky-test-triage@v1.6.0
   with:
-    reports: results-*/results.json
+    reports: results/**/results.json
 ```
+
+Keep the `**`. `download-artifact` puts each artifact into a directory with its name, but not when only one matches the pattern, as when
+the other jobs were skipped.
 
 A matrix that runs the _same_ tests twice, on two versions of Node for example, gives them one history, and a failure on one
 of them then looks as if it came and went. Hand over the report of one.
 
 Playwright's `merge-reports` works too, but the merged report has lost the page and the steps.
+
+### A suite with a repository of its own
+
+Such a suite often keeps its page objects and selectors in `src/`, where a product has its code. Say that they are test code, or the
+report blames a change to a selector on the product:
+
+```yaml
+with:
+  reports: results.json
+  test-paths: . # the whole repository, or one path or glob per line
+```
+
+The product is not there, so nothing in the change explains it when the product breaks. A test that was green until then is called
+`intermittent` on its first failing run, even when every retry failed (#460). The report says how many attempts failed. Read that first.
 
 ## What you get, with a key and without
 
@@ -116,6 +134,7 @@ Playwright's `merge-reports` works too, but the merged report has lost the page 
 | ------------------------ | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Who classifies           | [ninety lines of rules](../agents/baseline.ts) | a small model, and a larger one for root causes and fixes                                             |
 | Both answers right, here | 35.9%                                          | 92.3%, and 73.3% on the cases kept aside                                                              |
+| The failure itself       | the error, the attempts and the steps          | the same                                                                                              |
 | Root cause and a fix     | no                                             | for a failure it blames on the product, as text                                                       |
 | Sent to the API          | nothing                                        | see below                                                                                             |
 | Cost of the API          | nothing                                        | [about $0.002](agent-design.md#what-a-failure-costs) for a verdict, $0.13 with a root cause and a fix |
@@ -128,19 +147,22 @@ for secrets first, by pattern, and that [is not a guarantee](limitations-and-gua
 prompts were written against the failures of one application. Expect less than 92%, and read a verdict as a hint about where to
 look first.
 
-One live run on another project has been made, by hand on 2026-12-22: a made-up shop with five faults planted in it. It cost $0.07.
-It found the changed line behind the one fault of the product and blamed nothing else on the product. That is an example, and not a
-measurement.
+It has been tried on one repository that is not this one,
+[playwright-ecommerce-framework](https://github.com/AKogut/playwright-ecommerce-framework/pull/182), a Playwright suite for an application
+that is deployed elsewhere. On 12 failures whose cause was in the diff the model had both answers right every time. On 12 others the
+application was broken and the diff did not say so. There it named the owner in 14 answers of 36, and called all of them
+`intermittent` once the runs before were green ([the tables](limitations-and-guardrails.md#in-a-repository-that-is-not-this-one)).
 
 ## Inputs and outputs
 
-| Input               | Default             | What it is                                                                                                                                                      |
-| ------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reports`           | `results.json`      | One path or glob per line, from the root of the workspace. A line that leads to no file is a warning, and no file at all is an error                            |
-| `anthropic-api-key` | none                | The only way to a paid run. A key in the environment of the job is ignored                                                                                      |
-| `token-budget`      | `500000`            | The most input tokens one run may spend, [about $2](agent-design.md#what-a-failure-costs) at the default. Failures past it are listed as unclassified           |
-| `comment`           | `true`              | Keep one comment on the pull request. With `false` the report is only where it always is as well: in the summary of the run and in the `triage-report` artifact |
-| `github-token`      | the job's own token | The token that comments                                                                                                                                         |
+| Input               | Default             | What it is                                                                                                                                                            |
+| ------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reports`           | `results.json`      | One path or glob per line, from the root of the workspace. A line that leads to no file is a warning, and no file at all is an error                                  |
+| `test-paths`        | none                | Test code that its path does not show, one path or glob per line. `tests/`, `e2e/` and `*.spec.ts` are known without it. `.` when the repository has no product in it |
+| `anthropic-api-key` | none                | The only way to a paid run. A key in the environment of the job is ignored                                                                                            |
+| `token-budget`      | `500000`            | The most input tokens one run may spend, [about $2](agent-design.md#what-a-failure-costs) at the default. Failures past it are listed as unclassified                 |
+| `comment`           | `true`              | Keep one comment on the pull request. With `false` the report is only where it always is as well: in the summary of the run and in the `triage-report` artifact       |
+| `github-token`      | the job's own token | The token that comments                                                                                                                                               |
 
 | Output    | What it is                                                     |
 | --------- | -------------------------------------------------------------- |
@@ -170,7 +192,7 @@ measurement.
 
 - **It reads Playwright and Vitest and nothing else.**
 - **It runs on Linux runners.** That is where it is tested. The suite may have run on another machine or in a container, if that
-  had the whole repository checked out and not a part of it.
+  had the whole repository checked out and not a part of it. A suite in Playwright's container has been tried.
 - **It installs Node 26 in the job it runs in**, which is one more reason for a job of its own.
 - **It runs once in a workflow run,** because its artifact has one name. Give it all the reports at once.
 - **It is often not shown the code it explains.** The source goes to the root-cause agent when the stack names it, or when the
@@ -185,7 +207,8 @@ measurement.
 | "The diff could not be read from git"                          | The checkout has no history. `fetch-depth: 0`                                                                                     |
 | "every test reads as new" on every pull request                | No run on the default branch has written a history yet. The workflow has to run on `push`, for the branch that is the default one |
 | A key was given, and the report says that a heuristic answered | The API answered none of the calls. The report has its first error: a key that was rejected, or an account without credit         |
-| No page and no steps under a failed browser test               | `test-results/` is not beside the report, or has another name                                                                     |
+| No page and no steps under a failed browser test               | The artifact has the report without Playwright's `test-results/`, or `trace` is off and there are no steps to read                |
+| "the commit changes product source", and it changes a selector | Page objects and selectors in `src/` look like a product. Name them in `test-paths`                                               |
 | No comment, and a notice about the token                       | The job has no `pull-requests: write`, or the pull request is from a fork                                                         |
 | No comment, and nothing else                                   | Nothing failed. A comment is written for a failure, and says so later when it is gone                                             |
 

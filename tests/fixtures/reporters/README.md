@@ -27,6 +27,12 @@ browser project has no name and a `testDir` of its own:
 | `playwright-1.65.2.endings.json` | `npx playwright test`                            | a hook that threw and the test that never ran after it, a `test.fail` that failed, one that passed, a test without a title, and a failure in the unnamed project |
 | `playwright-1.65.2.stopped.json` | `npx playwright test --config stopped.config.ts` | a failure, and a test that `maxFailures` cut short                                                                                                               |
 
+One comes from [`source/waiting/`](source/waiting/), where an attempt has more than one error:
+
+| File                                    | Produced by           | Contains                                                                                                                             |
+| --------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `playwright-1.65.2.several-errors.json` | `npx playwright test` | a test that ran out of time while a page object waited for a page, where only the second error says so, and one with two soft errors |
+
 Two more are the `error-context.md` that Playwright writes for a failed test. They come from this
 repository's own end-to-end suite, because the sample specs open no page:
 

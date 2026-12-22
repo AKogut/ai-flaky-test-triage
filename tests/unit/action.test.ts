@@ -136,6 +136,31 @@ describe('a run of the action', () => {
     expect(git('status', '--porcelain')).toBe('')
   })
 
+  /** A suite with a repository of its own has its page objects where a product has its code. */
+  it('counts what the workflow declares as test code as that', async () => {
+    const git = (...args: string[]) =>
+      spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid', ...args], {
+        cwd: shop,
+        encoding: 'utf8',
+      }).stdout
+    git('init', '-q')
+    git('add', '-A')
+    git('commit', '-qm', 'one')
+    mkdirSync(join(shop, 'src/pages'), { recursive: true })
+    writeFileSync(join(shop, 'src/pages/cart.ts'), 'export const total = 1\n')
+    git('add', '-A')
+    git('commit', '-qm', 'two')
+
+    const blamed = 'the commit changes product source'
+    const push = { GITHUB_EVENT_NAME: 'push', HEAD_SHA: git('rev-parse', 'HEAD').trim() }
+    expect((await act(push)).summary).toContain(blamed)
+    temp = mkdtempSync(join(tmpdir(), 'sentra-temp-'))
+    const declared = await act({ ...push, SENTRA_INPUT_TEST_PATHS: 'fixtures\nsrc/pages\n' })
+    expect(declared.code).toBe(0)
+    expect(declared.summary).toContain('## Flaky-test triage')
+    expect(declared.summary).not.toContain(blamed)
+  })
+
   it('writes the history on the default branch, and reads it on the next run', async () => {
     const push = { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/trunk' }
     expect((await act(push)).outputs['history-written']).toBe('true')

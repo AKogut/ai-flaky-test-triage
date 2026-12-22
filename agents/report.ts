@@ -23,7 +23,8 @@ import { FIELD_CAPS, sanitiseField } from './sanitise.js'
  * hypothesis containing a `##` heading or a `</details>` forges the report's own
  * structure, and a reader has no way to tell which parts the pipeline wrote.
  *
- * One thing in it no model wrote or read: the steps of the test. See `stepLines`.
+ * Two things in it come from the run as they are: the error and the steps of the test.
+ * See `errorLines` and `stepLines`.
  */
 
 /**
@@ -133,7 +134,7 @@ export const DEGRADATIONS = {
     `instead. Run the job again for a model’s verdicts. The first error was: ${error}`,
   noHistory:
     'The run had no history to read, so every test reads as new. The determinism axis rests on this ' +
-    'run’s attempts alone, which is much weaker evidence than a sequence of runs.',
+    'run alone, which is much weaker evidence than a sequence of runs.',
   unreadableHistory:
     'The run history existed and could not be read, so every test reads as new. That is a ' +
     'stronger signal than a cache miss: something is writing that file wrongly.',
@@ -157,10 +158,14 @@ export const DEGRADATIONS = {
   baselineOnly:
     'These verdicts come from the baseline heuristic — a set of rules over the error text, the ' +
     'diff and the flakiness signal. It is the control the model is measured against, not the ' +
-    'model. Expect it to be right about the obvious cases and wrong about the interesting ones.',
+    'model. Expect it to be right about the obvious cases and wrong about the interesting ones. It ' +
+    'calls a failure intermittent until the test has failed in two runs in a row, whatever its retries did.',
   stepsLeftOut:
     'The steps of the tests are left out, to fit GitHub’s comment limit. Every finding is here in ' +
     'full. The version with the steps is report-full.md, in the triage-report artifact of the workflow run.',
+  errorsLeftOut:
+    'The errors and the steps of the tests are left out, to fit GitHub’s comment limit. Every finding is ' +
+    'here in full. The version with both is report-full.md, in the triage-report artifact of the workflow run.',
   truncated:
     'This report was truncated to fit GitHub’s comment limit. The full version is report-full.md, ' +
     'in the triage-report artifact of the workflow run.',
@@ -243,15 +248,23 @@ export function renderReport(input: ReportInput): string {
 
   // Rendered once to find out whether it fits, then again with less in it and a
   // notice that says so. Cheap, and the alternative is guessing at the length of
-  // a document that has not been written yet. The steps go before any finding.
+  // a document that has not been written yet. The steps go first, then the errors, which are
+  // in the log as well, and both before any finding.
   const whole = assemble(input, notices, limit)
   if (!whole.truncated) return whole.text
   if (input.triaged.some((entry) => stepsOf(entry) !== undefined)) {
-    const bare = assemble(input, [...notices, DEGRADATIONS.stepsLeftOut], limit, false)
+    const bare = assemble(input, [...notices, DEGRADATIONS.stepsLeftOut], limit, 'errors')
     if (!bare.truncated) return bare.text
   }
-  return assemble(input, [...notices, DEGRADATIONS.truncated], limit, false).text
+  if (input.triaged.some((entry) => errorOf(entry) !== undefined)) {
+    const bare = assemble(input, [...notices, DEGRADATIONS.errorsLeftOut], limit, 'findings')
+    if (!bare.truncated) return bare.text
+  }
+  return assemble(input, [...notices, DEGRADATIONS.truncated], limit, 'findings').text
 }
+
+/** How much of the run itself a report shows: its errors and its steps, its errors, or nothing. */
+type Shown = 'everything' | 'errors' | 'findings'
 
 /** Degradations the report can see for itself, rather than being told about. */
 function derivedNotices(input: ReportInput): string[] {
@@ -270,7 +283,7 @@ function assemble(
   input: ReportInput,
   notices: readonly string[],
   limit: number,
-  withSteps = true,
+  shown: Shown = 'everything',
 ): { text: string; truncated: boolean } {
   const gaps = input.triaged.filter((r) => r.unclassified !== undefined)
   const debt = flakyDebt(input.triaged)
@@ -298,12 +311,18 @@ function assemble(
 
   // `app_code` is what a reader has to act on, so it is open. Everything else is
   // information they may want and did not ask for, which is what <details> is for.
-  // So are the steps, whoever owns the failure.
-  const steps = (r: TriagedTest): string | undefined => (withSteps ? stepsOf(r) : undefined)
+  // So are the error and the steps, whoever owns the failure.
+  const steps = (r: TriagedTest): string | undefined =>
+    shown === 'everything' ? stepsOf(r) : undefined
+  const error = (r: TriagedTest): string | undefined =>
+    shown === 'findings' ? undefined : errorOf(r)
   const isOpen = (r: TriagedTest): boolean => r.classification?.owner === 'app_code' && addsToRow(r)
-  const sectioned = input.triaged.filter((r) => addsToRow(r) || steps(r) !== undefined)
-  const detailed = sectioned.filter(isOpen).map((r) => section(r, true, steps(r)))
-  const collapsed = sectioned.filter((r) => !isOpen(r)).map((r) => section(r, false, steps(r)))
+  const sectioned = input.triaged.filter(
+    (r) => addsToRow(r) || steps(r) !== undefined || error(r) !== undefined,
+  )
+  const write = (open: boolean) => (r: TriagedTest) => section(r, open, error(r), steps(r))
+  const detailed = sectioned.filter(isOpen).map(write(true))
+  const collapsed = sectioned.filter((r) => !isOpen(r)).map(write(false))
 
   const body = [...header, ...table, ...detailed, ...collapsed, ...debtSection(debt)].join('\n')
   const footer = renderFooter(input)
@@ -424,8 +443,8 @@ function row(entry: TriagedTest): string {
  * - the whole reason, when the row had to cut it;
  * - the title and the file in full, when the row had to cut the test's id.
  *
- * A finding with none of these is in the table and nowhere else, unless its test
- * has steps to show: those get it a section too, and a collapsed one.
+ * A finding with none of these gets a collapsed section for its error and its steps,
+ * and is in the table and nowhere else when the run recorded neither.
  */
 function addsToRow(entry: TriagedTest): boolean {
   const c = entry.classification
@@ -439,6 +458,29 @@ function addsToRow(entry: TriagedTest): boolean {
     cut(c.reasoning, ROW_REASON) ||
     cut(entry.test.result.testId, ROW_NAME)
   )
+}
+
+/** What the test failed with. A test that only came and went may have none. */
+const errorOf = (entry: TriagedTest): string | undefined => entry.test.result.error?.message
+
+/** Of an error, enough for what was expected and what was there instead. The log has the rest. */
+const ERROR_CAP = 800
+
+/**
+ * The error as the runner wrote it, and how many attempts had one.
+ *
+ * Without it a reader had a verdict on a failure and not the failure (#459). A pull request
+ * writes this text, so it is treated as the steps are: see `stepLines`.
+ */
+function errorLines(message: string, { test: { result } }: TriagedTest): string[] {
+  const { text } = sanitiseField('errorMessage', message, ERROR_CAP)
+  const attempts =
+    result.attempts < 2
+      ? ''
+      : result.flakyWithinRun
+        ? `, and passed on attempt ${String(result.attempts)}`
+        : ` in each of ${String(result.attempts)} attempts`
+  return [`Failed${attempts}:`, '', '```text', text.trim().replace(/```/g, "'''"), '```', '']
 }
 
 /** What Playwright recorded the test doing. Only a failed end-to-end test has any. */
@@ -481,7 +523,12 @@ const collapsible = (summary: string, lines: readonly string[]): string[] => [
   '',
 ]
 
-function section(entry: TriagedTest, open: boolean, steps: string | undefined): string {
+function section(
+  entry: TriagedTest,
+  open: boolean,
+  error: string | undefined,
+  steps: string | undefined,
+): string {
   const c = entry.classification
   const file = codeSpan(entry.test.result.file)
   const lines: string[] =
@@ -493,6 +540,8 @@ function section(entry: TriagedTest, open: boolean, steps: string | undefined): 
           escapeAgentText(c.reasoning),
           '',
         ]
+
+  if (error !== undefined) lines.push(...errorLines(error, entry))
 
   if (entry.evidenceNotes !== undefined && entry.evidenceNotes.length > 0) {
     lines.push(

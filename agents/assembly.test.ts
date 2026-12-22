@@ -282,6 +282,21 @@ describe('what each agent is told', () => {
     })
   })
 
+  /** A page object is where the test is written, whatever directory it is in (#459). */
+  it('carries what the repository says is test code, and does not give it as the source', () => {
+    const subject = failing(frames('src/pages/cart.ts', 'src/cart.ts'))
+    const files = checkout({ 'src/pages/cart.ts': 'the page object', 'src/cart.ts': 'the cart' })
+    const sources = (testPaths?: string[]) =>
+      inputsFrom(analysis([subject]), {}, files, testPaths)
+        .sourceFor(subject)
+        .map(({ path }) => path)
+    expect(sources()).toEqual(['src/pages/cart.ts', 'src/cart.ts'])
+    expect(sources(['src/pages'])).toEqual(['src/cart.ts'])
+    expect(
+      inputsFrom(analysis([subject]), {}, files, ['src/pages']).inputFor(subject),
+    ).toMatchObject({ testPaths: ['src/pages'] })
+  })
+
   it('leaves out what it does not have, rather than sending it empty', () => {
     const subject = failing('')
     const input = inputsFrom(analysis([subject]), {}, checkout({})).inputFor(subject)

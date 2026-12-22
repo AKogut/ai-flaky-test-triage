@@ -1,0 +1,225 @@
+{
+  "config": {
+    "argv": ["/usr/local/bin/node", "/repo/node_modules/.bin/playwright", "test"],
+    "configFile": "/repo/playwright.config.ts",
+    "rootDir": "/repo/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/repo/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "/repo/tests",
+        "testIgnore": [],
+        "testMatch": ["**/*.@(spec|test).?(c|m)[jt]s?(x)"],
+        "timeout": 2000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/repo/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "",
+        "testDir": "/repo/tests",
+        "snapshotDir": "/repo/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 2000,
+        "use": {},
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json",
+        {
+          "outputFile": "report.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.2",
+    "workers": 14,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "checkout.spec.ts",
+      "file": "checkout.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "waits for a page that never comes",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 2000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "timedOut",
+                  "duration": 2033,
+                  "error": {
+                    "message": "\u001b[31mTest timeout of 2000ms exceeded.\u001b[39m",
+                    "stack": "\u001b[31mTest timeout of 2000ms exceeded.\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "message": "\u001b[31mTest timeout of 2000ms exceeded.\u001b[39m"
+                    },
+                    {
+                      "location": {
+                        "file": "/repo/pages/checkout.ts",
+                        "column": 21,
+                        "line": 7
+                      },
+                      "message": "Error: page.waitForURL: Test timeout of 2000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation until \"load\"\n============================================================\n\n   at ../pages/checkout.ts:7\n\n   5 |\n   6 |   async waitForOverview(): Promise<void> {\n>  7 |     await this.page.waitForURL(/overview/)\n     |                     ^\n   8 |   }\n   9 | }\n  10 |\n    at Checkout.waitForOverview (/repo/pages/checkout.ts:7:21)\n    at /repo/tests/checkout.spec.ts:6:28"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T15:38:57.278Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/repo/test-results/checkout-waits-for-a-page-that-never-comes/error-context.md"
+                    }
+                  ]
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "25ab1bfc84c57e3e3a45-076d044e60acb93a4de5",
+          "file": "checkout.spec.ts",
+          "line": 4,
+          "column": 1
+        },
+        {
+          "title": "has two things wrong",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 2000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 4,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Desk\"\u001b[39m\nReceived: \u001b[31m\"Lamp\"\u001b[39m",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Desk\"\u001b[39m\nReceived: \u001b[31m\"Lamp\"\u001b[39m\n    at /repo/tests/checkout.spec.ts:10:23",
+                    "location": {
+                      "file": "/repo/tests/checkout.spec.ts",
+                      "column": 23,
+                      "line": 10
+                    },
+                    "snippet": "   8 |\n   9 | test('has two things wrong', () => {\n> 10 |   expect.soft('Lamp').toBe('Desk')\n     |                       ^\n  11 |   expect.soft(1).toBe(2)\n  12 | })\n  13 |"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/repo/tests/checkout.spec.ts",
+                        "column": 23,
+                        "line": 10
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Desk\"\u001b[39m\nReceived: \u001b[31m\"Lamp\"\u001b[39m\n\n   8 |\n   9 | test('has two things wrong', () => {\n> 10 |   expect.soft('Lamp').toBe('Desk')\n     |                       ^\n  11 |   expect.soft(1).toBe(2)\n  12 | })\n  13 |\n    at /repo/tests/checkout.spec.ts:10:23"
+                    },
+                    {
+                      "location": {
+                        "file": "/repo/tests/checkout.spec.ts",
+                        "column": 18,
+                        "line": 11
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   9 | test('has two things wrong', () => {\n  10 |   expect.soft('Lamp').toBe('Desk')\n> 11 |   expect.soft(1).toBe(2)\n     |                  ^\n  12 | })\n  13 |\n    at /repo/tests/checkout.spec.ts:11:18"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-22T15:38:59.833Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/repo/test-results/checkout-has-two-things-wrong/error-context.md"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/repo/tests/checkout.spec.ts",
+                    "column": 23,
+                    "line": 10
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "25ab1bfc84c57e3e3a45-3445d315dd3d41c38a7c",
+          "file": "checkout.spec.ts",
+          "line": 9,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-22T15:38:57.060Z",
+    "duration": 2804.589,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  }
+}
