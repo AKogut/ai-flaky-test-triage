@@ -60,6 +60,15 @@ normaliser is the only place that reads reporter-specific fields, beyond one che
 which reporter wrote the file, so a Playwright major bump breaks one file, loudly, with a
 Zod error — not silently, three stages downstream.
 
+A report names files as the machine that ran the suite saw them: Playwright from its `testDir`, Vitest by an
+absolute path. `contracts/reporters/suite-home.ts` turns both into paths of the repository, for the checkout that
+reads the report and for another one, such as a container's. Where a Playwright run has several projects, a title
+starts with its project, `[mobile] › cart › …`, because one test can fail on one of them alone.
+
+A result is what the runner made of it. A `test.fail()` that failed has passed, and one that passed has failed. A test that
+`maxFailures` cut short is a skipped one. A Vitest test that passed when it was retried still has the message it failed with,
+and that is how it is known to be flaky: Vitest's report has no attempts.
+
 ```ts
 type TestRun = {
   runId: string
@@ -81,6 +90,7 @@ type TestResult = {
   durationMs: number
   workerIndex?: number // Playwright only — ADR-0008
   startedAt?: string // Playwright only — ADR-0008
+  outsideTests?: true // not a test: a file that did not load, a hook that threw, a server that did not start
   error?: { message: string; stack?: string; snippet?: string; expected?: string; actual?: string }
   annotations: string[]
 }

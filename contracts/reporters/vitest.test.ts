@@ -93,7 +93,7 @@ describe('normaliseVitestReport', () => {
     expect(skipped?.error).toBeUndefined()
   })
 
-  it('reports one attempt and no within-run flakiness, because Vitest records neither', () => {
+  it('reports one attempt and no within-run flakiness where the report shows no other', () => {
     // The absence is information: "we do not know", not "passed first time".
     // Inventing retries here would manufacture confidence on the determinism
     // axis that the data does not support.
@@ -101,6 +101,19 @@ describe('normaliseVitestReport', () => {
       expect(result.attempts).toBe(1)
       expect(result.flakyWithinRun).toBe(false)
     }
+  })
+
+  it('marks a test that failed, was retried and passed, and no other', () => {
+    const retried: unknown = JSON.parse(
+      readFileSync(join(root, 'tests/fixtures/reporters/vitest-5.1.2.retried.json'), 'utf8'),
+    )
+    const { results } = normaliseVitestReport(retried, meta)
+    expect(results.map((r) => [r.title, r.status, r.flakyWithinRun, r.attempts])).toEqual([
+      ['passes the second time', 'passed', true, 2],
+      ['never passes', 'failed', false, 1],
+      ['is expected to fail', 'passed', false, 1],
+    ])
+    expect(results[0]?.error?.message).toContain('expected 1 to be 2')
   })
 
   it('leaves no required field undefined', () => {

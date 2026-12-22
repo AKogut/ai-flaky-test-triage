@@ -271,9 +271,20 @@ export function analyse(run: TestRun, history: History, options: AnalyseOptions)
     result,
     signal: signalFor(
       result.testId,
-      // `mergeRun` has just recorded every result in the run, so the fallback
-      // describes a test as this run alone rather than papering over a gap.
-      merged.tests[result.testId] ?? { firstSeenAt: run.startedAt, totalRuns: 1, entries: [] },
+      // `mergeRun` has just recorded every test of the run. What is not there failed
+      // outside every test, and has this run and no other.
+      merged.tests[result.testId] ?? {
+        firstSeenAt: run.startedAt,
+        totalRuns: 1,
+        entries: [
+          {
+            runId: run.runId,
+            at: run.startedAt,
+            status: result.status,
+            flakyWithinRun: result.flakyWithinRun,
+          },
+        ],
+      },
       history.tests[result.testId]?.entries.filter((entry) => entry.runId !== run.runId),
       halfLife,
     ),

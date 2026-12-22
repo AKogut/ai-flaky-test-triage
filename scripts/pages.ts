@@ -1,12 +1,39 @@
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, statSync, type Stats } from 'node:fs'
 import { checkoutAt, confined } from '@sentra/agents'
-import type { ReadAttachment, ReadTrace } from '@sentra/contracts'
+import type { InCheckout, ReadAttachment, ReadTrace } from '@sentra/contracts'
 import { type Budget, filesInZip, spend } from './zip.js'
 
 /** Where Playwright puts what it saves about a failure, beside its report. */
 const RESULTS = 'test-results/'
 const ERROR_CONTEXT = 'error-context.md'
 const TRACE = 'trace.zip'
+
+/** Not a directory, and not a pipe, which would be waited on for ever. */
+const fileAt = (path: string): Stats | undefined => {
+  const found = statSync(path, { throwIfNoEntry: false })
+  return found?.isFile() === true ? found : undefined
+}
+
+/**
+ * Whether the checkout has a file, for the paths a report names.
+ *
+ * Those are text the run under test wrote, so nothing outside the checkout is answered
+ * for, and no symbolic link is followed out of it.
+ */
+export function filesUnder(root: string): InCheckout {
+  const read = (path: string): string => readFileSync(path, 'utf8')
+  const checkout = confined(
+    checkoutAt(root, { exists: (path) => fileAt(path) !== undefined, read }),
+  )
+  return (path) => {
+    try {
+      return checkout.exists(path)
+    } catch {
+      // A name no system takes, such as one that is too long.
+      return false
+    }
+  }
+}
 
 const MB = 1024 * 1024
 /** Bytes of one file that is opened. Whatever is larger is not what it says it is. */
@@ -31,11 +58,7 @@ function besideReport(
   name: keyof typeof LARGEST,
   encoding: 'utf8' | 'latin1',
 ): ReadAttachment {
-  const isFile = (path: string): boolean => {
-    // Not a directory, and not a pipe, which would be waited on for ever.
-    const found = statSync(path, { throwIfNoEntry: false })
-    return found?.isFile() === true && found.size <= LARGEST[name]
-  }
+  const isFile = (path: string): boolean => (fileAt(path)?.size ?? Infinity) <= LARGEST[name]
   const read = (path: string): string => readFileSync(path, encoding)
   const beside = confined(checkoutAt(dir, { exists: isFile, read }))
   return (reported) => {

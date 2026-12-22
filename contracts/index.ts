@@ -7,6 +7,7 @@
  */
 
 export * from './test-run.js'
+export * from './reporters/suite-home.js'
 export * from './reporters/playwright.js'
 export * from './reporters/vitest.js'
 export * from './history.js'

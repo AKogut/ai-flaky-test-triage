@@ -2,12 +2,15 @@ import { z } from 'zod'
 import {
   deriveTestId,
   normaliseFilePath,
+  outsideTest,
+  titleOf,
   type TestError,
   type TestResult,
   type TestRun,
   type TestStatus,
 } from '../test-run.js'
-import { relativise, type RunMetadata } from './playwright.js'
+import type { RunMetadata } from './playwright.js'
+import { checkoutOf, relativiser, type InCheckout } from './suite-home.js'
 
 /**
  * Vitest JSON reporter → `TestRun`.
@@ -18,10 +21,11 @@ import { relativise, type RunMetadata } from './playwright.js'
  * locator in it, so both reporters have to reach the same normalised shape.
  *
  * The important difference from Playwright is what Vitest does **not** record.
- * There is no retry information in the default configuration, and no per-attempt
- * history. That absence is information — it means "we do not know", not "the
- * test passed first time" — and conflating the two would manufacture confidence
- * in the `determinism` axis that the data does not support.
+ * There are no attempts in its report. A test that failed, was retried and passed is
+ * the one case that shows: it has passed, and it still has the message it failed with.
+ * For any other test the absence means "we do not know", not "it ran once", and
+ * conflating the two would manufacture confidence in the `determinism` axis that the
+ * data does not support.
  */
 
 const VitestAssertionSchema = z.looseObject({
@@ -36,6 +40,10 @@ const VitestAssertionSchema = z.looseObject({
 const VitestFileSchema = z.looseObject({
   /** Absolute path on the machine that ran the suite. */
   name: z.string(),
+  /** `failed` with no failed test in it is a file that did not load, or a hook that threw. */
+  status: z.string().optional(),
+  /** What the file itself failed with. Empty when a test in it, or a suite's hook, did. */
+  message: z.string().optional(),
   assertionResults: z.array(VitestAssertionSchema),
   startTime: z.number().optional(),
   endTime: z.number().optional(),
@@ -75,10 +83,12 @@ export function toRepositoryPath(absolute: string, repositoryRoot: string): stri
  *
  * The checkout's path is taken out of both, for the reasons `relativise` gives.
  */
-function toError(messages: string[], root: string): TestError | undefined {
-  const first = messages[0]
+function toError(
+  first: string | undefined,
+  relative: (text: string) => string,
+): TestError | undefined {
   if (first === undefined || first.trim() === '') return undefined
-  const raw = relativise(first, root)
+  const raw = relative(first)
 
   const lines = raw.split('\n')
   const firstFrame = lines.findIndex((line) => /^\s+at\s/.test(line))
@@ -91,15 +101,35 @@ function toError(messages: string[], root: string): TestError | undefined {
 }
 
 /**
+ * What a file failed with outside its tests, or null when it did not.
+ *
+ * Vitest gives a hook of a suite no message at all: the file has failed, its tests were
+ * skipped, and the report does not say why.
+ */
+function outsideItsTests(
+  { status, message = '', assertionResults }: z.infer<typeof VitestFileSchema>,
+  relative: (text: string) => string,
+): TestError | null {
+  if (status !== 'failed' || assertionResults.some((test) => test.status === 'failed')) return null
+  return (
+    toError(message, relative) ?? {
+      message:
+        'Vitest marked the file as failed and gave no reason. No test in it failed, so a hook did.',
+    }
+  )
+}
+
+/**
  * Validate a Vitest JSON report and normalise it.
  *
  * `repositoryRoot` is required rather than inferred from `process.cwd()`: this
  * has to stay a pure function so it can be tested without a filesystem, and
- * because the path that matters is the checkout root, not wherever the CLI ran.
+ * because the path that matters is the checkout root, not wherever the CLI ran. With
+ * `inCheckout` the checkout of another machine is found too: see `suite-home.ts`.
  */
 export function normaliseVitestReport(
   raw: unknown,
-  meta: RunMetadata & { repositoryRoot: string },
+  meta: RunMetadata & { repositoryRoot: string; inCheckout?: InCheckout },
 ): TestRun {
   const parsed = VitestReportSchema.safeParse(raw)
   if (!parsed.success) {
@@ -115,9 +145,12 @@ export function normaliseVitestReport(
 
   const results: TestResult[] = []
   let latestEnd = parsed.data.startTime
+  const names = parsed.data.testResults.map(({ name }) => name)
+  const root = checkoutOf(names, meta.repositoryRoot, meta.inCheckout)
+  const relative = relativiser([root, meta.repositoryRoot])
 
   for (const file of parsed.data.testResults) {
-    const path = toRepositoryPath(file.name, meta.repositoryRoot)
+    const path = toRepositoryPath(file.name, root)
     latestEnd = Math.max(latestEnd, file.endTime ?? parsed.data.startTime)
 
     for (const assertion of file.assertionResults) {
@@ -125,16 +158,19 @@ export function normaliseVitestReport(
       // a space, so `describe('a') > it('b c')` and `describe('a b') > it('c')`
       // collapse to the same string. Rebuilding from the parts keeps them apart
       // and matches the separator the Playwright normaliser uses.
-      const title = [...assertion.ancestorTitles, assertion.title].join(' › ')
+      const title = titleOf(assertion.ancestorTitles, assertion.title)
+      // `it.fails` is not one of these: Vitest drops the message it was expected to fail with.
+      const passedAfterFailing =
+        assertion.status === 'passed' && assertion.failureMessages.length > 0
 
       const result: TestResult = {
         testId: deriveTestId(path, title),
         title,
         file: path,
         status: STATUS[assertion.status],
-        // Vitest does not retry by default and records no per-attempt history.
-        attempts: 1,
-        flakyWithinRun: false,
+        // The least it can have been. One attempt can leave several messages, so they do not count them.
+        attempts: passedAfterFailing ? 2 : 1,
+        flakyWithinRun: passedAfterFailing,
         durationMs: assertion.duration ?? 0,
         annotations:
           assertion.status === 'todo'
@@ -144,11 +180,15 @@ export function normaliseVitestReport(
               : [],
       }
 
-      const error = toError(assertion.failureMessages, meta.repositoryRoot)
+      const error = toError(assertion.failureMessages[0], relative)
       if (error !== undefined) result.error = error
 
       results.push(result)
     }
+
+    const outside = outsideItsTests(file, relative)
+    if (outside !== null)
+      results.push(outsideTest(path, 'the file failed outside its tests', outside))
   }
 
   return {

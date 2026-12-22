@@ -9,6 +9,24 @@ and that belief is exactly what breaks on an upgrade.
 | `playwright-1.65.2.json` | `@playwright/test` JSON reporter, `retries: 2` | nested suites, a pass, an assertion failure retried to exhaustion, a test that failed then passed on retry, a `test.skip` with an annotation, and a timeout |
 | `vitest-5.1.2.json`      | Vitest JSON reporter                           | a nested `describe`, a pass, a failed assertion, a thrown `TypeError`, and an `it.skip`                                                                     |
 
+Four more come from [`source/usual/`](source/usual/), a project with the settings most projects have and this repository does
+not: specs in a directory of their own, two browser projects, and a Vitest suite beside them.
+
+| File                                  | Produced by                                                          | Contains                                                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `playwright-1.65.2.two-projects.json` | `npx playwright test`                                                | one spec that passes in `desktop` and fails in `mobile`                                                     |
+| `playwright-1.65.2.no-server.json`    | `NO_SERVER=1 npx playwright test --output other`                     | no tests, and in `errors` why: the `webServer` did not start                                                |
+| `vitest-5.1.2.outside-tests.json`     | `npx vitest run unit --reporter=json --outputFile=<name of file>`    | a file that does not load, and two whose hook threw: one with the reason and one, a `beforeAll`, without it |
+| `vitest-5.1.2.retried.json`           | `npx vitest run retried --reporter=json --outputFile=<name of file>` | a test that passed when it was retried, one that never did, and an `it.fails`                               |
+
+Two come from [`source/endings/`](source/endings/), a project whose runs do not end in a plain pass or failure. Its second
+browser project has no name and a `testDir` of its own:
+
+| File                             | Produced by                                      | Contains                                                                                                                                                         |
+| -------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playwright-1.65.2.endings.json` | `npx playwright test`                            | a hook that threw and the test that never ran after it, a `test.fail` that failed, one that passed, a test without a title, and a failure in the unnamed project |
+| `playwright-1.65.2.stopped.json` | `npx playwright test --config stopped.config.ts` | a failure, and a test that `maxFailures` cut short                                                                                                               |
+
 Two more are the `error-context.md` that Playwright writes for a failed test. They come from this
 repository's own end-to-end suite, because the sample specs open no page:
 

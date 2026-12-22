@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { pagesIn, tracesIn } from '../../scripts/pages.js'
+import { filesUnder, pagesIn, tracesIn } from '../../scripts/pages.js'
 import { filesInZip } from '../../scripts/zip.js'
 import { zip } from './zip-file.js'
 
@@ -73,6 +73,32 @@ describe('the pages beside a report', () => {
       join(dir, 'test-results/linked/error-context.md'),
     )
     expect(read('/ci/test-results/linked/error-context.md')).toBeNull()
+  })
+})
+
+/** Asked of names that a report made up, to find where the suite had its checkout. */
+describe('the files of the checkout', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sentra-checkout-'))
+  const has = filesUnder(dir)
+  mkdirSync(join(dir, 'tests'))
+  writeFileSync(join(dir, 'tests/a.spec.ts'), '')
+  writeFileSync(join(dir, '../sentra-outside.txt'), '')
+  symlinkSync(join(dir, '../sentra-outside.txt'), join(dir, 'link.ts'))
+
+  it('are files, by their path from the root', () => {
+    expect(has('tests/a.spec.ts')).toBe(true)
+    expect(has('a.spec.ts')).toBe(false)
+  })
+
+  it.each([
+    ['a directory', 'tests'],
+    ['a path that climbs out', '../sentra-outside.txt'],
+    ['an absolute path', '/etc/hosts'],
+    ['a symbolic link', 'link.ts'],
+    ['a name no system takes', 'a'.repeat(5_000)],
+    ['a name with a NUL in it', 'tests/a.spec.ts\0'],
+  ])('are not %s', (_name, path) => {
+    expect(has(path)).toBe(false)
   })
 })
 

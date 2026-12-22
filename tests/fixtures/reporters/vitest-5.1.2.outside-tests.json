@@ -1,0 +1,78 @@
+{
+  "numTotalTestSuites": 4,
+  "numPassedTestSuites": 0,
+  "numFailedTestSuites": 4,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 2,
+  "numPassedTests": 1,
+  "numFailedTests": 0,
+  "numPendingTests": 1,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1797945209670,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [],
+      "startTime": 1797945209670,
+      "endTime": 1797945209670,
+      "status": "failed",
+      "message": "Cannot find module '../src/gone.js' imported from /repo/unit/does-not-load.test.ts",
+      "name": "/repo/unit/does-not-load.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["orders"],
+          "fullName": "orders are read",
+          "status": "skipped",
+          "title": "are read",
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797945209670,
+      "endTime": 1797945209670,
+      "status": "failed",
+      "message": "",
+      "name": "/repo/unit/hook.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "passes",
+          "status": "passed",
+          "title": "passes",
+          "duration": 1.541749999999979,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797945209843,
+      "endTime": 1797945209844.5417,
+      "status": "failed",
+      "message": "could not close the connection",
+      "name": "/repo/unit/last-hook.test.ts"
+    }
+  ]
+}
