@@ -1,4 +1,4 @@
-import { matchesGlob } from 'node:path/posix'
+import { matchesGlob, normalize } from 'node:path/posix'
 import type { Classification, ClassificationInput } from '@sentra/contracts'
 import { diffHeaders } from './diff-headers.js'
 
@@ -70,19 +70,21 @@ export function isTestPath(path: string, declared: readonly string[] = []): bool
   return TEST_DIRECTORY.test(path) || TEST_FILE.test(path) || declared.some(covers(path))
 }
 
+const DEEPEST = 32
+
 /**
  * A glob, or a directory for everything in it. `.` is the whole repository.
  *
  * A stack may print the whole path of the machine that ran the test. The glob is of the
- * repository, so then any end of the path will do, as in `samePath`.
+ * repository, so then any end of the path will do, as in `samePath`. Not of more directories
+ * than a path has: a stack is text that the code under test can print.
  */
 const covers = (path: string) => {
-  const ends = path.startsWith('/')
-    ? path.split('/').map((_, at, segments) => segments.slice(at).join('/'))
-    : [path]
+  const segments = path.split('/').slice(-DEEPEST)
+  const ends = path.startsWith('/') ? segments.map((_, at) => segments.slice(at).join('/')) : [path]
   return (declared: string): boolean => {
-    const pattern = declared.replace(/^(\.\/)+/, '').replace(/\/+$/, '')
-    if (pattern === '' || pattern === '.') return true
+    const pattern = normalize(declared).replace(/\/$/, '')
+    if (pattern === '.') return true
     return ends.some((end) => end.startsWith(`${pattern}/`) || matchesGlob(end, pattern))
   }
 }

@@ -183,15 +183,14 @@ describe('when the reporter format changes', () => {
 
 /** A real report of a test that ran out of time in a page object, and of one with two soft errors. */
 describe('an attempt with more than one error', () => {
-  const run = normalisePlaywrightReport(
-    JSON.parse(
-      readFileSync(
-        join(root, 'tests/fixtures/reporters/playwright-1.65.2.several-errors.json'),
-        'utf8',
-      ),
-    ) as unknown,
-    { ...meta, repositoryRoot: '/repo' },
+  const report = readFileSync(
+    join(root, 'tests/fixtures/reporters/playwright-1.65.2.several-errors.json'),
+    'utf8',
   )
+  const run = normalisePlaywrightReport(JSON.parse(report) as unknown, {
+    ...meta,
+    repositoryRoot: '/repo',
+  })
 
   it('says what a test that ran out of time was waiting for, and where', () => {
     const error = run.results[0]?.error
@@ -210,5 +209,15 @@ describe('an attempt with more than one error', () => {
     }
     expect(error?.stack).toContain('tests/checkout.spec.ts:10:23')
     expect(error?.stack).not.toContain('checkout.spec.ts:11:18')
+  })
+
+  /** The code under test prints these too. Each is a run that a careless pattern rereads. */
+  it.each([' ', '\n', '    at ', ':1', '1'])('takes no longer over a long run of %j', (part) => {
+    const long = JSON.stringify(part.repeat(50_000)).slice(1, -1)
+    const padded = report.replaceAll('"message": "', `"message": "${long}`)
+    expect(padded).not.toBe(report)
+    const started = performance.now()
+    normalisePlaywrightReport(JSON.parse(padded) as unknown, meta)
+    expect(performance.now() - started).toBeLessThan(2_000)
   })
 })

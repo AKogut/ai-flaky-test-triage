@@ -215,7 +215,7 @@ function printed(text: string): Pick<TestError, 'message' | 'snippet' | 'stack'>
     return found === -1 ? lines.length : found
   }
   const frames = at(/^ {4}at .+:\d+:\d+\)?$/)
-  const code = Math.min(frames, at(/^\s*>?\s*\d+ \|/))
+  const code = Math.min(frames, at(/^ *(?:> *)?\d+ \|/))
   // Playwright names the file above the code when it is not the file of the test.
   const message = lines.slice(0, Math.min(code, at(/^ {3}at \S.*:\d+$/)))
   const error: TestError = { message: message.join('\n').trim() }
@@ -241,7 +241,7 @@ function toError(
   ]
   const error: TestError = { message: relative(messages.filter((m) => m !== '').join('\n\n')) }
 
-  const placed = /\n\s+at /.test(raw.stack ?? '')
+  const placed = /^ +at /m.test(raw.stack ?? '')
     ? raw
     : { ...raw, ...others.find(({ stack }) => stack !== undefined) }
   if (placed.stack !== undefined) error.stack = relative(placed.stack)
