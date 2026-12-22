@@ -65,3 +65,8 @@ run with the `live_triage` input. What has been sent from a maintainer's machine
 dataset, the demo, three failures of #255 and seven of #344. CI has sent seven failures of #350 and six of
 #353. All of them are public. Anyone enabling the agent job on a private fork should understand this before adding an
 API key.
+
+In another repository the [action](docs/use-it.md) sends nothing to the API unless its `anthropic-api-key` input is set. It does
+not read the key or the token that the SDK would find in the job's environment. It refuses `pull_request_target`, installs from
+the lockfile without running any package's install script, and pins the actions it uses to a commit. `ANTHROPIC_BASE_URL` still
+holds if the job sets it, for whoever sends their requests through a gateway.

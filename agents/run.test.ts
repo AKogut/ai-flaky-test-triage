@@ -329,6 +329,41 @@ describe('a run with more failures than a comment holds', () => {
   })
 })
 
+/** How `action.yml` runs it: the tool in one directory, the code under test in another (#454). */
+describe('a run on another repository', () => {
+  const elsewhere = '/work/shop'
+  const spec = 'tests/e2e/board.spec.ts'
+  const files = {
+    'analysis.json': analysis(),
+    [metricsFileFor('agent')]: readFileSync(metricsFileFor('agent'), 'utf8'),
+    [join(elsewhere, spec)]: 'the source over there',
+    [join(process.cwd(), spec)]: 'the source over here',
+  }
+  const asked = async (argv: string[]): Promise<{ report: string; prompt: string }> => {
+    const seen: ModelRequest[] = []
+    const { written } = await run(argv, { files, transport: stub(undefined, seen) })
+    return { report: written['report.md'] ?? '', prompt: JSON.stringify(seen) }
+  }
+
+  it('reads the source there, and the prompts and the measured accuracy here', async () => {
+    const { report, prompt } = await asked(['--root', elsewhere])
+    expect(prompt).toContain('the source over there')
+    expect(prompt).not.toContain('the source over here')
+    expect(report).toContain('Measured accuracy of this classifier')
+  })
+
+  it('does not promise the measured accuracy there', async () => {
+    const there = (await asked(['--root', elsewhere])).report
+    expect(there).toContain('on Sentra’s own golden dataset')
+    expect(there).toContain('Nobody has measured it on this repository')
+    expect(there).not.toContain('% of failures')
+
+    const here = (await asked([])).report
+    expect(here).toContain('on the golden dataset')
+    expect(here).toContain('% of failures')
+  })
+})
+
 describe('a run with no model', () => {
   it('still writes a report and its spans, and still exits 0', async () => {
     const result = await run([], { env: {} })
@@ -351,14 +386,15 @@ describe('a run with no model', () => {
   /** The usual case in CI: there is a key, and nobody asked this run to spend with it (#351). */
   it('says why the model was skipped when nobody asked for a live run', async () => {
     const report = (await run([], { env: {} })).written['report.md'] ?? ''
-    expect(report).toContain('only when a maintainer asks')
+    expect(report).toContain('only when its maintainers ask')
   })
 
   /** Named for what a fork PR reader needs to know, not for the missing variable. */
   it('says why the model was skipped, in terms of forks', async () => {
     const report = (await run([], { env: {} })).written['report.md'] ?? ''
     expect(report).toContain('from a fork')
-    expect(report).toContain('pull_request_target')
+    // The report is read in other repositories too, where our decision records are not.
+    expect(report).not.toContain('ADR-')
   })
 
   /** The control has to be readable, or it is not a fair comparison either. */

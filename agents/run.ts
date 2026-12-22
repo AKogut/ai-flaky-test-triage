@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { parseAnalysis, type Analysis } from '@sentra/contracts'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
 import { measuredAccuracy, measuredThreshold, metricsFileFor } from './accuracy.js'
@@ -93,6 +93,8 @@ export interface RunOptions {
   spans: string
   budget: number
   concurrency?: number
+  /** The repository the failures are of, when it is not the working directory. */
+  root?: string
 }
 
 export class UsageError extends Error {}
@@ -102,6 +104,7 @@ export const USAGE = `
   npm run agents:analyze -- [options]
 
     --analysis <path>       the analysis to triage           (default: ${ANALYSIS})
+    --root <path>           the repository it is of          (default: the working directory)
     --out <path>            where the report is written      (default: ${REPORT})
     --spans <path>          where the spans are written      (default: ${SPANS_FILE})
     --budget <tokens>       input tokens the run may spend   (default: ${String(DEFAULT_BUDGET)})
@@ -110,7 +113,7 @@ export const USAGE = `
   Every flag is also accepted as --flag=value.
 `
 
-const PATH_FLAGS = ['analysis', 'out', 'spans']
+const PATH_FLAGS = ['analysis', 'root', 'out', 'spans']
 const NUMBER_FLAGS = ['budget', 'concurrency']
 
 function wholeNumber(flag: string, value: string): number {
@@ -134,6 +137,7 @@ export function parseArgs(argv: string[]): RunOptions {
   let spans = SPANS_FILE
   let budget = DEFAULT_BUDGET
   let concurrency: number | undefined
+  let root: string | undefined
   let taken = -1
 
   for (const [i, arg] of argv.entries()) {
@@ -155,13 +159,21 @@ export function parseArgs(argv: string[]): RunOptions {
     if (inline === undefined) taken = i + 1
 
     if (flag === 'analysis') analysis = value
+    else if (flag === 'root') root = value
     else if (flag === 'out') out = value
     else if (flag === 'spans') spans = value
     else if (flag === 'budget') budget = wholeNumber(flag, value)
     else concurrency = wholeNumber(flag, value)
   }
 
-  return { analysis, out, spans, budget, ...(concurrency === undefined ? {} : { concurrency }) }
+  return {
+    analysis,
+    out,
+    spans,
+    budget,
+    ...(concurrency === undefined ? {} : { concurrency }),
+    ...(root === undefined ? {} : { root }),
+  }
 }
 
 /**
@@ -203,9 +215,8 @@ export function credentialState(
         canRun: false,
         notice:
           'The model did not run: this job was given no ANTHROPIC_API_KEY. A live run costs money, ' +
-          'so CI passes the key only when a maintainer asks for one. A pull request from a fork ' +
-          'never gets it: GitHub does not expose secrets to them, and ADR-0007 degrades rather ' +
-          'than reaching for pull_request_target.',
+          'so a workflow passes the key only when its maintainers ask for one. A pull request from a ' +
+          'fork never gets it, because GitHub does not expose secrets to them.',
       }
 }
 
@@ -219,7 +230,9 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   }
   const env = deps.env ?? process.env
   const read = deps.read ?? ((p: string) => readFileSync(p, 'utf8'))
-  const exists = deps.exists ?? ((p: string) => existsSync(p))
+  // A file, not whatever has the name: a report can call a test after a directory.
+  const exists =
+    deps.exists ?? ((p: string) => statSync(p, { throwIfNoEntry: false })?.isFile() === true)
   const log =
     deps.log ??
     ((m: string) => {
@@ -250,11 +263,16 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
     return 0
   }
 
+  // The tool reads its prompts and its own scores from the working directory. The code
+  // under test is somewhere else when the tool was brought to it: see scripts/action.ts.
+  const root = resolve(options.root ?? process.cwd())
+  const elsewhere = root !== process.cwd()
+
   const countCassettes = deps.cassetteCount ?? ((): number => listCassettes().length)
   const credentials = credentialState(env, countCassettes())
 
   // Read once, handed to every classifier. A failed read is reported, not fatal.
-  const change = await readDiff(deps.git ?? (() => openRepository()), env)
+  const change = await readDiff(deps.git ?? (() => openRepository({ cwd: root })), env)
   if (change.failure !== undefined) log(`  no diff for ${change.range}: ${change.failure}`)
   if (change.leftOut !== undefined)
     log(`  ${String(change.leftOut)} file(s) of recorded answers are left out of the diff`)
@@ -271,15 +289,15 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   // Quoted only when the committed metrics describe the classifier that ran;
   // anything else leaves the footer saying it is unscored.
   const metrics = readOptional(metricsFileFor('agent'))
-  const scored = (ran: 'agent' | 'baseline'): Pick<ReportInput, 'accuracy'> => {
+  const scored = (ran: 'agent' | 'baseline'): Pick<ReportInput, 'accuracy' | 'elsewhere'> => {
     const accuracy =
       ran === 'agent'
         ? measuredAccuracy(metrics, { classifier: 'agent', promptVersion: triagePrompt.version })
         : measuredAccuracy(readOptional(metricsFileFor('baseline')), { classifier: 'baseline' })
-    return accuracy === undefined ? {} : { accuracy }
+    return accuracy === undefined ? {} : { accuracy, elsewhere }
   }
 
-  const checkout = checkoutAt(process.cwd(), { exists, read })
+  const checkout = checkoutAt(root, { exists, read })
   const { inputFor, sourceFor } = inputsFrom(analysis, change, checkout)
 
   // Opened only once there is work: a run with nothing to triage writes

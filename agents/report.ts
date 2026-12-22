@@ -26,8 +26,12 @@ import { FIELD_CAPS, sanitiseField } from './sanitise.js'
  * One thing in it no model wrote or read: the steps of the test. See `stepLines`.
  */
 
-/** GitHub refuses an issue comment above this. Being refused is worse than being short. */
-export const COMMENT_LIMIT = 65_536
+/**
+ * GitHub refuses an issue comment above 65,536 characters. Being refused is worse than being
+ * short, and `scripts/comment.mjs` may add the name of a workflow to the marker, which is the
+ * name of a file and so no longer than 255.
+ */
+export const COMMENT_LIMIT = 65_536 - 300
 
 /** Room kept for the footer and the truncation notice, so the cap never cuts them off. */
 const RESERVE = 2_000
@@ -205,6 +209,11 @@ export interface ReportInput {
    * and no explanation reads as a report from a system that does not measure itself.
    */
   accuracy?: MeasuredAccuracy
+  /**
+   * Set when the failures are of another repository than the one the figure was
+   * measured in. The footer then says what it is not a measurement of.
+   */
+  elsewhere?: boolean
   /** Degradations the run already knows about — no key, no history, budget hit. */
   notices?: readonly string[]
   limit?: number
@@ -585,6 +594,7 @@ function renderFooter(input: ReportInput): string {
       : measured(
           input.accuracy,
           input.triaged.some((entry) => entry.rootCause !== undefined),
+          input.elsewhere === true,
         ),
     '',
   ].join('\n')
@@ -602,17 +612,25 @@ function renderFooter(input: ReportInput): string {
  * verdict. The dataset labels who owns a failure and how it behaves, not why it
  * happened, so a root cause under "81% joint" would borrow a number nobody
  * measured for it.
+ *
+ * And where the failures are another repository's, it says so. The dataset is made of
+ * this one's, and "wrong about 8% of failures" would be a promise about code that
+ * nothing here has ever seen.
  */
-function measured(accuracy: MeasuredAccuracy, explains: boolean): string {
+function measured(accuracy: MeasuredAccuracy, explains: boolean, elsewhere: boolean): string {
   const right = Math.round(accuracy.joint * 100)
   const scored =
     accuracy.classifier === 'baseline'
       ? 'baseline heuristic'
       : `prompt ${cell(accuracy.promptVersion ?? 'unversioned', 40)}`
   return (
-    `**Measured accuracy of this classifier: ${String(right)}% joint** on the golden dataset ` +
-    `(${scored}, ${cell(accuracy.slice, 40)} slice, n=${String(accuracy.n)}). It is wrong about ` +
-    `${String(100 - right)}% of failures — read the verdicts above with that in mind. ` +
+    `**Measured accuracy of this classifier: ${String(right)}% joint** on ` +
+    `${elsewhere ? 'Sentra’s own' : 'the'} golden dataset ` +
+    `(${scored}, ${cell(accuracy.slice, 40)} slice, n=${String(accuracy.n)}). ` +
+    (elsewhere
+      ? 'Nobody has measured it on this repository, and it has seen none of its failures before: ' +
+        'expect less, and read the verdicts above as a hint about where to look first. '
+      : `It is wrong about ${String(100 - right)}% of failures — read the verdicts above with that in mind. `) +
     (explains ? 'Root causes and suggested fixes are not scored at all. ' : '') +
     METHODOLOGY
   )

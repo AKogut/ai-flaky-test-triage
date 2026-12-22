@@ -1,0 +1,131 @@
+name: Sentra flaky-test triage
+description: >-
+  Reads the JSON reports of a red Playwright or Vitest run and keeps one comment on the pull request:
+  who owns each failure, the product, the test or the environment, and whether a rerun would hide it.
+author: Andrii Kohut
+branding:
+  icon: activity
+  color: yellow
+
+# How to use it, and what each input means for cost and privacy: docs/use-it.md.
+#
+# Give it a job of its own, after the jobs that run the tests. That job is then the only
+# one that can comment, it runs no code of the pull request, and the Node this sets up
+# is nobody else's.
+
+inputs:
+  reports:
+    description: >-
+      The JSON reports, one path or glob per line, relative to the workspace. Playwright's `test-results/`
+      is read from beside its report.
+    default: results.json
+  anthropic-api-key:
+    description: >-
+      Lets the model classify. Without it a heuristic does, nothing is sent anywhere and nothing is paid.
+    default: ''
+  token-budget:
+    description: The most input tokens one run may spend. Empty means Sentra's own default.
+    default: ''
+  comment:
+    description: 'Keep one comment on the pull request. Needs `pull-requests: write`.'
+    default: 'true'
+  github-token:
+    description: The token that comments.
+    default: ${{ github.token }}
+
+outputs:
+  triaged:
+    description: How many failed or flaky tests the run had.
+    value: ${{ steps.triage.outputs.triaged }}
+  report:
+    description: The path of the report, or empty when there was nothing to triage.
+    value: ${{ steps.triage.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '26'
+        package-manager-cache: false
+
+    # What the pipeline needs to run, from the lockfile, and no install script of any package.
+    - name: Install Sentra
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        npm ci --omit=dev --ignore-scripts --no-audit --no-fund --include-workspace-root \
+          --workspace @sentra/agents --workspace @sentra/contracts \
+          --workspace @sentra/flakemetry --workspace @sentra/prompts
+
+    # Two workflows of one repository may both use this, one for each suite. Each has a
+    # history and a comment of its own, by the name of its file.
+    - name: Name the workflow
+      id: workflow
+      shell: bash
+      run: |
+        file="$(basename "${GITHUB_WORKFLOW_REF%%@*}")"
+        echo "name=${file//[^A-Za-z0-9._-]/-}" >> "$GITHUB_OUTPUT"
+
+    # ADR-0004. The key is never one that exists, so this is a search for the newest entry
+    # with the prefix. Only the default branch writes one, and every branch can read it.
+    - name: Restore the run history
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/sentra-state/history.json
+        key: sentra-history-${{ steps.workflow.outputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+        # The second is for a workflow that runs on pull requests only and writes none itself.
+        restore-keys: |
+          sentra-history-${{ steps.workflow.outputs.name }}-
+          sentra-history-
+
+    - name: Triage the failures
+      id: triage
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        ./node_modules/.bin/tsx scripts/action.ts
+      env:
+        SENTRA_INPUT_REPORTS: ${{ inputs.reports }}
+        SENTRA_INPUT_BUDGET: ${{ inputs.token-budget }}
+        SENTRA_INPUT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        # The commit somebody pushed. On a pull request `github.sha` is a merge GitHub made.
+        HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        # The input is the only way to a paid run: whatever the job has set is blanked.
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        ANTHROPIC_AUTH_TOKEN: ''
+        SENTRA_LIVE: ''
+        SENTRA_RECORD: ''
+        SENTRA_REPLAY: ''
+        SENTRA_OTLP_ENDPOINT: ''
+
+    - name: Save the run history
+      if: steps.triage.outputs.history-written == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/sentra-state/history.json
+        key: sentra-history-${{ steps.workflow.outputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: Upload the report
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: always()
+      with:
+        name: triage-report
+        # One line: in a container job the runner translates the first path of a value only.
+        path: ${{ runner.temp }}/sentra
+        if-no-files-found: ignore
+
+    - name: Keep the comment
+      if: inputs.comment == 'true' && github.event_name == 'pull_request'
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        SENTRA_ACTION: ${{ github.action_path }}
+        SENTRA_REPORT: ${{ steps.triage.outputs.report }}
+        SENTRA_WORKFLOW: ${{ steps.workflow.outputs.name }}
+      with:
+        # The default is not used for an input that is there and empty, as a secret is on a fork.
+        github-token: ${{ inputs.github-token || github.token }}
+        script: |
+          const { default: comment } = await import(`${process.env.SENTRA_ACTION}/scripts/comment.mjs`)
+          const { SENTRA_REPORT: report, SENTRA_WORKFLOW: workflow } = process.env
+          await comment({ github, context, core, report, workflow })
