@@ -61,7 +61,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: test-results
-      - uses: AKogut/ai-flaky-test-triage@v1.6.0
+      - uses: AKogut/ai-flaky-test-triage@v1.7.0
         with:
           reports: |
             results.json
@@ -101,7 +101,7 @@ Give each job an artifact of its own, `results-${{ matrix.shard }}` for example.
   with:
     pattern: results-*
     path: results
-- uses: AKogut/ai-flaky-test-triage@v1.6.0
+- uses: AKogut/ai-flaky-test-triage@v1.7.0
   with:
     reports: results/**/results.json
 ```
