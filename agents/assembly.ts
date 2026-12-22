@@ -125,8 +125,9 @@ export function implicatedSource(
   checkout: Checkout,
   testSource?: string,
   prompts: typeof CURRENT_PROMPT = CURRENT_PROMPT,
+  testPaths?: readonly string[],
 ): SourceFile[] {
-  const covered = coveredPaths(subject)
+  const covered = coveredPaths(subject, testPaths)
   // The last of them is the file the test is named after, when its name gives one.
   const frames =
     siblingImplementation(subject.result.file) === null ? covered : covered.slice(0, -1)
@@ -134,7 +135,7 @@ export function implicatedSource(
     paths
       .map((path) => locate(path, checkout))
       // `board.spec.ts` beside a helper called `board.ts` is named after a part of the test.
-      .filter((path): path is string => path !== null && !isTestPath(path))
+      .filter((path): path is string => path !== null && !isTestPath(path, testPaths))
 
   const explained = tellsThemApart(prompts)
   const inStack = here(frames)
@@ -159,6 +160,7 @@ export function inputsFrom(
   analysis: Analysis,
   change: Change,
   checkout: Checkout,
+  testPaths: readonly string[] = [],
 ): Required<Pick<PipelineDeps, 'inputFor' | 'sourceFor'>> {
   const repository = confined(checkout)
   const testSource = ({ result }: AnalysedTest): string | undefined =>
@@ -173,11 +175,13 @@ export function inputsFrom(
         historyAvailable: analysis.historyAvailable,
         ...(change.diff === undefined ? {} : { diff: change.diff }),
         ...(change.changedPaths === undefined ? {} : { changedPaths: change.changedPaths }),
+        ...(testPaths.length === 0 ? {} : { testPaths: [...testPaths] }),
         ...(runContext === null ? {} : { runContext }),
         ...(source === undefined ? {} : { testSource: source }),
       }
     },
-    sourceFor: (test) => implicatedSource(test, repository, testSource(test)),
+    sourceFor: (test) =>
+      implicatedSource(test, repository, testSource(test), CURRENT_PROMPT, testPaths),
   }
 }
 

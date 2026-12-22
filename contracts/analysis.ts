@@ -192,6 +192,14 @@ export const ClassificationInputSchema = z
      * a false measurement rather than a missing one (#347).
      */
     changedPaths: z.array(z.string().min(1)).optional(),
+    /**
+     * Globs of what the repository says is test code, beside the names that show it.
+     *
+     * A suite with a repository of its own keeps page objects and selectors in `src/`, and
+     * by its path that is a product. The signals then said that the change touched product
+     * files, which is a false measurement (#459). Absent means that nobody said anything.
+     */
+    testPaths: z.array(z.string().min(1)).optional(),
     /** Source of the test itself, when the scenario turns on how it is written. */
     testSource: z.string().max(20_000).optional(),
     /** False when the run had no history to draw on — a cache miss, usually. */

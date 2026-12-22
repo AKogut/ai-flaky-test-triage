@@ -398,10 +398,10 @@ const withoutDependencies = (stack: string): string =>
     .join('\n')
 
 /** Product files the failing stack names, nearest frame first. */
-function productFrames(subject: AnalysedTest): string[] {
+function productFrames(subject: AnalysedTest, testPaths?: readonly string[]): string[] {
   const stack = withoutDependencies(subject.result.error?.stack ?? '')
   return stackPaths(stack)
-    .filter((path) => !isTestPath(path))
+    .filter((path) => !isTestPath(path, testPaths))
     .sort((a, b) => stack.indexOf(a) - stack.indexOf(b))
 }
 
@@ -412,18 +412,22 @@ function productFrames(subject: AnalysedTest): string[] {
  * Paths as they were printed, so an absolute one is still absolute-looking. Use
  * `samePath` to compare them, and `locate` in `assembly.ts` to open one.
  */
-export function coveredPaths(subject: AnalysedTest): string[] {
+export function coveredPaths(subject: AnalysedTest, testPaths?: readonly string[]): string[] {
   const sibling = siblingImplementation(subject.result.file)
-  return [...productFrames(subject), ...(sibling === null ? [] : [sibling])]
+  return [...productFrames(subject, testPaths), ...(sibling === null ? [] : [sibling])]
 }
 
 /** `paths` is every path the commit changes. A list from a diff that was cut makes `no` a guess. */
-export function diffSignal(subject: AnalysedTest, paths: readonly string[]): DiffSignal {
+export function diffSignal(
+  subject: AnalysedTest,
+  paths: readonly string[],
+  testPaths?: readonly string[],
+): DiffSignal {
   const testFile = subject.result.file
-  const product = paths.filter((path) => !isTestPath(path))
+  const product = paths.filter((path) => !isTestPath(path, testPaths))
 
-  const inStack = productFrames(subject)
-  const covered = coveredPaths(subject)
+  const inStack = productFrames(subject, testPaths)
+  const covered = coveredPaths(subject, testPaths)
   const touches = product.some((path) => covered.some((c) => samePath(path, c)))
 
   return {
@@ -542,7 +546,10 @@ export function assembleContext(
   // The input carries its own list when the diff was cut, and then the headers are not enough.
   const paths = input.changedPaths ?? changedPaths(diff)
 
-  const derived = has('derivedDiffSignal') && diff !== '' ? diffSignal(input.subject, paths) : null
+  const derived =
+    has('derivedDiffSignal') && diff !== ''
+      ? diffSignal(input.subject, paths, input.testPaths)
+      : null
 
   // `null` is withheld, and `undefined` is what the run never had. See `UntrustedInput`.
   const untrusted: UntrustedInput = {

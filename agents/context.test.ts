@@ -298,6 +298,32 @@ describe('the derived diff signal', () => {
     expect(fact?.value).toMatch(/^not established/)
   })
 
+  /**
+   * A suite with a repository of its own keeps page objects in `src/`, and the path alone
+   * says that they are the product (#459).
+   */
+  it('counts what the repository declares as test code as that', () => {
+    const paths = changedPaths(gitDiff('app/board.ts', 'app/server.ts'))
+    expect(diffSignal(input().subject, paths)).toMatchObject({
+      touchesFileUnderTest: 'yes',
+      changedPaths: 2,
+      changedProductPaths: 2,
+    })
+    expect(diffSignal(input().subject, paths, ['.'])).toMatchObject({
+      touchesFileUnderTest: 'no',
+      changedPaths: 2,
+      changedProductPaths: 0,
+    })
+
+    const files = (testPaths?: string[]) =>
+      assembleContext({
+        ...input({ diff: gitDiff('app/board.ts', 'app/server.ts') }),
+        ...(testPaths === undefined ? {} : { testPaths }),
+      }).facts.find(({ label }) => label === 'files changed')?.value
+    expect(files()).toBe('2 (2 outside tests)')
+    expect(files(['app/board.ts'])).toBe('2 (1 outside tests)')
+  })
+
   /** A 40-file refactor makes the signal nearly always true; the count is what says so. */
   it('counts what changed, so a large diff reads as dilution', () => {
     const signal = diffSignal(input().subject, changedPaths(gitDiff('a.ts', 'b.spec.ts', 'c.ts')))

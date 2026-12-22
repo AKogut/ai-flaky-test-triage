@@ -31,7 +31,7 @@ named the cause it was written to show. What is kept:
 
 - The Playwright normaliser takes the page out of `error-context.md`, and nothing else of that file. It travels in
   `analysis.json` as `error.page`.
-- A file is opened only if it is an `error-context.md` under the `test-results/` beside the report, and never through a symbolic link.
+- A file is opened only if it is an `error-context.md` that lies where the report says, in the directory of the report or in one above it, and never through a symbolic link.
 - A prompt gets it as `pageSnapshot`: untrusted, redacted, fenced, and cut at 4,000 characters, like every other field.
 - It goes only to a prompt that says what it is. `triage.v3` does, and it is not in force. The requests of `triage.v2`, of root cause and of fix
   suggestion do not change by a character.

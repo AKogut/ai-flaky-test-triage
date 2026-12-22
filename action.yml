@@ -16,9 +16,14 @@ branding:
 inputs:
   reports:
     description: >-
-      The JSON reports, one path or glob per line, relative to the workspace. Playwright's `test-results/`
-      is read from beside its report.
+      The JSON reports, one path or glob per line, relative to the workspace. What Playwright saved of a
+      failed test is read from around its report.
     default: results.json
+  test-paths:
+    description: >-
+      Test code that its path does not show, one glob per line: page objects, selectors, fixtures.
+      `.` for a repository that holds a test suite and no product.
+    default: ''
   anthropic-api-key:
     description: >-
       Lets the model classify. Without it a heuristic does, nothing is sent anywhere and nothing is paid.
@@ -87,6 +92,7 @@ runs:
         ./node_modules/.bin/tsx scripts/action.ts
       env:
         SENTRA_INPUT_REPORTS: ${{ inputs.reports }}
+        SENTRA_INPUT_TEST_PATHS: ${{ inputs.test-paths }}
         SENTRA_INPUT_BUDGET: ${{ inputs.token-budget }}
         SENTRA_INPUT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         # The commit somebody pushed. On a pull request `github.sha` is a merge GitHub made.

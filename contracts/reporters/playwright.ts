@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util'
 import { z } from 'zod'
 import {
   deriveTestId,
@@ -68,6 +69,8 @@ const PlaywrightResultSchema = z.looseObject({
   workerIndex: z.number().int().optional(),
   startTime: z.string().optional(),
   error: PlaywrightErrorSchema.optional(),
+  /** Every error of the attempt, the one above first, each as Playwright prints it. */
+  errors: z.array(PlaywrightErrorSchema).optional(),
   attachments: z.array(PlaywrightAttachmentSchema).optional(),
 })
 
@@ -200,17 +203,49 @@ interface Source {
   readTrace: ReadTrace
 }
 
+/**
+ * An error as Playwright prints it, in its parts: what it says, the code it points at and
+ * the frames. The JSON report has the first error of an attempt in parts, and the others
+ * only like this.
+ */
+function printed(text: string): Pick<TestError, 'message' | 'snippet' | 'stack'> {
+  const lines = stripVTControlCharacters(text).split('\n')
+  const at = (pattern: RegExp): number => {
+    const found = lines.findIndex((line) => pattern.test(line))
+    return found === -1 ? lines.length : found
+  }
+  const frames = at(/^ {4}at .+:\d+:\d+\)?$/)
+  const code = Math.min(frames, at(/^ *(?:> *)?\d+ \|/))
+  // Playwright names the file above the code when it is not the file of the test.
+  const message = lines.slice(0, Math.min(code, at(/^ {3}at \S.*:\d+$/)))
+  const error: TestError = { message: message.join('\n').trim() }
+  if (code < frames) error.snippet = lines.slice(code, frames).join('\n').trimEnd()
+  if (frames < lines.length) error.stack = [error.message, ...lines.slice(frames)].join('\n')
+  return error
+}
+
 function toError(
-  failing: Pick<z.infer<typeof PlaywrightResultSchema>, 'error' | 'attachments'> | undefined,
+  failing:
+    Pick<z.infer<typeof PlaywrightResultSchema>, 'error' | 'errors' | 'attachments'> | undefined,
   { relative, readAttachment, readTrace }: Source,
 ): TestError | undefined {
   const raw = failing?.error
   if (raw === undefined) return undefined
-  const error: TestError = {
-    message: relative(raw.message ?? 'Playwright reported a failure with no message'),
-  }
-  if (raw.stack !== undefined) error.stack = relative(raw.stack)
-  if (raw.snippet !== undefined) error.snippet = relative(raw.snippet)
+
+  // A test that ran out of time says only that, and the next error says what it was waiting
+  // for and where (#459). The other errors of `expect.soft` are found nowhere else either.
+  const others = (failing?.errors ?? []).slice(1).map(({ message }) => printed(message ?? ''))
+  const messages = [
+    raw.message ?? 'Playwright reported a failure with no message',
+    ...others.map(({ message }) => message),
+  ]
+  const error: TestError = { message: relative(messages.filter((m) => m !== '').join('\n\n')) }
+
+  const placed = /^ +at /m.test(raw.stack ?? '')
+    ? raw
+    : { ...raw, ...others.find(({ stack }) => stack !== undefined) }
+  if (placed.stack !== undefined) error.stack = relative(placed.stack)
+  if (placed.snippet !== undefined) error.snippet = relative(placed.snippet)
 
   const pathOf = (attachment: string): string | undefined =>
     failing?.attachments?.find(({ name }) => name === attachment)?.path

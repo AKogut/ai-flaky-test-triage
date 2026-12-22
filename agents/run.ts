@@ -95,6 +95,8 @@ export interface RunOptions {
   concurrency?: number
   /** The repository the failures are of, when it is not the working directory. */
   root?: string
+  /** What the repository says is test code. See `testPaths` in the contract. */
+  testPaths?: string[]
 }
 
 export class UsageError extends Error {}
@@ -105,6 +107,7 @@ export const USAGE = `
 
     --analysis <path>       the analysis to triage           (default: ${ANALYSIS})
     --root <path>           the repository it is of          (default: the working directory)
+    --tests <glob>          test code its name does not show (repeat for more; none by default)
     --out <path>            where the report is written      (default: ${REPORT})
     --spans <path>          where the spans are written      (default: ${SPANS_FILE})
     --budget <tokens>       input tokens the run may spend   (default: ${String(DEFAULT_BUDGET)})
@@ -113,7 +116,7 @@ export const USAGE = `
   Every flag is also accepted as --flag=value.
 `
 
-const PATH_FLAGS = ['analysis', 'root', 'out', 'spans']
+const PATH_FLAGS = ['analysis', 'root', 'tests', 'out', 'spans']
 const NUMBER_FLAGS = ['budget', 'concurrency']
 
 function wholeNumber(flag: string, value: string): number {
@@ -138,6 +141,7 @@ export function parseArgs(argv: string[]): RunOptions {
   let budget = DEFAULT_BUDGET
   let concurrency: number | undefined
   let root: string | undefined
+  const testPaths: string[] = []
   let taken = -1
 
   for (const [i, arg] of argv.entries()) {
@@ -160,6 +164,7 @@ export function parseArgs(argv: string[]): RunOptions {
 
     if (flag === 'analysis') analysis = value
     else if (flag === 'root') root = value
+    else if (flag === 'tests') testPaths.push(value)
     else if (flag === 'out') out = value
     else if (flag === 'spans') spans = value
     else if (flag === 'budget') budget = wholeNumber(flag, value)
@@ -173,6 +178,7 @@ export function parseArgs(argv: string[]): RunOptions {
     budget,
     ...(concurrency === undefined ? {} : { concurrency }),
     ...(root === undefined ? {} : { root }),
+    ...(testPaths.length === 0 ? {} : { testPaths }),
   }
 }
 
@@ -298,7 +304,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   }
 
   const checkout = checkoutAt(root, { exists, read })
-  const { inputFor, sourceFor } = inputsFrom(analysis, change, checkout)
+  const { inputFor, sourceFor } = inputsFrom(analysis, change, checkout, options.testPaths)
 
   // Opened only once there is work: a run with nothing to triage writes
   // nothing, spans included. A collector is opt-in and off in CI; see

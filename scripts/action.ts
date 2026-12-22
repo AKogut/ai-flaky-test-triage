@@ -52,15 +52,19 @@ export function writesHistory(env: NodeJS.ProcessEnv): boolean {
   )
 }
 
+/** An input that holds one thing per line. */
+const linesOf = (input = ''): string[] =>
+  input
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+
 /** The reports that are there, and the lines of the input that lead to none. */
 export function reportsIn(
   input: string,
   workspace: string,
 ): { found: string[]; missing: string[] } {
-  const lines = input
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '')
+  const lines = linesOf(input)
   const isFile = (path: string): boolean =>
     statSync(resolve(workspace, path), { throwIfNoEntry: false })?.isFile() === true
   const found = new Set<string>()
@@ -146,6 +150,7 @@ export async function main(deps: ActionDeps = {}): Promise<number> {
         [
           ...['--root', workspace],
           ...['--analysis', analysis],
+          ...linesOf(env.SENTRA_INPUT_TEST_PATHS).flatMap((glob) => ['--tests', glob]),
           ...['--out', report],
           ...['--spans', join(dir, 'otel-spans.json')],
           ...((env.SENTRA_INPUT_BUDGET ?? '') === ''

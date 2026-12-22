@@ -190,6 +190,13 @@ describe('the arguments', () => {
     expect(parseArgs(['--out', 'a.md', '--out=b.md'])).toMatchObject({ out: 'b.md' })
   })
 
+  it('keeps every value of --tests, because a repository has more than one such place', () => {
+    expect(parseArgs(['--tests', 'src/pages', '--tests=src/selectors'])).toMatchObject({
+      testPaths: ['src/pages', 'src/selectors'],
+    })
+    expect(parseArgs([])).not.toHaveProperty('testPaths')
+  })
+
   /**
    * Each of these used to be skipped or read as `NaN`: a budget nothing
    * exceeds, or a pool with no worker in it (#304).
@@ -216,7 +223,10 @@ describe('the arguments', () => {
   })
 
   it('names every flag it accepts in the usage text', () => {
-    for (const flag of ['--analysis', '--out', '--spans', '--budget', '--concurrency']) {
+    for (const flag of [
+      ...['--analysis', '--root', '--tests', '--out', '--spans'],
+      ...['--budget', '--concurrency'],
+    ]) {
       expect(USAGE).toContain(`${flag} <`)
       expect(() => parseArgs([flag])).toThrow(`${flag} needs a`)
     }

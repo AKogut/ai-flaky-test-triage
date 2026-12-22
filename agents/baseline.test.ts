@@ -96,6 +96,39 @@ describe('the path rules, as pairs of expressions', () => {
   })
 
   it.each([
+    ['src/selectors/cart.ts', ['src/selectors'], true],
+    ['src/selectors/cart.ts', ['./src/selectors/'], true],
+    ['src/selectors/cart.ts', ['src/**/*.ts'], true],
+    ['src/selectors/cart.ts', ['**'], true],
+    ['src/selectors/cart.ts', ['.'], true],
+    ['src/selectors/cart.ts', ['pages', 'src/selectors/*.ts'], true],
+    ['/__w/shop/shop/src/selectors/cart.ts', ['src/selectors'], true],
+    ['/__w/shop/shop/src/selectors/cart.ts', ['src/selectors/*.ts'], true],
+    ['src/selectors-of-the-product/cart.ts', ['src/selectors'], false],
+    ['app/src/selectors/cart.ts', ['src/selectors'], false],
+    ['src/cart.ts', ['src/selectors', '*.ts'], false],
+    ['src/cart.ts', [], false],
+  ])('reads %s as a test when the repository declares %j: %s', (path, declared, expected) => {
+    expect(isTestPath(path, declared)).toBe(expected)
+  })
+
+  /** The path is out of a stack, which the code under test prints, and the glob is a workflow's. */
+  it('take no longer over a path or a glob made of slashes', () => {
+    const slashes = '/a'.repeat(100_000)
+    const started = performance.now()
+    expect(isTestPath(slashes, ['src/pages'])).toBe(false)
+    expect(isTestPath('src/cart.ts', ['/'.repeat(100_000)])).toBe(false)
+    expect(performance.now() - started).toBeLessThan(1_000)
+  })
+
+  it('do not blame the product for a change to declared test code', () => {
+    const input = withDiff('src/selectors/cart.ts')
+    const blamed = 'the commit changes product source'
+    expect(classifyWithBaseline(input).reasoning).toContain(blamed)
+    expect(classifyWithBaseline({ ...input, testPaths: ['src'] }).reasoning).not.toContain(blamed)
+  })
+
+  it.each([
     ['docs/build.ts', false],
     ['app/docs/build.ts', true],
     ['vite.config.mjs', false],

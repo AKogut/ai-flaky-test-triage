@@ -180,3 +180,44 @@ describe('when the reporter format changes', () => {
     expect(normalisePlaywrightReport(withExtras, meta).results).toHaveLength(1)
   })
 })
+
+/** A real report of a test that ran out of time in a page object, and of one with two soft errors. */
+describe('an attempt with more than one error', () => {
+  const report = readFileSync(
+    join(root, 'tests/fixtures/reporters/playwright-1.65.2.several-errors.json'),
+    'utf8',
+  )
+  const run = normalisePlaywrightReport(JSON.parse(report) as unknown, {
+    ...meta,
+    repositoryRoot: '/repo',
+  })
+
+  it('says what a test that ran out of time was waiting for, and where', () => {
+    const error = run.results[0]?.error
+    expect(run.results[0]?.status).toBe('timedOut')
+    expect(error?.message).toContain('Test timeout of 2000ms exceeded.')
+    expect(error?.message).toContain('waiting for navigation until "load"')
+    expect(error?.message).not.toMatch(/at \.\.\/|waitForURL\(\/overview/)
+    expect(error?.stack).toContain('at Checkout.waitForOverview (pages/checkout.ts:7:21)')
+    expect(error?.snippet).toContain('>  7 |     await this.page.waitForURL(/overview/)')
+  })
+
+  it('has every one of the soft errors, and the place of the first', () => {
+    const error = run.results[1]?.error
+    for (const value of ['Desk', 'Lamp', 'Expected: 2', 'Received: 1']) {
+      expect(error?.message).toContain(value)
+    }
+    expect(error?.stack).toContain('tests/checkout.spec.ts:10:23')
+    expect(error?.stack).not.toContain('checkout.spec.ts:11:18')
+  })
+
+  /** The code under test prints these too. Each is a run that a careless pattern rereads. */
+  it.each([' ', '\n', '    at ', ':1', '1'])('takes no longer over a long run of %j', (part) => {
+    const long = JSON.stringify(part.repeat(50_000)).slice(1, -1)
+    const padded = report.replaceAll('"message": "', `"message": "${long}`)
+    expect(padded).not.toBe(report)
+    const started = performance.now()
+    normalisePlaywrightReport(JSON.parse(padded) as unknown, meta)
+    expect(performance.now() - started).toBeLessThan(2_000)
+  })
+})
