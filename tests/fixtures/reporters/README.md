@@ -22,10 +22,10 @@ not: specs in a directory of their own, two browser projects, and a Vitest suite
 Two come from [`source/endings/`](source/endings/), a project whose runs do not end in a plain pass or failure. Its second
 browser project has no name and a `testDir` of its own:
 
-| File                             | Produced by                                      | Contains                                                                                                 |
-| -------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `playwright-1.65.2.endings.json` | `npx playwright test`                            | a `test.fail` that failed, one that passed, a test without a title, and a failure in the unnamed project |
-| `playwright-1.65.2.stopped.json` | `npx playwright test --config stopped.config.ts` | a failure, and a test that `maxFailures` cut short                                                       |
+| File                             | Produced by                                      | Contains                                                                                                                                                         |
+| -------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playwright-1.65.2.endings.json` | `npx playwright test`                            | a hook that threw and the test that never ran after it, a `test.fail` that failed, one that passed, a test without a title, and a failure in the unnamed project |
+| `playwright-1.65.2.stopped.json` | `npx playwright test --config stopped.config.ts` | a failure, and a test that `maxFailures` cut short                                                                                                               |
 
 Two more are the `error-context.md` that Playwright writes for a failed test. They come from this
 repository's own end-to-end suite, because the sample specs open no page:

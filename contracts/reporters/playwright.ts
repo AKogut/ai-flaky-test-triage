@@ -65,7 +65,7 @@ const PlaywrightResultSchema = z.looseObject({
    * emitted both for years; declaring them required would turn a reporter
    * regression into a hard stop on evidence the classifier can do without.
    */
-  workerIndex: z.number().int().min(0).optional(),
+  workerIndex: z.number().int().optional(),
   startTime: z.string().optional(),
   error: PlaywrightErrorSchema.optional(),
   attachments: z.array(PlaywrightAttachmentSchema).optional(),
@@ -130,21 +130,6 @@ const PlaywrightReportSchema = z.looseObject({
 // ---------------------------------------------------------------------------
 // Normalisation
 // ---------------------------------------------------------------------------
-
-/**
- * `interrupted` maps to `timedOut` rather than `failed`.
- *
- * Both mean the assertion was never reached, which is the distinction the
- * `TestStatus` enum exists to preserve. Mapping it to `failed` would tell the
- * classifier an assertion ran and disagreed, which is not what happened.
- */
-const STATUS: Record<z.infer<typeof PlaywrightResultSchema>['status'], TestStatus> = {
-  passed: 'passed',
-  failed: 'failed',
-  timedOut: 'timedOut',
-  skipped: 'skipped',
-  interrupted: 'timedOut',
-}
 
 export interface RunMetadata {
   runId: string
@@ -242,22 +227,20 @@ function toError(
 }
 
 /**
- * What the last attempt came to, where Playwright's own verdict does not say otherwise.
+ * Playwright's own verdict, which it made of every attempt and of what was expected.
  *
- * `test.fail()` turns the two around: a test that failed as it was expected to is a test
- * that passed, and one that passed is a failure. And an attempt that Playwright stopped
- * because the run was over, after `maxFailures`, says nothing about its test.
+ * No single attempt has it. `test.fail()` turns failed and passed around, and the last
+ * attempt of a test that failed may be one that never ran, because `maxFailures` ended the
+ * run first. A test that was only cut short is skipped: nothing is known of it.
+ *
+ * `timedOut` is kept apart from `failed`, because no assertion was reached there.
  */
-function statusOf(
-  { status: verdict }: z.infer<typeof PlaywrightTestSchema>,
-  last: z.infer<typeof PlaywrightResultSchema> | undefined,
-): TestStatus {
-  if (last === undefined) return 'skipped'
-  const status = STATUS[last.status]
-  if (verdict === 'expected' && (status === 'failed' || status === 'timedOut')) return 'passed'
-  if (verdict === 'unexpected' && status === 'passed') return 'failed'
-  if (last.status === 'interrupted' && last.error === undefined) return 'skipped'
-  return status
+function statusOf({ status, results }: z.infer<typeof PlaywrightTestSchema>): TestStatus {
+  if (results.length === 0) return 'skipped'
+  if (status === 'skipped') return 'skipped'
+  if (status !== 'unexpected') return 'passed'
+  const ran = results.filter((r) => r.status !== 'skipped' && r.status !== 'interrupted')
+  return ran.at(-1)?.status === 'timedOut' ? 'timedOut' : 'failed'
 }
 
 function toResult(
@@ -273,17 +256,13 @@ function toResult(
 
   const attempts = test.results
   const last = attempts.at(-1)
-  const status = statusOf(test, last)
+  const status = statusOf(test)
 
   // A flaky test's final attempt passed, so its error is gone. Report the
   // failure that actually happened.
   const failing = [...attempts].reverse().find((r) => r.error !== undefined)
 
-  const flaky =
-    test.status === 'flaky' ||
-    (status === 'passed' &&
-      test.status !== 'expected' &&
-      attempts.some((r) => r.status === 'failed' || r.status === 'timedOut'))
+  const flaky = test.status === 'flaky'
 
   const normalised: TestResult = {
     testId: deriveTestId(file, title),
@@ -294,7 +273,10 @@ function toResult(
     // From the last attempt: the one whose outcome `status` reports. A retry can
     // land on a different worker, and attributing this test to the worker it
     // *started* on would put it in the wrong sequence.
-    ...(last?.workerIndex === undefined ? {} : { workerIndex: last.workerIndex }),
+    // -1 is a test that no worker took, after the hook before it had failed.
+    ...(last?.workerIndex === undefined || last.workerIndex < 0
+      ? {}
+      : { workerIndex: last.workerIndex }),
     ...(last?.startTime === undefined ? {} : { startedAt: last.startTime }),
     flakyWithinRun: flaky,
     durationMs: attempts.reduce((total, r) => total + r.duration, 0),

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { TestRunSchema, type TestRun } from '../test-run.js'
 import { normalisePlaywrightReport } from './playwright.js'
-import { homeOf, relativiser, type InCheckout } from './suite-home.js'
+import { checkoutOf, homeOf, relativiser, type InCheckout } from './suite-home.js'
 import { normaliseVitestReport } from './vitest.js'
 
 /**
@@ -84,6 +84,20 @@ describe('where a suite ran', () => {
   })
 })
 
+describe('the checkout of files that are named in full', () => {
+  /** The copy is not in the checkout that reads the report, and it came first. */
+  it('is not moved by a copy of a test that was built beside it', () => {
+    const names = ['/work/shop/dist/src/a.test.js', '/work/shop/src/a.test.js']
+    expect(checkoutOf(names, '/work/shop', has('src/a.test.js'))).toBe('/work/shop')
+  })
+
+  it('is found by the first file that is here, and is this one when none is', () => {
+    const names = ['/__w/shop/shop/gone.test.ts', '/__w/shop/shop/src/a.test.js']
+    expect(checkoutOf(names, '/work/shop', has('src/a.test.js'))).toBe('/__w/shop/shop')
+    expect(checkoutOf(names, '/work/shop', has())).toBe('/work/shop')
+  })
+})
+
 describe('the checkout in free text', () => {
   it('goes for both machines, the longer path first', () => {
     const relative = relativiser(['/work', '/work/shop', ''])
@@ -97,15 +111,20 @@ describe('the checkout in free text', () => {
     ['goto http://localhost:3000/app/cart', 'goto http://localhost:3000/app/cart'],
     ['at file:///app/a.ts:1, https://app/b', 'at a.ts:1, https://app/b'],
     ['\u001B[90m/app/a.ts:1', '\u001B[90ma.ts:1'],
+    ['\u001B[38;2;255;255;255m/app/a.ts:1', '\u001B[38;2;255;255;255ma.ts:1'],
     ['/app/a.ts and "/app/b.ts" in /my-app/c.ts', 'a.ts and "b.ts" in /my-app/c.ts'],
+    ["from '@/app/cart'", "from '@/app/cart'"],
+    ["waitForURL('**/app/cart')", "waitForURL('**/app/cart')"],
+    ['`${baseURL}/app/cart`', '`${baseURL}/app/cart`'],
+    ['total@file:///app/a.ts:1', 'total@a.ts:1'],
   ])('goes only where a path starts: %j', (text, expected) => {
     expect(relativiser(['/app'])(text)).toBe(expected)
   })
 
   it.each(['D:\\a\\shop', 'D:/a/shop'])('goes with either slash of Windows, from %s', (root) => {
-    const text = String.raw`at (D:\a\shop\src\cart.ts:1:8) D:/a/shop/b.ts file:///D:/a/shop/c.ts D:\a\shops\d.ts`
+    const text = String.raw`at (D:\a\shop\src\cart.ts:1:8) D:/a/shop/b.ts file:///D:/a/shop/c.ts d:\a\shop\e.ts D:\a\shops\d.ts`
     expect(relativiser([root])(text)).toBe(
-      String.raw`at (src/cart.ts:1:8) b.ts c.ts D:\a\shops\d.ts`,
+      String.raw`at (src/cart.ts:1:8) b.ts c.ts e.ts D:\a\shops\d.ts`,
     )
   })
 
@@ -162,6 +181,8 @@ describe('Playwright with a project that has no name and a directory of its own'
   it('names the file from the repository, and marks only the project with a name', () => {
     expect(() => TestRunSchema.parse(run)).not.toThrow()
     expect(ids(run)).toEqual([
+      'tests/hook.spec.ts›[api] › with a hook that throws › is given the error of the hook',
+      'tests/hook.spec.ts›[api] › with a hook that throws › never ran',
       'tests/known.spec.ts›[api] › a known bug that is still there',
       'tests/known.spec.ts›[api] › a known bug that is gone',
       'tests/known.spec.ts›[api] › (no title)',
@@ -170,16 +191,58 @@ describe('Playwright with a project that has no name and a directory of its own'
     expect(JSON.stringify(run)).not.toContain('/repo/')
   })
 
+  /** Playwright gives such a test the worker -1, which used to make the whole report invalid. */
+  it('has the failure of a hook once, and the test after it as one that did not run', () => {
+    expect(at(0)).toMatchObject({
+      status: 'failed',
+      error: { message: 'Error: the database is not there' },
+    })
+    expect(at(1)).toMatchObject({ status: 'skipped' })
+    expect(at(1)).not.toHaveProperty('workerIndex')
+  })
+
   it('has nothing to say of a test that failed as it was expected to', () => {
-    expect(at(0)).toMatchObject({ status: 'passed', flakyWithinRun: false })
-    expect(at(0)).not.toHaveProperty('error')
+    expect(at(2)).toMatchObject({ status: 'passed', flakyWithinRun: false })
+    expect(at(2)).not.toHaveProperty('error')
   })
 
   it('has a failure where one was expected and the test passed', () => {
-    expect(at(1)).toMatchObject({
+    expect(at(3)).toMatchObject({
       status: 'failed',
       error: { message: 'Expected to fail, but passed.' },
     })
+  })
+})
+
+/** What Playwright makes of the attempts, for the pairs that a reader of the last one gets wrong. */
+describe('the status of a Playwright test', () => {
+  it.each([
+    ['unexpected', ['failed', 'interrupted'], 'failed'],
+    ['unexpected', ['failed', 'skipped'], 'failed'],
+    ['unexpected', ['timedOut', 'interrupted'], 'timedOut'],
+    ['unexpected', ['failed', 'timedOut'], 'timedOut'],
+    ['unexpected', ['passed'], 'failed'],
+    ['expected', ['failed'], 'passed'],
+    ['flaky', ['failed', 'passed'], 'passed'],
+    ['flaky', ['failed', 'skipped'], 'passed'],
+    ['skipped', ['interrupted'], 'skipped'],
+    ['skipped', [], 'skipped'],
+  ])('is, for %s after %j, %s', (status, attempts, expected) => {
+    const results = attempts.map((one, retry) => ({ status: one, duration: 1, retry }))
+    const run = normalisePlaywrightReport(
+      {
+        suites: [
+          {
+            title: 'a.spec.ts',
+            specs: [{ title: 'a', file: 'a.spec.ts', tests: [{ status, results }] }],
+          },
+        ],
+        stats: { startTime: '2026-12-22T00:00:00.000Z', duration: 1 },
+      },
+      meta,
+    )
+    expect(run.results[0]?.status).toBe(expected)
+    expect(run.results[0]?.flakyWithinRun).toBe(status === 'flaky')
   })
 })
 
