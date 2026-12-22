@@ -3,13 +3,14 @@ import {
   deriveTestId,
   normaliseFilePath,
   outsideTest,
+  titleOf,
   type TestError,
   type TestResult,
   type TestRun,
   type TestStatus,
 } from '../test-run.js'
 import { stepsFrom, type Trace } from './playwright-trace.js'
-import { homeOf, relativiser, under, type InCheckout } from './suite-home.js'
+import { checkoutOf, homeOf, relativiser, under, type InCheckout } from './suite-home.js'
 
 /**
  * Playwright JSON reporter → `TestRun`.
@@ -202,9 +203,6 @@ export type ReadAttachment = (path: string) => string | null
 /** The same for a trace, which is an archive, so the caller unpacks it as well. */
 export type ReadTrace = (path: string) => Trace | null
 
-/** The title Playwright itself displays: suite path below the file, then the spec. */
-const TITLE_SEPARATOR = ' › '
-
 interface Source {
   /** Where the specs are in the repository, when the report names them from somewhere else. */
   directory: string
@@ -243,6 +241,25 @@ function toError(
   return error
 }
 
+/**
+ * What the last attempt came to, where Playwright's own verdict does not say otherwise.
+ *
+ * `test.fail()` turns the two around: a test that failed as it was expected to is a test
+ * that passed, and one that passed is a failure. And an attempt that Playwright stopped
+ * because the run was over, after `maxFailures`, says nothing about its test.
+ */
+function statusOf(
+  { status: verdict }: z.infer<typeof PlaywrightTestSchema>,
+  last: z.infer<typeof PlaywrightResultSchema> | undefined,
+): TestStatus {
+  if (last === undefined) return 'skipped'
+  const status = STATUS[last.status]
+  if (verdict === 'expected' && (status === 'failed' || status === 'timedOut')) return 'passed'
+  if (verdict === 'unexpected' && status === 'passed') return 'failed'
+  if (last.status === 'interrupted' && last.error === undefined) return 'skipped'
+  return status
+}
+
 function toResult(
   spec: z.infer<typeof PlaywrightSpecSchema>,
   test: z.infer<typeof PlaywrightTestSchema>,
@@ -251,21 +268,22 @@ function toResult(
 ): TestResult {
   // In front and in brackets, as Playwright itself prints it.
   const project = source.severalProjects ? (test.projectName ?? '') : ''
-  const title = [...(project === '' ? [] : [`[${project}]`]), ...suitePath, spec.title].join(
-    TITLE_SEPARATOR,
-  )
+  const title = titleOf([...(project === '' ? [] : [`[${project}]`]), ...suitePath], spec.title)
   const file = under(source.directory, normaliseFilePath(spec.file))
 
   const attempts = test.results
   const last = attempts.at(-1)
-  const status: TestStatus = last === undefined ? 'skipped' : STATUS[last.status]
+  const status = statusOf(test, last)
 
   // A flaky test's final attempt passed, so its error is gone. Report the
   // failure that actually happened.
   const failing = [...attempts].reverse().find((r) => r.error !== undefined)
 
-  const passedAfterFailing =
-    status === 'passed' && attempts.some((r) => r.status === 'failed' || r.status === 'timedOut')
+  const flaky =
+    test.status === 'flaky' ||
+    (status === 'passed' &&
+      test.status !== 'expected' &&
+      attempts.some((r) => r.status === 'failed' || r.status === 'timedOut'))
 
   const normalised: TestResult = {
     testId: deriveTestId(file, title),
@@ -278,15 +296,19 @@ function toResult(
     // *started* on would put it in the wrong sequence.
     ...(last?.workerIndex === undefined ? {} : { workerIndex: last.workerIndex }),
     ...(last?.startTime === undefined ? {} : { startedAt: last.startTime }),
-    flakyWithinRun: test.status === 'flaky' || passedAfterFailing,
+    flakyWithinRun: flaky,
     durationMs: attempts.reduce((total, r) => total + r.duration, 0),
     annotations: test.annotations.map((a) =>
       a.description === undefined ? a.type : `${a.type}: ${a.description}`,
     ),
   }
 
-  const error = toError(failing, source)
+  // A test that is expected to fail and did has an error, and nothing is wrong.
+  const error = status === 'passed' && !flaky ? undefined : toError(failing, source)
   if (error !== undefined) normalised.error = error
+  // One that was expected to fail and did not has none, and this is what Playwright prints.
+  else if (status === 'failed' && last?.status === 'passed')
+    normalised.error = { message: 'Expected to fail, but passed.' }
 
   return normalised
 }
@@ -320,6 +342,8 @@ function* specsOf(
 
 /** Said after the reason why a suite has no tests, and true of it as well. */
 const NO_TESTS = 'Error: No tests found'
+/** Said when `maxFailures` ended the run. The failures it counted are in the report. */
+const STOPPED_EARLY = 'Testing stopped early after '
 
 /**
  * What went wrong outside any test, as results of their own.
@@ -331,8 +355,9 @@ function outsideTests(
   errors: readonly z.infer<typeof PlaywrightErrorSchema>[],
   source: Source,
 ): TestResult[] {
-  const reasons = errors.filter(({ message }) => !(message ?? '').startsWith(NO_TESTS))
-  return (reasons.length > 0 ? reasons : errors).map((error, index) => {
+  const wrong = errors.filter(({ message }) => !(message ?? '').startsWith(STOPPED_EARLY))
+  const reasons = wrong.filter(({ message }) => !(message ?? '').startsWith(NO_TESTS))
+  return (reasons.length > 0 ? reasons : wrong).map((error, index) => {
     const named = normaliseFilePath(source.relative(error.location?.file ?? ''))
     return outsideTest(
       source.inCheckout(named) ? named : '(no file)',
@@ -378,12 +403,18 @@ export function normalisePlaywrightReport(
   const specs = [...specsOf(suites)]
   const files = [...new Set(specs.map(({ file }) => normaliseFilePath(file)))]
   const checkout = meta.repositoryRoot ?? ''
-  const home = homeOf(config?.rootDir ?? '', files, checkout, meta.inCheckout)
+  const rootDir = config?.rootDir ?? ''
+  // A spec that does not load can leave a report without specs, and then the error names it.
+  const named = errors.flatMap(({ location }) => location?.file ?? [])
+  const home =
+    homeOf(rootDir, files, checkout, meta.inCheckout) ??
+    homeOf(rootDir, [], checkoutOf(named, checkout, meta.inCheckout))
+  // One without a name counts: beside a named one it is another project.
   const projects = new Set(
     [
       ...(config?.projects ?? []).map(({ name }) => name),
       ...specs.flatMap(({ tests }) => tests.map(({ projectName }) => projectName)),
-    ].filter((name) => name !== undefined && name !== ''),
+    ].filter((name) => name !== undefined),
   )
 
   const results: TestResult[] = []

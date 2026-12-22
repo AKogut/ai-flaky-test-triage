@@ -3,13 +3,14 @@ import {
   deriveTestId,
   normaliseFilePath,
   outsideTest,
+  titleOf,
   type TestError,
   type TestResult,
   type TestRun,
   type TestStatus,
 } from '../test-run.js'
 import type { RunMetadata } from './playwright.js'
-import { homeOf, relativiser, type InCheckout } from './suite-home.js'
+import { checkoutOf, relativiser, type InCheckout } from './suite-home.js'
 
 /**
  * Vitest JSON reporter → `TestRun`.
@@ -20,10 +21,11 @@ import { homeOf, relativiser, type InCheckout } from './suite-home.js'
  * locator in it, so both reporters have to reach the same normalised shape.
  *
  * The important difference from Playwright is what Vitest does **not** record.
- * There is no retry information in the default configuration, and no per-attempt
- * history. That absence is information — it means "we do not know", not "the
- * test passed first time" — and conflating the two would manufacture confidence
- * in the `determinism` axis that the data does not support.
+ * There are no attempts in its report. A test that failed, was retried and passed is
+ * the one case that shows: it has passed, and it still has the message it failed with.
+ * For any other test the absence means "we do not know", not "it ran once", and
+ * conflating the two would manufacture confidence in the `determinism` axis that the
+ * data does not support.
  */
 
 const VitestAssertionSchema = z.looseObject({
@@ -98,22 +100,6 @@ function toError(
   return error
 }
 
-/** The checkout of the machine that ran the suite, by the first file that is in this one. */
-function checkoutOf(
-  names: readonly string[],
-  checkout: string,
-  inCheckout: InCheckout | undefined,
-): string {
-  for (const name of names.slice(0, FILES_TRIED)) {
-    const path = name.replaceAll('\\', '/')
-    const slash = path.lastIndexOf('/')
-    const home = homeOf(path.slice(0, slash), [path.slice(slash + 1)], checkout, inCheckout)
-    if (home !== null) return home.root
-  }
-  return checkout
-}
-const FILES_TRIED = 10
-
 /**
  * What a file failed with outside its tests, or null when it did not.
  *
@@ -172,16 +158,19 @@ export function normaliseVitestReport(
       // a space, so `describe('a') > it('b c')` and `describe('a b') > it('c')`
       // collapse to the same string. Rebuilding from the parts keeps them apart
       // and matches the separator the Playwright normaliser uses.
-      const title = [...assertion.ancestorTitles, assertion.title].join(' › ')
+      const title = titleOf(assertion.ancestorTitles, assertion.title)
+      // `it.fails` is not one of these: Vitest drops the message it was expected to fail with.
+      const passedAfterFailing =
+        assertion.status === 'passed' && assertion.failureMessages.length > 0
 
       const result: TestResult = {
         testId: deriveTestId(path, title),
         title,
         file: path,
         status: STATUS[assertion.status],
-        // Vitest does not retry by default and records no per-attempt history.
-        attempts: 1,
-        flakyWithinRun: false,
+        // The least it can have been. One attempt can leave several messages, so they do not count them.
+        attempts: passedAfterFailing ? 2 : 1,
+        flakyWithinRun: passedAfterFailing,
         durationMs: assertion.duration ?? 0,
         annotations:
           assertion.status === 'todo'

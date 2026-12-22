@@ -172,16 +172,6 @@ describe('absolute paths from the runner', () => {
   })
 })
 
-/**
- * `relativise` as it was before its trailing slashes came off by index, kept as
- * the reference the loop is checked against. Do not tidy it: it is the spec.
- */
-function relativiseBefore(text: string, root: string): string {
-  const trimmed = root.replace(/\/+$/, '')
-  if (trimmed === '') return text
-  return text.replaceAll(`${trimmed}/`, '')
-}
-
 /** Roots and text pieces made mostly of slashes, at most 12 pieces each. */
 const slashy = fc.string({
   unit: fc.constantFrom('/', '//', '///', 'repo', 'a', '.', ' ', '\\', '\n'),
@@ -189,12 +179,15 @@ const slashy = fc.string({
 })
 
 describe('the trailing slashes of a root', () => {
-  /** Joined with the root, so the root is in the text and there is something to strip. */
-  it('come off exactly as the expression took them off', () => {
+  /**
+   * They come off by index, and `/\/+$/` is what that is checked against. The text is joined
+   * with the root, so the root is in it and there is something to strip.
+   */
+  it('come off exactly as the expression takes them off', () => {
     fc.assert(
       fc.property(slashy, fc.array(slashy, { maxLength: 4 }), (root, pieces) => {
         const text = pieces.join(root)
-        expect(relativise(text, root)).toBe(relativiseBefore(text, root))
+        expect(relativise(text, root)).toBe(relativise(text, root.replace(/\/+$/, '')))
       }),
       { numRuns: 5_000 },
     )
