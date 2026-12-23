@@ -1,0 +1,43 @@
+{
+  "name": "newest-task-is-not-first",
+  "scenario": "The first task of the board is not the one just added.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/newest.spec.ts›puts the newest task first",
+      "title": "puts the newest task first",
+      "file": "specs/tasks/newest.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:55:44.104Z",
+      "flakyWithinRun": false,
+      "durationMs": 15575,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.task-title').first()\nExpected: \u001b[32m\"Order the new badges\"\u001b[39m\nReceived: \u001b[31m\"Write the incident postmortem\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title').first() with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title').first()\u001b[22m\n\u001b[2m    14 × locator resolved to <p class=\"task-title\">Write the incident postmortem</p>\u001b[22m\n\u001b[2m       - unexpected value \"Write the incident postmortem\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.task-title').first()\nExpected: \u001b[32m\"Order the new badges\"\u001b[39m\nReceived: \u001b[31m\"Write the incident postmortem\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title').first() with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title').first()\u001b[22m\n\u001b[2m    14 × locator resolved to <p class=\"task-title\">Write the incident postmortem</p>\u001b[22m\n\u001b[2m       - unexpected value \"Write the incident postmortem\"\u001b[22m\n\n    at specs/tasks/newest.spec.ts:7:40",
+        "snippet": "  5 |   await board.add('Order the new badges')\n  6 |\n> 7 |   await expect(board.titles().first()).toHaveText('Order the new badges')\n    |                                        ^\n  8 | })\n  9 |",
+        "page": "- paragraph: Write the incident postmortem",
+        "steps": "1. Navigate /\n2. the board answers\n3. Fill getByPlaceholder('What needs doing?')\n   matched <input value=\"\" id=\"new-task-title\" placeholder=\"What needs doing?\"/>\n   in form \"New task\"\n4. Click getByRole('button', { name: 'Add task' })\n   matched <button type=\"submit\">Add task</button>\n   in form \"New task\"\n5. Expect \"toHaveText\" locator('.task-title').first() (failed)\n   matched <p class=\"task-title\">Write the incident postmortem</p>\n   in listitem \"To do Write the incident postmortem Due Friday. Include the timeline.\""
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/newest.spec.ts›puts the newest task first",
+      "flakinessScore": 0,
+      "consecutiveFailures": 1,
+      "totalRuns": 1,
+      "statusHistory": "F",
+      "firstSeenAt": "2026-12-23T08:55:32.457Z",
+      "lastPassedAt": null,
+      "isNew": true
+    }
+  },
+  "historyAvailable": false,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('puts the newest task first', async ({ board }) => {\n  await board.open()\n  await board.add('Order the new badges')\n\n  await expect(board.titles().first()).toHaveText('Order the new badges')\n})",
+  "testPaths": ["."]
+}

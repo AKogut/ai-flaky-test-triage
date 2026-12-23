@@ -1,0 +1,43 @@
+{
+  "name": "address-has-another-parameter",
+  "scenario": "The address of the page does not match the expected pattern.",
+  "subject": {
+    "result": {
+      "testId": "specs/board/address.spec.ts›keeps the filter in the address",
+      "title": "keeps the filter in the address",
+      "file": "specs/board/address.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:55:34.071Z",
+      "flakyWithinRun": false,
+      "durationMs": 15552,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: \u001b[32m/status=active/\u001b[39m\nReceived string:  \u001b[31m\"http://127.0.0.1:5330/?filter=active\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    14 × locator resolved to <html lang=\"en\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://127.0.0.1:5330/?filter=active\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: \u001b[32m/status=active/\u001b[39m\nReceived string:  \u001b[31m\"http://127.0.0.1:5330/?filter=active\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    14 × locator resolved to <html lang=\"en\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://127.0.0.1:5330/?filter=active\"\u001b[22m\n\n    at specs/board/address.spec.ts:7:22",
+        "snippet": "  5 |   await board.show('Active')\n  6 |\n> 7 |   await expect(page).toHaveURL(/status=active/)\n    |                      ^\n  8 | })\n  9 |",
+        "page": "- main:\n  - heading \"TaskFlow\" [level=1]\n  - button \"Refresh\"\n  - text: New task\n  - textbox \"New task\":\n    - /placeholder: What needs doing?\n  - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\"\n    - button \"Active\" [pressed]\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - text: To do\n      - paragraph: Write the incident postmortem\n      - paragraph: Due Friday. Include the timeline.\n      - button \"Move up\" [disabled]\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Review the migration plan\n      - paragraph: Second pass — check the rollback path.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Draft the release notes\n      - paragraph: Wait for the eval numbers first.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Investigate the board spec\n      - paragraph: It has failed four times this week.\n      - button \"Move up\"\n      - button \"Move down\" [disabled]\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByRole('button', { name: 'Active', exact: true })\n   matched <button type=\"button\" aria-pressed=\"false\">Active</button>\n   in group \"Filter tasks\"\n4. Expect \"toHaveURL\" (failed)\n   matched <html lang=\"en\">…</html>"
+      }
+    },
+    "signal": {
+      "testId": "specs/board/address.spec.ts›keeps the filter in the address",
+      "flakinessScore": 0,
+      "consecutiveFailures": 8,
+      "totalRuns": 8,
+      "statusHistory": "FFFFFFFF",
+      "firstSeenAt": "2026-12-23T08:53:17.830Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('keeps the filter in the address', async ({ board, page }) => {\n  await board.open()\n  await board.show('Active')\n\n  await expect(page).toHaveURL(/status=active/)\n})",
+  "testPaths": ["."]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "board-not-filled-in-300-ms",
+  "scenario": "The board shows no task after it has opened.",
+  "subject": {
+    "result": {
+      "testId": "specs/board/first-paint.spec.ts›is filled as soon as it opens",
+      "title": "is filled as soon as it opens",
+      "file": "specs/board/first-paint.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:53:50.556Z",
+      "flakyWithinRun": false,
+      "durationMs": 1237,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').first()\nExpected: visible\nTimeout: 300ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').first() with timeout 300ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').first()\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').first()\nExpected: visible\nTimeout: 300ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').first() with timeout 300ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').first()\u001b[22m\n\n    at specs/board/first-paint.spec.ts:6:36",
+        "snippet": "  4 |   await board.open()\n  5 |\n> 6 |   await expect(board.rows.first()).toBeVisible({ timeout: 300 })\n    |                                    ^\n  7 | })\n  8 |",
+        "page": "- main:\n  - heading \"TaskFlow\" [level=1]\n  - button \"Refresh\"\n  - text: New task\n  - textbox \"New task\":\n    - /placeholder: What needs doing?\n  - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - status: Loading tasks…",
+        "steps": "1. Navigate /\n2. the board answers\n3. Expect \"toBeVisible\" getByTestId('task-item').first() (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/board/first-paint.spec.ts›is filled as soon as it opens",
+      "flakinessScore": 0.36,
+      "consecutiveFailures": 1,
+      "totalRuns": 4,
+      "statusHistory": "PPPF",
+      "firstSeenAt": "2026-12-23T08:53:43.910Z",
+      "lastPassedAt": "2026-12-23T08:53:47.044Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('is filled as soon as it opens', async ({ board }) => {\n  await board.open()\n\n  await expect(board.rows.first()).toBeVisible({ timeout: 300 })\n})",
+  "testPaths": ["."]
+}

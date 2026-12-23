@@ -340,6 +340,8 @@ describe('the derived diff signal', () => {
     expect(told('triage.v6', ['.'], gitDiff('src/pages/board.ts'))).toMatch(/^not in this/)
     expect(told('triage.v6', ['src/pages'])).toBeUndefined()
     expect(told('triage.v6')).toBeUndefined()
+    expect(told('triage.v7', ['.'])).toBe(told('triage.v6', ['.']))
+    expect(told('triage.v7')).toBeUndefined()
     expect(told('triage.v2', ['.'])).toBeUndefined()
   })
 

@@ -1,0 +1,43 @@
+{
+  "name": "title-field-has-no-text",
+  "scenario": "The field for the title is expected to have a text and has none.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/edit-form.spec.ts›opens the form with the title of the task",
+      "title": "opens the form with the title of the task",
+      "file": "specs/tasks/edit-form.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:56:19.562Z",
+      "flakyWithinRun": false,
+      "durationMs": 15460,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByLabel('Title')\nExpected: \u001b[32m\"Review the migration plan\"\u001b[39m\nReceived: \u001b[31m\"\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByLabel('Title') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByLabel('Title')\u001b[22m\n\u001b[2m    14 × locator resolved to <input id=\"title-2\" value=\"Review the migration plan\"/>\u001b[22m\n\u001b[2m       - unexpected value \"\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByLabel('Title')\nExpected: \u001b[32m\"Review the migration plan\"\u001b[39m\nReceived: \u001b[31m\"\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByLabel('Title') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByLabel('Title')\u001b[22m\n\u001b[2m    14 × locator resolved to <input id=\"title-2\" value=\"Review the migration plan\"/>\u001b[22m\n\u001b[2m       - unexpected value \"\"\u001b[22m\n\n    at specs/tasks/edit-form.spec.ts:8:42",
+        "snippet": "   6 |   await board.press(TASKS.migration, 'Edit')\n   7 |\n>  8 |   await expect(page.getByLabel('Title')).toHaveText(TASKS.migration)\n     |                                          ^\n   9 | })\n  10 |",
+        "page": "- textbox \"Title\": Review the migration plan",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByRole('button', { name: 'Edit', exact: true })\n   matched <button type=\"button\">Edit</button>\n   in listitem \"To do Review the migration plan Second pass — check the rollback path.\"\n4. Expect \"toHaveText\" getByLabel('Title') (failed)\n   matched <input id=\"title-2\" value=\"…\"/>\n   in listitem \"To do Title Description\""
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/edit-form.spec.ts›opens the form with the title of the task",
+      "flakinessScore": 0,
+      "consecutiveFailures": 1,
+      "totalRuns": 1,
+      "statusHistory": "F",
+      "firstSeenAt": "2026-12-23T08:56:08.073Z",
+      "lastPassedAt": null,
+      "isNew": true
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('opens the form with the title of the task', async ({ board, page }) => {\n  await board.open()\n  await board.press(TASKS.migration, 'Edit')\n\n  await expect(page.getByLabel('Title')).toHaveText(TASKS.migration)\n})",
+  "testPaths": ["."]
+}

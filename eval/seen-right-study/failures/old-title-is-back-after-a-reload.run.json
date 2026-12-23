@@ -1,0 +1,44 @@
+{
+  "name": "old-title-is-back-after-a-reload",
+  "scenario": "A renamed task has its old title after a reload.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/rename-stays.spec.ts›keeps a new title after a reload",
+      "title": "keeps a new title after a reload",
+      "file": "specs/tasks/rename-stays.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:53:11.115Z",
+      "flakyWithinRun": false,
+      "durationMs": 16249,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) })\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) })\u001b[22m\n\n    at specs/tasks/rename-stays.spec.ts:10:55",
+        "snippet": "   8 |\n   9 |   await board.open()\n> 10 |   await expect(board.row('Review the rollback plan')).toBeVisible()\n     |                                                       ^\n  11 | })\n  12 |",
+        "page": "- main:\n  - heading \"TaskFlow\" [level=1]\n  - button \"Refresh\"\n  - text: New task\n  - textbox \"New task\":\n    - /placeholder: What needs doing?\n  - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - text: To do\n      - paragraph: Write the incident postmortem\n      - paragraph: Due Friday. Include the timeline.\n      - button \"Move up\" [disabled]\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Review the migration plan\n      - paragraph: Second pass — check the rollback path.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Renew the staging certificate\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Review the release checklist\n      - paragraph: Signed off last week.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Draft the release notes\n      - paragraph: Wait for the eval numbers first.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Investigate the board spec\n      - paragraph: It has failed four times this week.\n      - button \"Move up\"\n      - button \"Move down\" [disabled]\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByTestId('task-item').filter({ has: getByText('Review the migration plan', { exact: true }) }).getByRole('button', { name: 'Edit', exact: true })\n   matched <button type=\"button\">Edit</button>\n   in listitem \"To do Review the migration plan Second pass — check the rollback path.\"\n4. Fill getByLabel('Title')\n   matched <input id=\"title-2\" value=\"…\"/>\n   in listitem \"To do Title Description\"\n5. Click getByRole('button', { name: 'Save' })\n   matched <button type=\"submit\">Save</button>\n   in listitem \"To do Title Description\"\n6. Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) })\n   matched <li data-task-id=\"2\" draggable=\"true\" data-testid=\"task-item\" class=\"task task-active\">…</li>\n7. Navigate /\n8. the board answers\n9. Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Review the rollback plan', { exact: true }) }) (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/rename-stays.spec.ts›keeps a new title after a reload",
+      "flakinessScore": 0.16,
+      "consecutiveFailures": 1,
+      "totalRuns": 9,
+      "statusHistory": "PPPPPPPPF",
+      "firstSeenAt": "2026-12-23T08:53:03.417Z",
+      "lastPassedAt": "2026-12-23T08:53:29.731Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('keeps a new title after a reload', async ({ board }) => {\n  await board.open()\n  await board.rename(TASKS.migration, 'Review the rollback plan')\n  await expect(board.row('Review the rollback plan')).toBeVisible()\n\n  await board.open()\n  await expect(board.row('Review the rollback plan')).toBeVisible()\n})",
+  "testPaths": ["."],
+  "diff": "diff --git a/README.md b/README.md\nindex d899623..b7f1d1c 100644\n--- a/README.md\n+++ b/README.md\n@@ -9,4 +9,10 @@ npm ci\n npx playwright test\n ```\n \n+One file at a time, with the browser on screen:\n+\n+```sh\n+npx playwright test specs/board/open.spec.ts --headed\n+```\n+\n The address of the board is in the settings of the job.\n"
+}

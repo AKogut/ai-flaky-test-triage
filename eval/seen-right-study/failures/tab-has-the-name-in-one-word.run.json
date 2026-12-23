@@ -1,0 +1,43 @@
+{
+  "name": "tab-has-the-name-in-one-word",
+  "scenario": "The title of the page is not the expected one.",
+  "subject": {
+    "result": {
+      "testId": "specs/board/title.spec.ts›has the name of the product in the tab",
+      "title": "has the name of the product in the tab",
+      "file": "specs/board/title.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:55:19.990Z",
+      "flakyWithinRun": false,
+      "durationMs": 15321,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveTitle\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected: \u001b[32m\"Task\u001b[7m \u001b[27mFlow\"\u001b[39m\nReceived: \u001b[31m\"TaskFlow\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveTitle\" with timeout 5000ms\u001b[22m\n\u001b[2m    14 × locator resolved to <html lang=\"en\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"TaskFlow\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveTitle\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected: \u001b[32m\"Task\u001b[7m \u001b[27mFlow\"\u001b[39m\nReceived: \u001b[31m\"TaskFlow\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveTitle\" with timeout 5000ms\u001b[22m\n\u001b[2m    14 × locator resolved to <html lang=\"en\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"TaskFlow\"\u001b[22m\n\n    at specs/board/title.spec.ts:6:22",
+        "snippet": "  4 |   await board.open()\n  5 |\n> 6 |   await expect(page).toHaveTitle('Task Flow')\n    |                      ^\n  7 | })\n  8 |",
+        "page": "- main:\n  - heading \"TaskFlow\" [level=1]\n  - button \"Refresh\"\n  - text: New task\n  - textbox \"New task\":\n    - /placeholder: What needs doing?\n  - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - text: To do\n      - paragraph: Write the incident postmortem\n      - paragraph: Due Friday. Include the timeline.\n      - button \"Move up\" [disabled]\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Review the migration plan\n      - paragraph: Second pass — check the rollback path.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Renew the staging certificate\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Review the release checklist\n      - paragraph: Signed off last week.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Draft the release notes\n      - paragraph: Wait for the eval numbers first.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Investigate the board spec\n      - paragraph: It has failed four times this week.\n      - button \"Move up\"\n      - button \"Move down\" [disabled]\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Expect \"toHaveTitle\" (failed)\n   matched <html lang=\"en\">…</html>"
+      }
+    },
+    "signal": {
+      "testId": "specs/board/title.spec.ts›has the name of the product in the tab",
+      "flakinessScore": 0,
+      "consecutiveFailures": 5,
+      "totalRuns": 5,
+      "statusHistory": "FFFFF",
+      "firstSeenAt": "2026-12-23T08:53:58.419Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('has the name of the product in the tab', async ({ board, page }) => {\n  await board.open()\n\n  await expect(page).toHaveTitle('Task Flow')\n})",
+  "testPaths": ["."]
+}

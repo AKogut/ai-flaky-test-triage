@@ -1817,7 +1817,73 @@ The run cost $0.78, for 770 answers and 80 that had to be asked again. The answe
 
 **What another try would need** is in #466: the part for `determinism` as it is, and the part for `owner` only where the test has passed before.
 The three fixtures have been seen now, so they can show that nothing got worse and not that new words work. That takes new failures of
-tests that never passed.
+tests that never passed. [The second try](#a-product-that-lives-elsewhere-the-second-try) has them.
+
+## A product that lives elsewhere, the second try
+
+**Not measured yet.** #466 tries once more what [the first rubric](#a-product-that-lives-elsewhere) did not do: tell a regression from a failure that
+comes and goes, and leave the test's own failures with the test. The rule below is merged before the first answer is bought.
+
+`triage.v7` is `triage.v6` with another part for `owner` ([`rubric.v4.md`](../prompts/rubric.v4.md)). It is asked in the same words, in the same
+repositories: those that say they hold no product.
+
+- **A test speaks for itself only if it passed before.** Where the history has a pass from before this streak, a test that the diff does not touch
+  did not become wrong by itself. Where no pass is on record, nobody has seen it right, and the owner is decided as in any other repository.
+- **A budget can be an unsafe assumption.** One that the test sets itself, well under a second, for something that a server has to answer. The default
+  budget is not one, and neither is one of a second or more.
+- **The part for `determinism` stays, with one addition.** A wait names a cause that comes and goes if its budget is too short in that sense. Without this
+  the two halves of the rubric would read the same budget in two ways.
+- **The reasoning says less.** Where the product is blamed it ends with "broken, or changed on purpose". The first try asked for that in free words,
+  and about one answer in eight had to be asked for again.
+
+### The new failures
+
+All 26 were run on 2026-12-23, after the rubric was written, and are in `eval/seen-right-study/failures`. They are new tests of the suite that was made for the
+first try. Every attempt of each failed.
+
+| Failures                | Number | What went wrong                                                                                                    | Verdict                    |
+| ----------------------- | -----: | ------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| The test never passed   |     12 | It was wrong from its first line. Six failed on every run on record, three on the first, and three have no history | `test_code`, deterministic |
+| The budget is too short |      6 | The test allows 100 to 300 ms, and the server took 700 for one run. Three have a mixed history                     | `test_code`, intermittent  |
+| New regressions         |      8 | The application was broken in one place each, after 2 to 12 green runs. Six tests set a budget of 2 to 10 seconds  | `app_code`, deterministic  |
+
+- **The new regressions are there to catch the opposite mistake.** A rubric that speaks of short budgets can find one in every test that sets a budget.
+- **The verdicts were checked by running the tests once more.** The six with a short budget passed, and the eight regressions failed again. The twelve that
+  never passed fail against the application as it is.
+- **What the first try was asked is asked again,** all 87 questions of it. Its answers under `triage.v2` stand.
+- **`triage.v6` is asked about the 26 as well.** No condition reads that. It says whether the new failures show what the first try got wrong.
+
+### The rule for the second try
+
+Merged before the first answer was bought. Five samples a failure and version, `claude-haiku-5-5`. If all eight hold, `triage.v7` goes into force in
+repositories that say they hold no product, and `triage.v2` stays in force in all others. Otherwise `triage.v2` stays everywhere. `decide` in
+`eval/seen-right-study.ts` is this rule. An answer is right when the consensus is right on both axes, and lost when it was right under `triage.v2` and is not
+under `triage.v7`.
+
+On the new failures:
+
+1. **The test keeps what is the test's:** at most one of the 12 that never passed is lost.
+2. **A budget that is too short is seen:** at least 5 of the 6 are right.
+3. **Regressions are caught:** at least 6 of the 8, and at least 4 more than under `triage.v2`.
+
+On those of the first try:
+
+4. **What it reached is kept:** at least 7 of its 10 regressions, and at least half of the 21 known failures.
+5. **No failure that comes and goes is newly called deterministic,** of its six.
+6. **Nothing is lost where the test is at fault or the diff has the cause,** of its 8 failures of that kind.
+7. **At most one of 20 fixtures is lost.** This is the condition that `triage.v6` did not meet.
+8. **Without a history nothing gets worse.** The owner of the known failures is named at most once less than under `triage.v2`.
+
+What to know about the rule:
+
+- **Only the first three conditions can show that the new words work.** The rubric was written with the failures of the first try in view.
+- **The last condition gives something back.** Without a history `triage.v6` named the owner of 18 known failures and `triage.v2` of 13. No pass is on record
+  there, so `triage.v7` is expected to do as well as `triage.v2` and no better. One may be lost by chance.
+- **A regression that outlives the history is read as today.** Once the last pass has left the record, the test counts as one that nobody has seen right.
+- **What the first try could not tell stays that way.** A failure that comes back later is still expected to be called deterministic on its first run. Neither
+  can the evidence tell an intended change from a defect.
+- **The same hand wrote the rubric, the tests and the faults,** and the suite is one. The held-out slice cannot confirm the result: none of its fixtures
+  says that its product is elsewhere.
 
 ## Source for an end-to-end failure
 

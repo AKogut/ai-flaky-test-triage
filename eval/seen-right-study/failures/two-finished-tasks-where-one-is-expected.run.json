@@ -1,0 +1,43 @@
+{
+  "name": "two-finished-tasks-where-one-is-expected",
+  "scenario": "The list of finished tasks has two rows where one is expected.",
+  "subject": {
+    "result": {
+      "testId": "specs/board/completed.spec.ts›lists the finished tasks",
+      "title": "lists the finished tasks",
+      "file": "specs/board/completed.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:53:47.416Z",
+      "flakyWithinRun": false,
+      "durationMs": 15522,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item')\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m2\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item')\u001b[22m\n\u001b[2m    14 × locator resolved to 2 elements\u001b[22m\n\u001b[2m       - unexpected value \"2\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item')\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m2\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item')\u001b[22m\n\u001b[2m    14 × locator resolved to 2 elements\u001b[22m\n\u001b[2m       - unexpected value \"2\"\u001b[22m\n\n    at specs/board/completed.spec.ts:7:28",
+        "snippet": "  5 |   await board.show('Completed')\n  6 |\n> 7 |   await expect(board.rows).toHaveCount(1)\n    |                            ^\n  8 | })\n  9 |",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\"\n  - generic:\n    - generic: New task\n    - textbox \"New task\":\n      - /placeholder: What needs doing?\n    - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\"\n    - button \"Active\"\n    - button \"Completed\" [active] [pressed]\n  - list:\n    - listitem:\n      - generic: Done\n      - paragraph: Renew the staging certificate\n      - generic:\n        - button \"Move up\" [disabled]\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - generic:\n        - paragraph: Review the release checklist\n        - paragraph: Signed off last week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\" [disabled]\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByRole('button', { name: 'Completed', exact: true })\n   matched <button type=\"button\" aria-pressed=\"false\">Completed</button>\n   in group \"Filter tasks\"\n4. Expect \"toHaveCount\" getByTestId('task-item') (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/board/completed.spec.ts›lists the finished tasks",
+      "flakinessScore": 0,
+      "consecutiveFailures": 3,
+      "totalRuns": 3,
+      "statusHistory": "FFF",
+      "firstSeenAt": "2026-12-23T08:52:58.358Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('lists the finished tasks', async ({ board }) => {\n  await board.open()\n  await board.show('Completed')\n\n  await expect(board.rows).toHaveCount(1)\n})",
+  "testPaths": ["."]
+}
