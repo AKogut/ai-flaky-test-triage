@@ -31,6 +31,9 @@ import type { MeasuredAccuracy } from './report.js'
 export const metricsFileFor = (classifier: RanClassifier['classifier']): string =>
   classifier === 'agent' ? 'eval/metrics.json' : 'eval/baseline-metrics.json'
 
+/** The same for the model where the repository holds no product, and triage has a prompt of its own. */
+export const METRICS_WITHOUT_PRODUCT = 'eval/elsewhere-metrics.json'
+
 /**
  * The part of the snapshot the footer needs.
  *
@@ -48,6 +51,8 @@ const SnapshotSchema = z.object({
   n: z.number().int().positive(),
   joint: z.object({ point: z.number().min(0).max(1) }),
   rootCauseThreshold: z.number().min(0).max(1).nullable().default(null),
+  /** What was scored: the golden dataset, or failures of a suite without its product. */
+  scored: z.enum(['dataset', 'suite']).default('dataset'),
 })
 type Snapshot = z.infer<typeof SnapshotSchema>
 
@@ -96,6 +101,7 @@ export function measuredAccuracy(
     slice: snapshot.slice,
     classifier: snapshot.classifier,
     promptVersion: snapshot.promptVersion,
+    ...(snapshot.scored === 'suite' && { ofASuite: true }),
   }
 }
 

@@ -325,7 +325,8 @@ the user message, with nothing interpolated across the line. That split is the r
 any other placeholder: a prompt file that could interpolate evidence would be a prompt file that
 can put attacker text inside an instruction.
 
-System (`prompts/triage.v2.md`):
+System (`prompts/triage.v2.md`, and `prompts/triage.v7.md` [where a repository says it holds no
+product](eval-methodology.md#what-the-second-try-did)):
 
 1. Role, and what the output is for.
 2. The rubric — the two-axis definition and the ordered labelling rules, substituted verbatim from
@@ -415,8 +416,8 @@ threshold is read off the calibration curve, not picked by hand — see
 [eval-methodology.md](eval-methodology.md#4-confidence-calibration).
 
 **The evaluation switches it on, and nothing else does.** `npm run eval` writes the threshold it derived
-to `eval/metrics.json`, as `rootCauseThreshold`, and `agents:analyze` reads it from there. There is no
-flag and no default. A threshold says that verdicts this confident were shown to be right often enough,
+to `eval/metrics.json`, as `rootCauseThreshold`, and `agents:analyze` reads it from there, or from
+`eval/elsewhere-metrics.json` where the repository holds no product. There is no flag and no default. A threshold says that verdicts this confident were shown to be right often enough,
 and that was shown about one prompt. So when the metrics belong to another triage prompt, or the
 evaluation supported no threshold, the agent does not run, and the log says why. A new triage prompt
 switches it off until that prompt is scored, and the run that scores it switches it on again.

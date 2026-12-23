@@ -77,6 +77,13 @@ export const CURRENT_PROMPT: Readonly<Record<Agent, string>> = {
   'fix-suggestion': 'fix-suggestion.v4',
 }
 
+/**
+ * Triage in a repository that says it holds no product: `triage.v2` with rules for a
+ * product that changes without a commit there. Measured in
+ * docs/eval-methodology.md#what-the-second-try-did.
+ */
+export const TRIAGE_WITHOUT_PRODUCT = 'triage.v7'
+
 export class PromptError extends Error {
   constructor(message: string) {
     super(message)

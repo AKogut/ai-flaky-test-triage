@@ -1703,7 +1703,7 @@ npx tsx eval/fix-names-study.ts
 ## A product that lives elsewhere
 
 **Measured on 2026-12-22, and the answer is no, by two fixtures.** Five of the six conditions below hold, and all ten new regressions are caught
-where none was before. The last condition allows one fixture to be lost, and three are, so `triage.v2` stays in force everywhere
+where none was before. The last condition allows one fixture to be lost, and three are, so `triage.v6` never came into force
 ([what the rubric did](#what-the-rubric-for-a-product-elsewhere-did)).
 
 #460 asks for triage to tell a regression from a failure that comes and goes when the product is not in the repository. The rule below was
@@ -1817,12 +1817,15 @@ The run cost $0.78, for 770 answers and 80 that had to be asked again. The answe
 
 **What another try would need** is in #466: the part for `determinism` as it is, and the part for `owner` only where the test has passed before.
 The three fixtures have been seen now, so they can show that nothing got worse and not that new words work. That takes new failures of
-tests that never passed. [The second try](#a-product-that-lives-elsewhere-the-second-try) has them.
+tests that never passed. [The second try](#a-product-that-lives-elsewhere-the-second-try) had them, and is in force.
 
 ## A product that lives elsewhere, the second try
 
-**Not measured yet.** #466 tries once more what [the first rubric](#a-product-that-lives-elsewhere) did not do: tell a regression from a failure that
-comes and goes, and leave the test's own failures with the test. The rule below is merged before the first answer is bought.
+**Measured on 2026-12-23, and the answer is yes.** All eight conditions below hold, two of them with nothing to spare. `triage.v7` is in force in
+repositories that say they hold no product, and `triage.v2` in all others ([what the second try did](#what-the-second-try-did)).
+
+#466 tried once more what [the first rubric](#a-product-that-lives-elsewhere) did not do: tell a regression from a failure that
+comes and goes, and leave the test's own failures with the test. The rule below was merged before the first answer was bought.
 
 `triage.v7` is `triage.v6` with another part for `owner` ([`rubric.v4.md`](../prompts/rubric.v4.md)). It is asked in the same words, in the same
 repositories: those that say they hold no product.
@@ -1884,6 +1887,55 @@ What to know about the rule:
   can the evidence tell an intended change from a defect.
 - **The same hand wrote the rubric, the tests and the faults,** and the suite is one. The held-out slice cannot confirm the result: none of its fixtures
   says that its product is elsewhere.
+
+### What the second try did
+
+| Condition                                                                       | Result                  | Met |
+| ------------------------------------------------------------------------------- | ----------------------- | --- |
+| 1. At most one of the 12 tests that never passed is lost                        | one                     | yes |
+| 2. 5 of the 6 with a budget that is too short are right                         | 6, and 6 before         | yes |
+| 3. 6 of the 8 new regressions are caught, and 4 more than before                | on 8, and on 2 before   | yes |
+| 4. 7 of the first 10 regressions, and half of the 21 known failures             | 10 and 19               | yes |
+| 5. No failure that comes and goes is newly called deterministic                 | none                    | yes |
+| 6. Nothing is lost where the test is at fault or the diff has the cause         | none                    | yes |
+| 7. At most one of 20 fixtures is lost                                           | one                     | yes |
+| 8. Without a history the owner of the known failures is named at most once less | on 17, and on 13 before | yes |
+
+Answers with both right, five a failure:
+
+| Failures                          | Answers | `triage.v2` | `triage.v6` | `triage.v7` |
+| --------------------------------- | ------: | ----------: | ----------: | ----------: |
+| **New:** the test never passed    |      60 |          19 |          10 |          19 |
+| **New:** the budget is too short  |      30 |          29 |           9 |          29 |
+| **New:** regressions              |      40 |           6 |          40 |          40 |
+| Regressions of the first try      |      50 |           1 |          49 |          49 |
+| The test is at fault              |      20 |           7 |          14 |          16 |
+| Come and go                       |      30 |          20 |          20 |          21 |
+| Known failures, after green runs  |     105 |           0 |          94 |          94 |
+| Known failures, without a history |     105 |          70 |          90 |          84 |
+| The cause is in the diff          |      20 |          20 |          20 |          20 |
+| Fixtures without a diff           |     100 |          98 |          85 |          93 |
+| Comes back later                  |       5 |           4 |           0 |           1 |
+
+- **The new words work on failures they were not written from.** `triage.v6` takes 9 answers of 19 from tests that never passed, and 20 of 29 from
+  tests with a short budget. `triage.v7` takes none of either in sum. It catches every new regression, those in tests that set a budget included.
+- **It does not make triage good at a test that never passed.** 19 answers of 60 are right, as many as before. Six of the twelve tests are not blamed
+  once by any version: "Completed" where the page says "Done", or one row where there are two. The error shows a page that is not what the test expects, and
+  the answers believe the test.
+- **Two conditions hold with nothing to spare.** One test that never passed is lost, `no-rows-under-the-test-id`, with 2 right answers of 5 where there were 4.
+  One fixture is, `board-opens-with-a-row-the-list-leaves-out`, with none where there were 3. That fixture was lost under
+  `triage.v6` too, and has decided [a study before](#what-the-steps-did). `top-row-missing-after-it-is-completed` is kept with 3 of 5, and had 5.
+- **The part for tests that passed reaches a little further than it says.** Without a history the owner was expected as often as under `triage.v2`, and
+  is named on 17 known failures where that has 13. Here this helps. On the two failures above it is the likely reason for the loss.
+- **The price is the same as in the first try.** The failure that comes back later is called a regression on its first run, in four answers of five.
+- **Every question got an answer.** The first try left five without one, and 38 answers were asked for again where it took 58 for fewer questions.
+
+**What a report says there.** The figure in its footer is 65%, 17 of the 26 new failures, and not the 92% of the dataset, which was not scored under this
+prompt. Eighteen of those 26 are of the two kinds that the first rubric got wrong, so it is no estimate of what a suite meets. Root cause waits for a confidence of 0.60,
+[read off](#4-confidence-calibration) the same 130 answers. Both are in `eval/elsewhere-metrics.json`.
+
+The run cost $0.75, for 825 answers and 54 that had to be asked again. The answers are in `eval/seen-right-study/answers`, and
+`eval/seen-right-study.test.ts` recomputes both tables and the figures from them.
 
 ## Source for an end-to-end failure
 

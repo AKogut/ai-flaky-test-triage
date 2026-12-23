@@ -1,5 +1,5 @@
 import type { AnalysedTest, Analysis } from '@sentra/contracts'
-import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
+import { CURRENT_PROMPT, loadPrompt, TRIAGE_WITHOUT_PRODUCT } from '@sentra/prompts'
 import { describe, expect, it } from 'vitest'
 import {
   agentsOn,
@@ -9,6 +9,7 @@ import {
   inputsFrom,
   locate,
   promptsBehind,
+  promptsFor,
   type Checkout,
 } from './assembly.js'
 import type { TriagedTest } from './pipeline.js'
@@ -335,6 +336,19 @@ describe('the agents of a run', () => {
       CURRENT_PROMPT['fix-suggestion'],
     ])
     expect(rootCause?.system).toBe(loadPrompt(CURRENT_PROMPT['root-cause']).system)
+  })
+
+  /** #466. Only triage has rules for a product that changes without a commit. */
+  it('run triage under a prompt of its own where the repository holds no product', () => {
+    expect(promptsFor()).toBe(CURRENT_PROMPT)
+    expect(promptsFor(['src/pages'])).toBe(CURRENT_PROMPT)
+    const prompts = promptsFor(['.'])
+    expect(prompts).toEqual({ ...CURRENT_PROMPT, triage: TRIAGE_WITHOUT_PRODUCT })
+    expect(agentsOn(transport, checkout({}), prompts).triage).toMatchObject({
+      promptVersion: TRIAGE_WITHOUT_PRODUCT,
+      system: loadPrompt(TRIAGE_WITHOUT_PRODUCT).system,
+    })
+    expect(promptsBehind([], prompts)).toEqual({ triage: TRIAGE_WITHOUT_PRODUCT })
   })
 
   /** The files a hypothesis names are checked against the same fenced checkout. */

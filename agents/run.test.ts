@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { CURRENT_PROMPT } from '@sentra/prompts'
+import { CURRENT_PROMPT, TRIAGE_WITHOUT_PRODUCT } from '@sentra/prompts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShallowCheckoutError, type GitReader } from './git.js'
 import { DEGRADATIONS } from './report.js'
-import { metricsFileFor } from './accuracy.js'
+import { METRICS_WITHOUT_PRODUCT, metricsFileFor } from './accuracy.js'
 import { MODEL_CONFIG } from './model-client.js'
 import { credentialState, main, parseArgs, USAGE, UsageError, type RunDeps } from './run.js'
 import type { IdGenerator } from './spans.js'
@@ -532,6 +532,30 @@ describe('the accuracy the footer quotes', () => {
     expect(control.written['report.md']).toContain('Measured accuracy of this classifier: 35%')
     const model = await run([], { files, transport: stub() })
     expect(model.written['report.md']).toContain('Measured accuracy of this classifier: 62%')
+  })
+
+  /** #466. Another prompt answers there, so another file says how well it does. */
+  it('quotes the figure for a suite where the repository holds no product', async () => {
+    const files = {
+      'analysis.json': analysis(),
+      [metricsFileFor('agent')]: agentMetrics(),
+      [METRICS_WITHOUT_PRODUCT]: metrics({
+        classifier: 'agent',
+        promptVersion: TRIAGE_WITHOUT_PRODUCT,
+        scored: 'suite',
+        joint: { point: 0.65 },
+      }),
+    }
+    const told = async (...argv: string[]) =>
+      (await run(argv, { files, transport: stub() })).written['report.md'] ?? ''
+    const suite = await told('--tests', '.')
+    expect(suite).toContain('Measured accuracy of this classifier: 65% joint')
+    expect(suite).toContain('26 failures of a test suite whose product is not in its repository')
+    expect(suite).toContain(`triage \`${TRIAGE_WITHOUT_PRODUCT}\``)
+    expect(suite).not.toContain('golden dataset')
+    const product = await told('--tests', 'src/pages')
+    expect(product).toContain('Measured accuracy of this classifier: 62% joint')
+    expect(product).toContain(`triage \`${CURRENT_PROMPT.triage}\``)
   })
 
   /** A key in CI with only baseline numbers committed: the model ran, and nobody scored it. */
