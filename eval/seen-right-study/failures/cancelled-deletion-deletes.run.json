@@ -1,0 +1,43 @@
+{
+  "name": "cancelled-deletion-deletes",
+  "scenario": "A task is not on the board although its deletion was cancelled.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/cancel-delete.spec.ts›keeps a task when the deletion is cancelled",
+      "title": "keeps a task when the deletion is cancelled",
+      "file": "specs/tasks/cancel-delete.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:55:00.115Z",
+      "flakyWithinRun": false,
+      "durationMs": 6620,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) })\nExpected: visible\nTimeout: 2000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }) with timeout 2000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) })\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) })\nExpected: visible\nTimeout: 2000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }) with timeout 2000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) })\u001b[22m\n\n    at specs/tasks/cancel-delete.spec.ts:10:40",
+        "snippet": "   8 |\n   9 |   await board.open()\n> 10 |   await expect(board.row(TASKS.notes)).toBeVisible({ timeout: 2_000 })\n     |                                        ^\n  11 | })\n  12 |",
+        "page": "- main:\n  - heading \"TaskFlow\" [level=1]\n  - button \"Refresh\"\n  - text: New task\n  - textbox \"New task\":\n    - /placeholder: What needs doing?\n  - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - text: To do\n      - paragraph: Write the incident postmortem\n      - paragraph: Due Friday. Include the timeline.\n      - button \"Move up\" [disabled]\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Review the migration plan\n      - paragraph: Second pass — check the rollback path.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Renew the staging certificate\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Review the release checklist\n      - paragraph: Signed off last week.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Investigate the board spec\n      - paragraph: It has failed four times this week.\n      - button \"Move up\"\n      - button \"Move down\" [disabled]\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByRole('button', { name: 'Delete', exact: true })\n   matched <button type=\"button\">Delete</button>\n   in listitem \"To do Draft the release notes Wait for the eval numbers first.\"\n4. Click getByRole('button', { name: 'Cancel' })\n   matched <button type=\"button\">Cancel</button>\n   in listitem \"To do Draft the release notes Wait for the eval numbers first.\"\n5. Navigate /\n6. the board answers\n7. Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }) (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/cancel-delete.spec.ts›keeps a task when the deletion is cancelled",
+      "flakinessScore": 0.12,
+      "consecutiveFailures": 5,
+      "totalRuns": 9,
+      "statusHistory": "PPPPFFFFF",
+      "firstSeenAt": "2026-12-23T08:53:07.777Z",
+      "lastPassedAt": "2026-12-23T08:53:29.731Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('keeps a task when the deletion is cancelled', async ({ board, page }) => {\n  await board.open()\n  await board.press(TASKS.notes, 'Delete')\n  await page.getByRole('button', { name: 'Cancel' }).click()\n\n  await board.open()\n  await expect(board.row(TASKS.notes)).toBeVisible({ timeout: 2_000 })\n})",
+  "testPaths": ["."]
+}

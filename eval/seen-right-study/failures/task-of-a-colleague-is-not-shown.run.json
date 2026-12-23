@@ -1,0 +1,44 @@
+{
+  "name": "task-of-a-colleague-is-not-shown",
+  "scenario": "A task that somebody else added is not on the board after a refresh.",
+  "subject": {
+    "result": {
+      "testId": "specs/board/colleague.spec.ts›shows what a colleague added after a refresh",
+      "title": "shows what a colleague added after a refresh",
+      "file": "specs/board/colleague.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:54:02.321Z",
+      "flakyWithinRun": false,
+      "durationMs": 30483,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Invite the auditors', { exact: true }) })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Invite the auditors', { exact: true }) }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Invite the auditors', { exact: true }) })\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByTestId('task-item').filter({ has: getByText('Invite the auditors', { exact: true }) })\nExpected: visible\nTimeout: 10000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Invite the auditors', { exact: true }) }) with timeout 10000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item').filter({ has: getByText('Invite the auditors', { exact: true }) })\u001b[22m\n\n    at specs/board/colleague.spec.ts:9:50",
+        "snippet": "   7 |   await page.getByRole('button', { name: 'Refresh' }).click()\n   8 |\n>  9 |   await expect(board.row('Invite the auditors')).toBeVisible({ timeout: 10_000 })\n     |                                                  ^\n  10 | })\n  11 |",
+        "page": "- main:\n  - heading \"TaskFlow\" [level=1]\n  - button \"Refresh\"\n  - text: New task\n  - textbox \"New task\":\n    - /placeholder: What needs doing?\n  - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - text: To do\n      - paragraph: Write the incident postmortem\n      - paragraph: Due Friday. Include the timeline.\n      - button \"Move up\" [disabled]\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Review the migration plan\n      - paragraph: Second pass — check the rollback path.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Renew the staging certificate\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: Done\n      - paragraph: Review the release checklist\n      - paragraph: Signed off last week.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Reopen\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Draft the release notes\n      - paragraph: Wait for the eval numbers first.\n      - button \"Move up\"\n      - button \"Move down\"\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"\n    - listitem:\n      - text: To do\n      - paragraph: Investigate the board spec\n      - paragraph: It has failed four times this week.\n      - button \"Move up\"\n      - button \"Move down\" [disabled]\n      - button \"Complete\"\n      - button \"Edit\"\n      - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Expect \"toHaveCount\" getByTestId('task-item')\n4. POST /api/tasks\n5. Click getByRole('button', { name: 'Refresh' })\n   matched <button type=\"button\">Refresh</button>\n6. Expect \"toBeVisible\" getByTestId('task-item').filter({ has: getByText('Invite the auditors', { exact: true }) }) (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/board/colleague.spec.ts›shows what a colleague added after a refresh",
+      "flakinessScore": 0.12,
+      "consecutiveFailures": 1,
+      "totalRuns": 13,
+      "statusHistory": "PPPPPPPPPPPPF",
+      "firstSeenAt": "2026-12-23T08:52:58.355Z",
+      "lastPassedAt": "2026-12-23T08:53:29.731Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('shows what a colleague added after a refresh', async ({ board, page }) => {\n  await board.open()\n  await expect(board.rows).toHaveCount(6)\n  await page.request.post('/api/tasks', { data: { title: 'Invite the auditors' } })\n  await page.getByRole('button', { name: 'Refresh' }).click()\n\n  await expect(board.row('Invite the auditors')).toBeVisible({ timeout: 10_000 })\n})",
+  "testPaths": ["."],
+  "diff": "diff --git a/.github/workflows/e2e.yml b/.github/workflows/e2e.yml\nindex c55a9a8..c0bb391 100644\n--- a/.github/workflows/e2e.yml\n+++ b/.github/workflows/e2e.yml\n@@ -2,7 +2,7 @@ name: E2E\n on:\n   pull_request:\n   schedule:\n-    - cron: '0 5 * * *'\n+    - cron: '0 3 * * *'\n jobs:\n   e2e:\n     runs-on: ubuntu-latest\n"
+}

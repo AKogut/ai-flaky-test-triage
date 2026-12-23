@@ -1,0 +1,43 @@
+{
+  "name": "empty-list-says-it-in-other-words",
+  "scenario": "An empty list shows another sentence than the expected one.",
+  "subject": {
+    "result": {
+      "testId": "specs/board/empty.spec.ts›says that nothing is finished yet",
+      "title": "says that nothing is finished yet",
+      "file": "specs/board/empty.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:55:20.961Z",
+      "flakyWithinRun": false,
+      "durationMs": 15744,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('empty-state')\nExpected: \u001b[32m\"No completed \u001b[7mtasks\u001b[27m.\"\u001b[39m\nReceived: \u001b[31m\"No\u001b[7mthing\u001b[27m completed \u001b[7myet\u001b[27m.\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('empty-state') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('empty-state')\u001b[22m\n\u001b[2m    14 × locator resolved to <p class=\"state\" data-testid=\"empty-state\">Nothing completed yet.</p>\u001b[22m\n\u001b[2m       - unexpected value \"Nothing completed yet.\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('empty-state')\nExpected: \u001b[32m\"No completed \u001b[7mtasks\u001b[27m.\"\u001b[39m\nReceived: \u001b[31m\"No\u001b[7mthing\u001b[27m completed \u001b[7myet\u001b[27m.\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" getByTestId('empty-state') with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('empty-state')\u001b[22m\n\u001b[2m    14 × locator resolved to <p class=\"state\" data-testid=\"empty-state\">Nothing completed yet.</p>\u001b[22m\n\u001b[2m       - unexpected value \"Nothing completed yet.\"\u001b[22m\n\n    at specs/board/empty.spec.ts:10:49",
+        "snippet": "   8 |   await board.show('Completed')\n   9 |\n> 10 |   await expect(page.getByTestId('empty-state')).toHaveText('No completed tasks.')\n     |                                                 ^\n  11 | })\n  12 |",
+        "page": "- paragraph: Nothing completed yet.",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByTestId('task-item').filter({ has: getByText('Renew the staging certificate', { exact: true }) }).getByRole('button', { name: 'Reopen', exact: true })\n   matched <button type=\"button\">Reopen</button>\n   in listitem \"Done Renew the staging certificate\"\n4. Click getByTestId('task-item').filter({ has: getByText('Review the release checklist', { exact: true }) }).getByRole('button', { name: 'Reopen', exact: true })\n   matched <button type=\"button\">Reopen</button>\n   in listitem \"Done Review the release checklist Signed off last week.\"\n5. Click getByRole('button', { name: 'Completed', exact: true })\n   matched <button type=\"button\" aria-pressed=\"false\">Completed</button>\n   in group \"Filter tasks\"\n6. Expect \"toHaveText\" getByTestId('empty-state') (failed)\n   matched <p class=\"state\" data-testid=\"empty-state\">Nothing completed yet.</p>"
+      }
+    },
+    "signal": {
+      "testId": "specs/board/empty.spec.ts›says that nothing is finished yet",
+      "flakinessScore": 0,
+      "consecutiveFailures": 2,
+      "totalRuns": 2,
+      "statusHistory": "FF",
+      "firstSeenAt": "2026-12-23T08:54:51.346Z",
+      "lastPassedAt": null,
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('says that nothing is finished yet', async ({ board, page }) => {\n  await board.open()\n  await board.press(TASKS.certificate, 'Reopen')\n  await board.press(TASKS.checklist, 'Reopen')\n  await board.show('Completed')\n\n  await expect(page.getByTestId('empty-state')).toHaveText('No completed tasks.')\n})",
+  "testPaths": ["."]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "no-button-called-create",
+  "scenario": "No button with the given name is found.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/create.spec.ts›creates a task",
+      "title": "creates a task",
+      "file": "specs/tasks/create.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:55:53.177Z",
+      "flakyWithinRun": false,
+      "durationMs": 30517,
+      "annotations": [],
+      "error": {
+        "message": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Create' })\u001b[22m\n",
+        "stack": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Create' })\u001b[22m\n\n    at specs/tasks/create.spec.ts:6:54",
+        "snippet": "  4 |   await board.open()\n  5 |   await board.newTask.fill('Order the new badges')\n> 6 |   await page.getByRole('button', { name: 'Create' }).click()\n    |                                                      ^\n  7 |\n  8 |   await expect(board.row('Order the new badges')).toBeVisible()\n  9 | })",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\"\n  - generic:\n    - generic: New task\n    - textbox \"New task\" [active]:\n      - /placeholder: What needs doing?\n      - text: Order the new badges\n    - button \"Add task\"\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Write the incident postmortem\n        - paragraph: Due Friday. Include the timeline.\n      - generic:\n        - button \"Move up\" [disabled]\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Review the migration plan\n        - paragraph: Second pass — check the rollback path.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - paragraph: Renew the staging certificate\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - generic:\n        - paragraph: Review the release checklist\n        - paragraph: Signed off last week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Draft the release notes\n        - paragraph: Wait for the eval numbers first.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Investigate the board spec\n        - paragraph: It has failed four times this week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\" [disabled]\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Fill getByPlaceholder('What needs doing?')\n   matched <input value=\"\" id=\"new-task-title\" placeholder=\"What needs doing?\"/>\n   in form \"New task\"\n4. Click getByRole('button', { name: 'Create' }) (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/create.spec.ts›creates a task",
+      "flakinessScore": 0,
+      "consecutiveFailures": 1,
+      "totalRuns": 1,
+      "statusHistory": "F",
+      "firstSeenAt": "2026-12-23T08:55:31.484Z",
+      "lastPassedAt": null,
+      "isNew": true
+    }
+  },
+  "historyAvailable": false,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { expect, test } from '../../src/fixtures.js'\n\ntest('creates a task', async ({ board, page }) => {\n  await board.open()\n  await board.newTask.fill('Order the new badges')\n  await page.getByRole('button', { name: 'Create' }).click()\n\n  await expect(board.row('Order the new badges')).toBeVisible()\n})",
+  "testPaths": ["."]
+}

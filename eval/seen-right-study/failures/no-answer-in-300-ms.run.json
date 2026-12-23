@@ -1,0 +1,43 @@
+{
+  "name": "no-answer-in-300-ms",
+  "scenario": "The answer that the test waits for does not come.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/save.spec.ts›sends a finished task to the server",
+      "title": "sends a finished task to the server",
+      "file": "specs/tasks/save.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:53:37.892Z",
+      "flakyWithinRun": false,
+      "durationMs": 1251,
+      "annotations": [],
+      "error": {
+        "message": "TimeoutError: page.waitForResponse: Timeout 300ms exceeded while waiting for event \"response\"\n=========================== logs ===========================\nwaiting for response \"**/complete\"\n============================================================",
+        "stack": "TimeoutError: page.waitForResponse: Timeout 300ms exceeded while waiting for event \"response\"\n=========================== logs ===========================\nwaiting for response \"**/complete\"\n============================================================\n    at specs/tasks/save.spec.ts:6:22",
+        "snippet": "  4 | test('sends a finished task to the server', async ({ board, page }) => {\n  5 |   await board.open()\n> 6 |   const saved = page.waitForResponse('**/complete', { timeout: 300 })\n    |                      ^\n  7 |   await board.press(TASKS.notes, 'Complete')\n  8 |\n  9 |   expect((await saved).status()).toBe(200)",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\"\n  - generic:\n    - generic: New task\n    - textbox \"New task\":\n      - /placeholder: What needs doing?\n    - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - list:\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Write the incident postmortem\n        - paragraph: Due Friday. Include the timeline.\n      - generic:\n        - button \"Move up\" [disabled]\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Review the migration plan\n        - paragraph: Second pass — check the rollback path.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - paragraph: Renew the staging certificate\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - generic:\n        - paragraph: Review the release checklist\n        - paragraph: Signed off last week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\"\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: Done\n      - generic:\n        - paragraph: Draft the release notes\n        - paragraph: Wait for the eval numbers first.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\"\n        - button \"Reopen\" [active]\n        - button \"Edit\"\n        - button \"Delete\"\n    - listitem:\n      - generic: To do\n      - generic:\n        - paragraph: Investigate the board spec\n        - paragraph: It has failed four times this week.\n      - generic:\n        - button \"Move up\"\n        - button \"Move down\" [disabled]\n        - button \"Complete\"\n        - button \"Edit\"\n        - button \"Delete\"",
+        "steps": "1. Navigate /\n2. the board answers\n3. Wait for event \"response\" (failed)\n4. Click getByTestId('task-item').filter({ has: getByText('Draft the release notes', { exact: true }) }).getByRole('button', { name: 'Complete', exact: true })\n   matched <button type=\"button\">Complete</button>\n   in listitem \"To do Draft the release notes Wait for the eval numbers first.\""
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/save.spec.ts›sends a finished task to the server",
+      "flakinessScore": 0.14,
+      "consecutiveFailures": 1,
+      "totalRuns": 10,
+      "statusHistory": "PPPPPPPPPF",
+      "firstSeenAt": "2026-12-23T08:53:20.632Z",
+      "lastPassedAt": "2026-12-23T08:53:34.226Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('sends a finished task to the server', async ({ board, page }) => {\n  await board.open()\n  const saved = page.waitForResponse('**/complete', { timeout: 300 })\n  await board.press(TASKS.notes, 'Complete')\n\n  expect((await saved).status()).toBe(200)\n})",
+  "testPaths": ["."]
+}

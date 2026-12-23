@@ -1,0 +1,43 @@
+{
+  "name": "rows-not-back-in-100-ms",
+  "scenario": "The board has no rows after a refresh.",
+  "subject": {
+    "result": {
+      "testId": "specs/board/reload.spec.ts›shows the tasks again after a refresh",
+      "title": "shows the tasks again after a refresh",
+      "file": "specs/board/reload.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:54:11.621Z",
+      "flakyWithinRun": false,
+      "durationMs": 3075,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item')\nExpected: \u001b[32m6\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  100ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item') with timeout 100ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item')\u001b[22m\n\u001b[2m    5 × locator resolved to 0 elements\u001b[22m\n\u001b[2m      - unexpected value \"0\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByTestId('task-item')\nExpected: \u001b[32m6\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  100ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" getByTestId('task-item') with timeout 100ms\u001b[22m\n\u001b[2m  - waiting for getByTestId('task-item')\u001b[22m\n\u001b[2m    5 × locator resolved to 0 elements\u001b[22m\n\u001b[2m      - unexpected value \"0\"\u001b[22m\n\n    at specs/board/reload.spec.ts:9:28",
+        "snippet": "   7 |   await page.getByRole('button', { name: 'Refresh' }).click()\n   8 |\n>  9 |   await expect(board.rows).toHaveCount(6, { timeout: SOON })\n     |                            ^\n  10 | })\n  11 |",
+        "page": "- main:\n  - generic:\n    - heading \"TaskFlow\" [level=1]\n    - button \"Refresh\" [active]\n  - generic:\n    - generic: New task\n    - textbox \"New task\":\n      - /placeholder: What needs doing?\n    - button \"Add task\" [disabled]\n  - group \"Filter tasks\":\n    - button \"All\" [pressed]\n    - button \"Active\"\n    - button \"Completed\"\n  - status: Loading tasks…",
+        "steps": "1. Navigate /\n2. the board answers\n3. Expect \"toHaveCount\" getByTestId('task-item')\n4. Click getByRole('button', { name: 'Refresh' })\n   matched <button type=\"button\">Refresh</button>\n5. Expect \"toHaveCount\" getByTestId('task-item') (failed)"
+      }
+    },
+    "signal": {
+      "testId": "specs/board/reload.spec.ts›shows the tasks again after a refresh",
+      "flakinessScore": 0.47,
+      "consecutiveFailures": 1,
+      "totalRuns": 8,
+      "statusHistory": "PPPPFPPF",
+      "firstSeenAt": "2026-12-23T08:53:53.242Z",
+      "lastPassedAt": "2026-12-23T08:54:06.827Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { SOON } from '../../src/data/budgets.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('shows the tasks again after a refresh', async ({ board, page }) => {\n  await board.open()\n  await expect(board.rows).toHaveCount(6)\n  await page.getByRole('button', { name: 'Refresh' }).click()\n\n  await expect(board.rows).toHaveCount(6, { timeout: SOON })\n})",
+  "testPaths": ["."]
+}

@@ -1,0 +1,44 @@
+{
+  "name": "task-moves-down-to-the-end",
+  "scenario": "Another task than the expected one is second on the board.",
+  "subject": {
+    "result": {
+      "testId": "specs/tasks/move-down.spec.ts›moves a task one place down",
+      "title": "moves a task one place down",
+      "file": "specs/tasks/move-down.spec.ts",
+      "status": "failed",
+      "attempts": 3,
+      "workerIndex": 2,
+      "startedAt": "2026-12-23T08:57:23.654Z",
+      "flakyWithinRun": false,
+      "durationMs": 15612,
+      "annotations": [],
+      "error": {
+        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.task-title').nth(1)\nExpected: \u001b[32m\"\u001b[7mWrite the incident postmor\u001b[27mte\u001b[7mm\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mRenew the staging certifica\u001b[27mte\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title').nth(1) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title').nth(1)\u001b[22m\n\u001b[2m    14 × locator resolved to <p class=\"task-title\">Renew the staging certificate</p>\u001b[22m\n\u001b[2m       - unexpected value \"Renew the staging certificate\"\u001b[22m\n",
+        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.task-title').nth(1)\nExpected: \u001b[32m\"\u001b[7mWrite the incident postmor\u001b[27mte\u001b[7mm\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7mRenew the staging certifica\u001b[27mte\"\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.task-title').nth(1) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for locator('.task-title').nth(1)\u001b[22m\n\u001b[2m    14 × locator resolved to <p class=\"task-title\">Renew the staging certificate</p>\u001b[22m\n\u001b[2m       - unexpected value \"Renew the staging certificate\"\u001b[22m\n\n    at specs/tasks/move-down.spec.ts:8:39",
+        "snippet": "   6 |   await board.press(TASKS.postmortem, 'Move down')\n   7 |\n>  8 |   await expect(board.titles().nth(1)).toHaveText(TASKS.postmortem)\n     |                                       ^\n   9 | })\n  10 |",
+        "page": "- paragraph: Renew the staging certificate",
+        "steps": "1. Navigate /\n2. the board answers\n3. Click getByTestId('task-item').filter({ has: getByText('Write the incident postmortem', { exact: true }) }).getByRole('button', { name: 'Move down', exact: true })\n   matched <button type=\"button\">Move down</button>\n   in listitem \"To do Write the incident postmortem Due Friday. Include the timeline.\"\n4. Expect \"toHaveText\" locator('.task-title').nth(1) (failed)\n   matched <p class=\"task-title\">Renew the staging certificate</p>\n   in listitem \"Done Renew the staging certificate\""
+      }
+    },
+    "signal": {
+      "testId": "specs/tasks/move-down.spec.ts›moves a task one place down",
+      "flakinessScore": 0.13,
+      "consecutiveFailures": 1,
+      "totalRuns": 11,
+      "statusHistory": "PPPPPPPPPPF",
+      "firstSeenAt": "2026-12-23T08:53:21.235Z",
+      "lastPassedAt": "2026-12-23T08:53:29.731Z",
+      "isNew": false
+    }
+  },
+  "historyAvailable": true,
+  "runContext": {
+    "workerIndex": 2,
+    "before": [],
+    "omitted": 0
+  },
+  "testSource": "import { TASKS } from '../../src/data/tasks.js'\nimport { expect, test } from '../../src/fixtures.js'\n\ntest('moves a task one place down', async ({ board }) => {\n  await board.open()\n  await board.press(TASKS.postmortem, 'Move down')\n\n  await expect(board.titles().nth(1)).toHaveText(TASKS.postmortem)\n})",
+  "testPaths": ["."],
+  "diff": "diff --git a/src/pages/board.page.ts b/src/pages/board.page.ts\nindex 9ad9d87..f80b4f3 100644\n--- a/src/pages/board.page.ts\n+++ b/src/pages/board.page.ts\n@@ -54,6 +54,10 @@ export class BoardPage {\n     await this.page.getByRole('button', { name: filter, exact: true }).click()\n   }\n \n+  async dismissError(): Promise<void> {\n+    await this.page.getByRole('button', { name: 'Dismiss' }).click()\n+  }\n+\n   async answered(method: string): Promise<void> {\n     await this.page.waitForResponse((response) => response.request().method() === method)\n   }\n"
+}
