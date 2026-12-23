@@ -30,6 +30,7 @@ import { PROMPT_DIR, rubricFilesOf } from './registry.js'
 export const METRICS_FILES = [
   'eval/metrics.json',
   'eval/holdout-metrics.json',
+  'eval/elsewhere-metrics.json',
   'eval/metrics-all.json',
 ] as const
 

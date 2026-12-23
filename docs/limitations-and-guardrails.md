@@ -188,14 +188,16 @@ day, on `claude-haiku-5-5` under `triage.v2`. The right answers were known befor
 | The same 12, after three green runs                                               | 36      | 0          | 14      | 0             |
 
 [outside]: https://github.com/AKogut/playwright-ecommerce-framework/pull/183
-[elsewhere]: eval-methodology.md#what-the-rubric-for-a-product-elsewhere-did
+[elsewhere]: eval-methodology.md#what-the-second-try-did
 
 - **The first row is the easy case.** The diff names the defects it stops expecting, and so do the titles of the tests.
-- **A product that lives elsewhere breaks without a commit.** The rubric counts earlier passes unless the evidence names a cause that is
-  there on every run, and here none does. So a new regression is `intermittent` on its first failing run, although every
-  attempt of it failed. The baseline says the same. That is the mistake that gets a regression rerun.
-- **A rubric for this was tried and is not in force.** It caught 10 new regressions of 10, where today's catches none, and it blamed the
-  application for three failures that are the test's, where one was allowed ([the result][elsewhere]). #466 is the next try.
+- **A product that lives elsewhere breaks without a commit.** The rubric of `triage.v2` counts earlier passes unless the evidence names a cause that is
+  there on every run, and here none does. So a new regression was `intermittent` on its first failing run, although every
+  attempt of it failed. The baseline still says that. It is the mistake that gets a regression rerun.
+- **`triage.v7` corrects it, where the repository says it holds no product** with `test-paths: .`. It has both answers right on 19 of the 21 known failures
+  of this suite after green runs, where `triage.v2` has none, and on all 18 regressions of another ([the result][elsewhere]).
+- **It has two prices.** A failure of the product that comes and goes is called a regression on its first run, because nothing in the evidence tells the two apart.
+  And a test that was wrong from its first line is still mostly blamed on the product: 19 answers of 60 were right, as before.
 - **A test that stops at a wait** never blamed the product, in none of the 30 answers about five such failures.
 - **The confidence was low where it should be.** On the 12 without a cause in the diff it was between 0.35 and 0.55.
 - **`test-paths` corrects a measurement and not a verdict.** The model had the 24 answers of the first row right with it and without it. The

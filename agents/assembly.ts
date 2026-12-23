@@ -1,7 +1,7 @@
 import type { AnalysedTest, Analysis, ClassificationInput } from '@sentra/contracts'
-import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
+import { CURRENT_PROMPT, loadPrompt, TRIAGE_WITHOUT_PRODUCT } from '@sentra/prompts'
 import { chooseApplicationSource } from './application-source.js'
-import { isTestPath } from './baseline.js'
+import { holdsNoProduct, isTestPath } from './baseline.js'
 import { coveredPaths, runContextFor, siblingImplementation, type SourceFile } from './context.js'
 import type { CallTelemetry } from './model-client.js'
 import type { PipelineDeps, TriagedTest } from './pipeline.js'
@@ -185,19 +185,27 @@ export function inputsFrom(
   }
 }
 
+/**
+ * The prompt of each agent for a repository, by what it says is test code. Where that is
+ * all of it, the product changes without a commit, and triage has rules for that.
+ */
+export const promptsFor = (testPaths?: readonly string[]): typeof CURRENT_PROMPT =>
+  holdsNoProduct(testPaths) ? { ...CURRENT_PROMPT, triage: TRIAGE_WITHOUT_PRODUCT } : CURRENT_PROMPT
+
 /** The three agents on one transport, each under the prompt version in use. */
 export function agentsOn(
   transport: Transport,
   checkout: Checkout,
+  prompts: typeof CURRENT_PROMPT = CURRENT_PROMPT,
 ): Pick<PipelineDeps, 'triage' | 'rootCause' | 'fixSuggestion'> {
   const under = (version: string) => {
     const prompt = loadPrompt(version)
     return { transport, system: prompt.system, promptVersion: prompt.version }
   }
   return {
-    triage: under(CURRENT_PROMPT.triage),
-    rootCause: { ...under(CURRENT_PROMPT['root-cause']), exists: confined(checkout).exists },
-    fixSuggestion: under(CURRENT_PROMPT['fix-suggestion']),
+    triage: under(prompts.triage),
+    rootCause: { ...under(prompts['root-cause']), exists: confined(checkout).exists },
+    fixSuggestion: under(prompts['fix-suggestion']),
   }
 }
 
@@ -216,8 +224,11 @@ export function modelsBehind(telemetry: readonly Pick<CallTelemetry, 'model'>[])
  * two only when something in the report is theirs, because a version named in the
  * footer of a report they took no part in reads as though they had.
  */
-export function promptsBehind(triaged: readonly TriagedTest[]): Record<string, string> {
-  const { triage, 'root-cause': cause, 'fix-suggestion': fix } = CURRENT_PROMPT
+export function promptsBehind(
+  triaged: readonly TriagedTest[],
+  prompts: typeof CURRENT_PROMPT = CURRENT_PROMPT,
+): Record<string, string> {
+  const { triage, 'root-cause': cause, 'fix-suggestion': fix } = prompts
   return {
     triage,
     ...(triaged.some((row) => row.rootCause !== undefined) && { 'root-cause': cause }),

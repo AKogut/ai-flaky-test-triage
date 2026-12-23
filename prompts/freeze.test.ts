@@ -70,6 +70,7 @@ describe('what counts as published', () => {
 
   it('looks at every metrics file the harness writes', () => {
     expect([...METRICS_FILES]).toContain('eval/holdout-metrics.json')
+    expect([...METRICS_FILES]).toContain('eval/elsewhere-metrics.json')
   })
 })
 

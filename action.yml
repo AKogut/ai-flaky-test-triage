@@ -22,7 +22,8 @@ inputs:
   test-paths:
     description: >-
       Test code that its path does not show, one glob per line: page objects, selectors, fixtures.
-      `.` for a repository that holds a test suite and no product.
+      `.` for a repository that holds a test suite and no product. Then the model also triages by rules
+      for a product that changes without a commit.
     default: ''
   anthropic-api-key:
     description: >-

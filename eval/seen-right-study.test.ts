@@ -1,12 +1,13 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { MODEL_CONFIG, triageOptions } from '@sentra/agents'
-import { CURRENT_PROMPT, loadPrompt, loadRubric } from '@sentra/prompts'
-import { listFixtures, loadPayload } from './dataset.js'
+import { METRICS_WITHOUT_PRODUCT, MODEL_CONFIG, triageOptions } from '@sentra/agents'
+import { CURRENT_PROMPT, loadPrompt, loadRubric, TRIAGE_WITHOUT_PRODUCT } from '@sentra/prompts'
+import { listFixtures, loadLabels, loadPayload } from './dataset.js'
 import {
   COME_AND_GO,
+  FIRST_TIME,
   fixtures,
   IN_THE_DIFF,
   KEY as BEFORE,
@@ -20,6 +21,7 @@ import {
   findings,
   KEY,
   main,
+  metrics,
   NEVER_PASSED,
   payloadOf,
   REGRESSIONS,
@@ -30,7 +32,8 @@ import {
 
 /**
  * What the study asks and what its rule says of every kind of result were tested before
- * any answer was bought.
+ * any answer was bought. The result is read off the answers here, so that the tables in
+ * docs/eval-methodology.md and the figure in a report cannot say anything else.
  */
 
 const NAMES = Object.keys(KEY)
@@ -71,7 +74,8 @@ describe('triage.v7', () => {
     }
   })
 
-  it('is not in force', () => {
+  it('is in force where a repository holds no product, and nowhere else', () => {
+    expect(TRIAGE_WITHOUT_PRODUCT).toBe(v7)
     expect(CURRENT_PROMPT.triage).toBe(v2)
   })
 })
@@ -227,6 +231,84 @@ describe('the rule', () => {
       [v7]: good.right[v7].filter((name) => !never.includes(name)),
     }
     expect(met({ right })[0]).toBe(true)
+  })
+})
+
+describe('the result', () => {
+  type Version = typeof v2 | typeof v6 | typeof v7
+  const TRUTH = { ...KEY, ...BEFORE }
+  /** Answers with both right, with the owner right and with the determinism right. */
+  const total = async (names: readonly string[], version: Version) => {
+    const sum = [0, 0, 0]
+    for (const name of names) {
+      const truth = TRUTH[name.replace(/ without a history$/, '')] ?? loadLabels(name)
+      for (const { answer } of await study.recorded(name, version)) {
+        const owner = answer?.owner === truth.owner
+        const determinism = answer?.determinism === truth.determinism
+        sum.forEach((n, i) => (sum[i] = n + Number([owner && determinism, owner, determinism][i])))
+      }
+    }
+    return sum
+  }
+
+  it('meets all eight conditions, two of them with nothing to spare', async () => {
+    const found = await findings()
+    expect(decide(found).map(({ met }) => met)).toEqual(Array.from({ length: 8 }, () => true))
+    const of = (names: readonly string[], version: typeof v2 | typeof v7) =>
+      names.filter((name) => found.right[version].includes(name)).length
+    expect([of(NEVER_PASSED, v2), of(NEVER_PASSED, v7)]).toEqual([4, 3])
+    expect([of(TOO_SHORT, v2), of(TOO_SHORT, v7)]).toEqual([6, 6])
+    expect([of(REGRESSIONS, v2), of(REGRESSIONS, v7)]).toEqual([2, 8])
+    expect([of(REGRESSIONS_BEFORE, v7), of(KNOWN, v7)]).toEqual([10, 19])
+    expect([found.owned[v2].length, found.owned[v7].length]).toEqual([13, 17])
+    expect(found.lost).toEqual(['board-opens-with-a-row-the-list-leaves-out'])
+  })
+
+  it.each<[string, readonly string[], number[], number[], number[]]>([
+    ['the test never passed', NEVER_PASSED, [19, 19, 60], [10, 10, 60], [19, 19, 60]],
+    ['the budget is too short', TOO_SHORT, [29, 29, 30], [9, 12, 15], [29, 30, 29]],
+    ['new regressions', REGRESSIONS, [6, 34, 8], [40, 40, 40], [40, 40, 40]],
+    ['first regressions', REGRESSIONS_BEFORE, [1, 32, 1], [49, 49, 50], [49, 49, 50]],
+    ['tests at fault', TESTS_AT_FAULT, [7, 10, 15], [14, 14, 20], [16, 16, 20]],
+    ['come and go', Object.keys(COME_AND_GO), [20, 20, 30], [20, 20, 30], [21, 21, 30]],
+    ['known, after green runs', KNOWN, [0, 51, 0], [94, 95, 101], [94, 94, 104]],
+    ['known, no history', KNOWN.map(unrecorded), [70, 70, 105], [90, 90, 102], [84, 84, 105]],
+    [
+      'the cause is in the diff',
+      Object.keys(IN_THE_DIFF),
+      [20, 20, 20],
+      [20, 20, 20],
+      [20, 20, 20],
+    ],
+    ['fixtures without a diff', fixtures(), [98, 98, 100], [85, 85, 100], [93, 93, 100]],
+    ['comes back later', [FIRST_TIME], [4, 4, 5], [0, 5, 0], [1, 5, 1]],
+  ])('has these many right answers: %s', async (_name, names, ...expected) => {
+    const versions = [v2, v6, v7] as const
+    expect(await Promise.all(versions.map((version) => total(names, version)))).toEqual(expected)
+  })
+
+  /** What no rubric changed: a test that was wrong from the start is mostly blamed on the product. */
+  it('has six tests that never passed and that no version blames once', async () => {
+    const all = await Promise.all(
+      NEVER_PASSED.map(async (name) =>
+        [await total([name], v2), await total([name], v6), await total([name], v7)].every(
+          ([both]) => both === 0,
+        ),
+      ),
+    )
+    expect(NEVER_PASSED.filter((_, i) => all[i])).toHaveLength(6)
+  })
+
+  it('leaves no question of the new version without an answer', async () => {
+    const names = [...NAMES, ...Object.keys(BEFORE), ...KNOWN.map(unrecorded), ...fixtures()]
+    const answers = await Promise.all(names.map((name) => study.recorded(name, v7)))
+    expect(answers.flat().filter(({ answer }) => answer === null)).toEqual([])
+  })
+
+  it('is what a report quotes, and what root cause waits for', async () => {
+    const committed: unknown = JSON.parse(readFileSync(METRICS_WITHOUT_PRODUCT, 'utf8'))
+    expect(committed).toEqual(await metrics())
+    expect(committed).toMatchObject({ n: 26, joint: { point: 17 / 26 }, rootCauseThreshold: 0.6 })
   })
 })
 

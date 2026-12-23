@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { triageOptions } from '@sentra/agents'
 import type { FixturePayload } from '@sentra/contracts'
 import { loadPrompt } from '@sentra/prompts'
+import { deriveThreshold } from './calibration.js'
 import { loadLabels, loadPayload } from './dataset.js'
 import {
   COME_AND_GO,
@@ -184,6 +185,34 @@ export async function findings(dir: string = study.home): Promise<Findings> {
     taken: await both(Object.keys(COME_AND_GO), () => ({ determinism: 'deterministic' })),
     owned,
     lost: labelled[IN_FORCE].filter((name) => !labelled[TOLD].includes(name)),
+  }
+}
+
+/**
+ * What a report may say of `triage.v7`, as `eval/elsewhere-metrics.json` has it: its score
+ * on the 26 failures that were recorded after its rubric was written, and the confidence
+ * that root cause waits for. The threshold is read off every answer, as for the dataset.
+ */
+export async function metrics(dir: string = study.home) {
+  const { right } = await findings(dir)
+  const points = await Promise.all(
+    NEW.map(async (name) =>
+      (await study.recorded(name, TOLD, dir)).flatMap((one) =>
+        one.answer === null
+          ? []
+          : [{ confidence: one.answer.confidence, correct: isRight([one], KEY[name] ?? {}) }],
+      ),
+    ),
+  )
+  return {
+    version: 1,
+    classifier: 'agent',
+    promptVersion: TOLD,
+    scored: 'suite',
+    slice: SLUG,
+    n: NEW.length,
+    joint: { point: right[TOLD].filter((name) => name in KEY).length / NEW.length },
+    rootCauseThreshold: deriveThreshold(points.flat()).value,
   }
 }
 

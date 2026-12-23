@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "classifier": "agent",
+  "promptVersion": "triage.v7",
+  "scored": "suite",
+  "slice": "seen-right-study",
+  "n": 26,
+  "joint": {
+    "point": 0.6538461538461539
+  },
+  "rootCauseThreshold": 0.6
+}

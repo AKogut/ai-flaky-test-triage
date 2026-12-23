@@ -188,6 +188,8 @@ export interface MeasuredAccuracy {
   classifier: 'baseline' | 'agent'
   /** The triage prompt that produced the figure; null for the baseline, which has none. */
   promptVersion: string | null
+  /** Scored on failures of a suite without its product, and not on the golden dataset. */
+  ofASuite?: boolean
 }
 
 /** The footer's model line when the baseline heuristic classified and no model was called. */
@@ -672,10 +674,13 @@ function measured(accuracy: MeasuredAccuracy, explains: boolean, elsewhere: bool
     accuracy.classifier === 'baseline'
       ? 'baseline heuristic'
       : `prompt ${cell(accuracy.promptVersion ?? 'unversioned', 40)}`
+  const on =
+    accuracy.ofASuite === true
+      ? `${String(accuracy.n)} failures of a test suite whose product is not in its repository (${scored}). `
+      : `${elsewhere ? 'Sentra’s own' : 'the'} golden dataset ` +
+        `(${scored}, ${cell(accuracy.slice, 40)} slice, n=${String(accuracy.n)}). `
   return (
-    `**Measured accuracy of this classifier: ${String(right)}% joint** on ` +
-    `${elsewhere ? 'Sentra’s own' : 'the'} golden dataset ` +
-    `(${scored}, ${cell(accuracy.slice, 40)} slice, n=${String(accuracy.n)}). ` +
+    `**Measured accuracy of this classifier: ${String(right)}% joint** on ${on}` +
     (elsewhere
       ? 'Nobody has measured it on this repository, and it has seen none of its failures before: ' +
         'expect less, and read the verdicts above as a hint about where to look first. '

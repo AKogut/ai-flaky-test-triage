@@ -1,9 +1,14 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseAnalysis, type Analysis } from '@sentra/contracts'
-import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
-import { measuredAccuracy, measuredThreshold, metricsFileFor } from './accuracy.js'
-import { agentsOn, inputsFrom, modelsBehind, promptsBehind } from './assembly.js'
+import { loadPrompt, TRIAGE_WITHOUT_PRODUCT } from '@sentra/prompts'
+import {
+  measuredAccuracy,
+  measuredThreshold,
+  METRICS_WITHOUT_PRODUCT,
+  metricsFileFor,
+} from './accuracy.js'
+import { agentsOn, inputsFrom, modelsBehind, promptsBehind, promptsFor } from './assembly.js'
 import { CassetteTransport, listCassettes, resolveMode } from './cassettes.js'
 import { classifyWithBaseline } from './baseline.js'
 import { checkoutAt } from './checkout.js'
@@ -290,11 +295,14 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   else if (!analysis.historyAvailable) notices.push(DEGRADATIONS.noHistory)
   if (change.failure !== undefined) notices.push(DEGRADATIONS.noDiff)
 
-  const triagePrompt = loadPrompt(CURRENT_PROMPT.triage)
+  const prompts = promptsFor(options.testPaths)
+  const triagePrompt = loadPrompt(prompts.triage)
 
   // Quoted only when the committed metrics describe the classifier that ran;
   // anything else leaves the footer saying it is unscored.
-  const metrics = readOptional(metricsFileFor('agent'))
+  const metricsFile =
+    prompts.triage === TRIAGE_WITHOUT_PRODUCT ? METRICS_WITHOUT_PRODUCT : metricsFileFor('agent')
+  const metrics = readOptional(metricsFile)
   const scored = (ran: 'agent' | 'baseline'): Pick<ReportInput, 'accuracy' | 'elsewhere'> => {
     const accuracy =
       ran === 'agent'
@@ -403,12 +411,12 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
     const threshold = measuredThreshold(metrics, triagePrompt.version)
     log(
       threshold === null
-        ? `  root cause and fix suggestion are off: ${metricsFileFor('agent')} has no threshold for ${triagePrompt.version}`
+        ? `  root cause and fix suggestion are off: ${metricsFile} has no threshold for ${triagePrompt.version}`
         : `  root cause and fix suggestion run on app_code verdicts at ${threshold.toFixed(2)} or above`,
     )
 
     const pipelineDeps: PipelineDeps = {
-      ...agentsOn(transport, checkout),
+      ...agentsOn(transport, checkout, prompts),
       threshold,
       budget: new TokenBudget(options.budget, ledger),
       inputFor,
@@ -435,7 +443,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
       branch: analysis.branch,
       runId: analysis.runId,
       models: modelsBehind(result.telemetry),
-      promptVersions: promptsBehind(result.triaged),
+      promptVersions: promptsBehind(result.triaged, prompts),
       spend: ledger.spend,
       notices,
       ...scored('agent'),

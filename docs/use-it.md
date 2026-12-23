@@ -125,10 +125,13 @@ with:
   test-paths: . # the whole repository, or one path or glob per line
 ```
 
-The product is not there, so nothing in the change explains it when the product breaks. A test that was green until then is called
-`intermittent` on its first failing run, even when every retry failed. The report says how many attempts failed. Read that first.
-A rubric that corrects this [was measured](eval-methodology.md#what-the-rubric-for-a-product-elsewhere-did) and is not in force, because it
-blamed the product for failures that were the test's (#466).
+`test-paths: .` also says that the product is not there, and then the model triages by other rules (`triage.v7`). A test that was green until
+now and fails in every retry is a regression, although nothing in the change explains it
+([how that was measured](eval-methodology.md#what-the-second-try-did)). It needs two attempts or more, so set `retries` in Playwright, and
+a history. Two things to know:
+
+- A product that fails now and then can fail in every retry of one run. That is called a regression the first time too.
+- A test that has never passed gets no such benefit. Whether it or the product is wrong, the report is often mistaken there.
 
 ## What you get, with a key and without
 
@@ -153,7 +156,7 @@ It has been tried on one repository that is not this one,
 [playwright-ecommerce-framework](https://github.com/AKogut/playwright-ecommerce-framework/pull/182), a Playwright suite for an application
 that is deployed elsewhere. On 12 failures whose cause was in the diff the model had both answers right every time. On 12 others the
 application was broken and the diff did not say so. There it named the owner in 14 answers of 36, and called all of them
-`intermittent` once the runs before were green ([the tables](limitations-and-guardrails.md#in-a-repository-that-is-not-this-one)).
+`intermittent` once the runs before were green. That was under `triage.v2`, before a repository without a product had rules of its own ([the tables](limitations-and-guardrails.md#in-a-repository-that-is-not-this-one)).
 
 ## Inputs and outputs
 
