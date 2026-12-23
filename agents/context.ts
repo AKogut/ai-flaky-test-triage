@@ -116,7 +116,7 @@ const EXPLAINED: Readonly<Partial<Record<string, Explained>>> = {
 }
 
 /** Those whose rubric has a part for a product that is not in the repository. */
-const KNOWS_OF_A_PRODUCT_ELSEWHERE: readonly string[] = ['triage.v6']
+const KNOWS_OF_A_PRODUCT_ELSEWHERE: readonly string[] = ['triage.v6', 'triage.v7']
 
 /** The part of the options that a prompt version settles. */
 export const explainedTo = (
