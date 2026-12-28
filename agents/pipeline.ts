@@ -18,6 +18,7 @@ import { findingsOf, type Finding } from './findings.js'
 import { mapWithLimit, workList, type MapOptions } from './orchestrate.js'
 import { rootCause, shouldInvestigate, type RootCauseDeps } from './root-cause.js'
 import { describeEvidence } from './sanitise.js'
+import { TransportError } from './transport.js'
 import { triage, type TriageDeps } from './triage.js'
 
 /**
@@ -118,6 +119,8 @@ export interface PipelineDeps {
   sourceFor?: (test: AnalysedTest) => readonly SourceFile[]
   concurrency?: number
   onTelemetry?: (telemetry: CallTelemetry) => void
+  /** Epoch milliseconds, for the time a run may take. Injected so a test needs no clock. */
+  now?: () => number
   /** Every model call, however it ended — what the run's spans are built from. */
   onCall?: (call: CallRecord) => void
 }
@@ -125,9 +128,22 @@ export interface PipelineDeps {
 /** As many as are in flight at once by default, so one bad moment is not the whole sample. */
 const SILENT_AFTER = 4
 
+/**
+ * How long a run may go on starting calls.
+ *
+ * The largest run measured took a few minutes. A call that has started can take 17 more,
+ * four tries of four minutes, so this and not the limit of the job is what ends a slow run:
+ * a job that is stopped has no report at all (#473).
+ */
+const MINUTES = 15
+
 /** Whether any call of the run got a reply, readable or not. A refusal is one. */
 const answered = (budget: TokenBudget): boolean =>
   budget.ledger.dispatches.some(({ model }) => model !== undefined)
+
+/** A call that got no reply in all of its tries. A reply that could not be used is one. */
+const unreachable = (error: unknown): boolean =>
+  error instanceof TransportError && error.retryable && error.response === undefined
 
 /** Budget exhaustion mid-run is expected; anything else is a fault worth naming as one. */
 const gap = (error: unknown): Gap =>
@@ -165,22 +181,40 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
    */
   let exhausted = false
   let failures = 0
+  let inARow = 0
   const gapFrom = (error: unknown): Gap => {
     if (error instanceof BudgetExceededError) exhausted = true
     else failures += 1
+    if (unreachable(error)) inARow += 1
     return gap(error)
   }
 
   /**
    * Nor is anything gained by asking an API that has not answered once. Each call
    * has waited through its own retries by then, so a long list of failures would
-   * hold the job for hours to say the same thing on every row.
+   * hold the job for hours to say the same thing on every row. An API that did answer
+   * and then stopped is the same, except that only calls without any reply count: a
+   * request that the API refuses is about that request.
    */
-  const silent = (): boolean => failures >= SILENT_AFTER && !answered(deps.budget)
+  const now = deps.now ?? Date.now
+  const started = now()
+  const why = (): string | undefined => {
+    if (exhausted) return 'the run reached its token budget'
+    if (failures >= SILENT_AFTER && !answered(deps.budget)) return 'the model answered no call'
+    if (inARow >= SILENT_AFTER) return 'the model stopped answering'
+    if (now() - started >= MINUTES * 60_000) return `the run had taken ${String(MINUTES)} minutes`
+    return undefined
+  }
+  // The first reason stands. A call that was in flight may still be answered after it.
+  let stopped: string | undefined
+  const notDispatched = (what: 'test' | 'verdict'): Gap => ({
+    reason: 'not-dispatched',
+    detail: `${stopped ?? 'the run ended'} before this ${what} was reached`,
+  })
 
   const options: MapOptions = {
     ...(deps.concurrency === undefined ? {} : { concurrency: deps.concurrency }),
-    shouldContinue: () => !exhausted && !silent(),
+    shouldContinue: () => (stopped ??= why()) === undefined,
   }
 
   const verdicts: Verdict[] = []
@@ -190,6 +224,7 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
       try {
         const input = deps.inputFor(finding.test)
         const triaged = await triage(input, { ...deps.triage, ...shared })
+        inARow = 0
         const row: TriagedTest = {
           ...finding,
           classification: triaged.classification,
@@ -210,12 +245,7 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
     (finding, index): TriagedTest =>
       results[index] ?? {
         ...finding,
-        unclassified: {
-          reason: 'not-dispatched',
-          detail: exhausted
-            ? 'the run reached its token budget before this test was reached'
-            : 'the model answered none of the calls before this one',
-        },
+        unclassified: notDispatched('test'),
       },
   )
 
@@ -232,6 +262,7 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
       async (verdict) => {
         try {
           await investigate(verdict)
+          inARow = 0
         } catch (error) {
           verdict.row.unexplained = gapFrom(error)
         }
@@ -240,11 +271,7 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
     )
     for (const index of skipped) {
       const row = qualified[index]?.row
-      if (row === undefined) continue
-      row.unexplained = {
-        reason: 'not-dispatched',
-        detail: 'the run reached its token budget before this verdict was reached',
-      }
+      if (row !== undefined) row.unexplained = notDispatched('verdict')
     }
   }
 
