@@ -326,6 +326,12 @@ describe('the document', () => {
       'history was unreadable',
     )
   })
+
+  /** Git allows a backtick in the name of a branch, and that would end the code span. */
+  it('prints the name of a branch as text, whatever is in it', () => {
+    const report = renderReport(input({ branch: 'x`<details>`' }))
+    expect(report).toContain("on `x'<details>'` at `abc1234`")
+  })
 })
 
 /** #445. The table said `app_code` while the hypothesis under it said that the test was stale. */
