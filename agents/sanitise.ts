@@ -228,6 +228,9 @@ export function stripAnsi(text: string): string {
   return kept + text.slice(copied)
 }
 
+/** What a string says when it is shown: no escape sequence, no character a reader cannot see. */
+export const visible = (raw: string): string => normalise(raw).text
+
 function normalise(text: string): Redacted {
   const withoutAnsi = stripAnsi(text)
   const unified = withoutAnsi.replace(/\r\n?/g, '\n')

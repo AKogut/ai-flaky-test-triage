@@ -156,6 +156,13 @@ counts as the same is narrow: the ending, the attempts, the error, its line and 
 
 **Revisit if** a joined finding had two causes.
 
+### [ADR-0018](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0018-the-interactive-report-is-a-reporter-of-its-own.md) — The interactive report is a reporter of its own
+
+The comment cannot be filtered or linked into, and a page can. It is a second renderer of the same input: one HTML file that needs no service, no
+build and no other host. The template escapes what a pull request wrote, and the page's own policy refuses whatever would still get through.
+
+**Accepted cost:** two renderers, and whatever a finding gains has to be put in both.
+
 ---
 
 ## When an ADR is required

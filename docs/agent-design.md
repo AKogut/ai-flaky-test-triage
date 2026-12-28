@@ -585,6 +585,12 @@ nothing else. The verdict stands, and the finding says what is missing and why.
    report states the classifier's own measured accuracy inline**, so nobody reads it as ground
    truth.
 
+**The interactive report** (`agents/report-html.ts`) is the same input as one HTML file that opens from disk. It says what the
+Markdown one says and leaves nothing out, because nothing limits its length. The two axes are the overview and the filter at once. Beside them a reader can
+search, sort, go through the findings one at a time and link to one. It is written as a document and works as one:
+without its script every finding is there in full. How it is kept safe is in
+[ADR-0018](adr/0018-the-interactive-report-is-a-reporter-of-its-own.md).
+
 ## Why there is no agent loop
 
 Triage is a single decision over a fixed, bounded input. Every piece of evidence that exists is

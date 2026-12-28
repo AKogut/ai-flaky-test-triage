@@ -19,6 +19,8 @@
   "ignore": [
     // Read as text: the source the demo shows the agents.
     "demo/sources/**",
+    // Read as text too, and put into the page by agents/report-html.ts.
+    "agents/html/report.js",
     // The configs the reporter fixtures were recorded with.
     "tests/fixtures/reporters/source/**",
   ],
