@@ -33,10 +33,11 @@ import { FIELD_CAPS, sanitiseField, shown } from './sanitise.js'
 
 /**
  * GitHub refuses an issue comment above 65,536 characters. Being refused is worse than being
- * short, and `scripts/comment.mjs` may add the name of a workflow to the marker, which is the
- * name of a file and so no longer than 255.
+ * short, and `scripts/comment.mjs` may add two things: the name of a workflow, which is the
+ * name of a file and so no longer than 255, and a line with the address of the interactive
+ * report, whose longest parts are the owner (39), the repository (100) and a host.
  */
-export const COMMENT_LIMIT = 65_536 - 300
+export const COMMENT_LIMIT = 65_536 - 1_000
 
 /** Room kept for the footer and the truncation notice, so the cap never cuts them off. */
 const RESERVE = 2_000

@@ -48,6 +48,9 @@ with `ant auth login` there is no key to set: run it with `SENTRA_LIVE=1`.
 failures of this repository, with what the baseline said about the same six, how it was made and what it
 does not show.
 
+The same report exists as [one interactive HTML file](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/use-it.md#the-interactive-report),
+to filter, search and go through one failure at a time. `npm run demo` writes one, and in CI the comment can link to it.
+
 ## Why is the accuracy number not higher?
 
 Because the dataset is built to be hard on purpose. It over-weights the hard quadrant and the cases

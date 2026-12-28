@@ -37,8 +37,8 @@ inputs:
     default: 'true'
   html-report:
     description: >-
-      Upload the interactive report on its own as well, as `triage-report.html`, which a browser opens from
-      the page of the run. It is always in the `triage-report` artifact.
+      Upload the interactive report on its own as well, as `triage-report.html`, which a browser opens. The
+      comment and the summary of the run link to it. It is always in the `triage-report` artifact.
     default: 'false'
   github-token:
     description: The token that comments.
@@ -155,10 +155,12 @@ runs:
         SENTRA_ACTION: ${{ github.action_path }}
         SENTRA_REPORT: ${{ steps.triage.outputs.report }}
         SENTRA_WORKFLOW: ${{ steps.workflow.outputs.name }}
+        # Empty when it was not asked for, and when the upload failed.
+        SENTRA_PAGE: ${{ steps.html.outputs.artifact-url }}
       with:
         # The default is not used for an input that is there and empty, as a secret is on a fork.
         github-token: ${{ inputs.github-token || github.token }}
         script: |
           const { default: comment } = await import(`${process.env.SENTRA_ACTION}/scripts/comment.mjs`)
-          const { SENTRA_REPORT: report, SENTRA_WORKFLOW: workflow } = process.env
-          await comment({ github, context, core, report, workflow })
+          const { SENTRA_REPORT: report, SENTRA_WORKFLOW: workflow, SENTRA_PAGE: page } = process.env
+          await comment({ github, context, core, report, workflow, page })

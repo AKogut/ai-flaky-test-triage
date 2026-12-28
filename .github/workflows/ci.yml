@@ -605,6 +605,7 @@ jobs:
 
       # Once more and not in a zip, so that a browser opens it from the page of the run.
       - name: Upload the interactive report
+        id: html
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
         with:
@@ -616,8 +617,10 @@ jobs:
       - name: Upsert PR comment
         if: github.event_name == 'pull_request'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PAGE: ${{ steps.html.outputs.artifact-url }}
         with:
           # Shared with action.yml, and tested in tests/unit/comment-upsert.test.ts.
           script: |
             const { default: comment } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/comment.mjs`)
-            await comment({ github, context, core, report: 'report.md' })
+            await comment({ github, context, core, report: 'report.md', page: process.env.PAGE })
