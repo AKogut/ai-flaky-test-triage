@@ -73,7 +73,8 @@ so it is asked for. The file in `triage-report` collides with nothing, so it is 
 
 - Two renderers. Whatever a finding gains has to be put in both, and a test only notices what it was told to look for.
 - `trusted-types` is enforced by newer browsers only. In the others a test that reads the script is what forbids `innerHTML`.
-- A link to a finding is a link into a file. It leads there for whoever has the file.
+- A link to a finding is a link into a file. It leads there for whoever has the file. Opened from the run, the page has an address that is signed and good for
+  minutes, so the page copies only the anchor there, to put after the link of the artifact.
 
 ### What would make us revisit this
 

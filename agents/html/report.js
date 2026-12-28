@@ -84,6 +84,9 @@ function report() {
       byId('said').textContent = ''
     }, 1200)
   }
+  // Opened from a run on GitHub, the page has an address that is signed and good for minutes.
+  // It lets anybody in until then, so it is not one to send: only the end of it is copied.
+  const passing = location.search !== ''
   for (const { article } of findings) {
     const actions = document.createElement('div')
     actions.className = 'actions'
@@ -91,7 +94,8 @@ function report() {
       const made = button(label, () => copy(text(), made))
       actions.append(made)
     }
-    offer('Copy link', () => `${location.href.split('#')[0]}#${article.id}`)
+    if (passing) offer('Copy anchor', () => `#${article.id}`)
+    else offer('Copy link', () => `${location.href.split('#')[0]}#${article.id}`)
     offer('Copy test ID', () => article.querySelector('.ids code').textContent)
     offer('Copy file path', () => article.querySelector('.file code').textContent)
     article.querySelector('header').append(actions)
