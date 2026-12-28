@@ -128,6 +128,25 @@ describe('driving the three agents', () => {
     expect(result.triaged.every((r) => r.classification !== undefined)).toBe(true)
   })
 
+  /** #461: three browsers were three verdicts and three hypotheses, each paid for. */
+  it('asks once about the same failure in several projects', async () => {
+    const transport = stub()
+    const inProject = (project: string): AnalysedTest => {
+      const { result, signal } = test('board')
+      const title = `[${project}] › board`
+      return { result: { ...result, title, testId: title, project }, signal }
+    }
+    const tests = ['chromium', 'firefox', 'webkit'].map(inProject)
+    const result = await runPipeline(analysis(tests), deps(transport))
+    expect(transport.sent.map(({ schemaName }) => schemaName)).toEqual([
+      'classification',
+      'root_cause',
+      'fix_suggestion',
+    ])
+    expect(result.triaged).toHaveLength(1)
+    expect(result.triaged[0]).toMatchObject({ test: tests[0], alsoIn: tests.slice(1) })
+  })
+
   it('runs root cause and fix suggestion above the threshold', async () => {
     const result = await runPipeline(analysis([test('a')]), deps(stub()))
     expect(result.triaged[0]?.rootCause?.mechanism).toBe('race')

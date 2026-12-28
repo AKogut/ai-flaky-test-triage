@@ -14,6 +14,7 @@ import {
   type CallTelemetry,
   type TokenBudget,
 } from './model-client.js'
+import { findingsOf, type Finding } from './findings.js'
 import { mapWithLimit, workList, type MapOptions } from './orchestrate.js'
 import { rootCause, shouldInvestigate, type RootCauseDeps } from './root-cause.js'
 import { describeEvidence } from './sanitise.js'
@@ -53,8 +54,7 @@ export interface Gap {
   detail: string
 }
 
-export interface TriagedTest {
-  test: AnalysedTest
+export interface TriagedTest extends Finding {
   classification?: Classification
   rootCause?: RootCause
   fixSuggestion?: FixSuggestion
@@ -143,7 +143,7 @@ interface Verdict {
 }
 
 export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promise<PipelineResult> {
-  const work = workList(analysis)
+  const work = findingsOf(workList(analysis))
   const telemetry: CallTelemetry[] = []
   const shared = {
     budget: deps.budget,
@@ -186,12 +186,12 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
   const verdicts: Verdict[] = []
   const { results } = await mapWithLimit(
     work,
-    async (test): Promise<TriagedTest> => {
+    async (finding): Promise<TriagedTest> => {
       try {
-        const input = deps.inputFor(test)
+        const input = deps.inputFor(finding.test)
         const triaged = await triage(input, { ...deps.triage, ...shared })
         const row: TriagedTest = {
-          test,
+          ...finding,
           classification: triaged.classification,
           unverifiedEvidence: triaged.unverifiedEvidence,
           evidenceNotes: describeEvidence(triaged.bundle.evidence),
@@ -199,17 +199,17 @@ export async function runPipeline(analysis: Analysis, deps: PipelineDeps): Promi
         verdicts.push({ row, input, classification: triaged.classification })
         return row
       } catch (error) {
-        // One test's failure is one row. Never a dead pipeline.
-        return { test, unclassified: gapFrom(error) }
+        // One call that fails is one row. Never a dead pipeline.
+        return { ...finding, unclassified: gapFrom(error) }
       }
     },
     options,
   )
 
   const triaged = work.map(
-    (test, index): TriagedTest =>
+    (finding, index): TriagedTest =>
       results[index] ?? {
-        test,
+        ...finding,
         unclassified: {
           reason: 'not-dispatched',
           detail: exhausted

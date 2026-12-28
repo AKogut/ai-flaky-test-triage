@@ -48,6 +48,11 @@ describe('flaky debt', () => {
     expect(flakyDebt([])).toEqual({ count: 0, total: 0, rows: [] })
   })
 
+  it('counts every test of a finding, and gives each its own history', () => {
+    const finding = { ...triaged('a', '2026-06-03T10:00:00.000Z'), alsoIn: [triaged('b').test] }
+    expect(flakyDebt([finding])).toMatchObject({ count: 1, total: 2, rows: [{ testId: 'a' }] })
+  })
+
   it('counts the tests that carry a date, out of every test in the report', () => {
     const debt = flakyDebt([
       triaged('a', '2026-06-03T10:00:00.000Z'),

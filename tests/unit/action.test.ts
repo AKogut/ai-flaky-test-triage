@@ -173,6 +173,15 @@ describe('a run of the action', () => {
     expect(readFileSync(history, 'utf8')).toBe(before)
   })
 
+  /** #461. The output counts tests, as it did: a workflow of somebody else may read it. */
+  it('has one row for a failure in three browsers, and counts three', async () => {
+    report('playwright-1.65.2.three-browsers.json', 'e2e.json')
+    const { outputs, summary } = await act({ SENTRA_INPUT_REPORTS: 'reports/e2e.json' })
+    expect(outputs.triaged).toBe('13')
+    expect(summary.match(/^ \| .*shows the total/gm)).toHaveLength(1)
+    expect(summary).toContain('&#91;chromium, firefox, webkit] › shows the total with the discount')
+  })
+
   it('says so, and names no report, when nothing failed', async () => {
     const passed = JSON.parse(
       readFileSync(join(fixtures, 'playwright-1.65.2.two-projects.json'), 'utf8'),

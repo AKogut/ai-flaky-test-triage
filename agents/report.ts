@@ -1,5 +1,6 @@
 import { quadrantOf } from '@sentra/contracts'
 import { flakyDebt, type FlakyDebt } from './debt.js'
+import { idOf, projectsOf, testsOf, titleOf } from './findings.js'
 import { GIT_OUTPUT_CAP } from './git.js'
 import { formatSpend, type Spend } from './ledger.js'
 import type { Gap, TriagedTest } from './pipeline.js'
@@ -270,9 +271,10 @@ type Shown = 'everything' | 'errors' | 'findings'
 
 /** Degradations the report can see for itself, rather than being told about. */
 function derivedNotices(input: ReportInput): string[] {
-  const gaps = input.triaged.filter((r) => r.unclassified !== undefined).length
+  const gaps = input.triaged.filter((r) => r.unclassified !== undefined)
   const notices: string[] = []
-  if (gaps > 0 && gaps < input.triaged.length) notices.push(DEGRADATIONS.unclassified(gaps))
+  if (gaps.length > 0 && gaps.length < input.triaged.length)
+    notices.push(DEGRADATIONS.unclassified(testsOf(gaps).length))
   if (input.triaged.some((r) => r.unclassified?.reason === 'budget')) {
     notices.push(DEGRADATIONS.budget)
   }
@@ -289,12 +291,14 @@ function assemble(
 ): { text: string; truncated: boolean } {
   const gaps = input.triaged.filter((r) => r.unclassified !== undefined)
   const debt = flakyDebt(input.triaged)
+  const tests = testsOf(input.triaged).length
 
   const header = [
     '<!-- sentra:report -->',
     '## Flaky-test triage',
     '',
-    `${String(input.triaged.length)} failing or newly-unstable tests on \`${input.branch}\` at \`${input.commitSha.slice(0, 7)}\`.`,
+    `${String(tests)} failing or newly-unstable tests on \`${input.branch}\` at \`${input.commitSha.slice(0, 7)}\`.` +
+      (tests === input.triaged.length ? '' : ` ${findingsNote(input.triaged.length)}`),
     '',
     ...quadrantLines(input.triaged),
     ...debtLines(debt),
@@ -332,6 +336,10 @@ function assemble(
 
   return { text, truncated: text.includes(TRUNCATION_NOTICE) }
 }
+
+/** Why the table has fewer rows than the line above it has tests. */
+export const findingsNote = (rows: number): string =>
+  `The table has ${String(rows)} row${rows === 1 ? '' : 's'}, because the same failure of a test in several projects is one finding.`
 
 function quadrantLines(triaged: readonly TriagedTest[]): string[] {
   const counts = quadrantCounts(triaged)
@@ -381,7 +389,7 @@ function gapLines(gaps: readonly TriagedTest[]): string[] {
   const byReason = new Map<string, number>()
   for (const gap of gaps) {
     const reason = gap.unclassified?.reason ?? 'error'
-    byReason.set(reason, (byReason.get(reason) ?? 0) + 1)
+    byReason.set(reason, (byReason.get(reason) ?? 0) + testsOf([gap]).length)
   }
   const words: Record<string, string> = {
     budget: 'the run reached its token budget',
@@ -390,7 +398,7 @@ function gapLines(gaps: readonly TriagedTest[]): string[] {
     'not-run': 'the classifier never ran — see the notice above',
   }
   return [
-    `> **${String(gaps.length)} unclassified.** ` +
+    `> **${String(testsOf(gaps).length)} unclassified.** ` +
       [...byReason].map(([r, n]) => `${String(n)} — ${words[r] ?? r}`).join('; ') +
       '. A missing row would read as "nothing was wrong with this test", so they are listed below.',
     '',
@@ -414,7 +422,7 @@ const isContradicted = ({ rootCause }: TriagedTest): boolean =>
   rootCause !== undefined && contradictsVerdict(rootCause)
 
 function row(entry: TriagedTest): string {
-  const name = cell(entry.test.result.testId, ROW_NAME)
+  const name = cell(idOf(entry), ROW_NAME)
   if (entry.classification === undefined) {
     return `| ${name} | — | — | unclassified: ${cell(entry.unclassified?.detail ?? '', 60)} |`
   }
@@ -458,7 +466,7 @@ function addsToRow(entry: TriagedTest): boolean {
     (entry.evidenceNotes ?? []).length > 0 ||
     (entry.unverifiedEvidence ?? []).length > 0 ||
     cut(c.reasoning, ROW_REASON) ||
-    cut(entry.test.result.testId, ROW_NAME)
+    cut(idOf(entry), ROW_NAME)
   )
 }
 
@@ -483,6 +491,22 @@ function errorLines(message: string, { test: { result } }: TriagedTest): string[
         ? `, and passed on attempt ${String(result.attempts)}`
         : ` in each of ${String(result.attempts)} attempts`
   return [`Failed${attempts}:`, '', '```text', text.trim().replace(/```/g, "'''"), '```', '']
+}
+
+/**
+ * That one verdict speaks for several projects, and which of them it was reached on.
+ *
+ * The rows were three before, and a reader could see three answers agree. Now one was
+ * asked, so the report says so, with every project by name: a row shortens a long list.
+ */
+function projectLines(entry: TriagedTest, classified: boolean): string[] {
+  const projects = projectsOf(entry)
+  if (projects.length < 2) return []
+  const names = projects.map((project) => codeSpan(project)).join(', ')
+  const verdict = classified
+    ? ` The verdict was reached once, on ${codeSpan(entry.test.result.project ?? '')}.`
+    : ''
+  return [`The same failure in ${String(projects.length)} projects: ${names}.${verdict}`, '']
 }
 
 /** What Playwright recorded the test doing. Only a failed end-to-end test has any. */
@@ -543,6 +567,7 @@ function section(
           '',
         ]
 
+  lines.push(...projectLines(entry, c !== undefined))
   if (error !== undefined) lines.push(...errorLines(error, entry))
 
   if (entry.evidenceNotes !== undefined && entry.evidenceNotes.length > 0) {
@@ -614,7 +639,7 @@ function section(
     lines.push(`> **${missing}** — ${whyUnexplained(entry.unexplained)}.`, '')
   }
 
-  const title = cell(entry.test.result.title, 120)
+  const title = cell(titleOf(entry), 120)
   return (open ? [`### ${title}`, '', ...lines] : collapsible(title, lines)).join('\n')
 }
 
