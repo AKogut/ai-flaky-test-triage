@@ -16,7 +16,14 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v1.8.1._
+_No user-facing changes since v1.9.0._
+
+## v1.9.0 — 2026-12-28
+
+### Features
+
+- **agents:** an interactive HTML report beside the Markdown one ([#492](https://github.com/AKogut/ai-flaky-test-triage/pull/492))
+- **ci:** the action and the command write the interactive report ([#493](https://github.com/AKogut/ai-flaky-test-triage/pull/493))
 
 ## v1.8.1 — 2026-12-28
 
