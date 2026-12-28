@@ -221,3 +221,40 @@ describe('an attempt with more than one error', () => {
     expect(performance.now() - started).toBeLessThan(2_000)
   })
 })
+
+/** Two attempts at one click in each of three browsers, and two of the six say why (#471). */
+describe('a timeout whose last attempt does not say why', () => {
+  const report = readFileSync(
+    join(root, 'tests/fixtures/reporters/playwright-1.65.2.three-browsers.json'),
+    'utf8',
+  )
+  const run = normalisePlaywrightReport(JSON.parse(report) as unknown, {
+    ...meta,
+    repositoryRoot: '/repo',
+    readAttachment: (path) => `\n\`\`\`yaml\n- text: ${path}\n\`\`\`\n`,
+  })
+  const paying = (browser: string) =>
+    run.results.find(({ title }) => title === `[${browser}] › pays for the basket`)?.error
+
+  it.each(['chromium', 'firefox'])('has the reason of the attempt before, in %s', (browser) => {
+    const error = paying(browser)
+    expect(error?.message).toContain("waiting for getByRole('button', { name: 'Pay' })")
+    expect(error?.message).toContain('element is not enabled')
+    expect(error?.snippet).toContain('> 18 |')
+    expect(error?.stack).toContain('tests/shop.spec.ts:18:51')
+  })
+
+  it('keeps the page of the last attempt', () => {
+    expect(paying('firefox')?.page).toContain('-retry1/')
+  })
+
+  it('makes up nothing where no attempt said it', () => {
+    expect(paying('webkit')?.message).toMatch(/^\S*Test timeout of 5000ms exceeded\.\S*$/)
+  })
+
+  it('has what the browser printed, and not the command that started it', () => {
+    expect(report).toContain('<launching>')
+    expect(JSON.stringify(run)).not.toContain('<launching>')
+    expect(paying('chromium')?.message).toContain('<launched> pid=')
+  })
+})
