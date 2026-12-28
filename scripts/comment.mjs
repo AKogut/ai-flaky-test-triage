@@ -22,13 +22,23 @@ export default async function comment({ github, context, core, report, workflow 
   // posted for that, but a comment from an earlier push must not go on
   // listing failures that are gone.
   const failing = report !== '' && existsSync(report)
-  const head = context.payload.pull_request.head.sha.slice(0, 7)
+  const { sha } = context.payload.pull_request.head
+  const head = sha.slice(0, 7)
   const body = failing
     ? readFileSync(report, 'utf8').replace(WRITTEN, () => MARKER)
     : `${MARKER}\n## Flaky-test triage\n\nNo failing or flaky test in the results of \`${head}\`. What this comment listed before is gone from that run.\n`
   const { owner, repo } = context.repo
   const issue_number = context.issue.number
   try {
+    // Two pushes in a row are two runs, and the older one can end last. It would put the
+    // failures of a commit that is gone back into the comment, or start a second one.
+    const latest = await headOf(github, { owner, repo, pull_number: issue_number })
+    if (latest !== undefined && latest !== sha) {
+      core.notice(
+        `The pull request has moved on from ${head} to ${latest.slice(0, 7)}, so its comment is left to that run.`,
+      )
+      return
+    }
     // Anyone can post the marker, so the author is checked as well: a
     // report written into a stranger's comment is theirs to edit.
     const me = await author(github)
@@ -48,6 +58,16 @@ export default async function comment({ github, context, core, report, workflow 
       'The token of this job may not comment on the pull request, as on every fork. ' +
         'The report is in the summary of the run and in its triage-report artifact.',
     )
+  }
+}
+
+/** The commit the pull request is at now. Unknown to a token that may comment and not read this. */
+async function headOf(github, pull) {
+  try {
+    const { data } = await github.rest.pulls.get(pull)
+    return data.head.sha
+  } catch {
+    return undefined
   }
 }
 

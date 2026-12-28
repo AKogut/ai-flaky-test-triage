@@ -32,6 +32,12 @@ on:
     branches: [main] # your default branch: only its runs are remembered
   pull_request:
 
+# A new push ends the run of the one before it, which would write into the same comment.
+# On the default branch every run finishes, because each one is remembered.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -218,6 +224,7 @@ application was broken and the diff did not say so. There it named the owner in 
 | No page and no steps under a failed browser test               | The artifact has the report without Playwright's `test-results/`, or `trace` is off and there are no steps to read                |
 | "the commit changes product source", and it changes a selector | Page objects and selectors in `src/` look like a product. Name them in `test-paths`                                               |
 | No comment, and a notice about the token                       | The job has no `pull-requests: write`, or the pull request is from a fork                                                         |
+| No comment, and a notice that the pull request has moved on    | A newer push has a run of its own, and the comment is left to that one                                                            |
 | No comment, and nothing else                                   | Nothing failed. A comment is written for a failure, and says so later when it is gone                                             |
 
 ## Versions
