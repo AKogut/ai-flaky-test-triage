@@ -199,8 +199,8 @@ newly flaky test, returning the two-axis classification with a confidence and th
 quotes. With no credentials the baseline runs in its place, and the report says which ran.
 
 **Unclassified** — a failing test the report lists without a classification, with the reason: the
-call failed, the token budget refused it, it was `not-dispatched` because the budget had already
-stopped the run, or no classifier ran. Listed rather than left out, because a missing row reads as
+call failed, the token budget refused it, it was `not-dispatched` because the budget, an API
+that stopped answering or the time had already ended the run, or no classifier ran. Listed rather than left out, because a missing row reads as
 "nothing was wrong with this test".
 
 **Wilson interval** — the confidence interval used for every reported proportion. Chosen over the

@@ -516,9 +516,9 @@ describe('what earns a test a section', () => {
       '> **No suggested fix** — the call failed: 529 overloaded.',
     ],
     [
-      'a verdict the budget never reached',
-      { unexplained: { reason: 'not-dispatched', detail: 'x' } },
-      '> **No root cause** — the run reached its token budget first.',
+      'a verdict the run never reached',
+      { unexplained: { reason: 'not-dispatched', detail: 'the model stopped answering' } },
+      '> **No root cause** — the model stopped answering.',
     ],
   ])('says what is missing for %s', (_name, over, line) => {
     const report = renderReport(input({ triaged: [named('explained'), row(over)] }))

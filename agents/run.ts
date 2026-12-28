@@ -425,6 +425,7 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
       sourceFor,
       ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
       onCall: spans.onCall,
+      ...(deps.now === undefined ? {} : { now: deps.now }),
     }
 
     const result = await runPipeline(analysis, pipelineDeps)

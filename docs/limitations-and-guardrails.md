@@ -263,8 +263,9 @@ into a prompt.
   classifies. When some are, the others are listed as `unclassified` and the baseline is not asked, because
   a report that mixed two classifiers could quote the accuracy of neither.
 - **An API that does not answer takes time to give up on.** A request has four minutes and a call has four
-  tries, so a run against a silent API ends in about 17 minutes. The job stops at 30. This is arithmetic
-  and has not been seen in CI.
+  tries, so a run against a silent API ends in about 17 minutes. One that answered and then stopped is given up on after four
+  calls in a row without a reply. No run starts a call after 15 minutes. What was never reached is listed with the reason. This is
+  arithmetic and a simulation, and has not been seen in CI.
 - **A model fallback is only partly accounted for.** On the PR-comment path a refused call can be
   answered by a second model inside the same request. The call's span carries both the requested
   and the answering model, and its tokens and cost are the answering attempt's. A declined attempt

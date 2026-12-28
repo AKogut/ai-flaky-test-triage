@@ -394,7 +394,7 @@ function gapLines(gaps: readonly TriagedTest[]): string[] {
   const words: Record<string, string> = {
     budget: 'the run reached its token budget',
     error: 'the classifier call failed',
-    'not-dispatched': 'never reached, because the budget ran out first',
+    'not-dispatched': 'never reached, for the reason in their rows',
     'not-run': 'the classifier never ran — see the notice above',
   }
   return [
@@ -644,10 +644,10 @@ function section(
 }
 
 /** The detail is an error's message, which can quote what the model was sent. */
-const whyUnexplained = ({ reason, detail }: Gap): string =>
-  reason === 'error'
-    ? `the call failed: ${cell(detail, ROW_REASON)}`
-    : 'the run reached its token budget first'
+const whyUnexplained = ({ reason, detail }: Gap): string => {
+  if (reason === 'budget') return 'the run reached its token budget first'
+  return `${reason === 'error' ? 'the call failed: ' : ''}${cell(detail, ROW_REASON)}`
+}
 
 const METHODOLOGY =
   '[Methodology](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md)'

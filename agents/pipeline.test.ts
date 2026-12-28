@@ -1,5 +1,5 @@
 import type { AnalysedTest, Analysis, ClassificationInput } from '@sentra/contracts'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TokenBudget, type CallRecord } from './model-client.js'
 import { runPipeline, type PipelineDeps } from './pipeline.js'
 import { parseArgs } from './run.js'
@@ -290,7 +290,7 @@ describe('when no call is answered', () => {
     expect(result.unanswered).toBe('403 the key is disabled')
     expect(result.triaged[9]?.unclassified).toEqual({
       reason: 'not-dispatched',
-      detail: 'the model answered none of the calls before this one',
+      detail: 'the model answered no call before this test was reached',
     })
   })
 
@@ -300,6 +300,61 @@ describe('when no call is answered', () => {
     const result = await runPipeline(ten, deps(transport, only))
     expect(transport.sent).toHaveLength(10)
     expect(result.unanswered).toBeUndefined()
+  })
+
+  /** #473: one early answer used to turn the rule off, and 100 failures took hours. */
+  describe('and it did answer before', () => {
+    const gone = (): Error => new TransportError('server', 'Request timed out.')
+    const triageOnly = (transport: Transport, over: DepsOverride = {}): PipelineDeps =>
+      deps(transport, { concurrency: 1, rootCause: undefined, fixSuggestion: undefined, ...over })
+    const gapsOf = async (run: ReturnType<typeof runPipeline>): Promise<(string | undefined)[]> => {
+      await vi.runAllTimersAsync()
+      return (await run).triaged.map(({ unclassified }) => unclassified?.detail)
+    }
+    // Each call waits between its tries.
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
+
+    it('stops after four calls in a row without a reply, and says so', async () => {
+      const transport = stub({ fail: (n) => (n === 1 ? undefined : gone()) })
+      const gaps = await gapsOf(runPipeline(ten, triageOnly(transport)))
+      expect(gaps.slice(0, 6)).toEqual([
+        undefined,
+        ...Array<string>(4).fill('Request timed out.'),
+        'the model stopped answering before this test was reached',
+      ])
+      expect(transport.sent).toHaveLength(1 + 4 * 4)
+    })
+
+    it('goes on when an answer comes between them', async () => {
+      // Four tries a call, so every second test is answered.
+      const tries = new Map<string, number>()
+      const transport = stub()
+      const send = transport.send.bind(transport)
+      transport.send = (request) => {
+        const index = [...tries.keys()].indexOf(request.prompt)
+        const known = index === -1 ? tries.size : index
+        tries.set(request.prompt, (tries.get(request.prompt) ?? 0) + 1)
+        return known % 2 === 0 ? send(request) : Promise.reject(gone())
+      }
+      const gaps = await gapsOf(runPipeline(ten, triageOnly(transport)))
+      expect(gaps.filter((detail) => detail === 'Request timed out.')).toHaveLength(5)
+      expect(gaps.filter((detail) => detail === undefined)).toHaveLength(5)
+    })
+
+    it('starts nothing once the run has taken fifteen minutes', async () => {
+      let minutes = 0
+      const transport = stub()
+      const send = transport.send.bind(transport)
+      transport.send = (request) => {
+        minutes += 5
+        return send(request)
+      }
+      const now = (): number => minutes * 60_000
+      const gaps = await gapsOf(runPipeline(ten, triageOnly(transport, { now })))
+      expect(gaps.filter((detail) => detail === undefined)).toHaveLength(3)
+      expect(gaps[3]).toBe('the run had taken 15 minutes before this test was reached')
+    })
   })
 
   it('does not take a budget too small for one call for a silent API', async () => {
