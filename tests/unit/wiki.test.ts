@@ -249,6 +249,17 @@ describe('the rule between docs/ and the wiki', () => {
 // Links
 // ---------------------------------------------------------------------------
 
+/** The page ended at the twelfth record for ten days while five more were accepted. */
+describe('the decision records', () => {
+  it('are all on their page, in order', () => {
+    const records = readdirSync(join(root, 'docs/adr'))
+      .filter((file) => /^\d{4}-/.test(file) && !file.startsWith('0000-'))
+      .sort()
+    const listed = [...page('Decision-Records').matchAll(/^### \[ADR-\d{4}\]\(.*\/(.+\.md)\)/gm)]
+    expect(listed.map(([, file]) => file)).toEqual(records)
+  })
+})
+
 describe('every link in wiki/', () => {
   /**
    * Relative links are page names on the wiki and paths in the checkout. Links
