@@ -13,8 +13,12 @@ describe('markup', () => {
     expect(markup`<ul>${items}</ul>`.html).toBe('<ul><li>a</li><li>&lt;</li></ul>')
   })
 
-  it('writes nothing for a value that is not there, and a zero for a zero', () => {
-    expect(markup`${undefined}${false}${0}`.html).toBe('0')
+  it.each([
+    [undefined, ''],
+    [false, ''],
+    [0, '0'],
+  ])('writes %s as "%s"', (value, written) => {
+    expect(markup`${value}`.html).toBe(written)
   })
 
   it('does not take an object that only looks like markup', () => {
