@@ -88,7 +88,11 @@ describe('the script', () => {
     comments: Comment[],
     path = report,
     refusal?: { status: number },
-    { viewer = 'github-actions[bot]', ...given }: { viewer?: string; workflow?: string } = {},
+    {
+      viewer = 'github-actions[bot]',
+      head = 'abcdef1234567890',
+      ...given
+    }: { viewer?: string; head?: string; workflow?: string } = {},
   ): Promise<string[]> => {
     const calls: string[] = []
     const issues = {
@@ -100,11 +104,17 @@ describe('the script', () => {
         calls.push(`create: ${body}`)
       },
     }
+    const pulls = {
+      get: () =>
+        head === ''
+          ? Promise.reject(new Error('no'))
+          : Promise.resolve({ data: { head: { sha: head } } }),
+    }
     await comment({
       // Only through `paginate`: an old pull request has more comments than one page
       // holds, and a second comment would go beside the one that was not found.
       github: {
-        rest: { issues },
+        rest: { issues, pulls },
         paginate: () => Promise.resolve(comments),
         graphql: () =>
           viewer === ''
@@ -183,6 +193,24 @@ describe('the script', () => {
     expect(await as('our-app', by('our-app[bot]'))).toEqual([`update 7: ${REPORT}`])
     expect(await as('sentra-bot', by('github-actions[bot]'))).toEqual([`create: ${REPORT}`])
     expect(await as('', by('github-actions[bot]'))).toEqual([`update 7: ${REPORT}`])
+  })
+
+  /** #474. The older of two runs can end last, and its failures are not of this commit. */
+  it.each([
+    ['a report', report],
+    ['nothing to report', ''],
+  ])('leaves the comment to the run of the newer commit, with %s', async (_name, path) => {
+    const mine = [{ id: 7, body: REPORT, user: bot }]
+    const newer = { head: '9999999aaaaaaa' }
+    for (const comments of [mine, []]) {
+      expect(await upsert(comments, path, undefined, newer)).toEqual([
+        'notice: The pull request has moved on from abcdef1 to 9999999, so its comment is left to that run.',
+      ])
+    }
+  })
+
+  it('comments all the same when the token cannot read which commit is the newest', async () => {
+    expect(await upsert([], report, undefined, { head: '' })).toEqual([`create: ${REPORT}`])
   })
 
   /** What every pull request from a fork gets, and the report is not lost with it. */
