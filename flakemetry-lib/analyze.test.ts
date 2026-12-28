@@ -546,3 +546,30 @@ describe('whether the test is new, and whether there was any history', () => {
     expect(historyDepth(emptyHistory())).toBe(0)
   })
 })
+
+describe('a signal is about the result it is given for', () => {
+  const signals = (results: TestResult[], history: History, startedAt: string): string[] =>
+    analyse(run({ runId: 'now', startedAt, results }), history, {
+      analysedAt: ANALYSED_AT,
+    }).tests.map(({ signal }) => signal.statusHistory)
+
+  /** `main` breaks a test and saves its history while an older pull request is still running. */
+  it('ends with this run, when a run that started later is on record already', () => {
+    const later = historyOf('PPF')
+    expect(signals([result()], later, '2026-08-02T12:00:00.000Z')).toEqual(['PPFP'])
+    expect(signals([result({ status: 'failed' })], later, day(2))).toEqual(['PPFF'])
+  })
+
+  it('tells apart two results that share an id', () => {
+    const both = [result(), result({ status: 'failed' })]
+    expect(signals(both, historyOf('PP'), day(3))).toEqual(['PPP', 'PPF'])
+  })
+
+  it('keeps no more runs than the cap, and always this one', () => {
+    const { tests } = analyse(run({ runId: 'old', startedAt: day(1) }), historyOf('FFFF'), {
+      analysedAt: ANALYSED_AT,
+      cap: 2,
+    })
+    expect(tests[0]?.signal.statusHistory).toBe('FP')
+  })
+})

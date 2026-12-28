@@ -204,16 +204,14 @@ describe('the footer, against the metrics committed on this branch', () => {
 
 describe('a run with many failures', () => {
   /**
-   * Eleven, not the nine that failed. `selectForTriage` also picks a test that
-   * passed while it is still alternating with a live failure streak — which is
-   * the point of the clause, and a fixture that avoided it would be testing a
-   * narrower pipeline than the real one.
+   * Eight failed. Three more passed with a history that ends in a failure, as when a run of
+   * `main` that started later is on record already. They were classified too, and paid for.
    */
   it('classifies every one of them', async () => {
     const result = await run('many-failures')
     expect(result.code).toBe(0)
-    expect(result.calls).toBe(11)
-    expect(result.report).toContain('**app_code+intermittent** 11')
+    expect(result.calls).toBe(8)
+    expect(result.report).toContain('**app_code+intermittent** 8')
   })
 
   /**
@@ -253,7 +251,7 @@ describe('a run where a call fails part-way through', () => {
     })
     expect(result.code).toBe(0)
     expect(result.report).toContain('429 rate limited')
-    expect(result.report).toContain('**app_code+intermittent** 10')
+    expect(result.report).toContain('**app_code+intermittent** 7')
   })
 })
 

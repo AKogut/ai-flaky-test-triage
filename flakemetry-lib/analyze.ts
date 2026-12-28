@@ -9,7 +9,7 @@ import {
   type TestRun,
   type TestStatus,
 } from '@sentra/contracts'
-import { mergeRun } from './history.js'
+import { DEFAULT_RUN_CAP, mergeRun } from './history.js'
 
 /**
  * The scoring half of `flakemetry-lib`. Pure — no clock, no filesystem.
@@ -267,28 +267,25 @@ export function analyse(run: TestRun, history: History, options: AnalyseOptions)
   const halfLife = options.halfLife ?? DEFAULT_HALF_LIFE
   const merged = mergeRun(history, run, options.cap === undefined ? {} : { cap: options.cap })
 
-  const tests: AnalysedTest[] = run.results.map((result) => ({
-    result,
-    signal: signalFor(
-      result.testId,
-      // `mergeRun` has just recorded every test of the run. What is not there failed
-      // outside every test, and has this run and no other.
-      merged.tests[result.testId] ?? {
-        firstSeenAt: run.startedAt,
-        totalRuns: 1,
-        entries: [
-          {
-            runId: run.runId,
-            at: run.startedAt,
-            status: result.status,
-            flakyWithinRun: result.flakyWithinRun,
-          },
-        ],
-      },
-      history.tests[result.testId]?.entries.filter((entry) => entry.runId !== run.runId),
-      halfLife,
-    ),
-  }))
+  const tests: AnalysedTest[] = run.results.map((result) => {
+    const { testId, status, flakyWithinRun } = result
+    const earlier = history.tests[testId]?.entries.filter((entry) => entry.runId !== run.runId)
+    // This result last, whatever else is on record. A run of `main` that started later can be
+    // there already, and so can another test with this name, and the signal is about this one.
+    const entries = [
+      ...(earlier ?? []),
+      { runId: run.runId, at: run.startedAt, status, flakyWithinRun },
+    ].slice(-(options.cap ?? DEFAULT_RUN_CAP))
+    // What is not recorded failed outside every test, and has this run and no other.
+    const { firstSeenAt, totalRuns } = merged.tests[testId] ?? {
+      firstSeenAt: run.startedAt,
+      totalRuns: 1,
+    }
+    return {
+      result,
+      signal: signalFor(testId, { firstSeenAt, totalRuns, entries }, earlier, halfLife),
+    }
+  })
 
   const depth = historyDepth(history)
 

@@ -19,6 +19,7 @@ import {
   HISTORY_FILE,
   analyse,
   historyDepth,
+  agreed,
   mergeRun,
   readHistory,
   scoreStatusHistory,
@@ -379,7 +380,7 @@ export function main(argv: string[], deps: AnalyzeDeps = {}): number {
     const extra = duplicates.reduce((total, d) => total + d.count - 1, 0)
     log(
       `  warning: ${String(duplicates.length)} test identities are used by more than one test ` +
-        `(${String(extra)} extra results). They share one row of history:`,
+        `(${String(extra)} extra results). They share one row of history, which keeps the worst of them:`,
     )
     for (const { testId, count } of duplicates.slice(0, 5)) {
       log(`      x${String(count)}  ${testId}`)
@@ -448,7 +449,7 @@ export function main(argv: string[], deps: AnalyzeDeps = {}): number {
   log(`  ${summarise(analysis)}`)
 
   if (options.writeHistory) {
-    const merged = runs.reduce(
+    const merged = agreed(runs).reduce(
       (carried, run) =>
         mergeRun(carried, run, options.cap === undefined ? {} : { cap: options.cap }),
       history,
