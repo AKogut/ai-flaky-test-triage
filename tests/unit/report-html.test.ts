@@ -587,6 +587,14 @@ describe('with its script', () => {
     expect(text(document, '#said')).toBe('Copied')
   })
 
+  it('copies no address that is signed, only where in it the finding is', async () => {
+    const { document, copied } = open(html, '?sig=secret')
+    expect(text(document, '.actions')).not.toContain('Copy link')
+    click(document, 'Copy anchor')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(copied).toEqual([`#${document.querySelector('.finding')?.id ?? ''}`])
+  })
+
   it('has a theme to choose, and it is still chosen afterwards', () => {
     const { page, document } = open(html)
     click(document, 'Theme: system')
