@@ -43,7 +43,7 @@ the transport. Between them:
   One budget is shared across a whole run — a per-call ceiling is not a ceiling on anything, since
   every fixture would stay inside it. In the pipeline, once it refuses a call the
   orchestrator stops dispatching, and every test it never reached is reported as `not-dispatched`
-  rather than left out. In the evaluation harness a refusal ends the run, because a partly scored
+  rather than left out. So it does when four calls in a row get no reply, and when the run has taken 15 minutes. In the evaluation harness a refusal ends the run, because a partly scored
   dataset is not a result.
 
 ### One transport, enforced

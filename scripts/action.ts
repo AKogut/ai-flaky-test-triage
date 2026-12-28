@@ -146,6 +146,8 @@ export async function main(deps: ActionDeps = {}): Promise<number> {
       { env, log },
     )
     if (code === 0) {
+      // Before the model is asked, so that a triage that breaks does not cost the history.
+      append(env.GITHUB_OUTPUT, [`history-written=${String(persists)}`])
       code = await (deps.triage ?? triage)(
         [
           ...['--root', workspace],
@@ -171,11 +173,7 @@ export async function main(deps: ActionDeps = {}): Promise<number> {
   const triaged = selectForTriage(parsed).length
   const written = triaged > 0
 
-  append(env.GITHUB_OUTPUT, [
-    `triaged=${String(triaged)}`,
-    `report=${written ? report : ''}`,
-    `history-written=${String(persists)}`,
-  ])
+  append(env.GITHUB_OUTPUT, [`triaged=${String(triaged)}`, `report=${written ? report : ''}`])
   append(env.GITHUB_STEP_SUMMARY, [
     written
       ? readFileSync(report, 'utf8').replace(MARKER, '')

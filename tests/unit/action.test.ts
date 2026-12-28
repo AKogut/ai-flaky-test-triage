@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { main, reportsIn, writesHistory } from '../../scripts/action.js'
+import { main, reportsIn, writesHistory, type ActionDeps } from '../../scripts/action.js'
 
 /**
  * Sentra in a repository that is not this one: `action.yml` and `scripts/action.ts`.
@@ -58,11 +58,13 @@ const report = (fixture: string, name: string): void => {
 
 const act = async (
   over: NodeJS.ProcessEnv = {},
+  deps: ActionDeps = {},
 ): Promise<{ code: number; log: string; outputs: Record<string, string>; summary: string }> => {
   const lines: string[] = []
   const output = join(temp, 'output')
   const summary = join(temp, 'summary')
   const code = await main({
+    ...deps,
     env: {
       GITHUB_WORKSPACE: shop,
       RUNNER_TEMP: temp,
@@ -180,6 +182,14 @@ describe('a run of the action', () => {
     expect(outputs.triaged).toBe('13')
     expect(summary.match(/^ \| .*shows the total/gm)).toHaveLength(1)
     expect(summary).toContain('&#91;chromium, firefox, webkit] › shows the total with the discount')
+  })
+
+  it('has the history to save, and says so, when the triage after it breaks', async () => {
+    const push = { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/trunk' }
+    const { code, outputs } = await act(push, { triage: () => Promise.resolve(1) })
+    expect(code).toBe(1)
+    expect(outputs).toEqual({ 'history-written': 'true' })
+    expect(existsSync(join(temp, 'sentra-state/history.json'))).toBe(true)
   })
 
   it('says so, and names no report, when nothing failed', async () => {
@@ -315,7 +325,8 @@ describe('action.yml', () => {
   it('saves the history only when the run wrote it, and where the next one looks', () => {
     const restore = step('Restore the run history')
     const save = step('Save the run history')
-    expect(save?.if).toBe("steps.triage.outputs.history-written == 'true'")
+    // Also after a triage that broke or ran out of time: the run is on record all the same.
+    expect(save?.if).toBe("always() && steps.triage.outputs.history-written == 'true'")
     expect(save?.with?.path).toBe(restore?.with?.path)
     expect(save?.with?.key).toBe(restore?.with?.key)
     for (const prefix of restore?.with?.['restore-keys']?.trim().split('\n') ?? ['-']) {

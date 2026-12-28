@@ -51,6 +51,7 @@ jobs:
     if: ${{ !cancelled() }} # a failed suite is what this is for
     runs-on: ubuntu-latest
     continue-on-error: true # a triage that breaks must not turn the build red
+    timeout-minutes: 60 # it starts no call to the model after 15
     permissions:
       contents: read
       pull-requests: write # for the comment
