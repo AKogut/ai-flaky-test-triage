@@ -19,7 +19,7 @@
     "@opentelemetry/resources": "3.1.2",
     "@opentelemetry/sdk-trace": "3.1.2",
     "@sentra/contracts": "*",
-    "simple-git": "4.1.0",
+    "simple-git": "4.3.0",
     "zod": "*"
   }
 }
