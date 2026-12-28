@@ -73,6 +73,7 @@ describe('when it runs', () => {
       report: read('eval/report.md'),
       ablation: read('eval/ablation.md'),
       demo: '> Produced by `npm run demo` with the **baseline** classifier.',
+      interactive: '',
     }
     const kind = (path: string): 'file' | 'directory' | undefined => {
       const stat = statSync(join(root, path), { throwIfNoEntry: false })
@@ -85,6 +86,11 @@ describe('when it runs', () => {
       ...readdirSync(join(root, 'demo'), { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile())
         .map((entry) => relative(root, join(entry.parentPath, entry.name))),
+      // What writes the two reports of the demo, and what the second is put together from.
+      'agents/report.ts',
+      'agents/report-html.ts',
+      'agents/markup.ts',
+      ...readdirSync(join(root, 'agents/html')).map((name) => `agents/html/${name}`),
       STYLESHEET,
       'scripts/site.ts',
       FILE,

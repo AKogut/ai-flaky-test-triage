@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { main as demo, OUTPUT } from '../../scripts/demo.js'
+import { main as demo, OUTPUT, PAGE } from '../../scripts/demo.js'
 import {
   build,
   checkLinks,
@@ -43,17 +43,17 @@ const repo = (files: string[], directories: string[] = []): Repo => ({
     files.includes(path) ? 'file' : directories.includes(path) ? 'directory' : undefined,
 })
 
-/** The report the demo writes, captured rather than written. */
-async function demoReport(): Promise<string> {
-  let report = ''
+/** What the demo writes, captured rather than written. */
+async function demoReports(): Promise<{ demo: string; interactive: string }> {
+  const written: Record<string, string> = {}
   await demo({
     env: { SENTRA_REPLAY: '1' },
     write: (path, contents) => {
-      if (path === OUTPUT) report = contents
+      written[path] = contents
     },
     log: () => undefined,
   })
-  return report
+  return { demo: written[OUTPUT] ?? '', interactive: written[PAGE] ?? '' }
 }
 
 describe('the index', () => {
@@ -193,7 +193,7 @@ describe('rendering', () => {
 
 describe('the example page', () => {
   it('is labelled from the line in which the demo names its classifier', async () => {
-    expect(demoClassifier(await demoReport())).toBe('agent')
+    expect(demoClassifier((await demoReports()).demo)).toBe('agent')
     expect(
       demoClassifier('> Produced by `npm run demo` with the **baseline** classifier — x'),
     ).toBe('baseline')
@@ -231,17 +231,17 @@ describe('the site, built from this checkout', () => {
   const out = mkdtempSync(join(tmpdir(), 'sentra-site-'))
   const html = new Map<string, string>()
   const logged: string[] = []
-  let report = ''
+  let made = { demo: '', interactive: '' }
 
   beforeAll(async () => {
     writeFileSync(join(out, 'stale.html'), 'left over from an earlier build')
-    report = await demoReport()
+    made = await demoReports()
     expect(await main({ out, commit: COMMIT, log: (line) => logged.push(line) })).toBe(0)
     for (const file of ['index.html', 'report.html', 'ablation.html', 'example.html'])
       html.set(file, readFileSync(join(out, file), 'utf8'))
   })
 
-  it('writes the four pages, the stylesheet and the images they show, and nothing else', () => {
+  it('writes the four pages, the interactive report, the stylesheet and the images, and nothing else', () => {
     const written = readdirSync(out, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => relative(out, join(entry.parentPath, entry.name)))
@@ -254,6 +254,7 @@ describe('the site, built from this checkout', () => {
       'index.html',
       'report.html',
       'site.css',
+      PAGE,
     ])
     expect(readFileSync(join(out, 'site.css'), 'utf8')).toBe(read(STYLESHEET))
     expect(readFileSync(join(out, 'docs/assets/demo.gif'))).toEqual(
@@ -261,6 +262,21 @@ describe('the site, built from this checkout', () => {
     )
     expect(existsSync(join(out, 'stale.html'))).toBe(false)
     expect(logged.join('\n')).toContain('with the agent classifier')
+  })
+
+  /**
+   * As the demo wrote it. Its policy allows its own script by a hash, so a page that was
+   * touched on the way here would open with its controls dead.
+   */
+  it('serves the interactive report of the same run untouched, and links to it from every page', () => {
+    const served = readFileSync(join(out, PAGE), 'utf8')
+    expect(served).toBe(made.interactive)
+    expect(served).toContain('Produced by npm run demo with the <strong>agent</strong> classifier')
+    expect(served).not.toMatch(/\s(?:src|srcset)=|<link/i)
+    for (const [file, page] of html)
+      expect(page, file).toContain(`<li><a href="${PAGE}">Interactive report</a></li>`)
+    expect(html.get('index.html')).toContain(`<li><a href="${PAGE}">Interactive report</a>: `)
+    expect(html.get('example.html')).toContain(`<a href="${PAGE}">an interactive report</a>`)
   })
 
   /** No script, no font, no tracker: the policy forbids them, and the markup does not try. */
@@ -338,7 +354,7 @@ describe('the site, built from this checkout', () => {
 
   it("shows the demo's report as the example, labelled with the classifier that wrote it", () => {
     const example = html.get('example.html') ?? ''
-    expect(example).toContain(render(report, { base: 'report.md' }, { kind: () => 'file' }).html)
+    expect(example).toContain(render(made.demo, { base: 'report.md' }, { kind: () => 'file' }).html)
     expect(example).toContain('<h1 id="example-triage-report">Example triage report</h1>')
     expect(example).toContain('with the <strong>agent</strong> classifier — ')
     expect(example).toMatch(
@@ -348,7 +364,7 @@ describe('the site, built from this checkout', () => {
 
   it('lists the other pages on the index, each with its summary', () => {
     const index = html.get('index.html') ?? ''
-    const all = pages({ readme: read('README.md'), report: '', ablation: '', demo: report })
+    const all = pages({ readme: read('README.md'), report: '', ablation: '', ...made })
     expect(all.map((page) => page.file)).toEqual([...html.keys()])
     for (const page of all.filter((other) => other.file !== 'index.html'))
       expect(index).toContain(`<li><a href="${page.file}">${page.title}</a>: `)
@@ -356,7 +372,7 @@ describe('the site, built from this checkout', () => {
 
   it('stamps the commit HEAD is at when none is given', async () => {
     const other = mkdtempSync(join(tmpdir(), 'sentra-site-'))
-    await main({ out: other, demo: () => Promise.resolve(report), log: () => undefined })
+    await main({ out: other, demo: () => Promise.resolve(made), log: () => undefined })
     expect(readFileSync(join(other, 'index.html'), 'utf8')).toMatch(
       new RegExp(`${REPOSITORY}/commit/[0-9a-f]{40}"`),
     )
@@ -369,6 +385,7 @@ describe('the build', () => {
     report: '# R\n',
     ablation: '# A\n',
     demo: 'with the **baseline** classifier',
+    interactive: '<h1>I</h1>',
   }
   const here: Repo = {
     kind: (path) =>
@@ -385,7 +402,12 @@ describe('the build', () => {
   it('stops before writing anything when the demo report is not one it can label', async () => {
     const out = mkdtempSync(join(tmpdir(), 'sentra-site-'))
     await expect(
-      main({ out, commit: COMMIT, demo: () => Promise.resolve('# x\n'), log: () => undefined }),
+      main({
+        out,
+        commit: COMMIT,
+        demo: () => Promise.resolve({ demo: '# x\n', interactive: '' }),
+        log: () => undefined,
+      }),
     ).rejects.toThrow(/does not name a classifier/)
     expect(existsSync(join(out, 'index.html'))).toBe(false)
   })

@@ -187,6 +187,7 @@ application was broken and the diff did not say so. There it named the owner in 
 
 The comment is made to be read. `triage-report.html` is made to be worked through: filter it to what the product has to answer for, search,
 sort, go from one finding to the next, and copy a link to one. It says the same as the comment, and nothing is cut from it.
+[Here is one](https://akogut.github.io/ai-flaky-test-triage/triage-report.html), of the bundled run that `npm run demo` triages.
 
 It is always in the `triage-report` artifact of the run: download that and open the file. To open it without downloading, ask for it on its
 own:

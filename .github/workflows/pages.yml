@@ -4,7 +4,8 @@ name: Pages
 # who will not clone the repository and may not have a GitHub account. Four
 # static pages, each made from a file already here: scripts/site.ts renders the
 # README's 60-second tour, eval/report.md, eval/ablation.md and the report
-# `npm run demo` writes, and stamps each with the commit it came from. The
+# `npm run demo` writes, and stamps each with the commit it came from. Beside
+# them is the interactive report of the same demo run, as the demo wrote it. The
 # script's header says why, and what fails its build.
 #
 # No secret is referenced in this file. The demo runs in replay mode, which
@@ -27,6 +28,10 @@ on:
       # and the measured accuracy its footer quotes.
       - agents/report.ts
       - agents/accuracy.ts
+      # The interactive one has a writer of its own.
+      - agents/report-html.ts
+      - agents/markup.ts
+      - 'agents/html/**'
       - eval/metrics.json
       - scripts/site.ts
       - scripts/site.css

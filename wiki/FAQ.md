@@ -49,7 +49,7 @@ failures of this repository, with what the baseline said about the same six, how
 does not show.
 
 The same report exists as [one interactive HTML file](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/use-it.md#the-interactive-report),
-to filter, search and go through one failure at a time. `npm run demo` writes one, and in CI the comment can link to it.
+to filter, search and go through one failure at a time. [Open an example](https://akogut.github.io/ai-flaky-test-triage/triage-report.html). `npm run demo` writes one, and in CI the comment can link to it.
 
 ## Why is the accuracy number not higher?
 
