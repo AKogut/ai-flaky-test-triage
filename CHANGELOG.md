@@ -16,7 +16,29 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v1.7.0._
+_No user-facing changes since v1.8.0._
+
+## v1.8.0 — 2026-12-28
+
+### Features
+
+- **agents:** a rubric for a product that lives elsewhere, not in force yet ([#465](https://github.com/AKogut/ai-flaky-test-triage/pull/465))
+- **agents:** one finding for a failure in several browsers ([#470](https://github.com/AKogut/ai-flaky-test-triage/pull/470))
+- **agents:** rules for a product that lives elsewhere, in force ([#469](https://github.com/AKogut/ai-flaky-test-triage/pull/469))
+- **eval:** the rule for a second try at a product elsewhere ([#468](https://github.com/AKogut/ai-flaky-test-triage/pull/468))
+
+### Fixes
+
+- **agents:** a run ends when the model stops answering part-way ([#480](https://github.com/AKogut/ai-flaky-test-triage/pull/480))
+- **agents:** a thrown object keeps the report, and a branch name is text ([#482](https://github.com/AKogut/ai-flaky-test-triage/pull/482))
+- **agents:** a timeout keeps the reason that an earlier attempt gave ([#478](https://github.com/AKogut/ai-flaky-test-triage/pull/478))
+- **ci:** the run of an older commit leaves the comment alone ([#481](https://github.com/AKogut/ai-flaky-test-triage/pull/481))
+- **flakemetry:** a test that passed is never reported as failing ([#479](https://github.com/AKogut/ai-flaky-test-triage/pull/479))
+
+### Documentation
+
+- **docs:** the wiki has every decision record ([#483](https://github.com/AKogut/ai-flaky-test-triage/pull/483))
+- **eval:** the rubric for a product elsewhere, measured and not in force ([#467](https://github.com/AKogut/ai-flaky-test-triage/pull/467))
 
 ## v1.7.0 — 2026-12-22
 
