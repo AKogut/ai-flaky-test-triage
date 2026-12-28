@@ -303,6 +303,7 @@ function toResult(
     testId: deriveTestId(file, title),
     title,
     file,
+    ...(project === '' ? {} : { project }),
     status,
     attempts: Math.max(attempts.length, 1),
     // From the last attempt: the one whose outcome `status` reports. A retry can

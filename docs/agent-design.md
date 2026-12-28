@@ -544,11 +544,16 @@ analysis.json
   → filter to failing, flaky within this run, or on a failure streak with a flakiness score
   → sort most ambiguous first (passed on retry, flakiness score, a long streak counting against)
     so budget goes to ambiguous cases first
+  → the same failure of a test in several browser projects is one finding
   → concurrency-limited fan-out (default 4)
-  → triage each
+  → triage each finding
   → then, for each app_code verdict at or above the threshold: root cause → fix suggestion
   → assemble report.md
 ```
+
+**One verdict for a failure in several projects.** A test that fails in three browsers with the same error is asked about once, on the
+project with the longest history. The two are the same failure only when the ending, the attempts, the error, its line and the earlier
+runs agree ([ADR-0017](adr/0017-one-verdict-for-a-failure-in-several-projects.md)).
 
 **Every verdict comes before any hypothesis.** In a single pass a small budget would go on explaining
 the first failures while the last ones went unclassified, and a verdict on every test is worth more than
@@ -563,7 +568,7 @@ nothing else. The verdict stands, and the finding says what is missing and why.
 1. Header: run summary, counts per quadrant, how many failures were already failing before the
    run, whether the run was degraded (no credentials, budget hit, missing history, a diff that could
    not be read or was too long).
-2. A table of every failure, one row each: test, quadrant, confidence, one-line reason. A ⚠️ beside the quadrant says that the root cause
+2. A table of every finding, one row each: test, with its projects when it failed the same way in several, quadrant, confidence, one-line reason. A ⚠️ beside the quadrant says that the root cause
    contradicts the verdict.
 3. A section for each finding the table could not hold: a reason or a test name that was cut to fit its
    row, what was cut or redacted from the evidence, the hypothesis, alternative, fix suggestion and

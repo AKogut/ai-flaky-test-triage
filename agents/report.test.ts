@@ -16,6 +16,7 @@ import {
   STEPS_SHOWN_TO_BOTH,
   TRUNCATION_NOTICE,
   escapeAgentText,
+  findingsNote,
   fit,
   quadrantCounts,
   renderReport,
@@ -1164,5 +1165,57 @@ describe('fitting under GitHub’s comment limit', () => {
     expect(kept.split('<details>').length).toBe(kept.split('</details>').length)
     expect(kept.trimEnd().endsWith('</details>')).toBe(true)
     expect(report).toContain('Measured accuracy of this classifier: 62% joint')
+  })
+})
+
+describe('the same failure in several projects', () => {
+  const inProjects = (over: RowOverride = {}): TriagedTest => {
+    const [test, ...alsoIn] = ['chromium', 'firefox', 'webkit'].map((project) => {
+      const { test } = named(`[${project}] › pays`)
+      return {
+        ...test,
+        result: { ...test.result, project, attempts: 2, error: { message: 'no such button' } },
+      }
+    })
+    return { ...row(over), test: test ?? row().test, alsoIn }
+  }
+
+  it('is one row that names them, under a count of every test', () => {
+    const report = renderReport(input({ triaged: [inProjects(), named('other')] }))
+    expect(report).toContain('4 failing or newly-unstable tests on `main`')
+    expect(report).toContain(findingsNote(2))
+    expect(report).toContain('| tests/e2e/board.spec.ts›&#91;chromium, firefox, webkit] › pays |')
+    expect(report.match(/no such button/g)).toHaveLength(1)
+  })
+
+  it('says which of them the verdict was reached on', () => {
+    expect(renderReport(input({ triaged: [inProjects()] }))).toContain(
+      'The same failure in 3 projects: `chromium`, `firefox`, `webkit`. The verdict was reached once, on `chromium`.',
+    )
+  })
+
+  it('counts tests where it says that tests went unclassified, and claims no verdict there', () => {
+    const gap = inProjects({
+      classification: undefined,
+      unclassified: { reason: 'error', detail: 'the API was down' },
+    })
+    const report = renderReport(input({ triaged: [gap, named('other')] }))
+    expect(report).toContain('**3 unclassified.** 3 — the classifier call failed')
+    expect(report).toContain(escapeAgentText(DEGRADATIONS.unclassified(3)))
+    expect(report).not.toContain('The verdict was reached once')
+  })
+
+  it('says nothing of it when every finding is one test', () => {
+    const report = renderReport(input())
+    expect(report).not.toContain('one finding')
+    expect(report).not.toContain('The same failure in')
+  })
+
+  it('lets the name of a project forge nothing', () => {
+    const forged = inProjects()
+    const { test } = forged
+    const evil = { ...test, result: { ...test.result, project: '`</details> @someone' } }
+    const report = renderReport(input({ triaged: [{ ...forged, test: evil }] }))
+    expect(report).toContain("`'</details> @someone`")
   })
 })

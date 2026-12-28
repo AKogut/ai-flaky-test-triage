@@ -248,6 +248,8 @@ into a prompt.
   write history replaces the unusable file, so the next one starts clean.
 - **Comment upsert relies on a marker.** If a user deletes the bot comment, the next run posts a
   fresh one. Harmless, occasionally confusing.
+- **One verdict may stand for several browsers.** The same failure of a test in several Playwright projects is triaged once, and a wrong verdict is
+  then wrong for all of them. The report says which project it was reached on. The model is not told how the test did in the others.
 - **A very long report is cut in the comment.** GitHub takes 65,536 characters in one. With 400 failures,
   354 kept their row. The steps of the tests go before any finding does. The whole report is `report-full.md` in the `triage-report` artifact, which is kept
   for 30 days.

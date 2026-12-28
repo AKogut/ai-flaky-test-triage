@@ -63,7 +63,8 @@ Zod error — not silently, three stages downstream.
 A report names files as the machine that ran the suite saw them: Playwright from its `testDir`, Vitest by an
 absolute path. `contracts/reporters/suite-home.ts` turns both into paths of the repository, for the checkout that
 reads the report and for another one, such as a container's. Where a Playwright run has several projects, a title
-starts with its project, `[mobile] › cart › …`, because one test can fail on one of them alone.
+starts with its project, `[mobile] › cart › …`, because one test can fail on one of them alone. When it fails the same way on several,
+the report has [one finding](agent-design.md#orchestration) for them.
 
 A result is what the runner made of it. A `test.fail()` that failed has passed, and one that passed has failed. A test that
 `maxFailures` cut short is a skipped one. A Vitest test that passed when it was retried still has the message it failed with,
@@ -84,6 +85,7 @@ type TestResult = {
   testId: string // stable: file path + full title
   title: string
   file: string
+  project?: string // Playwright only, and only in a run with several
   status: 'passed' | 'failed' | 'timedOut' | 'skipped'
   attempts: number
   flakyWithinRun: boolean // an earlier attempt failed and a later one passed

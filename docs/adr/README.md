@@ -24,6 +24,7 @@ old one and links back to it. A correction of fact is added in place and marked 
 | [0014](0014-root-cause-is-given-the-steps.md)                  | Root cause is given the steps of the test                | Accepted                                                                     |
 | [0015](0015-fix-suggestion-reads-names-from-the-page.md)       | Fix suggestion reads the names of controls from the page | Accepted                                                                     |
 | [0016](0016-other-repositories-use-it-as-an-action.md)         | Other repositories use it as an action                   | Accepted                                                                     |
+| [0017](0017-one-verdict-for-a-failure-in-several-projects.md)  | One verdict for a failure in several projects            | Accepted                                                                     |
 
 ## When an ADR is required
 

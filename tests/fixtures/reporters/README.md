@@ -33,6 +33,15 @@ One comes from [`source/waiting/`](source/waiting/), where an attempt has more t
 | --------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `playwright-1.65.2.several-errors.json` | `npx playwright test` | a test that ran out of time while a page object waited for a page, where only the second error says so, and one with two soft errors |
 
+One comes from [`source/browsers/`](source/browsers/), one suite in Chromium, Firefox and WebKit, each test with one retry:
+
+| File                                    | Produced by           | Contains                                                                                                                                                                                                |
+| --------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playwright-1.65.2.three-browsers.json` | `npx playwright test` | an assertion that fails the same way in all three, a click that runs out of time, a failure in WebKit alone, an address that each browser refuses in its own words, and an error that names the browser |
+
+It needs all three browsers: `npx playwright install chromium firefox webkit`. The directory they are in is rewritten to
+`/root/.cache`, and the temporary one to `/tmp`.
+
 Two more are the `error-context.md` that Playwright writes for a failed test. They come from this
 repository's own end-to-end suite, because the sample specs open no page:
 

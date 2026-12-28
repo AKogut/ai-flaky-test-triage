@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { parseAnalysis, type Analysis } from '@sentra/contracts'
+import { parseAnalysis, selectForTriage, type Analysis } from '@sentra/contracts'
 import { loadPrompt, TRIAGE_WITHOUT_PRODUCT } from '@sentra/prompts'
 import {
   measuredAccuracy,
@@ -13,6 +13,7 @@ import { CassetteTransport, listCassettes, resolveMode } from './cassettes.js'
 import { classifyWithBaseline } from './baseline.js'
 import { checkoutAt } from './checkout.js'
 import { readDiff } from './diff.js'
+import { findingsOf, testsOf } from './findings.js'
 import { openRepository, type GitReader } from './git.js'
 import { NO_SPEND, spendLine, UsageLedger, type Spend } from './ledger.js'
 import { TokenBudget } from './model-client.js'
@@ -369,9 +370,10 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
     const work = workList(analysis)
     const said = [...notices, why, DEGRADATIONS.baselineOnly]
     writeReport({
-      triaged: analysis.tests
-        .filter((t) => hasWork({ ...analysis, tests: [t] }))
-        .map((test) => ({ test, classification: classifyWithBaseline(inputFor(test)) })),
+      triaged: findingsOf(selectForTriage(analysis)).map((finding) => ({
+        ...finding,
+        classification: classifyWithBaseline(inputFor(finding.test)),
+      })),
       commitSha: analysis.commitSha,
       branch: analysis.branch,
       runId: analysis.runId,
@@ -448,16 +450,17 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
       notices,
       ...scored('agent'),
     })
+    const considered = testsOf(result.triaged).length
     log(
-      `  wrote ${options.out} (${String(result.triaged.length)} tests, degraded: ${String(result.degraded)})`,
+      `  wrote ${options.out} (${String(considered)} tests, degraded: ${String(result.degraded)})`,
     )
     log(spendLine(ledger.spend))
     spans.complete({
       classifier: 'model',
       degraded: result.degraded || notices.length > 0,
       notices: notices.length,
-      considered: result.triaged.length,
-      classified: result.triaged.filter((row) => row.classification !== undefined).length,
+      considered,
+      classified: testsOf(result.triaged.filter((row) => row.classification !== undefined)).length,
       budgetUsed: pipelineDeps.budget.spent,
     })
   }

@@ -61,6 +61,11 @@ export const TestResultSchema = z
     title: z.string().min(1),
     /** Repository-relative, forward slashes, no leading `./`. */
     file: z.string().min(1),
+    /**
+     * The Playwright project that ran it, when the run had several. The title and the id
+     * have it in front. It is here as well because a suite can have a name in brackets too.
+     */
+    project: z.string().min(1).optional(),
     status: TestStatusSchema,
     /**
      * Attempts within this run, counting the first. A test that failed and then
