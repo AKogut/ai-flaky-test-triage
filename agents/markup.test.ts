@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Markup, markup } from './markup.js'
+import { type Markup, markup, type Value } from './markup.js'
 
 describe('markup', () => {
   it('escapes whatever is put into it', () => {
@@ -13,7 +13,7 @@ describe('markup', () => {
     expect(markup`<ul>${items}</ul>`.html).toBe('<ul><li>a</li><li>&lt;</li></ul>')
   })
 
-  it.each([
+  it.each<[Value, string]>([
     [undefined, ''],
     [false, ''],
     [0, '0'],
