@@ -23,7 +23,7 @@ stays on.
 ## Where to start
 
 **If you have five minutes** — read [Getting Started](Getting-Started), run `npm run demo`, and look
-at the generated `report.md`. No API key is required. The demo replays the agent's
+at the generated `report.md`, or open `triage-report.html` in a browser. No API key is required. The demo replays the agent's
 recorded answers and says so.
 
 **If you want to know whether it works** — go straight to

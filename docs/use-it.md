@@ -174,7 +174,7 @@ application was broken and the diff did not say so. There it named the owner in 
 | `anthropic-api-key` | none                | The only way to a paid run. A key in the environment of the job is ignored                                                                                            |
 | `token-budget`      | `500000`            | The most input tokens one run may spend, [about $2](agent-design.md#what-a-failure-costs) at the default. Failures past it are listed as unclassified                 |
 | `comment`           | `true`              | Keep one comment on the pull request. With `false` the report is only where it always is as well: in the summary of the run and in the `triage-report` artifact       |
-| `html-report`       | `false`             | Upload the [interactive report](#the-interactive-report) on its own as well, so that a browser opens it from the page of the run                                      |
+| `html-report`       | `false`             | Upload the [interactive report](#the-interactive-report) on its own as well, so that a browser opens it, and link to it from the comment and the summary of the run   |
 | `github-token`      | the job's own token | The token that comments                                                                                                                                               |
 
 | Output        | What it is                                                     |
@@ -189,7 +189,7 @@ The comment is made to be read. `triage-report.html` is made to be worked throug
 sort, go from one finding to the next, and copy a link to one. It says the same as the comment, and nothing is cut from it.
 
 It is always in the `triage-report` artifact of the run: download that and open the file. To open it without downloading, ask for it on its
-own, from v1.9.0 on:
+own:
 
 ```yaml
 with:
@@ -197,7 +197,8 @@ with:
   html-report: true
 ```
 
-The summary of the run then has a link to it. To send somebody one finding, press _Copy anchor_ there and put it after that link. Whoever can open the run can open it, and nobody else. It is one file that loads nothing from anywhere, so it can
+The comment then has a link to it, and so has the summary of the run. In v1.9 only the summary has. The link works for as long as GitHub keeps
+the artifacts of the run, 90 days unless the repository says otherwise. To send somebody one finding, press _Copy anchor_ there and put it after that link. Whoever can open the run can open it, and nobody else. It is one file that loads nothing from anywhere, so it can
 be passed on as it is. It has the names, errors and steps of your tests in it, searched for secrets as the comment is.
 
 ## How it behaves

@@ -9,7 +9,7 @@ import { parse } from 'yaml'
 // to that test's five-second limit; here it is paid while the file is collected,
 // like every other import.
 import { NO_SPEND } from '../../agents/ledger.js'
-import { renderReport } from '../../agents/report.js'
+import { COMMENT_LIMIT, renderReport } from '../../agents/report.js'
 
 /**
  * The comment upsert: `scripts/comment.mjs`, and the two places that run it.
@@ -27,18 +27,19 @@ const root = fileURLToPath(new URL('../..', import.meta.url))
 const yaml = (path: string): unknown => parse(readFileSync(join(root, path), 'utf8'))
 
 interface Step {
+  id?: string
   name?: string
   if?: string
   uses?: string
   env?: Record<string, string>
   with?: Record<string, string>
 }
-const inCi = (
-  yaml('.github/workflows/ci.yml') as { jobs: Record<string, { steps: Step[] } | undefined> }
-).jobs.analyze?.steps.find((step) => step.name === 'Upsert PR comment')
-const inAction = (yaml('action.yml') as { runs: { steps: Step[] } }).runs.steps.find(
-  (step) => step.name === 'Keep the comment',
-)
+const ciSteps =
+  (yaml('.github/workflows/ci.yml') as { jobs: Record<string, { steps: Step[] } | undefined> }).jobs
+    .analyze?.steps ?? []
+const actionSteps = (yaml('action.yml') as { runs: { steps: Step[] } }).runs.steps
+const inCi = ciSteps.find((step) => step.name === 'Upsert PR comment')
+const inAction = actionSteps.find((step) => step.name === 'Keep the comment')
 
 describe('the step that comments', () => {
   /**
@@ -65,6 +66,24 @@ describe('the step that comments', () => {
   it('gets every value from its environment, and none written into the script', () => {
     expect(inAction?.with?.script).not.toContain('${{')
     expect(inAction?.env?.SENTRA_REPORT).toBe('${{ steps.triage.outputs.report }}')
+    expect(inCi?.with?.script).not.toContain('${{')
+  })
+
+  /** #500. The address exists only after the upload, so the step that has it comes first. */
+  it('is given the address of the interactive report, by a step that ran before it', () => {
+    const address = '${{ steps.html.outputs.artifact-url }}'
+    expect(inAction?.env?.SENTRA_PAGE).toBe(address)
+    expect(inAction?.with?.script).toContain('SENTRA_PAGE: page }')
+    expect(inCi?.env?.PAGE).toBe(address)
+    expect(inCi?.with?.script).toContain('page: process.env.PAGE')
+    for (const [steps, comments] of [
+      [ciSteps, inCi],
+      [actionSteps, inAction],
+    ] as const) {
+      const upload = steps.findIndex((step) => step.id === 'html')
+      expect(steps[upload]?.with).toMatchObject({ archive: false })
+      expect(upload).toBeLessThan(steps.findIndex((step) => step === comments))
+    }
   })
 })
 
@@ -92,7 +111,7 @@ describe('the script', () => {
       viewer = 'github-actions[bot]',
       head = 'abcdef1234567890',
       ...given
-    }: { viewer?: string; head?: string; workflow?: string } = {},
+    }: { viewer?: string; head?: string; workflow?: string; page?: string } = {},
   ): Promise<string[]> => {
     const calls: string[] = []
     const issues = {
@@ -211,6 +230,54 @@ describe('the script', () => {
 
   it('comments all the same when the token cannot read which commit is the newest', async () => {
     expect(await upsert([], report, undefined, { head: '' })).toEqual([`create: ${REPORT}`])
+  })
+
+  describe('with the address of the interactive report', () => {
+    const page = 'https://github.com/o/r/actions/runs/1/artifacts/2'
+    const LINK = `[Open the interactive report](${page}) to filter, search and go through them one at a time.`
+    const saved = (name: string, text: string): string => {
+      const path = join(mkdtempSync(join(tmpdir(), 'sentra-comment-')), name)
+      writeFileSync(path, text)
+      return path
+    }
+    const rendered = renderReport({
+      triaged: [],
+      commitSha: 'abc1234def5678',
+      branch: 'feat/$&-and-$1',
+      runId: '1',
+      models: ['claude-opus-5'],
+      promptVersions: { triage: 'triage.v1' },
+      spend: NO_SPEND,
+    })
+
+    it('links to it under the count of the failures, and changes nothing else', async () => {
+      const path = saved('report.md', rendered)
+      const [plain = ''] = await upsert([], path)
+      const [linked = ''] = await upsert([], path, undefined, { page, workflow: 'e2e.yml' })
+      const lines = linked.split('\n')
+      expect(lines[0]).toBe('create: <!-- sentra:report e2e.yml -->')
+      expect(lines.indexOf(LINK)).toBe(lines.findIndex((line) => line.includes('abc1234')) + 2)
+      expect(linked.replace(`\n\n${LINK}`, '').replace(' e2e.yml', '')).toBe(plain)
+    })
+
+    it('has no link when nothing was uploaded, and none in a comment that is cleared', async () => {
+      const path = saved('report.md', rendered)
+      expect((await upsert([], path, undefined, { page: '' }))[0]).not.toContain('interactive')
+      const before = [{ id: 7, body: `${REPORT}\n\n${LINK}`, user: bot }]
+      const [cleared = ''] = await upsert(before, '', undefined, { page })
+      expect(cleared).toContain('No failing or flaky test')
+      expect(cleared).not.toContain('interactive')
+    })
+
+    /** The longest names GitHub allows, on a host of its own. A refused comment is no comment. */
+    it('stays within what GitHub accepts when the report is as long as it may be', async () => {
+      const long = `https://${'h'.repeat(253)}/${'o'.repeat(39)}/${'r'.repeat(100)}/actions/runs/${'1'.repeat(20)}/artifacts/${'2'.repeat(20)}`
+      const path = saved('report.md', rendered + 'x'.repeat(COMMENT_LIMIT - rendered.length))
+      const workflow = `${'w'.repeat(251)}.yml`
+      const [body = ''] = await upsert([], path, undefined, { page: long, workflow })
+      expect(body).toContain(long)
+      expect(body.replace('create: ', '').length).toBeLessThanOrEqual(65_536)
+    })
   })
 
   /** What every pull request from a fork gets, and the report is not lost with it. */

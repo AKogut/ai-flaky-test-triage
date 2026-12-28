@@ -77,7 +77,8 @@ npm install
 npm run demo                 # the whole pipeline on a bundled run, writes report.md
 ```
 
-It writes `triage-report.html` too, the same report to filter and search in a browser.
+It writes `triage-report.html` too, the same report to filter and search in a browser. In CI the comment
+links to it.
 
 The demo answers from [recorded responses](agents/replay/cassettes/), so it shows the plumbing and not how
 the model behaves today. To run the stages on this repository's own tests:
@@ -103,6 +104,7 @@ After the job that runs your Playwright or Vitest suite:
     reports: results.json
 ```
 
+With `html-report: true` the comment links to [the interactive report](docs/use-it.md#the-interactive-report) of the run.
 [How to set it up](docs/use-it.md) has the whole workflow, what is sent where and what it costs. Without a key it calls no
 model. How often it is right was measured here and not on your failures.
 
@@ -131,6 +133,7 @@ flowchart TB
         ORCH --> agents
         DIFF[("git diff<br/>via simple-git")] --> agents
         agents -->|"report.md"| COMMENT["PR comment<br/>actions/github-script"]
+        agents -->|"triage-report.html"| PAGE["Interactive report<br/>artifact, linked from the comment"]
         agents -.->|"spans"| OTEL[("otel-spans.json")]
     end
 
