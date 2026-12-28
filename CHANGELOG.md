@@ -16,7 +16,13 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v1.9.0._
+_No user-facing changes since v1.9.1._
+
+## v1.9.1 — 2026-12-28
+
+### Fixes
+
+- **agents:** both reports search all they print for secrets ([#497](https://github.com/AKogut/ai-flaky-test-triage/pull/497))
 
 ## v1.9.0 — 2026-12-28
 
