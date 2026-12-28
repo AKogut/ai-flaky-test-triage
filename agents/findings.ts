@@ -142,16 +142,15 @@ export const projectsOf = (finding: Finding): string[] =>
     .flatMap(({ result }) => result.project ?? [])
     .sort()
 
-/** How many projects a name lists. More would push the title of the test out of its cell. */
-const LISTED = 3
-
-/** The title of a finding, with the projects where the title of one test has its own. */
+/**
+ * The title of a finding, with the number of projects where the title of one test has its own.
+ *
+ * Not their names: three of them filled the cell of the table, and different tests of one file
+ * read the same (#486). The section of the finding has the names.
+ */
 export function titleOf(finding: Finding): string {
   if (finding.alsoIn === undefined) return finding.test.result.title
-  const projects = projectsOf(finding)
-  const more = projects.length - LISTED
-  const names = projects.slice(0, LISTED).join(', ') + (more > 0 ? ` +${String(more)}` : '')
-  return `[${names}] › ${bareTitle(finding.test)}`
+  return `[${String(finding.alsoIn.length + 1)} projects] › ${bareTitle(finding.test)}`
 }
 
 /** The same for the id. */

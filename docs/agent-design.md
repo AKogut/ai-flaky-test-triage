@@ -568,12 +568,12 @@ nothing else. The verdict stands, and the finding says what is missing and why.
 1. Header: run summary, counts per quadrant, how many failures were already failing before the
    run, whether the run was degraded (no credentials, budget hit, missing history, a diff that could
    not be read or was too long).
-2. A table of every finding, one row each: test, with its projects when it failed the same way in several, quadrant, confidence, one-line reason. A ⚠️ beside the quadrant says that the root cause
+2. A table of every finding, one row each: test, with the number of its projects when it failed the same way in several, quadrant, confidence, one-line reason. A ⚠️ beside the quadrant says that the root cause
    contradicts the verdict.
 3. A section for each finding the table could not hold: a reason or a test name that was cut to fit its
    row, what was cut or redacted from the evidence, the hypothesis, alternative, fix suggestion and
    risks, or why a finding that should have them does not. `app_code` sections are open.
-4. The other sections are collapsed, in `<details>`. A failed end-to-end test has one even when its row says
+4. The other sections are collapsed, in `<details>`. A finding in several projects always has a section, because its row does not name them. A failed end-to-end test has one even when its row says
    the rest: it holds the steps of the test, as Playwright recorded them, with the element each one acted on.
    Triage is not given the steps and root cause is, and the section says which of them saw
    them. In an open section they are folded.
