@@ -197,7 +197,8 @@ type History = {
 1. Every result in the run becomes one entry against its `testId`.
 2. An entry already carrying this `runId` is **replaced**, not duplicated. GitHub keeps `run_id`
    stable across "re-run all jobs", so appending would double a test's apparent stability every
-   time somebody retried a build.
+   time somebody retried a build. Where several results of one run share a `testId`, the entry has the worst of them: nothing
+   tells them apart, and a failure must not go on record as a pass.
 3. Tests in the history and not in the run are untouched. Absence has too many innocent causes —
    sharding, a `--grep` filter, a suite that failed to start — and recording it as a status would
    inject invented alternations into the signal.

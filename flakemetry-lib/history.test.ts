@@ -10,7 +10,14 @@ import {
   type TestResult,
   type TestRun,
 } from '@sentra/contracts'
-import { DEFAULT_RUN_CAP, mergeRun, readHistory, tempPathFor, writeHistory } from './history.js'
+import {
+  agreed,
+  DEFAULT_RUN_CAP,
+  mergeRun,
+  readHistory,
+  tempPathFor,
+  writeHistory,
+} from './history.js'
 
 /**
  * Against a real directory, not a mocked filesystem.
@@ -238,6 +245,31 @@ describe('merging a run', () => {
     const a = mergeRun(emptyHistory(), run({ runId: 'b', results: [result({ status: 'failed' })] }))
     const both = mergeRun(a, run({ runId: 'a' }))
     expect(statuses(both)).toBe('PF')
+  })
+
+  /** `test.each` without a placeholder, `repeatEach`, or one file in two Vitest projects. */
+  it.each([
+    ['failed', 'passed', 'F'],
+    ['passed', 'failed', 'F'],
+    ['timedOut', 'passed', 'T'],
+    ['skipped', 'passed', 'P'],
+  ] as const)('records the worst of two results with one id: %s, %s', (one, two, recorded) => {
+    const both = [result({ status: one }), result({ status: two })]
+    expect(statuses(mergeRun(emptyHistory(), run({ results: both })))).toBe(recorded)
+  })
+
+  it('does the same for two reports of one run, and keeps a retry that either had', () => {
+    const [first, second] = agreed([
+      run({ results: [result({ status: 'failed' })] }),
+      run({ results: [result({ flakyWithinRun: true })] }),
+    ])
+    expect(first?.results).toMatchObject([{ status: 'failed', flakyWithinRun: true }])
+    expect(second?.results).toEqual(first?.results)
+  })
+
+  it('still replaces what an earlier attempt of the same run recorded', () => {
+    const failed = mergeRun(emptyHistory(), run({ results: [result({ status: 'failed' })] }))
+    expect(statuses(mergeRun(failed, run()))).toBe('P')
   })
 
   it('only ever moves firstSeenAt earlier', () => {

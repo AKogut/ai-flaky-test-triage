@@ -247,19 +247,15 @@ export function parseAnalysis(value: unknown, sourceLabel: string): Analysis {
 }
 
 /**
- * Tests the agents consider: failures, and anything newly unstable.
+ * Tests the agents consider: failures, and what failed and passed within the run.
  *
- * Never a skipped one. It did not run, so this run says nothing about it, and its
- * streak is the one it had on the day it was skipped. That would have it triaged,
- * and paid for, on every run until somebody removed the skip.
+ * By what this run did and never by the history. A test that passed was taken for a failure
+ * when its history ended in one, and it can: tests with one name share a history, and a run
+ * of `main` that started later may be in it already.
  */
 export function selectForTriage(analysis: Analysis): AnalysedTest[] {
   return analysis.tests.filter(
-    (t) =>
-      t.result.status !== 'skipped' &&
-      (t.result.status === 'failed' ||
-        t.result.status === 'timedOut' ||
-        t.result.flakyWithinRun ||
-        (t.signal.flakinessScore > 0 && t.signal.consecutiveFailures > 0)),
+    ({ result }) =>
+      result.status === 'failed' || result.status === 'timedOut' || result.flakyWithinRun,
   )
 }

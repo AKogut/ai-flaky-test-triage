@@ -186,11 +186,13 @@ application was broken and the diff did not say so. There it named the owner in 
   report is in the summary of the run.
 - **`pull_request_target` is refused.** It would hand your secrets to a stranger's change
   ([ADR-0007](adr/0007-no-github-app-no-pull-request-target.md)).
-- **Browser projects are told apart.** With more than one, each test has its project in front, `[webkit] › …`, and a history of
+- **Playwright's projects are told apart.** With more than one, each test has its project in front, `[webkit] › …`, and a history of
   its own. Adding a second project therefore starts the histories again.
 - **The same failure in several projects is one finding,** `[chromium, firefox, webkit] › …`, with one verdict that is paid for once. A
   test that fails in one browser, or fails there in another way, has a row of its own
   ([ADR-0017](adr/0017-one-verdict-for-a-failure-in-several-projects.md)).
+- **Tests with one name in one file are not told apart**, such as the cases of a `test.each` without a placeholder in its title. They share a
+  history, and it keeps the worst of them. One file in two projects of Vitest is the same, because its report does not name them.
 - **Two workflows are told apart**, by the names of their files. Each has a comment and a history. A workflow that runs on pull
   requests only reads the newest history of any, so with several suites keep `push` and `pull_request` in the file of each.
 - **A run that broke outside its tests is triaged too:** a server that did not start, a file that did not load, a hook that threw.

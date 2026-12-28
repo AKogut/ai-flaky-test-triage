@@ -469,6 +469,29 @@ describe('the command', () => {
     expect(output).toMatch(/x2 {2}\S/)
   })
 
+  /** Ten cases of a `test.each` with one title were ten findings when one of them failed. */
+  it('triages the one that failed of several tests with one name', () => {
+    const report = JSON.stringify({
+      startTime: 1,
+      testResults: [
+        {
+          name: 'sum.test.ts',
+          assertionResults: ['failed', 'passed', 'passed'].map((status) => ({
+            title: 'adds up',
+            fullName: 'adds up',
+            status,
+            failureMessages: status === 'failed' ? ['expected 1 to be 2'] : [],
+          })),
+        },
+      ],
+    })
+    const first = run(['--write-history'], { files: { 'results-unit.json': report } })
+    expect(first.output).toContain('3 tests, 1 failing')
+    expect(first.output).toContain('1 to triage')
+    const history = first.histories[0]?.history ?? emptyHistory()
+    expect(Object.values(history.tests)[0]?.entries).toMatchObject([{ status: 'failed' }])
+  })
+
   /**
    * The end-to-end version of the run-id property. Two invocations over the same
    * reports with no CI number are one run, so the second must leave the history
