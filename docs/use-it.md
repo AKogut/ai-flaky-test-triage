@@ -197,7 +197,7 @@ with:
   html-report: true
 ```
 
-The summary of the run then has a link to it. Whoever can open the run can open it, and nobody else. It is one file that loads nothing from anywhere, so it can
+The summary of the run then has a link to it. To send somebody one finding, press _Copy anchor_ there and put it after that link. Whoever can open the run can open it, and nobody else. It is one file that loads nothing from anywhere, so it can
 be passed on as it is. It has the names, errors and steps of your tests in it, searched for secrets as the comment is.
 
 ## How it behaves
