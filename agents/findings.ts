@@ -30,17 +30,22 @@ const BROWSERS = /\b(?:chromium|chrome|firefox|webkit|safari)\b/gi
  *
  * Playwright's call log says how often it looked, `16 × locator resolved to …`, and which
  * steps of an action it repeated. That is how fast the browser was, and not what went wrong.
+ * What Chromium printed meanwhile is not either: it has a process id on every line.
  */
 function withoutTiming(message: string): string {
   const lines: string[] = []
   let log: Set<string> | undefined
+  let printing = false
   for (const line of stripVTControlCharacters(message).split('\n')) {
+    if (line === 'Browser logs:') printing = true
+    if (line === 'Call log:') printing = false
+    if (printing) continue
     if (line.trim() === '') log = undefined
     const entry = line.trim().replace(/^(?:- )?(?:\d+ × )?/, '')
     if (log?.has(entry) === true) continue
     log?.add(entry)
     lines.push(log === undefined ? line : entry)
-    if (line.trim() === 'Call log:') log = new Set()
+    if (line === 'Call log:') log = new Set()
   }
   return lines.join('\n')
 }

@@ -224,11 +224,38 @@ function printed(text: string): Pick<TestError, 'message' | 'snippet' | 'stack'>
   return error
 }
 
+/**
+ * The command that started the browser: some 1,800 characters of flags, at the head of
+ * the log that Playwright adds to some errors. The rest of that log stays, because a
+ * browser that crashed says so there.
+ */
+const LAUNCH = /^[ -]*<launching> .*\n/gm
+
+type Attempt = z.infer<typeof PlaywrightResultSchema>
+
+/**
+ * The last attempt that failed, with the reason of an earlier one where it has none.
+ *
+ * Whether a timeout comes with a second error, which says what was waited for, is a race
+ * inside Playwright: of six attempts at one click, two had it (#471). Everything else is
+ * of the last attempt, because its page and its trace belong to it.
+ */
+function lastFailure(attempts: readonly Attempt[]): Attempt | undefined {
+  const failing = attempts.findLast(({ error }) => error !== undefined)
+  if (failing?.status !== 'timedOut' || (failing.errors ?? []).length > 1) return failing
+  const told = attempts.findLast(
+    ({ status, error, errors = [] }) =>
+      status === 'timedOut' && errors.length > 1 && error?.message === failing.error?.message,
+  )
+  return told === undefined ? failing : { ...failing, errors: told.errors }
+}
+
 function toError(
   failing:
     Pick<z.infer<typeof PlaywrightResultSchema>, 'error' | 'errors' | 'attachments'> | undefined,
-  { relative, readAttachment, readTrace }: Source,
+  { readAttachment, readTrace, ...source }: Source,
 ): TestError | undefined {
+  const relative = (text: string): string => source.relative(text.replace(LAUNCH, ''))
   const raw = failing?.error
   if (raw === undefined) return undefined
 
@@ -295,7 +322,7 @@ function toResult(
 
   // A flaky test's final attempt passed, so its error is gone. Report the
   // failure that actually happened.
-  const failing = [...attempts].reverse().find((r) => r.error !== undefined)
+  const failing = lastFailure(attempts)
 
   const flaky = test.status === 'flaky'
 

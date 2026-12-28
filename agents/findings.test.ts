@@ -94,6 +94,11 @@ describe('one finding', () => {
     ).toHaveLength(1)
   })
 
+  it('may come with what the browser printed, which has a process id', () => {
+    const printed = MESSAGE.replace('Call log:', 'Browser logs:\n\n<launched> pid=121\nCall log:')
+    expect(groups([failure('a', saying(MESSAGE)), failure('b', saying(printed))])).toHaveLength(1)
+  })
+
   it('may name its browser or its project in the error', () => {
     const browser = (name: string): Partial<TestResult> => saying(`${name} closed the page`)
     expect(
@@ -206,6 +211,12 @@ describe('a real run in three browsers', () => {
     expect(byTitle.filter((title) => title.includes('but one'))).toEqual([
       '[webkit] › opens in every browser but one',
     ])
+  })
+
+  /** WebKit gave no reason in either attempt, so nothing says that it waited for the same. */
+  it('joins the two browsers that said what the click waited for', () => {
+    const paying = findingsOf(failures).filter((finding) => titleOf(finding).includes('pays'))
+    expect(paying.map(projectsOf)).toEqual([['chromium', 'firefox'], ['webkit']])
   })
 
   it('keeps an error apart that every browser has in its own words', () => {
