@@ -297,7 +297,7 @@ function assemble(
     '<!-- sentra:report -->',
     '## Flaky-test triage',
     '',
-    `${String(tests)} failing or newly-unstable tests on \`${input.branch}\` at \`${input.commitSha.slice(0, 7)}\`.` +
+    `${String(tests)} failing or newly-unstable tests on ${codeSpan(input.branch)} at \`${input.commitSha.slice(0, 7)}\`.` +
       (tests === input.triaged.length ? '' : ` ${findingsNote(input.triaged.length)}`),
     '',
     ...quadrantLines(input.triaged),

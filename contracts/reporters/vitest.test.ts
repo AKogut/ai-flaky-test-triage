@@ -83,6 +83,35 @@ describe('normaliseVitestReport', () => {
     })
   })
 
+  /** `throw { code: 500 }`. One such test used to cost the report of the whole run. */
+  it('says what is missing when a test threw something that is not an Error', () => {
+    const of = (title: string, status: string, failureMessages: (string | null)[]) => ({
+      title,
+      fullName: title,
+      status,
+      failureMessages,
+    })
+    const report = {
+      startTime: 0,
+      testResults: [
+        {
+          name: '/repo/a.test.ts',
+          assertionResults: [
+            of('an object', 'failed', [null]),
+            of('a retry', 'passed', [null]),
+            of('an error', 'failed', ['Error: no']),
+          ],
+        },
+      ],
+    }
+    const meta = { runId: '1', commitSha: 'abc', branch: 'main', repositoryRoot: '/repo' }
+    const [object, retry, error] = normaliseVitestReport(report, meta).results
+    expect(object).toMatchObject({ status: 'failed', attempts: 1 })
+    expect(object?.error?.message).toMatch(/not an Error, and the report of Vitest does not say/)
+    expect(retry).toMatchObject({ status: 'passed', flakyWithinRun: true })
+    expect(error?.error?.message).toBe('Error: no')
+  })
+
   it('handles a thrown error as well as a failed assertion', () => {
     expect(byTitle('missing task')?.error?.message).toContain('TypeError')
   })
