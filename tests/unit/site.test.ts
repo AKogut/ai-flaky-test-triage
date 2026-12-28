@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { main as demo } from '../../scripts/demo.js'
+import { main as demo, OUTPUT } from '../../scripts/demo.js'
 import {
   build,
   checkLinks,
@@ -48,8 +48,8 @@ async function demoReport(): Promise<string> {
   let report = ''
   await demo({
     env: { SENTRA_REPLAY: '1' },
-    write: (_path, contents) => {
-      report = contents
+    write: (path, contents) => {
+      if (path === OUTPUT) report = contents
     },
     log: () => undefined,
   })

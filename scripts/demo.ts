@@ -18,6 +18,7 @@ import {
   measuredThreshold,
   metricsFileFor,
   promptsBehind,
+  renderHtmlReport,
   renderReport,
   resolveMode,
   runPipeline,
@@ -56,6 +57,7 @@ import { CURRENT_PROMPT } from '@sentra/prompts'
 
 export const DEMO_DIR = 'demo'
 export const OUTPUT = 'report.md'
+export const PAGE = 'triage-report.html'
 
 interface DemoDeps {
   /** Injected so a test can drive replay, record or live without touching the process. */
@@ -310,13 +312,15 @@ export async function main(deps: DemoDeps = {}): Promise<number> {
         }
       : await runAgents(bundle, mode, measuredThreshold(metrics, CURRENT_PROMPT.triage), deps)
 
-  write(OUTPUT, renderReport(reportInput(analysis, chosen, rows, metrics, spend)))
+  const input = reportInput(analysis, chosen, rows, metrics, spend)
+  write(OUTPUT, renderReport(input))
+  write(PAGE, renderHtmlReport(input))
 
   const explained = rows.filter((row) => row.rootCause !== undefined).length
   log(`  Classified ${String(rows.length)} of ${String(analysis.tests.length)} tests.`)
   if (explained > 0) log(`  Found a root cause and suggested a fix for ${String(explained)}.`)
   if (mode !== 'replay') log(spendLine(billed))
-  log(`  Wrote ${OUTPUT}.\n`)
+  log(`  Wrote ${OUTPUT}, and the same to open in a browser: ${PAGE}.\n`)
   return 0
 }
 

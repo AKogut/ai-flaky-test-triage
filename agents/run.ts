@@ -20,6 +20,7 @@ import { TokenBudget } from './model-client.js'
 import { DEFAULT_CONCURRENCY, hasWork, workList } from './orchestrate.js'
 import { runPipeline, type PipelineDeps } from './pipeline.js'
 import { redactSecrets } from './redact.js'
+import { renderHtmlReport } from './report-html.js'
 import { BASELINE_MODEL, DEGRADATIONS, renderReport, type ReportInput } from './report.js'
 import {
   collectorFrom,
@@ -35,7 +36,8 @@ import { AnthropicTransport, type Transport } from './transport.js'
  *
  * The one module in `agents/` that reads and writes, and it writes exactly two
  * files: the report, and `otel-spans.json` beside it recording how the report
- * was produced (`agents/spans.ts`). That is a guardrail rather than a
+ * was produced (`agents/spans.ts`). `--html` asks for one more, the same report as a
+ * page to open (`agents/report-html.ts`). That is a guardrail rather than a
  * coincidence: `docs/limitations-and-guardrails.md` promises the pipeline never
  * modifies the working tree, and #69 asserts the whole-run version of that claim.
  *
@@ -98,6 +100,8 @@ export interface RunOptions {
   out: string
   spans: string
   budget: number
+  /** Where the interactive report goes. Without it there is none. */
+  html?: string
   concurrency?: number
   /** The repository the failures are of, when it is not the working directory. */
   root?: string
@@ -115,6 +119,7 @@ export const USAGE = `
     --root <path>           the repository it is of          (default: the working directory)
     --tests <glob>          test code its name does not show (repeat for more; none by default)
     --out <path>            where the report is written      (default: ${REPORT})
+    --html <path>           an interactive report as well    (none by default)
     --spans <path>          where the spans are written      (default: ${SPANS_FILE})
     --budget <tokens>       input tokens the run may spend   (default: ${String(DEFAULT_BUDGET)})
     --concurrency <calls>   model calls in flight at once    (default: ${String(DEFAULT_CONCURRENCY)})
@@ -122,7 +127,7 @@ export const USAGE = `
   Every flag is also accepted as --flag=value.
 `
 
-const PATH_FLAGS = ['analysis', 'root', 'tests', 'out', 'spans']
+const PATH_FLAGS = ['analysis', 'root', 'tests', 'out', 'html', 'spans']
 const NUMBER_FLAGS = ['budget', 'concurrency']
 
 function wholeNumber(flag: string, value: string): number {
@@ -145,6 +150,7 @@ export function parseArgs(argv: string[]): RunOptions {
   let out = REPORT
   let spans = SPANS_FILE
   let budget = DEFAULT_BUDGET
+  let html: string | undefined
   let concurrency: number | undefined
   let root: string | undefined
   const testPaths: string[] = []
@@ -172,6 +178,7 @@ export function parseArgs(argv: string[]): RunOptions {
     else if (flag === 'root') root = value
     else if (flag === 'tests') testPaths.push(value)
     else if (flag === 'out') out = value
+    else if (flag === 'html') html = value
     else if (flag === 'spans') spans = value
     else if (flag === 'budget') budget = wholeNumber(flag, value)
     else concurrency = wholeNumber(flag, value)
@@ -182,6 +189,7 @@ export function parseArgs(argv: string[]): RunOptions {
     out,
     spans,
     budget,
+    ...(html === undefined ? {} : { html }),
     ...(concurrency === undefined ? {} : { concurrency }),
     ...(root === undefined ? {} : { root }),
     ...(testPaths.length === 0 ? {} : { testPaths }),
@@ -476,6 +484,17 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
     write(options.out, report)
     const full = renderReport({ ...input, limit: Infinity })
     if (full !== report) write(fullReportPath(options.out), full)
+    if (options.html !== undefined) writeHtml(options.html, input)
+  }
+
+  /** After the other one, and never at its cost: that is the report a pull request waits for. */
+  function writeHtml(path: string, input: ReportInput): void {
+    try {
+      write(path, renderHtmlReport(input))
+      log(`  wrote ${path}`)
+    } catch (error) {
+      log(`  the interactive report could not be written: ${String(error)}`)
+    }
   }
 
   /** Null when absent or unreadable — a footer is never worth failing the run over. */

@@ -126,6 +126,7 @@ optimistic-update race is captured for the dataset rather than waited for.
 | `results-unit.json`          | `npm run test:unit`                                  | no                                                  |
 | `analysis.json`              | `flakemetry:analyze`                                 | no                                                  |
 | `report.md`                  | `agents:analyze`, or `npm run demo`                  | no                                                  |
+| `triage-report.html`         | `agents:analyze -- --html <path>`, or `npm run demo` | no                                                  |
 | `otel-spans.json`            | `agents:analyze`; `--spans <path>` puts it elsewhere | no — CI uploads it in the `triage-report` artifact  |
 | `eval/report.md`             | `npm run eval -- --classifier=agent`                 | **yes** — a regression shows up as a diff           |
 | `eval/baseline-report.md`    | `npm run eval`                                       | **yes** — the same, for the baseline                |

@@ -12,7 +12,7 @@ import {
 } from '@sentra/agents'
 import { parseAnalysis, selectForTriage, type Analysis } from '@sentra/contracts'
 import { CURRENT_PROMPT, loadPrompt } from '@sentra/prompts'
-import { DEMO_DIR, demoMode, main, OUTPUT, pick, reportInput } from '../../scripts/demo.js'
+import { DEMO_DIR, demoMode, main, OUTPUT, PAGE, pick, reportInput } from '../../scripts/demo.js'
 
 /**
  * The demo, exercised the way a stranger runs it.
@@ -127,6 +127,7 @@ describe('running the demo', () => {
   it('carries on when a test source is not on disk', async () => {
     expect(await unrecorded({ read: withoutSources })).toBe(0)
     expect(written.get(OUTPUT)).toContain('## Flaky-test triage')
+    expect(written.get(PAGE)).toContain('<h1>4 failing or newly unstable tests</h1>')
   })
 
   it('explains what replay does and does not prove', async () => {

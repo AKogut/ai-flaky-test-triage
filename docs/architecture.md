@@ -340,7 +340,8 @@ one CI run. [One real report](example-report.md) shows it as it was posted, and 
 
 Beside the report, `agents:analyze` writes `otel-spans.json`: one span for the run and one per
 model call, described in [agent-design.md](agent-design.md#spans). `--spans <path>` moves it, as
-`--out` moves the report. CI uploads it in the `triage-report` artifact with `report.md` and
+`--out` moves the report. `--html <path>` writes the [interactive report](adr/0018-the-interactive-report-is-a-reporter-of-its-own.md) as
+well, and a fault in that one is a line in the log and nothing more. CI uploads all of it in the `triage-report` artifact with `report.md` and
 `analysis.json`. A run with nothing to triage writes neither file. Sending the same spans to a local
 Jaeger as well is optional and off by default; see
 [Optional: view spans in Jaeger](agent-design.md#optional-view-spans-in-jaeger).

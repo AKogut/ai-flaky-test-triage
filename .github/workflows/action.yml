@@ -62,11 +62,13 @@ jobs:
         with:
           reports: reports/*.json
           comment: false
+          html-report: true
 
       - name: The report has every failure, the change and nothing else
         env:
           TRIAGED: ${{ steps.sentra.outputs.triaged }}
           REPORT: ${{ steps.sentra.outputs.report }}
+          PAGE: ${{ steps.sentra.outputs.html-report }}
         run: |
           cat "$REPORT"
           has() { grep -qF -- "$1" "$REPORT" || { echo "::error::The report does not have: $1"; exit 1; }; }
@@ -82,6 +84,9 @@ jobs:
           hasnt '[desktop]'
           hasnt '/repo/'
           hasnt 'The diff could not be read'
+
+          grep -qF '<h1>4 failing or newly unstable tests</h1>' "$PAGE" ||
+            { echo '::error::The interactive report does not have the four failures'; exit 1; }
 
           changed=$(git status --porcelain)
           [ -z "$changed" ] || { echo "::error::The action wrote into the checkout: $changed"; exit 1; }

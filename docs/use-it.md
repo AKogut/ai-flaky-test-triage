@@ -174,12 +174,31 @@ application was broken and the diff did not say so. There it named the owner in 
 | `anthropic-api-key` | none                | The only way to a paid run. A key in the environment of the job is ignored                                                                                            |
 | `token-budget`      | `500000`            | The most input tokens one run may spend, [about $2](agent-design.md#what-a-failure-costs) at the default. Failures past it are listed as unclassified                 |
 | `comment`           | `true`              | Keep one comment on the pull request. With `false` the report is only where it always is as well: in the summary of the run and in the `triage-report` artifact       |
+| `html-report`       | `false`             | Upload the [interactive report](#the-interactive-report) on its own as well, so that a browser opens it from the page of the run                                      |
 | `github-token`      | the job's own token | The token that comments                                                                                                                                               |
 
-| Output    | What it is                                                     |
-| --------- | -------------------------------------------------------------- |
-| `triaged` | How many failed or flaky tests the run had                     |
-| `report`  | The path of the report. Empty when there was nothing to triage |
+| Output        | What it is                                                     |
+| ------------- | -------------------------------------------------------------- |
+| `triaged`     | How many failed or flaky tests the run had                     |
+| `report`      | The path of the report. Empty when there was nothing to triage |
+| `html-report` | The path of the interactive report. Empty when there is none   |
+
+## The interactive report
+
+The comment is made to be read. `triage-report.html` is made to be worked through: filter it to what the product has to answer for, search,
+sort, go from one finding to the next, and copy a link to one. It says the same as the comment, and nothing is cut from it.
+
+It is always in the `triage-report` artifact of the run: download that and open the file. To open it without downloading, ask for it on its
+own, from the release after v1.8.1 on:
+
+```yaml
+with:
+  reports: results.json
+  html-report: true
+```
+
+The summary of the run then has a link to it. To send somebody one finding, press _Copy anchor_ there and put it after that link. Whoever can open the run can open it, and nobody else. It is one file that loads nothing from anywhere, so it can
+be passed on as it is. It has the names, errors and steps of your tests in it, searched for secrets as the comment is.
 
 ## How it behaves
 
