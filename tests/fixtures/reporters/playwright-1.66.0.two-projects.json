@@ -1,6 +1,6 @@
 {
   "config": {
-    "argv": ["/usr/local/bin/node", "/repo/node_modules/@playwright/test/cli.js", "test"],
+    "argv": ["/usr/local/bin/node", "/repo/node_modules/.bin/playwright", "test"],
     "configFile": "/repo/playwright.config.ts",
     "rootDir": "/repo/tests",
     "failOnFlakyTests": false,
@@ -65,6 +65,7 @@
         "use": {},
         "dependencies": [],
         "ignoreSnapshots": false,
+        "webServer": [],
         "__projectId": "desktop"
       },
       {
@@ -85,6 +86,7 @@
         "use": {},
         "dependencies": [],
         "ignoreSnapshots": false,
+        "webServer": [],
         "__projectId": "mobile"
       }
     ],
@@ -105,7 +107,7 @@
     "tags": [],
     "updateSnapshots": "default",
     "updateSourceMethod": "patch",
-    "version": "1.65.2",
+    "version": "1.66.0",
     "workers": 14,
     "webServer": null
   },
@@ -125,7 +127,7 @@
           "specs": [
             {
               "title": "shows how many items there are",
-              "ok": true,
+              "ok": false,
               "tags": [],
               "tests": [
                 {
@@ -139,12 +141,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 4,
+                      "duration": 2,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-22T13:13:30.180Z",
+                      "startTime": "2026-12-28T13:56:16.159Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -162,7 +164,7 @@
                       "workerIndex": 1,
                       "parallelIndex": 1,
                       "status": "failed",
-                      "duration": 8,
+                      "duration": 3,
                       "error": {
                         "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m3\u001b[39m\nReceived: \u001b[31m0\u001b[39m",
                         "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m3\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n    at /repo/tests/cart.spec.ts:5:47",
@@ -186,7 +188,7 @@
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-22T13:13:30.201Z",
+                      "startTime": "2026-12-28T13:56:16.160Z",
                       "annotations": [],
                       "attachments": [
                         {
@@ -217,8 +219,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-22T13:13:29.810Z",
-    "duration": 453.8399999999999,
+    "startTime": "2026-12-28T13:56:15.949Z",
+    "duration": 233.32999999999998,
     "expected": 1,
     "skipped": 0,
     "unexpected": 1,

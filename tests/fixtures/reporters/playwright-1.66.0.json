@@ -51,6 +51,7 @@
         "use": {},
         "dependencies": [],
         "ignoreSnapshots": false,
+        "webServer": [],
         "__projectId": "chromium"
       }
     ],
@@ -71,7 +72,7 @@
     "tags": [],
     "updateSnapshots": "default",
     "updateSourceMethod": "patch",
-    "version": "1.65.2",
+    "version": "1.66.0",
     "workers": 14,
     "webServer": null
   },
@@ -122,7 +123,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-16T11:41:38.005Z",
+                  "startTime": "2026-12-28T13:56:14.376Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -146,7 +147,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-16T11:41:38.305Z",
+                  "startTime": "2026-12-28T13:56:14.588Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -185,12 +186,12 @@
                   "workerIndex": 4,
                   "parallelIndex": 0,
                   "status": "skipped",
-                  "duration": 1,
+                  "duration": 0,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-16T11:41:38.323Z",
+                  "startTime": "2026-12-28T13:56:14.598Z",
                   "annotations": [
                     {
                       "type": "skip",
@@ -229,7 +230,7 @@
                   "workerIndex": 4,
                   "parallelIndex": 0,
                   "status": "timedOut",
-                  "duration": 153,
+                  "duration": 151,
                   "error": {
                     "message": "\u001b[31mTest timeout of 150ms exceeded.\u001b[39m",
                     "stack": "\u001b[31mTest timeout of 150ms exceeded.\u001b[39m"
@@ -242,7 +243,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-16T11:41:38.330Z",
+                  "startTime": "2026-12-28T13:56:14.600Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -256,7 +257,7 @@
                   "workerIndex": 5,
                   "parallelIndex": 0,
                   "status": "timedOut",
-                  "duration": 153,
+                  "duration": 152,
                   "error": {
                     "message": "\u001b[31mTest timeout of 150ms exceeded.\u001b[39m",
                     "stack": "\u001b[31mTest timeout of 150ms exceeded.\u001b[39m"
@@ -269,7 +270,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-16T11:41:38.778Z",
+                  "startTime": "2026-12-28T13:56:14.948Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -283,7 +284,7 @@
                   "workerIndex": 6,
                   "parallelIndex": 0,
                   "status": "timedOut",
-                  "duration": 153,
+                  "duration": 152,
                   "error": {
                     "message": "\u001b[31mTest timeout of 150ms exceeded.\u001b[39m",
                     "stack": "\u001b[31mTest timeout of 150ms exceeded.\u001b[39m"
@@ -296,7 +297,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 2,
-                  "startTime": "2026-12-16T11:41:39.229Z",
+                  "startTime": "2026-12-28T13:56:15.304Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -344,7 +345,7 @@
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-16T11:41:37.075Z",
+                      "startTime": "2026-12-28T13:56:13.739Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -405,7 +406,7 @@
                           "stdout": [],
                           "stderr": [],
                           "retry": 0,
-                          "startTime": "2026-12-16T11:41:37.093Z",
+                          "startTime": "2026-12-28T13:56:13.750Z",
                           "annotations": [],
                           "attachments": [
                             {
@@ -424,7 +425,7 @@
                           "workerIndex": 1,
                           "parallelIndex": 0,
                           "status": "failed",
-                          "duration": 4,
+                          "duration": 3,
                           "error": {
                             "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  Array [\u001b[22m\n\u001b[32m-   \"a\",\u001b[39m\n\u001b[2m    \"b\",\u001b[22m\n\u001b[31m+   \"a\",\u001b[39m\n\u001b[2m  ]\u001b[22m",
                             "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // deep equality\u001b[22m\n\n\u001b[32m- Expected  - 1\u001b[39m\n\u001b[31m+ Received  + 1\u001b[39m\n\n\u001b[2m  Array [\u001b[22m\n\u001b[32m-   \"a\",\u001b[39m\n\u001b[2m    \"b\",\u001b[22m\n\u001b[31m+   \"a\",\u001b[39m\n\u001b[2m  ]\u001b[22m\n    at /repo/specs/sample.spec.ts:13:26",
@@ -448,7 +449,7 @@
                           "stdout": [],
                           "stderr": [],
                           "retry": 1,
-                          "startTime": "2026-12-16T11:41:37.385Z",
+                          "startTime": "2026-12-28T13:56:13.950Z",
                           "annotations": [],
                           "attachments": [
                             {
@@ -491,7 +492,7 @@
                           "stdout": [],
                           "stderr": [],
                           "retry": 2,
-                          "startTime": "2026-12-16T11:41:37.685Z",
+                          "startTime": "2026-12-28T13:56:14.161Z",
                           "annotations": [],
                           "attachments": [
                             {
@@ -524,8 +525,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-16T11:41:36.782Z",
-    "duration": 2631.325,
+    "startTime": "2026-12-28T13:56:13.530Z",
+    "duration": 1944.1529999999998,
     "expected": 1,
     "skipped": 1,
     "unexpected": 2,

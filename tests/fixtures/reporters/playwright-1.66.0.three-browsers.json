@@ -81,6 +81,7 @@
         },
         "dependencies": [],
         "ignoreSnapshots": false,
+        "webServer": [],
         "__projectId": "chromium"
       },
       {
@@ -103,6 +104,7 @@
         },
         "dependencies": [],
         "ignoreSnapshots": false,
+        "webServer": [],
         "__projectId": "firefox"
       },
       {
@@ -125,6 +127,7 @@
         },
         "dependencies": [],
         "ignoreSnapshots": false,
+        "webServer": [],
         "__projectId": "webkit"
       }
     ],
@@ -145,7 +148,7 @@
     "tags": [],
     "updateSnapshots": "default",
     "updateSourceMethod": "patch",
-    "version": "1.65.2",
+    "version": "1.66.0",
     "workers": 14,
     "webServer": null
   },
@@ -172,7 +175,7 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "failed",
-                  "duration": 1566,
+                  "duration": 1581,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:14:40",
@@ -196,7 +199,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:58:51.642Z",
+                  "startTime": "2026-12-28T13:56:23.199Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -215,7 +218,7 @@
                   "workerIndex": 3,
                   "parallelIndex": 0,
                   "status": "failed",
-                  "duration": 1574,
+                  "duration": 1592,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:14:40",
@@ -239,7 +242,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:58:53.561Z",
+                  "startTime": "2026-12-28T13:56:25.154Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -268,7 +271,7 @@
                   "workerIndex": 1,
                   "parallelIndex": 1,
                   "status": "failed",
-                  "duration": 2210,
+                  "duration": 2195,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:14:40",
@@ -292,7 +295,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:58:51.641Z",
+                  "startTime": "2026-12-28T13:56:23.193Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -311,7 +314,7 @@
                   "workerIndex": 6,
                   "parallelIndex": 1,
                   "status": "failed",
-                  "duration": 2171,
+                  "duration": 2109,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:14:40",
@@ -335,7 +338,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:58:56.208Z",
+                  "startTime": "2026-12-28T13:56:27.669Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -364,7 +367,7 @@
                   "workerIndex": 2,
                   "parallelIndex": 2,
                   "status": "failed",
-                  "duration": 1779,
+                  "duration": 2064,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:14:40",
@@ -388,7 +391,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:58:51.644Z",
+                  "startTime": "2026-12-28T13:56:23.196Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -407,7 +410,7 @@
                   "workerIndex": 4,
                   "parallelIndex": 2,
                   "status": "failed",
-                  "duration": 1797,
+                  "duration": 1779,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('.total')\nExpected: \u001b[32m\"Total: 1\u001b[7m0\u001b[27m.00\"\u001b[39m\nReceived: \u001b[31m\"Total: 1\u001b[7m2\u001b[27m.00\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('.total') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('.total')\u001b[22m\n\u001b[2m    16 × locator resolved to <p class=\"total\">Total: 12.00</p>\u001b[22m\n\u001b[2m       - unexpected value \"Total: 12.00\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:14:40",
@@ -431,7 +434,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:58:53.919Z",
+                  "startTime": "2026-12-28T13:56:25.833Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -471,7 +474,34 @@
                   "workerIndex": 5,
                   "parallelIndex": 0,
                   "status": "timedOut",
-                  "duration": 5012,
+                  "duration": 5010,
+                  "error": {
+                    "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m",
+                    "stack": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-28T13:56:27.096Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/repo/test-results/shop-pays-for-the-basket-chromium/error-context.md"
+                    }
+                  ]
+                },
+                {
+                  "workerIndex": 9,
+                  "parallelIndex": 0,
+                  "status": "timedOut",
+                  "duration": 5011,
                   "error": {
                     "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m",
                     "stack": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
@@ -486,40 +516,13 @@
                         "column": 51,
                         "line": 18
                       },
-                      "message": "Error: locator.click: Test timeout of 5000ms exceeded.\nBrowser logs:\n\n<launching> /root/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/tmp/playwright_chromiumdev_profile-Av45sa --remote-debugging-pipe --no-startup-window\n<launched> pid=12164\n[pid=12164][err] [1228/095855.673311:ERROR:ui/display/mac/cv_display_link_mac.mm:192] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670\n[pid=12164][err] [1228/095855.696336:INFO:CONSOLE:3] \"--playwright--set--content--6db7a8f7255ecf7efe7f4cf06ebe8859--\", source:  (3)\n[pid=12164] <gracefully close start>\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Pay' })\u001b[22m\n\u001b[2m    - locator resolved to <button disabled>Pay</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    9 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\n\n  16 |\n  17 | test('pays for the basket', async ({ page }) => {\n> 18 |   await page.getByRole('button', { name: 'Pay' }).click()\n     |                                                   ^\n  19 | })\n  20 |\n  21 | test('opens in every browser but one', async ({ page, browserName }) => {\n    at /repo/tests/shop.spec.ts:18:51"
-                    }
-                  ],
-                  "stdout": [],
-                  "stderr": [],
-                  "retry": 0,
-                  "startTime": "2026-12-28T08:58:55.510Z",
-                  "annotations": [],
-                  "attachments": [
-                    {
-                      "name": "error-context",
-                      "contentType": "text/markdown",
-                      "path": "/repo/test-results/shop-pays-for-the-basket-chromium/error-context.md"
-                    }
-                  ]
-                },
-                {
-                  "workerIndex": 9,
-                  "parallelIndex": 0,
-                  "status": "timedOut",
-                  "duration": 5012,
-                  "error": {
-                    "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m",
-                    "stack": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
-                  },
-                  "errors": [
-                    {
-                      "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
+                      "message": "Error: locator.click: Test timeout of 5000ms exceeded.\nBrowser logs:\n\n<launching> /root/.cache/ms-playwright/chromium_headless_shell-1259/chrome-headless-shell-mac-arm64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,SuppressFullscreenFromUnfocusedView,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --optimization-guide-performance-class=8 --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --user-data-dir=/tmp/playwright_chromiumdev_profile-VEEfxc --remote-debugging-pipe --no-startup-window\n<launched> pid=64162\n[pid=64162][err] [1228/145632.679153:INFO:CONSOLE:3] \"--playwright--set--content--880a21c8d81902de550ae4a85de3d9b6--\", source:  (3)\n[pid=64162] <gracefully close start>\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Pay' })\u001b[22m\n\u001b[2m    - locator resolved to <button disabled>Pay</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    9 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\n\n  16 |\n  17 | test('pays for the basket', async ({ page }) => {\n> 18 |   await page.getByRole('button', { name: 'Pay' }).click()\n     |                                                   ^\n  19 | })\n  20 |\n  21 | test('opens in every browser but one', async ({ page, browserName }) => {\n    at /repo/tests/shop.spec.ts:18:51"
                     }
                   ],
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:59:00.899Z",
+                  "startTime": "2026-12-28T13:56:32.489Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -564,7 +567,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:58:59.425Z",
+                  "startTime": "2026-12-28T13:56:30.630Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -578,7 +581,7 @@
                   "workerIndex": 11,
                   "parallelIndex": 1,
                   "status": "timedOut",
-                  "duration": 5016,
+                  "duration": 5015,
                   "error": {
                     "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m",
                     "stack": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
@@ -586,12 +589,20 @@
                   "errors": [
                     {
                       "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
+                    },
+                    {
+                      "location": {
+                        "file": "/repo/tests/shop.spec.ts",
+                        "column": 51,
+                        "line": 18
+                      },
+                      "message": "Error: locator.click: Test timeout of 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Pay' })\u001b[22m\n\u001b[2m    - locator resolved to <button disabled>Pay</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m    - waiting 20ms\u001b[22m\n\u001b[2m    2 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 100ms\u001b[22m\n\u001b[2m    8 × waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m      - element is not enabled\u001b[22m\n\u001b[2m    - retrying click action\u001b[22m\n\u001b[2m      - waiting 500ms\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\n\n  16 |\n  17 | test('pays for the basket', async ({ page }) => {\n> 18 |   await page.getByRole('button', { name: 'Pay' }).click()\n     |                                                   ^\n  19 | })\n  20 |\n  21 | test('opens in every browser but one', async ({ page, browserName }) => {\n    at /repo/tests/shop.spec.ts:18:51"
                     }
                   ],
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:59:05.385Z",
+                  "startTime": "2026-12-28T13:56:36.487Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -615,7 +626,7 @@
                   "workerIndex": 7,
                   "parallelIndex": 2,
                   "status": "timedOut",
-                  "duration": 5019,
+                  "duration": 5012,
                   "error": {
                     "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m",
                     "stack": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
@@ -628,7 +639,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:58:56.210Z",
+                  "startTime": "2026-12-28T13:56:28.076Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -642,7 +653,7 @@
                   "workerIndex": 10,
                   "parallelIndex": 2,
                   "status": "timedOut",
-                  "duration": 5010,
+                  "duration": 5011,
                   "error": {
                     "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m",
                     "stack": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
@@ -655,7 +666,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:59:01.783Z",
+                  "startTime": "2026-12-28T13:56:33.535Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -676,7 +687,7 @@
         },
         {
           "title": "opens in every browser but one",
-          "ok": true,
+          "ok": false,
           "tags": [],
           "tests": [
             {
@@ -695,7 +706,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:59:06.333Z",
+                  "startTime": "2026-12-28T13:56:37.874Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -713,12 +724,12 @@
                   "workerIndex": 17,
                   "parallelIndex": 1,
                   "status": "passed",
-                  "duration": 707,
+                  "duration": 682,
                   "errors": [],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:59:11.310Z",
+                  "startTime": "2026-12-28T13:56:42.312Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -736,7 +747,7 @@
                   "workerIndex": 13,
                   "parallelIndex": 2,
                   "status": "failed",
-                  "duration": 1802,
+                  "duration": 1772,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"S\u001b[7mtore\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"S\u001b[7mhop\u001b[27m\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"S\u001b[7mtore\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"S\u001b[7mhop\u001b[27m\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:22:36",
@@ -760,7 +771,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:59:07.315Z",
+                  "startTime": "2026-12-28T13:56:39.055Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -779,7 +790,7 @@
                   "workerIndex": 16,
                   "parallelIndex": 2,
                   "status": "failed",
-                  "duration": 1790,
+                  "duration": 1774,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"S\u001b[7mtore\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"S\u001b[7mhop\u001b[27m\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"S\u001b[7mtore\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"S\u001b[7mhop\u001b[27m\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:22:36",
@@ -803,7 +814,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:59:09.610Z",
+                  "startTime": "2026-12-28T13:56:41.295Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -843,7 +854,7 @@
                   "workerIndex": 12,
                   "parallelIndex": 0,
                   "status": "failed",
-                  "duration": 1100,
+                  "duration": 1095,
                   "error": {
                     "message": "Error: page.goto: net::ERR_UNSAFE_PORT at http://127.0.0.1:9/\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:9/\", waiting until \"load\"\u001b[22m\n",
                     "stack": "Error: page.goto: net::ERR_UNSAFE_PORT at http://127.0.0.1:9/\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:9/\", waiting until \"load\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:26:14",
@@ -867,7 +878,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:59:06.570Z",
+                  "startTime": "2026-12-28T13:56:38.110Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -886,7 +897,7 @@
                   "workerIndex": 14,
                   "parallelIndex": 0,
                   "status": "failed",
-                  "duration": 1112,
+                  "duration": 1100,
                   "error": {
                     "message": "Error: page.goto: net::ERR_UNSAFE_PORT at http://127.0.0.1:9/\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:9/\", waiting until \"load\"\u001b[22m\n",
                     "stack": "Error: page.goto: net::ERR_UNSAFE_PORT at http://127.0.0.1:9/\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:9/\", waiting until \"load\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:26:14",
@@ -910,7 +921,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:59:07.930Z",
+                  "startTime": "2026-12-28T13:56:39.428Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -939,7 +950,7 @@
                   "workerIndex": 17,
                   "parallelIndex": 1,
                   "status": "failed",
-                  "duration": 257,
+                  "duration": 262,
                   "error": {
                     "message": "Error: page.goto: Navigation to \"http://127.0.0.1:9/\" is interrupted by another navigation to \"http://127.0.0.1:9/\"\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:9/\", waiting until \"load\"\u001b[22m\n",
                     "stack": "Error: page.goto: Navigation to \"http://127.0.0.1:9/\" is interrupted by another navigation to \"http://127.0.0.1:9/\"\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:9/\", waiting until \"load\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:26:14",
@@ -963,7 +974,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:59:12.546Z",
+                  "startTime": "2026-12-28T13:56:43.442Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -982,7 +993,7 @@
                   "workerIndex": 20,
                   "parallelIndex": 1,
                   "status": "failed",
-                  "duration": 762,
+                  "duration": 708,
                   "error": {
                     "message": "Error: page.goto: Navigation to \"http://127.0.0.1:9/\" is interrupted by another navigation to \"http://127.0.0.1:9/\"\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:9/\", waiting until \"load\"\u001b[22m\n",
                     "stack": "Error: page.goto: Navigation to \"http://127.0.0.1:9/\" is interrupted by another navigation to \"http://127.0.0.1:9/\"\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:9/\", waiting until \"load\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:26:14",
@@ -1006,7 +1017,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:59:13.234Z",
+                  "startTime": "2026-12-28T13:56:44.117Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -1035,7 +1046,7 @@
                   "workerIndex": 19,
                   "parallelIndex": 2,
                   "status": "timedOut",
-                  "duration": 5024,
+                  "duration": 5022,
                   "error": {
                     "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m",
                     "stack": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
@@ -1056,7 +1067,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:59:11.920Z",
+                  "startTime": "2026-12-28T13:56:43.543Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -1067,10 +1078,10 @@
                   ]
                 },
                 {
-                  "workerIndex": 22,
+                  "workerIndex": 23,
                   "parallelIndex": 1,
                   "status": "timedOut",
-                  "duration": 5024,
+                  "duration": 5023,
                   "error": {
                     "message": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m",
                     "stack": "\u001b[31mTest timeout of 5000ms exceeded.\u001b[39m"
@@ -1091,7 +1102,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:59:17.458Z",
+                  "startTime": "2026-12-28T13:56:49.026Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -1150,7 +1161,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:59:09.420Z",
+                  "startTime": "2026-12-28T13:56:40.910Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -1169,7 +1180,7 @@
                   "workerIndex": 18,
                   "parallelIndex": 0,
                   "status": "failed",
-                  "duration": 1571,
+                  "duration": 1569,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in chromium\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in chromium\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:30:36",
@@ -1193,7 +1204,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:59:11.347Z",
+                  "startTime": "2026-12-28T13:56:42.848Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -1222,10 +1233,10 @@
                   "workerIndex": 21,
                   "parallelIndex": 0,
                   "status": "failed",
-                  "duration": 2204,
+                  "duration": 2120,
                   "error": {
-                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    15 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n",
-                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    15 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:30:36",
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:30:36",
                     "location": {
                       "file": "/repo/tests/shop.spec.ts",
                       "column": 36,
@@ -1240,13 +1251,13 @@
                         "column": 36,
                         "line": 30
                       },
-                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    15 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n\n  28 |\n  29 | test('says which browser it is', async ({ page, browserName }) => {\n> 30 |   await expect(page.locator('h1')).toHaveText(`Shop in ${browserName}`)\n     |                                    ^\n  31 | })\n  32 |\n    at /repo/tests/shop.spec.ts:30:36"
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n\n  28 |\n  29 | test('says which browser it is', async ({ page, browserName }) => {\n> 30 |   await expect(page.locator('h1')).toHaveText(`Shop in ${browserName}`)\n     |                                    ^\n  31 | })\n  32 |\n    at /repo/tests/shop.spec.ts:30:36"
                     }
                   ],
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:59:14.885Z",
+                  "startTime": "2026-12-28T13:56:45.780Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -1262,13 +1273,13 @@
                   }
                 },
                 {
-                  "workerIndex": 23,
+                  "workerIndex": 22,
                   "parallelIndex": 0,
                   "status": "failed",
-                  "duration": 2199,
+                  "duration": 2116,
                   "error": {
-                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    15 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n",
-                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    15 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:30:36",
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:30:36",
                     "location": {
                       "file": "/repo/tests/shop.spec.ts",
                       "column": 36,
@@ -1283,13 +1294,13 @@
                         "column": 36,
                         "line": 30
                       },
-                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    15 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n\n  28 |\n  29 | test('says which browser it is', async ({ page, browserName }) => {\n> 30 |   await expect(page.locator('h1')).toHaveText(`Shop in ${browserName}`)\n     |                                    ^\n  31 | })\n  32 |\n    at /repo/tests/shop.spec.ts:30:36"
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in firefox\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n\n  28 |\n  29 | test('says which browser it is', async ({ page, browserName }) => {\n> 30 |   await expect(page.locator('h1')).toHaveText(`Shop in ${browserName}`)\n     |                                    ^\n  31 | })\n  32 |\n    at /repo/tests/shop.spec.ts:30:36"
                     }
                   ],
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:59:18.070Z",
+                  "startTime": "2026-12-28T13:56:48.802Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -1318,7 +1329,7 @@
                   "workerIndex": 24,
                   "parallelIndex": 0,
                   "status": "failed",
-                  "duration": 1847,
+                  "duration": 1765,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in webkit\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in webkit\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:30:36",
@@ -1342,7 +1353,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-28T08:59:22.968Z",
+                  "startTime": "2026-12-28T13:56:54.528Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -1361,7 +1372,7 @@
                   "workerIndex": 25,
                   "parallelIndex": 0,
                   "status": "failed",
-                  "duration": 1788,
+                  "duration": 1772,
                   "error": {
                     "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in webkit\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n",
                     "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveText\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  locator('h1')\nExpected: \u001b[32m\"Shop\u001b[7m in webkit\u001b[27m\"\u001b[39m\nReceived: \u001b[31m\"Shop\"\u001b[39m\nTimeout:  1500ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveText\" locator('h1') with timeout 1500ms\u001b[22m\n\u001b[2m  - waiting for locator('h1')\u001b[22m\n\u001b[2m    16 × locator resolved to <h1>Shop</h1>\u001b[22m\n\u001b[2m       - unexpected value \"Shop\"\u001b[22m\n\n    at /repo/tests/shop.spec.ts:30:36",
@@ -1385,7 +1396,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 1,
-                  "startTime": "2026-12-28T08:59:25.317Z",
+                  "startTime": "2026-12-28T13:56:56.754Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -1414,8 +1425,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-28T08:58:51.422Z",
-    "duration": 35979.816,
+    "startTime": "2026-12-28T13:56:22.980Z",
+    "duration": 35802.014,
     "expected": 2,
     "skipped": 0,
     "unexpected": 13,

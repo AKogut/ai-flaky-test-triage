@@ -141,7 +141,7 @@ const meta = { runId: 'run-1', commitSha: 'abc1234', branch: 'main', repositoryR
 const ids = ({ results }: TestRun): string[] => results.map(({ testId }) => testId)
 
 describe('Playwright with specs in a directory and two browser projects', () => {
-  const report = fixture('playwright-1.65.2.two-projects.json')
+  const report = fixture('playwright-1.66.0.two-projects.json')
   const inCheckout = has('tests/cart.spec.ts')
 
   it.each([
@@ -160,7 +160,7 @@ describe('Playwright with specs in a directory and two browser projects', () => 
 
   /** The history of this repository, its dataset and its recorded answers rest on these. */
   it('leaves the ids of a single project as they were', () => {
-    const run = normalisePlaywrightReport(fixture('playwright-1.65.2.json'), meta)
+    const run = normalisePlaywrightReport(fixture('playwright-1.66.0.json'), meta)
     expect(ids(run)[0]).toMatch(/^sample\.spec\.ts›[^[]/)
   })
 
@@ -172,7 +172,7 @@ describe('Playwright with specs in a directory and two browser projects', () => 
 })
 
 describe('Playwright with a project that has no name and a directory of its own', () => {
-  const run = normalisePlaywrightReport(fixture('playwright-1.65.2.endings.json'), {
+  const run = normalisePlaywrightReport(fixture('playwright-1.66.0.endings.json'), {
     ...meta,
     inCheckout: has('e2e/shop.spec.ts'),
   })
@@ -248,7 +248,7 @@ describe('the status of a Playwright test', () => {
 
 describe('Playwright stopped by `maxFailures`', () => {
   it('has the failure, and neither the stop nor the test it cut short', () => {
-    const run = normalisePlaywrightReport(fixture('playwright-1.65.2.stopped.json'), meta)
+    const run = normalisePlaywrightReport(fixture('playwright-1.66.0.stopped.json'), meta)
     expect(run.results.map(({ file, status }) => [file, status])).toEqual([
       ['fails.spec.ts', 'failed'],
       ['runs.spec.ts', 'skipped'],
@@ -258,7 +258,7 @@ describe('Playwright stopped by `maxFailures`', () => {
 
 describe('what went wrong outside any test', () => {
   it('is a result, when the server of a Playwright suite did not start', () => {
-    const run = normalisePlaywrightReport(fixture('playwright-1.65.2.no-server.json'), meta)
+    const run = normalisePlaywrightReport(fixture('playwright-1.66.0.no-server.json'), meta)
     expect(() => TestRunSchema.parse(run)).not.toThrow()
     expect(run.results).toEqual([
       expect.objectContaining({

@@ -17,7 +17,7 @@ import { TestRunSchema } from '../test-run.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const report: unknown = JSON.parse(
-  readFileSync(join(root, 'tests/fixtures/reporters/playwright-1.65.2.json'), 'utf8'),
+  readFileSync(join(root, 'tests/fixtures/reporters/playwright-1.66.0.json'), 'utf8'),
 )
 
 const meta = { runId: 'run-1', commitSha: 'abc1234', branch: 'main' }
@@ -184,7 +184,7 @@ describe('when the reporter format changes', () => {
 /** A real report of a test that ran out of time in a page object, and of one with two soft errors. */
 describe('an attempt with more than one error', () => {
   const report = readFileSync(
-    join(root, 'tests/fixtures/reporters/playwright-1.65.2.several-errors.json'),
+    join(root, 'tests/fixtures/reporters/playwright-1.66.0.several-errors.json'),
     'utf8',
   )
   const run = normalisePlaywrightReport(JSON.parse(report) as unknown, {
@@ -225,7 +225,7 @@ describe('an attempt with more than one error', () => {
 /** Two attempts at one click in each of three browsers, and two of the six say why (#471). */
 describe('a timeout whose last attempt does not say why', () => {
   const report = readFileSync(
-    join(root, 'tests/fixtures/reporters/playwright-1.65.2.three-browsers.json'),
+    join(root, 'tests/fixtures/reporters/playwright-1.66.0.three-browsers.json'),
     'utf8',
   )
   const run = normalisePlaywrightReport(JSON.parse(report) as unknown, {

@@ -61,7 +61,7 @@ describe('pinned reporter versions', () => {
 })
 
 const runs: [label: string, run: TestRun][] = [
-  ['playwright', normalisePlaywrightReport(read('playwright-1.65.2.json'), meta)],
+  ['playwright', normalisePlaywrightReport(read('playwright-1.66.0.json'), meta)],
   [
     'vitest',
     normaliseVitestReport(read('vitest-5.1.2.json'), { ...meta, repositoryRoot: '/repo' }),
@@ -136,7 +136,7 @@ describe.each(runs)('%s normalisation', (_label, run) => {
  * captured fixture specific to whoever captured it.
  */
 describe('absolute paths from the runner', () => {
-  const raw = read('playwright-1.65.2.json')
+  const raw = read('playwright-1.66.0.json')
   const stacks = (run: TestRun): string =>
     run.results
       .map((result) => `${result.error?.stack ?? ''}${result.error?.snippet ?? ''}`)
@@ -314,7 +314,7 @@ describe('the page at the moment of a failure', () => {
   })
 
   describe('in a report', () => {
-    const raw = read('playwright-1.65.2.json')
+    const raw = read('playwright-1.66.0.json')
     const pages = (run: TestRun) => run.results.flatMap(({ error }) => error?.page ?? [])
 
     it('is read through the caller, by the path the report gives', () => {

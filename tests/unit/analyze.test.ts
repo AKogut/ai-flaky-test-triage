@@ -36,7 +36,7 @@ import { zip } from './zip-file.js'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const playwrightReport = readFileSync(
-  join(root, 'tests/fixtures/reporters/playwright-1.65.2.json'),
+  join(root, 'tests/fixtures/reporters/playwright-1.66.0.json'),
   'utf8',
 )
 const vitestReport = readFileSync(join(root, 'tests/fixtures/reporters/vitest-5.1.2.json'), 'utf8')
@@ -524,7 +524,7 @@ describe('the command', () => {
 /** Before #453 these runs had "nothing to triage". */
 describe('a run that broke outside its tests', () => {
   const noServer = readFileSync(
-    join(root, 'tests/fixtures/reporters/playwright-1.65.2.no-server.json'),
+    join(root, 'tests/fixtures/reporters/playwright-1.66.0.no-server.json'),
     'utf8',
   )
   const broken = () => run(['--write-history'], { files: { 'results.json': noServer } })

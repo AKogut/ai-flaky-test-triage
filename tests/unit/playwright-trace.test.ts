@@ -63,7 +63,7 @@ describe('the steps of a test, from a real trace', () => {
   })
 
   it('are in the result of the test the report attaches the trace to', () => {
-    const raw = JSON.parse(readFileSync(join(fixtures, 'playwright-1.65.2.json'), 'utf8')) as {
+    const raw = JSON.parse(readFileSync(join(fixtures, 'playwright-1.66.0.json'), 'utf8')) as {
       suites: unknown[]
     }
     const asked: string[] = []
