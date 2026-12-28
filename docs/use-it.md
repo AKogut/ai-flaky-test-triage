@@ -68,7 +68,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: test-results
-      - uses: AKogut/ai-flaky-test-triage@v1.8.1
+      - uses: AKogut/ai-flaky-test-triage@v1.9.0
         with:
           reports: |
             results.json
@@ -108,7 +108,7 @@ Give each job an artifact of its own, `results-${{ matrix.shard }}` for example.
   with:
     pattern: results-*
     path: results
-- uses: AKogut/ai-flaky-test-triage@v1.8.1
+- uses: AKogut/ai-flaky-test-triage@v1.9.0
   with:
     reports: results/**/results.json
 ```
@@ -189,7 +189,7 @@ The comment is made to be read. `triage-report.html` is made to be worked throug
 sort, go from one finding to the next, and copy a link to one. It says the same as the comment, and nothing is cut from it.
 
 It is always in the `triage-report` artifact of the run: download that and open the file. To open it without downloading, ask for it on its
-own, from the release after v1.8.1 on:
+own, from v1.9.0 on:
 
 ```yaml
 with:
