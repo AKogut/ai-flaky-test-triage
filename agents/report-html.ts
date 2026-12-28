@@ -4,7 +4,7 @@ import type { Determinism, Owner } from '@sentra/contracts'
 import { flakyDebt } from './debt.js'
 import { idOf, projectsOf, testsOf, titleOf } from './findings.js'
 import { formatSpend } from './ledger.js'
-import { Markup, markup, shown, type Value } from './markup.js'
+import { Markup, markup, type Value } from './markup.js'
 import type { TriagedTest } from './pipeline.js'
 import {
   accuracyStatement,
@@ -16,6 +16,7 @@ import {
   isContradicted,
   METHODOLOGY_URL,
   noticesOf,
+  printable,
   stepsCaption,
   stepsOf,
   whyUnexplained,
@@ -91,7 +92,8 @@ function place(triaged: readonly TriagedTest[]): Placed[] {
   })
 }
 
-export function renderHtmlReport(input: ReportInput): string {
+export function renderHtmlReport(run: ReportInput): string {
+  const input = printable(run)
   const style = asset('report.css')
   const script = asset('report.js')
   const placed = place(input.triaged)
@@ -179,15 +181,11 @@ ${gaps.length > 0 && markup`<tr><th scope="row"><span class="axis plain">Unclass
 
 /** What a model wrote, with the names it put between backticks as code. Nothing else is markup. */
 const prose = (text: string): Value =>
-  shown(text)
-    .split(/`([^`\n]+)`/)
-    .map((part, i) => (i % 2 === 1 ? markup`<code>${part}</code>` : part))
+  text.split(/`([^`\n]+)`/).map((part, i) => (i % 2 === 1 ? markup`<code>${part}</code>` : part))
 
 /** The one place a notice has markup: `**` around the name of a classifier. */
 const emphasised = (text: string): Value =>
-  shown(text)
-    .split('**')
-    .map((part, i) => (i % 2 === 1 ? markup`<strong>${part}</strong>` : part))
+  text.split('**').map((part, i) => (i % 2 === 1 ? markup`<strong>${part}</strong>` : part))
 
 function notices(input: ReportInput): Value {
   const gaps = input.triaged.filter((entry) => entry.unclassified !== undefined)
@@ -354,19 +352,17 @@ function hypothesis({ rootCause: rc, droppedFiles = [] }: TriagedTest): Value {
 
 /** Each line of a patch by what it does. The signs stay, so the colour says nothing alone. */
 const patchLines = (patch: string): Markup[] =>
-  shown(patch)
-    .split('\n')
-    .map((line) => {
-      const kind = /^(?:\+\+\+|---|@@)/.test(line)
-        ? 'at'
-        : line.startsWith('+')
-          ? 'added'
-          : line.startsWith('-')
-            ? 'removed'
-            : 'same'
-      return markup`<span class="${kind}">${line}
+  patch.split('\n').map((line) => {
+    const kind = /^(?:\+\+\+|---|@@)/.test(line)
+      ? 'at'
+      : line.startsWith('+')
+        ? 'added'
+        : line.startsWith('-')
+          ? 'removed'
+          : 'same'
+    return markup`<span class="${kind}">${line}
 </span>`
-    })
+  })
 
 function fix({ fixSuggestion: suggested }: TriagedTest): Value {
   if (suggested === undefined) return undefined

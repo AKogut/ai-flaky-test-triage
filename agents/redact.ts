@@ -101,17 +101,20 @@ export function secretAcross(text: string, at: number): number | null {
 }
 
 /**
- * Redact every string in a value, recursively.
+ * Redact every string in a value, recursively, or do to each what the caller says.
  *
  * Keys are left alone: a key name is not a secret, and rewriting one would
  * change the shape of a document that something downstream parses.
  */
-export function scrub<T>(value: T): T {
-  if (typeof value === 'string') return redactSecrets(value).text as T
-  if (Array.isArray(value)) return (value as unknown[]).map((item) => scrub(item)) as T
+export function scrub<T>(
+  value: T,
+  clean: (text: string) => string = (text) => redactSecrets(text).text,
+): T {
+  if (typeof value === 'string') return clean(value) as T
+  if (Array.isArray(value)) return (value as unknown[]).map((item) => scrub(item, clean)) as T
   if (value !== null && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, scrub(v)]),
+      Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, scrub(v, clean)]),
     ) as T
   }
   return value

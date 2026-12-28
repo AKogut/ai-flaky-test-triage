@@ -1,5 +1,4 @@
-import { redactSecrets } from './redact.js'
-import { visible } from './sanitise.js'
+import { shown } from './sanitise.js'
 
 /**
  * HTML in which whatever is not markup is text.
@@ -23,13 +22,6 @@ const ENTITIES: Readonly<Record<string, string>> = {
   "'": '&#39;',
   '`': '&#96;',
 }
-
-/**
- * Without what nobody can see, or a title could read as another one, and without what looks
- * like a credential. `markup` does this to every value. Whoever cuts a text into pieces does it
- * before, because half a key looks like nothing.
- */
-export const shown = (text: string): string => redactSecrets(visible(text)).text
 
 /**
  * Safe between two tags and inside a quoted attribute, which are the only two places a value

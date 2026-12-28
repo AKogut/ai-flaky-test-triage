@@ -228,8 +228,12 @@ export function stripAnsi(text: string): string {
   return kept + text.slice(copied)
 }
 
-/** What a string says when it is shown: no escape sequence, no character a reader cannot see. */
-export const visible = (raw: string): string => normalise(raw).text
+/**
+ * A string as a reader may see it: no escape sequence, no character that is not visible, and
+ * nothing that looks like a credential. In that order, because a key with a zero-width space
+ * in it matches no pattern.
+ */
+export const shown = (raw: string): string => redactSecrets(normalise(raw).text).text
 
 function normalise(text: string): Redacted {
   const withoutAnsi = stripAnsi(text)
