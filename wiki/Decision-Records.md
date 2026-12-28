@@ -2,7 +2,7 @@
 
 > Repository: [AKogut/ai-flaky-test-triage](https://github.com/AKogut/ai-flaky-test-triage).
 
-Eleven decisions that were not obvious, cost something to reverse, or would otherwise have to be
+Decisions that were not obvious, cost something to reverse, or would otherwise have to be
 reconstructed from the code. Full text in
 [`docs/adr/`](https://github.com/AKogut/ai-flaky-test-triage/tree/main/docs/adr).
 
@@ -119,6 +119,42 @@ model, because nothing scores them and nothing would show a loss.
 **Accepted cost:** a stated confidence that says less, so the threshold for root cause holds almost nothing back.
 
 **Revisit if** it loses two fixtures or more, net, to the larger model in the next held-out evaluation.
+
+### [ADR-0013](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0013-triage-is-not-shown-the-page.md) — Triage is not shown the page
+
+The error of an end-to-end test says what was missing, and the page says what was there instead. Giving the page to triage was
+measured three times, each time under a rule written before the answers, and no version met its rule. The way for the page to reach
+a prompt is built and kept.
+
+**Accepted cost:** for a failed end-to-end test the agent argues from the absence of an element. A developer would open the page first.
+
+### [ADR-0014](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0014-root-cause-is-given-the-steps.md) — Root cause is given the steps
+
+A locator can match an element its author did not mean, and the report then explains a defect that does not exist. Playwright's trace
+says which element each step acted on. With the steps the cause is named in 30 answers of 30 of this kind, and in 4 of 30 without them.
+
+**Accepted cost:** the verdict in the table stays wrong. The row has a mark that says so, and the correction is in the section below it.
+
+### [ADR-0015](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0015-fix-suggestion-reads-names-from-the-page.md) — Fix suggestion reads names from the page
+
+9 patches of 30 did not work, and all nine looked for a button by a name the agent had guessed. A name in a patch now has to stand in the
+evidence where the thing is, and where there is none there is no patch.
+
+**Accepted cost:** some suggestions have no patch now.
+
+### [ADR-0016](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0016-other-repositories-use-it-as-an-action.md) — Other repositories use it as an action
+
+ADR-0001 expected a second repository to need a service. It needed one file over the commands that exist. The rules about who writes the
+history and what may lead to a paid run are held by the action and not by the workflow that calls it.
+
+**Accepted cost:** the accuracy elsewhere is unknown, and the report says so.
+
+### [ADR-0017](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0017-one-verdict-for-a-failure-in-several-projects.md) — One verdict for a failure in several projects
+
+A broken test fails once in every browser, and each failure used to be a row and a payment. The same failure is now one finding. What
+counts as the same is narrow: the ending, the attempts, the error, its line and the earlier runs have to agree.
+
+**Revisit if** a joined finding had two causes.
 
 ---
 
