@@ -5,7 +5,8 @@ import { GIT_OUTPUT_CAP } from './git.js'
 import { formatSpend, type Spend } from './ledger.js'
 import type { Gap, TriagedTest } from './pipeline.js'
 import { contradictsVerdict } from './root-cause.js'
-import { FIELD_CAPS, sanitiseField } from './sanitise.js'
+import { scrub } from './redact.js'
+import { FIELD_CAPS, sanitiseField, shown } from './sanitise.js'
 
 /**
  * The one document this pipeline writes, and the only thing most people read.
@@ -26,6 +27,8 @@ import { FIELD_CAPS, sanitiseField } from './sanitise.js'
  *
  * Two things in it come from the run as they are: the error and the steps of the test.
  * See `errorLines` and `stepLines`.
+ *
+ * **Everything is searched for secrets before anything is done with it.** See `printable`.
  */
 
 /**
@@ -245,7 +248,19 @@ export function quadrantCounts(triaged: readonly TriagedTest[]): Record<string, 
   return counts
 }
 
-export function renderReport(input: ReportInput): string {
+/**
+ * The run with every string in it as a reader may see it. Both reports start with this.
+ *
+ * It was done where a text was printed, and so only where somebody had thought of it: the
+ * error and the steps, and not the title or the answers of a model (#496). It also has to be
+ * before a text is cut to fit a row or split at a separator, because half a key matches
+ * nothing. And it is not done to the finished document: a private key that nothing closes is
+ * removed to the end of its text, which would be the rest of the report.
+ */
+export const printable = (input: ReportInput): ReportInput => scrub(input, shown)
+
+export function renderReport(run: ReportInput): string {
+  const input = printable(run)
   const limit = input.limit ?? COMMENT_LIMIT
   const notices = noticesOf(input)
 
@@ -267,7 +282,7 @@ export function renderReport(input: ReportInput): string {
 }
 
 /** How much of the run itself a report shows: its errors and its steps, its errors, or nothing. */
-type Shown = 'everything' | 'errors' | 'findings'
+type Extent = 'everything' | 'errors' | 'findings'
 
 /** Every degradation of the run: what it was told, and what the report can see for itself. */
 export function noticesOf(input: ReportInput): string[] {
@@ -287,7 +302,7 @@ function assemble(
   input: ReportInput,
   notices: readonly string[],
   limit: number,
-  shown: Shown = 'everything',
+  has: Extent = 'everything',
 ): { text: string; truncated: boolean } {
   const gaps = input.triaged.filter((r) => r.unclassified !== undefined)
   const debt = flakyDebt(input.triaged)
@@ -319,9 +334,9 @@ function assemble(
   // information they may want and did not ask for, which is what <details> is for.
   // So are the error and the steps, whoever owns the failure.
   const steps = (r: TriagedTest): string | undefined =>
-    shown === 'everything' ? stepsOf(r) : undefined
+    has === 'everything' ? stepsOf(r) : undefined
   const error = (r: TriagedTest): string | undefined =>
-    shown === 'findings' ? undefined : errorOf(r)
+    has === 'findings' ? undefined : errorOf(r)
   const isOpen = (r: TriagedTest): boolean => r.classification?.owner === 'app_code' && addsToRow(r)
   const sectioned = input.triaged.filter(
     // The row counts the projects of a finding, and only its section names them.
@@ -598,8 +613,8 @@ function section(
   // Before the hypothesis, which can be checked against them. One click away in
   // either kind of section, so they are not folded twice.
   if (steps !== undefined) {
-    const shown = stepLines(steps, entry)
-    lines.push(...(open ? collapsible('What the test did', shown) : shown))
+    const said = stepLines(steps, entry)
+    lines.push(...(open ? collapsible('What the test did', said) : said))
   }
 
   if (entry.rootCause !== undefined) {

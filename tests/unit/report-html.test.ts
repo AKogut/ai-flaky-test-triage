@@ -7,6 +7,7 @@ import {
   NO_SPEND,
   renderHtmlReport,
   renderReport,
+  scrub,
   type ReportInput,
   type TriagedTest,
 } from '@sentra/agents'
@@ -318,6 +319,62 @@ describe('the address of a finding', () => {
     })
     const [first, second] = ids(input({ triaged: [pair('a', 'b'), pair('c', 'd')] }))
     expect(second).toBe(`${String(first)}-2`)
+  })
+})
+
+/** Both reports, because a comment is public and a file is passed on (#496). */
+describe.each([
+  ['Markdown', renderReport],
+  ['interactive', renderHtmlReport],
+])('a secret in the %s report', (_name, render) => {
+  const KEY = 'AKIAIOSFODNN7EXAMPLE'
+  const START = KEY.slice(0, 8)
+  const about = (title: string, rest: Partial<TriagedTest> = {}): string =>
+    render(input({ triaged: [row({ title, rest })] }))
+
+  it('is in nothing it prints, whoever wrote it', () => {
+    const run = input({
+      triaged: [
+        full('some words', 'board › reorders'),
+        {
+          ...row({ title: '[a] › x', project: 'a' }),
+          alsoIn: [row({ title: '[b] › x', project: 'b' }).test],
+          ...verdict('test_code', 'deterministic', 0.9),
+          unexplained: { reason: 'error', detail: 'no answer' },
+        },
+        row({ title: 'c', rest: { unclassified: { reason: 'error', detail: 'no answer' } } }),
+      ],
+      notices: ['some words'],
+    })
+    // In every string of the run, so also in one that is added later. Only these are not free text.
+    const names = /^(?:app_code|test_code|\w*deterministic|intermittent|race|failed|error|agent)$/
+    const planted = scrub(run, (text) => (names.test(text) ? text : `${text} ${KEY}`))
+    expect(JSON.stringify(planted).split(KEY).length).toBeGreaterThan(50)
+    const report = render(planted)
+    expect(report).not.toContain(START)
+    // Without its first bracket, which Markdown has as an entity.
+    expect(report.split('redacted]').length).toBeGreaterThan(25)
+  })
+
+  it('is found before the text is cut to fit', () => {
+    const rest = verdict('app_code', 'intermittent', 0.5, `${'r'.repeat(149)} ${KEY}`)
+    const report = about(`${'t'.repeat(85)} ${KEY} and more`, rest)
+    expect(report).not.toContain(START)
+  })
+
+  it('is found before the text is split where it has a separator', () => {
+    const report = about('sends password: "correct › horse-battery"')
+    expect(report).not.toContain('horse-battery')
+  })
+
+  it('is found when a character nobody can see is in it', () => {
+    expect(about(`uses ${START}\u200B${KEY.slice(8)}`)).not.toContain(START)
+  })
+
+  it('takes nothing with it but its own text', () => {
+    const report = about('reads -----BEGIN PRIVATE KEY-----', { evidenceNotes: ['diff cut'] })
+    expect(report).toMatch(/reads (?:\[|&#91;)redacted\]/)
+    expect(report).toContain('Measured accuracy')
   })
 })
 

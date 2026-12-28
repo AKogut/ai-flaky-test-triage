@@ -651,7 +651,8 @@ Then the guarantees that hold whatever the model does with the text:
    `Classification` shape; anything else is an error and an `unclassified` row, not a result. A test
    asserts exactly that, because it is what caps the blast radius.
 8. The report escapes agent output before writing markdown, so injected HTML/markdown cannot
-   forge report structure.
+   forge report structure. Before that, both reports do the first two steps to every string of the run,
+   whoever wrote it: a title or an answer that repeats a key is as public in a comment as an error is.
 9. Nothing downstream _executes_ agent output. The worst achievable outcome is a wrong label and
    a misleading comment — bad, but not an escalation.
 10. Fork PRs have no API key at all, which removes most of the surface by construction.
