@@ -521,6 +521,7 @@ Recorded here rather than left to be re-derived, so a regression is a diff rathe
 │   ├── assembly.ts              # which evidence and source each agent is given
 │   ├── pipeline.ts              # fan-out, concurrency, budget, per-test isolation
 │   ├── report.ts                # report.md, escaped and size-capped
+│   ├── report-html.ts           # the interactive report: one file, html/ has its style and script
 │   └── run.ts                   # npm run agents:analyze
 ├── eval/
 │   ├── golden-dataset/          # hand-labelled fixtures + ground truth

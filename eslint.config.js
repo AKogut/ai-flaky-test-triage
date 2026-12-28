@@ -259,5 +259,11 @@ export default tseslint.config(
     extends: [tseslint.configs.disableTypeChecked],
   },
 
+  // The script of the interactive report. It runs in the page and nowhere else.
+  {
+    files: ['agents/html/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
+
   prettier,
 )

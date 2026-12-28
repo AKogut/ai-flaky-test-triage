@@ -247,7 +247,7 @@ export function quadrantCounts(triaged: readonly TriagedTest[]): Record<string, 
 
 export function renderReport(input: ReportInput): string {
   const limit = input.limit ?? COMMENT_LIMIT
-  const notices = [...(input.notices ?? []), ...derivedNotices(input)]
+  const notices = noticesOf(input)
 
   // Rendered once to find out whether it fits, then again with less in it and a
   // notice that says so. Cheap, and the alternative is guessing at the length of
@@ -269,10 +269,10 @@ export function renderReport(input: ReportInput): string {
 /** How much of the run itself a report shows: its errors and its steps, its errors, or nothing. */
 type Shown = 'everything' | 'errors' | 'findings'
 
-/** Degradations the report can see for itself, rather than being told about. */
-function derivedNotices(input: ReportInput): string[] {
+/** Every degradation of the run: what it was told, and what the report can see for itself. */
+export function noticesOf(input: ReportInput): string[] {
   const gaps = input.triaged.filter((r) => r.unclassified !== undefined)
-  const notices: string[] = []
+  const notices = [...(input.notices ?? [])]
   if (gaps.length > 0 && gaps.length < input.triaged.length)
     notices.push(DEGRADATIONS.unclassified(testsOf(gaps).length))
   if (input.triaged.some((r) => r.unclassified?.reason === 'budget')) {
@@ -352,11 +352,10 @@ function quadrantLines(triaged: readonly TriagedTest[]): string[] {
 
 function debtLines(debt: FlakyDebt): string[] {
   if (debt.count === 0) return []
-  return [
-    `**${String(debt.count)} of ${String(debt.total)}** failed before this run too, in the history restored for it.`,
-    '',
-  ]
+  return [`**${String(debt.count)} of ${String(debt.total)}** ${DEBT_NOTE}`, '']
 }
+
+export const DEBT_NOTE = 'failed before this run too, in the history restored for it.'
 
 export const DEBT_CAVEAT =
   'Each of these failed, timed out or was flaky in an earlier run of the history restored for ' +
@@ -386,8 +385,8 @@ function debtSection(debt: FlakyDebt): string[] {
   ]
 }
 
-function gapLines(gaps: readonly TriagedTest[]): string[] {
-  if (gaps.length === 0) return []
+/** Why tests have no verdict, and how many for each reason. */
+export function gapReasons(gaps: readonly TriagedTest[]): string {
   const byReason = new Map<string, number>()
   for (const gap of gaps) {
     const reason = gap.unclassified?.reason ?? 'error'
@@ -399,9 +398,14 @@ function gapLines(gaps: readonly TriagedTest[]): string[] {
     'not-dispatched': 'never reached, for the reason in their rows',
     'not-run': 'the classifier never ran — see the notice above',
   }
+  return [...byReason].map(([r, n]) => `${String(n)} — ${words[r] ?? r}`).join('; ')
+}
+
+function gapLines(gaps: readonly TriagedTest[]): string[] {
+  if (gaps.length === 0) return []
   return [
     `> **${String(testsOf(gaps).length)} unclassified.** ` +
-      [...byReason].map(([r, n]) => `${String(n)} — ${words[r] ?? r}`).join('; ') +
+      gapReasons(gaps) +
       '. A missing row would read as "nothing was wrong with this test", so they are listed below.',
     '',
   ]
@@ -420,7 +424,7 @@ export const CONTRADICTED_NOTE =
   `${CONTRADICTED} beside a quadrant: the root cause of that test contradicts the verdict, or says that it may. ` +
   'The verdict and the counts above stay as the classifier gave them. The section of the test has the reason.'
 
-const isContradicted = ({ rootCause }: TriagedTest): boolean =>
+export const isContradicted = ({ rootCause }: TriagedTest): boolean =>
   rootCause !== undefined && contradictsVerdict(rootCause)
 
 function row(entry: TriagedTest): string {
@@ -473,10 +477,18 @@ function addsToRow(entry: TriagedTest): boolean {
 }
 
 /** What the test failed with. A test that only came and went may have none. */
-const errorOf = (entry: TriagedTest): string | undefined => entry.test.result.error?.message
+export const errorOf = (entry: TriagedTest): string | undefined => entry.test.result.error?.message
 
 /** Of an error, enough for what was expected and what was there instead. The log has the rest. */
 const ERROR_CAP = 800
+
+/** That it failed, and in how many attempts. */
+export function failedIn({ test: { result } }: TriagedTest): string {
+  if (result.attempts < 2) return 'Failed'
+  return result.flakyWithinRun
+    ? `Failed, and passed on attempt ${String(result.attempts)}`
+    : `Failed in each of ${String(result.attempts)} attempts`
+}
 
 /**
  * The error as the runner wrote it, and how many attempts had one.
@@ -484,15 +496,9 @@ const ERROR_CAP = 800
  * Without it a reader had a verdict on a failure and not the failure (#459). A pull request
  * writes this text, so it is treated as the steps are: see `stepLines`.
  */
-function errorLines(message: string, { test: { result } }: TriagedTest): string[] {
+function errorLines(message: string, entry: TriagedTest): string[] {
   const { text } = sanitiseField('errorMessage', message, ERROR_CAP)
-  const attempts =
-    result.attempts < 2
-      ? ''
-      : result.flakyWithinRun
-        ? `, and passed on attempt ${String(result.attempts)}`
-        : ` in each of ${String(result.attempts)} attempts`
-  return [`Failed${attempts}:`, '', '```text', text.trim().replace(/```/g, "'''"), '```', '']
+  return [`${failedIn(entry)}:`, '', '```text', text.trim().replace(/```/g, "'''"), '```', '']
 }
 
 /**
@@ -512,7 +518,7 @@ function projectLines(entry: TriagedTest, classified: boolean): string[] {
 }
 
 /** What Playwright recorded the test doing. Only a failed end-to-end test has any. */
-const stepsOf = (entry: TriagedTest): string | undefined => entry.test.result.error?.steps
+export const stepsOf = (entry: TriagedTest): string | undefined => entry.test.result.error?.steps
 
 /**
  * What stands above the steps.
@@ -528,6 +534,12 @@ export const STEPS_SHOWN = 'The agent that wrote the hypothesis was.'
 export const STEPS_SHOWN_TO_BOTH =
   'The agents that wrote the hypothesis and the suggested fix were.'
 
+/** What stands above the steps of this test: who was shown them depends on what it has. */
+export function stepsCaption({ rootCause, fixSuggestion }: TriagedTest): string {
+  if (rootCause === undefined) return STEPS_CAPTION
+  return `${STEPS_CAPTION} ${fixSuggestion === undefined ? STEPS_SHOWN : STEPS_SHOWN_TO_BOTH}`
+}
+
 /**
  * The steps as they were recorded, in a fence, where nothing is markup.
  *
@@ -535,11 +547,9 @@ export const STEPS_SHOWN_TO_BOTH =
  * stands between them and this document, so they get here what a prompt would
  * have given them: secrets and invisible characters removed, and the same cap.
  */
-function stepLines(steps: string, { rootCause, fixSuggestion }: TriagedTest): string[] {
+function stepLines(steps: string, entry: TriagedTest): string[] {
   const { text } = sanitiseField('testSteps', steps)
-  const shown = fixSuggestion === undefined ? STEPS_SHOWN : STEPS_SHOWN_TO_BOTH
-  const caption = rootCause === undefined ? STEPS_CAPTION : `${STEPS_CAPTION} ${shown}`
-  return [caption, '', '```text', text.replace(/```/g, "'''"), '```', '']
+  return [stepsCaption(entry), '', '```text', text.replace(/```/g, "'''"), '```', '']
 }
 
 const collapsible = (summary: string, lines: readonly string[]): string[] => [
@@ -645,20 +655,27 @@ function section(
   return (open ? [`### ${title}`, '', ...lines] : collapsible(title, lines)).join('\n')
 }
 
+/**
+ * How a document quotes a string it did not write. Each of the two has its own way: `cell` for
+ * Markdown, and for HTML nothing here, because there whatever is put in the page is escaped.
+ */
+type Quote = (text: string, max?: number) => string
+
 /** The detail is an error's message, which can quote what the model was sent. */
-const whyUnexplained = ({ reason, detail }: Gap): string => {
+export const whyUnexplained = ({ reason, detail }: Gap, quote: Quote = cell): string => {
   if (reason === 'budget') return 'the run reached its token budget first'
-  return `${reason === 'error' ? 'the call failed: ' : ''}${cell(detail, ROW_REASON)}`
+  return `${reason === 'error' ? 'the call failed: ' : ''}${quote(detail, ROW_REASON)}`
 }
 
-const METHODOLOGY =
-  '[Methodology](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md)'
+export const METHODOLOGY_URL =
+  'https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/eval-methodology.md'
 
 function renderFooter(input: ReportInput): string {
   const { spend } = input
   const versions = Object.entries(input.promptVersions)
     .map(([agent, version]) => `${agent} \`${version}\``)
     .join(', ')
+  const { claim, rest } = accuracyStatement(input)
 
   return [
     '',
@@ -666,14 +683,7 @@ function renderFooter(input: ReportInput): string {
     '',
     `Model${input.models.length > 1 ? 's' : ''} ${input.models.map((model) => `\`${model}\``).join(', ')} · ${versions} · ${String(spend.inputTokens + spend.outputTokens)} tokens · ${formatSpend(spend)}`,
     '',
-    input.accuracy === undefined
-      ? '**This classifier has not been scored yet.** No accuracy figure exists, so none is quoted — ' +
-        `read every verdict above as a suggestion from an unmeasured system. ${METHODOLOGY}`
-      : measured(
-          input.accuracy,
-          input.triaged.some((entry) => entry.rootCause !== undefined),
-          input.elsewhere === true,
-        ),
+    `**${claim}** ${rest} [Methodology](${METHODOLOGY_URL})`,
     '',
   ].join('\n')
 }
@@ -695,26 +705,39 @@ function renderFooter(input: ReportInput): string {
  * this one's, and "wrong about 8% of failures" would be a promise about code that
  * nothing here has ever seen.
  */
-function measured(accuracy: MeasuredAccuracy, explains: boolean, elsewhere: boolean): string {
+export function accuracyStatement(
+  { accuracy, triaged, elsewhere = false }: ReportInput,
+  quote: Quote = cell,
+): { claim: string; rest: string } {
+  if (accuracy === undefined) {
+    return {
+      claim: 'This classifier has not been scored yet.',
+      rest:
+        'No accuracy figure exists, so none is quoted — ' +
+        'read every verdict above as a suggestion from an unmeasured system.',
+    }
+  }
   const right = Math.round(accuracy.joint * 100)
   const scored =
     accuracy.classifier === 'baseline'
       ? 'baseline heuristic'
-      : `prompt ${cell(accuracy.promptVersion ?? 'unversioned', 40)}`
+      : `prompt ${quote(accuracy.promptVersion ?? 'unversioned', 40)}`
   const on =
     accuracy.ofASuite === true
       ? `${String(accuracy.n)} failures of a test suite whose product is not in its repository (${scored}). `
       : `${elsewhere ? 'Sentra’s own' : 'the'} golden dataset ` +
-        `(${scored}, ${cell(accuracy.slice, 40)} slice, n=${String(accuracy.n)}). `
-  return (
-    `**Measured accuracy of this classifier: ${String(right)}% joint** on ${on}` +
-    (elsewhere
-      ? 'Nobody has measured it on this repository, and it has seen none of its failures before: ' +
-        'expect less, and read the verdicts above as a hint about where to look first. '
-      : `It is wrong about ${String(100 - right)}% of failures — read the verdicts above with that in mind. `) +
-    (explains ? 'Root causes and suggested fixes are not scored at all. ' : '') +
-    METHODOLOGY
-  )
+        `(${scored}, ${quote(accuracy.slice, 40)} slice, n=${String(accuracy.n)}). `
+  const explains = triaged.some((entry) => entry.rootCause !== undefined)
+  return {
+    claim: `Measured accuracy of this classifier: ${String(right)}% joint`,
+    rest:
+      `on ${on}` +
+      (elsewhere
+        ? 'Nobody has measured it on this repository, and it has seen none of its failures before: ' +
+          'expect less, and read the verdicts above as a hint about where to look first.'
+        : `It is wrong about ${String(100 - right)}% of failures — read the verdicts above with that in mind.`) +
+      (explains ? ' Root causes and suggested fixes are not scored at all.' : ''),
+  }
 }
 
 /**
