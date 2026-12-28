@@ -8,6 +8,7 @@ import {
   type History,
   type HistoryEntry,
   type TestHistory,
+  type TestResult,
   type TestRun,
 } from '@sentra/contracts'
 
@@ -144,7 +145,8 @@ export function readHistory(file: string = HISTORY_FILE): History {
  *    `consecutiveFailures` reads the tail of that order; getting it wrong would
  *    turn a fixed test into a failing streak.
  * 6. The oldest entries beyond `cap` are dropped.
- * 7. What failed outside every test is not recorded: see `outsideTests` in the contract.
+ * 7. Where several results of the run have one id, the worst of them is recorded: see {@link agreed}.
+ * 8. What failed outside every test is not recorded: see `outsideTests` in the contract.
  */
 export function mergeRun(history: History, run: TestRun, options: MergeOptions = {}): History {
   const cap = options.cap ?? DEFAULT_RUN_CAP
@@ -157,7 +159,7 @@ export function mergeRun(history: History, run: TestRun, options: MergeOptions =
 
   const tests: Record<string, TestHistory> = { ...history.tests }
 
-  for (const result of run.results) {
+  for (const result of agreed([run])[0]?.results ?? []) {
     if (result.outsideTests === true) continue
     const previous = tests[result.testId]
     const entry: HistoryEntry = {
@@ -180,6 +182,38 @@ export function mergeRun(history: History, run: TestRun, options: MergeOptions =
   }
 
   return { schemaVersion: HISTORY_SCHEMA_VERSION, tests }
+}
+
+const SEVERITY: Record<TestResult['status'], number> = {
+  failed: 3,
+  timedOut: 2,
+  passed: 1,
+  skipped: 0,
+}
+
+/**
+ * The same runs, where results that share an id also share an outcome: the worst.
+ *
+ * Nothing tells such results apart. They are the cases of a `test.each` without a
+ * placeholder, a test under `repeatEach`, or one file in two Vitest projects, whose names
+ * its report leaves out. They have one place in the history, and the last one had it, so
+ * a test that failed on `main` could be on record as one that passed.
+ *
+ * Across the reports of a run as well, because two jobs can run the same tests.
+ */
+export function agreed(runs: readonly TestRun[]): TestRun[] {
+  const worst = new Map<string, Pick<TestResult, 'status' | 'flakyWithinRun'>>()
+  for (const { testId, status, flakyWithinRun } of runs.flatMap(({ results }) => results)) {
+    const known = worst.get(testId) ?? { status, flakyWithinRun }
+    worst.set(testId, {
+      status: SEVERITY[status] > SEVERITY[known.status] ? status : known.status,
+      flakyWithinRun: known.flakyWithinRun || flakyWithinRun,
+    })
+  }
+  return runs.map((run) => ({
+    ...run,
+    results: run.results.map((result) => ({ ...result, ...worst.get(result.testId) })),
+  }))
 }
 
 /**

@@ -541,7 +541,7 @@ this path".
 
 ```
 analysis.json
-  → filter to failing, flaky within this run, or on a failure streak with a flakiness score
+  → filter to failing, or flaky within this run
   → sort most ambiguous first (passed on retry, flakiness score, a long streak counting against)
     so budget goes to ambiguous cases first
   → the same failure of a test in several browser projects is one finding
