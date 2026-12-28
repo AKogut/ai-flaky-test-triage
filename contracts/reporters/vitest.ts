@@ -34,7 +34,8 @@ const VitestAssertionSchema = z.looseObject({
   ancestorTitles: z.array(z.string()).default([]),
   status: z.enum(['passed', 'failed', 'skipped', 'pending', 'todo']),
   duration: z.number().nullable().optional(),
-  failureMessages: z.array(z.string()).default([]),
+  /** Null for a thrown value that is not an `Error`: Vitest has no message for one. */
+  failureMessages: z.array(z.string().nullable()).default([]),
 })
 
 const VitestFileSchema = z.looseObject({
@@ -53,6 +54,9 @@ const VitestReportSchema = z.looseObject({
   startTime: z.number(),
   testResults: z.array(VitestFileSchema),
 })
+
+const NO_MESSAGE =
+  'The test threw something that is not an Error, and the report of Vitest does not say what.'
 
 const STATUS: Record<z.infer<typeof VitestAssertionSchema>['status'], TestStatus> = {
   passed: 'passed',
@@ -180,7 +184,8 @@ export function normaliseVitestReport(
               : [],
       }
 
-      const error = toError(assertion.failureMessages[0], relative)
+      const [first] = assertion.failureMessages
+      const error = toError(first === null ? NO_MESSAGE : first, relative)
       if (error !== undefined) result.error = error
 
       results.push(result)
