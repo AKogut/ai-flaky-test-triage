@@ -51,6 +51,7 @@
         "use": {},
         "dependencies": [],
         "ignoreSnapshots": false,
+        "webServer": [],
         "__projectId": ""
       }
     ],
@@ -71,7 +72,7 @@
     "tags": [],
     "updateSnapshots": "default",
     "updateSourceMethod": "patch",
-    "version": "1.65.2",
+    "version": "1.66.0",
     "workers": 14,
     "webServer": null
   },
@@ -98,7 +99,7 @@
                   "workerIndex": 0,
                   "parallelIndex": 0,
                   "status": "timedOut",
-                  "duration": 2033,
+                  "duration": 2026,
                   "error": {
                     "message": "\u001b[31mTest timeout of 2000ms exceeded.\u001b[39m",
                     "stack": "\u001b[31mTest timeout of 2000ms exceeded.\u001b[39m"
@@ -119,7 +120,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-22T15:38:57.278Z",
+                  "startTime": "2026-12-28T13:56:19.982Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -186,7 +187,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-22T15:38:59.833Z",
+                  "startTime": "2026-12-28T13:56:22.505Z",
                   "annotations": [],
                   "attachments": [
                     {
@@ -215,8 +216,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-22T15:38:57.060Z",
-    "duration": 2804.589,
+    "startTime": "2026-12-28T13:56:19.773Z",
+    "duration": 2753.636,
     "expected": 0,
     "skipped": 0,
     "unexpected": 2,

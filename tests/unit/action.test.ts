@@ -50,7 +50,7 @@ beforeEach(() => {
   temp = mkdtempSync(join(tmpdir(), 'sentra-temp-'))
   cpSync(join(fixtures, 'source/usual'), shop, { recursive: true })
   mkdirSync(join(shop, 'reports'))
-  report('playwright-1.65.2.two-projects.json', 'e2e.json')
+  report('playwright-1.66.0.two-projects.json', 'e2e.json')
   report('vitest-5.1.2.outside-tests.json', 'unit.json')
 })
 
@@ -202,7 +202,7 @@ describe('a run of the action', () => {
 
   /** #461. The output counts tests, as it did: a workflow of somebody else may read it. */
   it('has one row for a failure in three browsers, and counts three', async () => {
-    report('playwright-1.65.2.three-browsers.json', 'e2e.json')
+    report('playwright-1.66.0.three-browsers.json', 'e2e.json')
     const { outputs, summary } = await act({ SENTRA_INPUT_REPORTS: 'reports/e2e.json' })
     expect(outputs.triaged).toBe('13')
     expect(summary.match(/^ \| .*shows the total/gm)).toHaveLength(1)
@@ -219,7 +219,7 @@ describe('a run of the action', () => {
 
   it('says so, and names no report, when nothing failed', async () => {
     const passed = JSON.parse(
-      readFileSync(join(fixtures, 'playwright-1.65.2.two-projects.json'), 'utf8'),
+      readFileSync(join(fixtures, 'playwright-1.66.0.two-projects.json'), 'utf8'),
     ) as { suites: { suites: { specs: { tests: unknown[] }[] }[] }[] }
     const spec = passed.suites[0]?.suites[0]?.specs
     spec?.forEach((one) => (one.tests = one.tests.slice(0, 1)))

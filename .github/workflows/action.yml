@@ -39,7 +39,7 @@ jobs:
         run: |
           cp -R sentra/tests/fixtures/reporters/source/usual/. .
           mkdir reports
-          cp sentra/tests/fixtures/reporters/playwright-1.65.2.two-projects.json reports/e2e.json
+          cp sentra/tests/fixtures/reporters/playwright-1.66.0.two-projects.json reports/e2e.json
           cp sentra/tests/fixtures/reporters/vitest-5.1.2.outside-tests.json reports/unit.json
           printf 'sentra/\nreports/\n' > .gitignore
 

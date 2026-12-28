@@ -185,7 +185,7 @@ describe('a real run in three browsers', () => {
     JSON.parse(
       readFileSync(
         new URL(
-          '../tests/fixtures/reporters/playwright-1.65.2.three-browsers.json',
+          '../tests/fixtures/reporters/playwright-1.66.0.three-browsers.json',
           import.meta.url,
         ),
         'utf8',
