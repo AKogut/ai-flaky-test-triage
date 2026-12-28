@@ -195,7 +195,7 @@ application was broken and the diff did not say so. There it named the owner in 
   ([ADR-0007](adr/0007-no-github-app-no-pull-request-target.md)).
 - **Playwright's projects are told apart.** With more than one, each test has its project in front, `[webkit] › …`, and a history of
   its own. Adding a second project therefore starts the histories again.
-- **The same failure in several projects is one finding,** `[chromium, firefox, webkit] › …`, with one verdict that is paid for once. A
+- **The same failure in several projects is one finding,** `[3 projects] › …`, with one verdict that is paid for once. The section below the table names them. A
   test that fails in one browser, or fails there in another way, has a row of its own
   ([ADR-0017](adr/0017-one-verdict-for-a-failure-in-several-projects.md)).
 - **Tests with one name in one file are not told apart**, such as the cases of a `test.each` without a placeholder in its title. They share a

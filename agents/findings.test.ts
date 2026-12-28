@@ -66,10 +66,8 @@ describe('one finding', () => {
     const findings = findingsOf(tests)
     expect(findings).toHaveLength(1)
     expect(testsOf(findings)).toEqual(tests)
-    expect(findings.map(titleOf)).toEqual(['[chromium, firefox, webkit] › cart › shows the total'])
-    expect(findings.map(idOf)).toEqual([
-      'tests/cart.spec.ts›[chromium, firefox, webkit] › cart › shows the total',
-    ])
+    expect(findings.map(titleOf)).toEqual(['[3 projects] › cart › shows the total'])
+    expect(findings.map(idOf)).toEqual(['tests/cart.spec.ts›[3 projects] › cart › shows the total'])
   })
 
   it('does not depend on how often a browser looked before it gave up', () => {
@@ -128,11 +126,11 @@ describe('one finding', () => {
     ])
   })
 
-  it('lists three projects by name and counts the rest', () => {
+  it('counts its projects in the title, and has their names in order', () => {
     const [finding = { test: failure('none') }] = findingsOf(
       ['e', 'd', 'c', 'b', 'a'].map((name) => failure(name)),
     )
-    expect(titleOf(finding)).toBe('[a, b, c +2] › cart › shows the total')
+    expect(titleOf(finding)).toBe('[5 projects] › cart › shows the total')
     expect(projectsOf(finding)).toEqual(['a', 'b', 'c', 'd', 'e'])
   })
 })
@@ -203,10 +201,10 @@ describe('a real run in three browsers', () => {
     const byTitle = findingsOf(failures).map((finding) => titleOf(finding))
     expect(failures).toHaveLength(13)
     expect(byTitle.filter((title) => title.includes('total'))).toEqual([
-      '[chromium, firefox, webkit] › shows the total with the discount',
+      '[3 projects] › shows the total with the discount',
     ])
     expect(byTitle.filter((title) => title.includes('says which'))).toEqual([
-      '[chromium, firefox, webkit] › says which browser it is',
+      '[3 projects] › says which browser it is',
     ])
     expect(byTitle.filter((title) => title.includes('but one'))).toEqual([
       '[webkit] › opens in every browser but one',

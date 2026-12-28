@@ -324,7 +324,9 @@ function assemble(
     shown === 'findings' ? undefined : errorOf(r)
   const isOpen = (r: TriagedTest): boolean => r.classification?.owner === 'app_code' && addsToRow(r)
   const sectioned = input.triaged.filter(
-    (r) => addsToRow(r) || steps(r) !== undefined || error(r) !== undefined,
+    // The row counts the projects of a finding, and only its section names them.
+    (r) =>
+      addsToRow(r) || r.alsoIn !== undefined || steps(r) !== undefined || error(r) !== undefined,
   )
   const write = (open: boolean) => (r: TriagedTest) => section(r, open, error(r), steps(r))
   const detailed = sectioned.filter(isOpen).map(write(true))
@@ -453,8 +455,8 @@ function row(entry: TriagedTest): string {
  * - the whole reason, when the row had to cut it;
  * - the title and the file in full, when the row had to cut the test's id.
  *
- * A finding with none of these gets a collapsed section for its error and its steps,
- * and is in the table and nowhere else when the run recorded neither.
+ * A finding with none of these gets a collapsed section for its projects, its error and
+ * its steps, and is in the table and nowhere else when it has none of the three.
  */
 function addsToRow(entry: TriagedTest): boolean {
   const c = entry.classification
@@ -497,7 +499,7 @@ function errorLines(message: string, { test: { result } }: TriagedTest): string[
  * That one verdict speaks for several projects, and which of them it was reached on.
  *
  * The rows were three before, and a reader could see three answers agree. Now one was
- * asked, so the report says so, with every project by name: a row shortens a long list.
+ * asked, so the report says so, with every project by name: a row only counts them.
  */
 function projectLines(entry: TriagedTest, classified: boolean): string[] {
   const projects = projectsOf(entry)

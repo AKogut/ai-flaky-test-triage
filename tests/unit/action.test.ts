@@ -181,7 +181,7 @@ describe('a run of the action', () => {
     const { outputs, summary } = await act({ SENTRA_INPUT_REPORTS: 'reports/e2e.json' })
     expect(outputs.triaged).toBe('13')
     expect(summary.match(/^ \| .*shows the total/gm)).toHaveLength(1)
-    expect(summary).toContain('&#91;chromium, firefox, webkit] › shows the total with the discount')
+    expect(summary).toContain('&#91;3 projects] › shows the total with the discount')
   })
 
   it('has the history to save, and says so, when the triage after it breaks', async () => {

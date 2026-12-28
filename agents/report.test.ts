@@ -1186,12 +1186,45 @@ describe('the same failure in several projects', () => {
     return { ...row(over), test: test ?? row().test, alsoIn }
   }
 
-  it('is one row that names them, under a count of every test', () => {
+  it('is one row that counts them, under a count of every test', () => {
     const report = renderReport(input({ triaged: [inProjects(), named('other')] }))
     expect(report).toContain('4 failing or newly-unstable tests on `main`')
     expect(report).toContain(findingsNote(2))
-    expect(report).toContain('| tests/e2e/board.spec.ts›&#91;chromium, firefox, webkit] › pays |')
+    expect(report).toContain('| tests/e2e/board.spec.ts›&#91;3 projects] › pays |')
     expect(report.match(/no such button/g)).toHaveLength(1)
+  })
+
+  /** #486: three names of projects left no room for the title, and three rows read the same. */
+  it('keeps the rows of two tests apart when the names of the projects are long', () => {
+    const projects = ['smoke-chromium', 'smoke-firefox', 'smoke-webkit']
+    const inThree = (title: string): TriagedTest => {
+      const [test, ...alsoIn] = projects.map((project) => {
+        const { test } = named(`[${project}] › problem persona › problem persona: ${title}`)
+        return { ...test, result: { ...test.result, project } }
+      })
+      return { ...row(), test: test ?? row().test, alsoIn }
+    }
+    const report = renderReport(
+      input({
+        triaged: [inThree('sorting reorders the list'), inThree('checkout keeps the name')],
+      }),
+    )
+    const rows = report.split('\n').filter((line) => line.includes('| tests/e2e/board.spec.ts›'))
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toContain('sorting reorders the list |')
+    expect(rows[1]).toContain('checkout keeps the name |')
+  })
+
+  it('names them in a section also when the run recorded neither an error nor steps', () => {
+    const { test, alsoIn = [], ...rest } = inProjects()
+    const bare = ({ result: { error: _error, ...result }, signal }: typeof test) => ({
+      result,
+      signal,
+    })
+    const report = renderReport(
+      input({ triaged: [{ ...rest, test: bare(test), alsoIn: alsoIn.map(bare) }] }),
+    )
+    expect(report).toContain('in 3 projects: `chromium`, `firefox`, `webkit`.')
   })
 
   it('says which of them the verdict was reached on', () => {
