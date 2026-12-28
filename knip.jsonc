@@ -9,9 +9,10 @@
   // agents/fix-suggestion.ts: tests/unit/guardrails.test.ts holds its whole export list.
   "includeEntryExports": true,
   // What package.json runs. knip finds these by itself, but skips the exports of a file it
-  // found that way. Named here, they are checked like the rest.
+  // found that way. Named here, they are checked like the rest. The specs are named because
+  // playwright.config.ts selects them with a regular expression, which knip does not read.
   "workspaces": {
-    ".": { "entry": ["scripts/*.{ts,mjs}"] },
+    ".": { "entry": ["scripts/*.{ts,mjs}", "tests/e2e/*.spec.ts"] },
     "agents": { "entry": ["run.ts"] },
     "eval": { "entry": ["run-eval.ts", "ablation.ts", "model-tier.ts", "hygiene.ts"] },
     "prompts": { "entry": ["freeze.ts", "sync.ts"] },
