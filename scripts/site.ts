@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, posix } from 'node:path'
 import { getDefaults, Lexer, Parser, Renderer, type Tokens } from 'marked'
-import { main as demo, OUTPUT as DEMO_OUTPUT } from './demo.js'
+import { main as demo, OUTPUT as DEMO_OUTPUT, PAGE as INTERACTIVE } from './demo.js'
 
 /**
  * `npx tsx scripts/site.ts` — the project site, rendered from the repository.
@@ -17,6 +17,10 @@ import { main as demo, OUTPUT as DEMO_OUTPUT } from './demo.js'
  * each claim, and a copy is what goes stale. These say what the repository
  * says, at the commit each page names in its footer.
  *
+ * Beside them is the interactive report of the same demo run, `triage-report.html`,
+ * as the demo wrote it and not a byte changed. It says itself that `npm run demo`
+ * made it.
+ *
  * `.github/workflows/pages.yml` runs this on main and deploys `_site/`. Run it
  * from the repository root, as every script here is run, and preview with
  * `python3 -m http.server -d _site`.
@@ -24,7 +28,9 @@ import { main as demo, OUTPUT as DEMO_OUTPUT } from './demo.js'
  * A relative link that points at nothing fails the build rather than shipping
  * a page with a dead link, and so does an image from another origin: every
  * page's Content-Security-Policy would block it, which is the point of the
- * policy. The site loads no script, no font and nothing from anywhere else.
+ * policy. The pages load no script, no font and nothing from anywhere else. The
+ * interactive report has a script, inside the file and allowed by its hash in a
+ * policy of its own (ADR-0018).
  */
 
 export const OUT_DIR = '_site'
@@ -49,6 +55,8 @@ export interface Inputs {
   ablation: string
   /** The `report.md` that `npm run demo` wrote. */
   demo: string
+  /** The `triage-report.html` of the same run. */
+  interactive: string
 }
 
 export interface Page {
@@ -134,10 +142,19 @@ export function pages(inputs: Inputs): Page[] {
         'wrote when this page was built, for the bundled CI run in',
         `[\`demo/analysis.json\`](demo/analysis.json), with ${CLASSIFIED_BY[classifier] ?? ''}.`,
         'It shows what the pipeline posts, not how often it is right: that is the',
-        '[evaluation report](eval/report.md).',
+        '[evaluation report](eval/report.md). The same run is also',
+        `[an interactive report](${SITE_URL}${INTERACTIVE}), to filter and search.`,
       ].join('\n'),
     },
   ]
+}
+
+/** What the navigation and the index say of the interactive report, which is no `Page`: nothing here renders it. */
+const INTERACTIVE_REPORT = {
+  file: INTERACTIVE,
+  title: 'Interactive report',
+  summary:
+    'The same example as one file to work through: filter the failures by who owns them, search, and read one at a time.',
 }
 
 /** The README's title, its one-line description and the 60-second tour, up to the rule that ends it. */
@@ -352,6 +369,7 @@ function document(page: Page, body: string, all: readonly Page[], commit: string
 <nav aria-label="Pages">
 <ul>
 ${nav}
+<li><a href="${INTERACTIVE_REPORT.file}">${INTERACTIVE_REPORT.title}</a></li>
 <li><a href="${REPOSITORY}">GitHub</a></li>
 </ul>
 </nav>
@@ -375,8 +393,7 @@ ${body}
 function directory(all: readonly Page[]): string {
   const code = (text: string): string =>
     escapeHtml(text).replace(/`([^`]+)`/g, (_match, span: string) => `<code>${span}</code>`)
-  const items = all
-    .filter((page) => page.file !== 'index.html')
+  const items = [...all.filter((page) => page.file !== 'index.html'), INTERACTIVE_REPORT]
     .map(
       (page) =>
         `<li><a href="${page.file}">${escapeHtml(page.title)}</a>: ${code(page.summary)}</li>`,
@@ -426,6 +443,7 @@ export function build(inputs: Inputs, repo: Repo, commit: string): Site {
     for (const asset of content.assets) assets.add(asset)
     files.set(page.file, document(page, heading + notice + content.html + extra, all, commit))
   }
+  files.set(INTERACTIVE, inputs.interactive)
   checkLinks(files, ['site.css', ...assets])
   return { pages: files, assets: [...assets].sort() }
 }
@@ -441,27 +459,31 @@ const kind = (path: string): 'file' | 'directory' | undefined => {
 
 /**
  * The demo, in replay mode whatever the environment holds: a build with an API
- * key in its shell must not spend it. Its report is kept rather than written to
- * report.md, so its banner, which ends "Wrote report.md", is not printed either.
+ * key in its shell must not spend it. Its reports are kept rather than written to
+ * the root, so its banner, which ends "Wrote report.md", is not printed either.
  */
-async function runDemo(): Promise<string> {
-  let report: string | undefined
+async function runDemo(): Promise<Pick<Inputs, 'demo' | 'interactive'>> {
+  const written = new Map<string, string>()
   await demo({
     env: { SENTRA_REPLAY: '1' },
     write: (path, contents) => {
-      if (path === DEMO_OUTPUT) report = contents
+      written.set(path, contents)
     },
     log: () => undefined,
   })
-  if (report === undefined) throw new Error(`npm run demo wrote no ${DEMO_OUTPUT}`)
-  return report
+  const the = (path: string): string => {
+    const contents = written.get(path)
+    if (contents === undefined) throw new Error(`npm run demo wrote no ${path}`)
+    return contents
+  }
+  return { demo: the(DEMO_OUTPUT), interactive: the(INTERACTIVE) }
 }
 
 export interface SiteDeps {
   /** The commit the pages say they were built from. Defaults to `HEAD`. */
   commit?: string
-  /** The demo's `report.md`. Defaults to running the demo. */
-  demo?: () => Promise<string>
+  /** The two reports of the demo. Defaults to running it. */
+  demo?: typeof runDemo
   out?: string
   log?: (message: string) => void
 }
@@ -476,7 +498,7 @@ export async function main(deps: SiteDeps = {}): Promise<number> {
     readme: read('README.md'),
     report: read('eval/report.md'),
     ablation: read('eval/ablation.md'),
-    demo: await (deps.demo ?? runDemo)(),
+    ...(await (deps.demo ?? runDemo)()),
   }
   const site = build(inputs, { kind }, commit)
 

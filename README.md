@@ -24,6 +24,9 @@ It gets both answers right on **92.3%** of 39 hand-labelled cases. Simple rules,
 
 <sub>The top of a real comment. [All of it](docs/example-report.md), with how it was made and what it does not show.</sub>
 
+The comment can link to an interactive report of the same run.
+**[Open one in the browser](https://akogut.github.io/ai-flaky-test-triage/triage-report.html)**, made by the demo below.
+
 - **Why it is hard.** The dangerous failures look like flakes. A race in the product and a race in the
   test fail the same way and need opposite responses. This repository ships both on purpose.
 - **What it will not do.** Agents cannot edit code or push: their only output is the report. Test titles,
