@@ -322,6 +322,28 @@ describe('a run with more failures than a comment holds', () => {
     expect(full.length).toBeGreaterThan(cut.length)
   })
 
+  it('writes the interactive report where it is asked to, whole, and otherwise none', async () => {
+    const files = { 'analysis.json': failing(900) }
+    const { written, output } = await run(['--html', 'out/page.html'], { env: {}, files })
+    expect(written['out/page.html']).toMatch(/^<!doctype html>/)
+    expect(written['out/page.html']).toContain('case 899')
+    expect(output).toContain('wrote out/page.html')
+    const without = await run([], { env: {}, files })
+    expect(Object.keys(without.written).sort()).toEqual([
+      'otel-spans.json',
+      'report-full.md',
+      'report.md',
+    ])
+    expect(written['report.md']).toBe(without.written['report.md'])
+  })
+
+  it('has its report and exits 0 when the interactive one cannot be written', async () => {
+    const { code, written, output } = await run(['--html', 'x.html'], { env: {}, failOn: 'x.html' })
+    expect(code).toBe(0)
+    expect(written['report.md']).toContain('## Flaky-test triage')
+    expect(output).toContain('the interactive report could not be written: Error: EACCES')
+  })
+
   /** Every finding is still in the comment, so nothing says it was truncated. */
   it('writes the whole report as well when only the steps had to go', async () => {
     const error = { message: 'Error: x', steps: `1. Click ${'x'.repeat(2_000)} (failed)` }

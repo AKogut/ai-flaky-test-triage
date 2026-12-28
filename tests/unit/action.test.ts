@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
+import { main as triage } from '../../agents/run.js'
 import { main, reportsIn, writesHistory, type ActionDeps } from '../../scripts/action.js'
 
 /**
@@ -32,6 +33,7 @@ interface Step {
   run?: string
   env?: Record<string, string>
   with?: Record<string, string>
+  'continue-on-error'?: boolean
 }
 const action = parse(readFileSync(join(root, 'action.yml'), 'utf8')) as {
   inputs: Record<string, { default?: string }>
@@ -102,6 +104,7 @@ describe('a run of the action', () => {
     expect(outputs).toEqual({
       triaged: '4',
       report: join(temp, 'sentra/report.md'),
+      'html-report': join(temp, 'sentra/triage-report.html'),
       'history-written': 'false',
     })
 
@@ -119,8 +122,30 @@ describe('a run of the action', () => {
   /** The analysis has every error as the test wrote it, and anybody can download an artifact. */
   it('leaves only what was searched for secrets where the upload takes it from', async () => {
     await act()
-    expect(readdirSync(join(temp, 'sentra')).sort()).toEqual(['otel-spans.json', 'report.md'])
+    expect(readdirSync(join(temp, 'sentra')).sort()).toEqual([
+      'otel-spans.json',
+      'report.md',
+      'triage-report.html',
+    ])
     expect(step('Upload the report')?.with?.path).toBe('${{ runner.temp }}/sentra')
+  })
+
+  /** The comment is what a pull request waits for. */
+  it('still has its report when there is no interactive one', async () => {
+    const { code, outputs, log } = await act(
+      {},
+      {
+        triage: (argv, deps) =>
+          triage(
+            argv.map((arg) => arg.replace('triage-report.html', 'report.md/no')),
+            deps,
+          ),
+      },
+    )
+    expect(code).toBe(0)
+    expect(outputs).toMatchObject({ report: join(temp, 'sentra/report.md'), 'html-report': '' })
+    expect(log).toContain('the interactive report could not be written')
+    expect(log).toContain('::warning title=There is no interactive report::')
   })
 
   /** It is somebody else's checkout, and a `report.md` in it may be theirs. */
@@ -361,6 +386,15 @@ describe('action.yml', () => {
   it('uploads the report under the name that the report gives', () => {
     expect(step('Upload the report')?.with?.name).toBe('triage-report')
     expect(step('Upload the report')?.if).toBe('always()')
+  })
+
+  /** Not in a zip it has the name of its file, which may be taken, and that must cost nothing. */
+  it('uploads the interactive report on its own only when it is asked to', () => {
+    const upload = step('Upload the interactive report')
+    expect(upload?.if).toContain("inputs.html-report == 'true'")
+    expect(upload?.with).toMatchObject({ archive: false })
+    expect(upload?.['continue-on-error']).toBe(true)
+    expect(action.inputs['html-report']?.default).toBe('false')
   })
 
   it('installs what the lockfile says, and runs no script of a package', () => {

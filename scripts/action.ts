@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, globSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { appendFileSync, existsSync, globSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { parseAnalysis, selectForTriage } from '@sentra/contracts'
 import { main as triage } from '../agents/run.js'
@@ -127,6 +127,7 @@ export async function main(deps: ActionDeps = {}): Promise<number> {
   for (const each of [dir, state]) mkdirSync(each, { recursive: true })
   const analysis = join(state, 'analysis.json')
   const report = join(dir, 'report.md')
+  const html = join(dir, 'triage-report.html')
   const persists = writesHistory(env)
 
   // What the two commands print has names of tests in it, and a pull request writes
@@ -154,6 +155,7 @@ export async function main(deps: ActionDeps = {}): Promise<number> {
           ...['--analysis', analysis],
           ...linesOf(env.SENTRA_INPUT_TEST_PATHS).flatMap((glob) => ['--tests', glob]),
           ...['--out', report],
+          ...['--html', html],
           ...['--spans', join(dir, 'otel-spans.json')],
           ...((env.SENTRA_INPUT_BUDGET ?? '') === ''
             ? []
@@ -172,8 +174,16 @@ export async function main(deps: ActionDeps = {}): Promise<number> {
   const parsed = parseAnalysis(JSON.parse(readFileSync(analysis, 'utf8')), analysis)
   const triaged = selectForTriage(parsed).length
   const written = triaged > 0
+  const page = written && existsSync(html)
+  if (written && !page) {
+    log(command('warning', 'There is no interactive report', 'The log of this step says why.'))
+  }
 
-  append(env.GITHUB_OUTPUT, [`triaged=${String(triaged)}`, `report=${written ? report : ''}`])
+  append(env.GITHUB_OUTPUT, [
+    `triaged=${String(triaged)}`,
+    `report=${written ? report : ''}`,
+    `html-report=${page ? html : ''}`,
+  ])
   append(env.GITHUB_STEP_SUMMARY, [
     written
       ? readFileSync(report, 'utf8').replace(MARKER, '')

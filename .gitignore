@@ -19,6 +19,7 @@ coverage/
 /analysis.json
 /report.md
 /report-full.md
+/triage-report.html
 /otel-spans.json
 # The temp file agents/spans.ts renames from, left behind only by a killed run.
 /otel-spans.json.*.tmp

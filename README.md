@@ -77,6 +77,8 @@ npm install
 npm run demo                 # the whole pipeline on a bundled run, writes report.md
 ```
 
+It writes `triage-report.html` too, the same report to filter and search in a browser.
+
 The demo answers from [recorded responses](agents/replay/cassettes/), so it shows the plumbing and not how
 the model behaves today. To run the stages on this repository's own tests:
 

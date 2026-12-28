@@ -588,7 +588,7 @@ jobs:
       - name: Agent triage
         env:
           ANTHROPIC_API_KEY: "${{ (inputs.live_triage == true || contains(github.event.pull_request.labels.*.name, 'triage: live')) && secrets.ANTHROPIC_API_KEY || '' }}"
-        run: npm run agents:analyze
+        run: npm run agents:analyze -- --html triage-report.html
 
       - name: Upload report and spans
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -598,8 +598,19 @@ jobs:
           path: |
             report.md
             report-full.md
+            triage-report.html
             analysis.json
             otel-spans.json
+          retention-days: 30
+
+      # Once more and not in a zip, so that a browser opens it from the page of the run.
+      - name: Upload the interactive report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          path: triage-report.html
+          archive: false
+          if-no-files-found: ignore
           retention-days: 30
 
       - name: Upsert PR comment

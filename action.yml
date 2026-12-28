@@ -35,6 +35,11 @@ inputs:
   comment:
     description: 'Keep one comment on the pull request. Needs `pull-requests: write`.'
     default: 'true'
+  html-report:
+    description: >-
+      Upload the interactive report on its own as well, as `triage-report.html`, which a browser opens from
+      the page of the run. It is always in the `triage-report` artifact.
+    default: 'false'
   github-token:
     description: The token that comments.
     default: ${{ github.token }}
@@ -46,6 +51,9 @@ outputs:
   report:
     description: The path of the report, or empty when there was nothing to triage.
     value: ${{ steps.triage.outputs.report }}
+  html-report:
+    description: The path of the interactive report, or empty when there is none.
+    value: ${{ steps.triage.outputs.html-report }}
 
 runs:
   using: composite
@@ -121,6 +129,24 @@ runs:
         # One line: in a container job the runner translates the first path of a value only.
         path: ${{ runner.temp }}/sentra
         if-no-files-found: ignore
+
+    # Not in a zip, so it takes the name of its file, and a name exists once in a run. A
+    # repository that has one already keeps its own, and its comment.
+    - name: Upload the interactive report
+      id: html
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: inputs.html-report == 'true' && steps.triage.outputs.html-report != ''
+      continue-on-error: true
+      with:
+        path: ${{ steps.triage.outputs.html-report }}
+        archive: false
+
+    - name: Link it from the summary
+      if: steps.html.outputs.artifact-url != ''
+      shell: bash
+      run: printf '\n[Open the interactive report](%s)\n' "$URL" >> "$GITHUB_STEP_SUMMARY"
+      env:
+        URL: ${{ steps.html.outputs.artifact-url }}
 
     - name: Keep the comment
       if: inputs.comment == 'true' && github.event_name == 'pull_request'
