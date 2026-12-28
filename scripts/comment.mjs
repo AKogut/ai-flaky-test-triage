@@ -8,11 +8,13 @@ import { existsSync, readFileSync } from 'node:fs'
  *
  * `report` is the path of the report, or empty when nothing was triaged. `workflow` tells the
  * comments of two workflows apart. Without it the one that finishes last would take the
- * failures of the other out of the comment.
+ * failures of the other out of the comment. `page` is the address of the interactive report,
+ * or empty when it was not uploaded on its own. It is added here, because the report is
+ * written before there is an address.
  *
  * @public Imported by the two YAML files, where knip does not look.
  */
-export default async function comment({ github, context, core, report, workflow = '' }) {
+export default async function comment({ github, context, core, report, workflow = '', page = '' }) {
   // The marker is written by agents/report.ts, which owns the document.
   // Prepending a second one here put it in the comment twice — visible
   // in the first report this pipeline ever posted.
@@ -25,7 +27,7 @@ export default async function comment({ github, context, core, report, workflow 
   const { sha } = context.payload.pull_request.head
   const head = sha.slice(0, 7)
   const body = failing
-    ? readFileSync(report, 'utf8').replace(WRITTEN, () => MARKER)
+    ? linked(readFileSync(report, 'utf8'), page).replace(WRITTEN, () => MARKER)
     : `${MARKER}\n## Flaky-test triage\n\nNo failing or flaky test in the results of \`${head}\`. What this comment listed before is gone from that run.\n`
   const { owner, repo } = context.repo
   const issue_number = context.issue.number
@@ -59,6 +61,13 @@ export default async function comment({ github, context, core, report, workflow 
         'The report is in the summary of the run and in its triage-report artifact.',
     )
   }
+}
+
+/** The report with the address of the interactive one under its first paragraph, which counts the failures. */
+function linked(text, page) {
+  if (page === '') return text
+  const link = `[Open the interactive report](${page}) to filter, search and go through them one at a time.`
+  return text.replace(/^## .*\n\n.+$/m, (opening) => `${opening}\n\n${link}`)
 }
 
 /** The commit the pull request is at now. Unknown to a token that may comment and not read this. */

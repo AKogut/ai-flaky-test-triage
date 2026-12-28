@@ -25,6 +25,9 @@ is, byte for byte, and stays the one that is posted. The two take the accuracy s
 `agents:analyze` writes it when it is asked to, with `--html <path>`. The action asks always, and the file goes into the `triage-report` artifact that
 exists. With the input `html-report: true` it is also uploaded as a file of its own and not in a zip, so that a browser can open it from the page of the run.
 
+Since #500 the comment links to that file. `scripts/comment.mjs` adds the line after the upload, because the address does not exist before, so the
+renderer still writes the same Markdown. Without the input the comment is what it was.
+
 Three rules keep other people's text from being more than text:
 
 - **The template escapes, not the caller.** `markup` escapes every value and passes on only what it made itself.
