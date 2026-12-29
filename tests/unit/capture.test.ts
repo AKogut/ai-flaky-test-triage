@@ -149,6 +149,11 @@ describe('choosing what to capture', () => {
     expect(latestFailures([run([result({ status: 'failed' })])])[0]?.lastPassedAt).toBeNull()
   })
 
+  it('takes the copy that failed of a test that ran several times', () => {
+    const runs = [run([result({ status: 'passed' }), result({ status: 'failed' })])]
+    expect(latestFailures(runs)[0]).toMatchObject({ history: 'F', result: { status: 'failed' } })
+  })
+
   it('finds nothing when nothing failed', () => {
     expect(latestFailures([run([result({ status: 'passed' })])])).toEqual([])
   })
@@ -199,6 +204,18 @@ describe('the payload it writes', () => {
   it('strips comments from the captured source', () => {
     const source = ['/** why this fails */', 'const a = 1 // and here', '// a whole line', 'b()']
     expect(withoutComments(source.join('\n'))).toBe('const a = 1 // and here\nb()')
+  })
+
+  it('takes no code out between two globs', () => {
+    const source = [
+      "await page.route('**/api/*', stub)",
+      "await page.goto('/') // it's the board",
+      '/* why this fails */',
+      "await page.route('**/img/*', stub)",
+      'await page.route(`**/*`, stub)',
+    ]
+    const kept = source.filter((line) => !line.startsWith('/*'))
+    expect(withoutComments(source.join('\n')).split('\n').filter(Boolean)).toEqual(kept)
   })
 
   it('suggests a name from the file and the title, in kebab case', () => {
@@ -305,6 +322,46 @@ describe('the command', () => {
     const { code, written } = capture(['--report', 'r.json', '--all', '--dir', 'out'])
     expect(code).toBe(0)
     expect(Object.keys(written)).toEqual(['out/board-shows-a-row.run.json'])
+  })
+
+  /** A name is 60 characters at most, and the first two here differ after them. */
+  it('gives every failure a file of its own, and its source where the suite has a `testDir`', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sentra-capture-'))
+    mkdirSync(join(dir, 'tests'))
+    writeFileSync(join(dir, 'tests/pay.spec.ts'), 'the source')
+    const long = 'checkout with a saved card for a returning customer who'
+    const specs = ['pays', 'leaves'].map((does) => ({
+      title: `${long} ${does}`,
+      file: 'pay.spec.ts',
+      tests: [
+        { status: 'unexpected', results: [{ status: 'failed', duration: 1, retry: 0, error: {} }] },
+      ],
+    }))
+    const written: Record<string, string> = {}
+    const code = main(['--report', 'r.json', '--all', '--dir', 'out', '--repository-root', dir], {
+      read: (path) =>
+        path === 'r.json'
+          ? JSON.stringify({
+              config: { rootDir: '/ci/shop/tests' },
+              stats: report.stats,
+              suites: [{ title: 'pay.spec.ts', file: 'pay.spec.ts', specs }],
+            })
+          : 'the source',
+      write: (path, contents) => {
+        written[path] = contents
+      },
+      exists: (path) => path.startsWith(dir),
+      log: () => undefined,
+      now: () => '2026-08-01T00:00:00.000Z',
+    })
+    expect(code).toBe(0)
+    const payloads = Object.values(written).map((text) => JSON.parse(text) as FixturePayload)
+    expect(payloads).toHaveLength(2)
+    expect(payloads[1]?.name).toBe(`${payloads[0]?.name ?? ''}-2`)
+    expect(payloads.map(({ subject }) => subject.result.file)).toEqual(
+      Array(2).fill('tests/pay.spec.ts'),
+    )
+    expect(payloads.map(({ testSource }) => testSource)).toEqual(Array(2).fill('the source'))
   })
 
   /** The runner's absolute path reaches a prompt and then a public comment. */

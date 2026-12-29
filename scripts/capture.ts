@@ -5,12 +5,13 @@ import {
   fixtureHash,
   normalisePlaywrightReport,
   type FixturePayload,
+  type InCheckout,
   type RunContext,
   type TestResult,
   type TestRun,
 } from '@sentra/contracts'
 import { scoreStatusHistory } from '@sentra/flakemetry'
-import { pagesIn, tracesIn } from './pages.js'
+import { filesUnder, pagesIn, tracesIn } from './pages.js'
 
 /**
  * `npm run capture` — turn real Playwright reports into golden-dataset payloads.
@@ -169,10 +170,17 @@ export function suggestName(result: TestResult): string {
     .replace(/-$/, '')
 }
 
+/**
+ * A string or a line comment, which are kept, or a block comment. The globs of `page.route`
+ * hold both ends of one, and the code between two of them was taken out as a comment.
+ */
+const STRING_OR_COMMENT =
+  /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[\s\S])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g
+
 /** Comments out. See rule 2 above; line comments only when they start the line. */
 export function withoutComments(source: string): string {
   return source
-    .replaceAll(/\/\*[\s\S]*?\*\//g, '')
+    .replaceAll(STRING_OR_COMMENT, (found) => (found.startsWith('/*') ? '' : found))
     .split('\n')
     .filter((line) => !line.trimStart().startsWith('//'))
     .join('\n')
@@ -256,7 +264,11 @@ export function latestFailures(runs: TestRun[]): Candidate[] {
   const ids = [...new Set(runs.flatMap((run) => run.results.filter(failed).map((r) => r.testId)))]
 
   return ids.flatMap((testId) => {
-    const seen = runs.map((run) => run.results.find((r) => r.testId === testId))
+    // `--repeat-each` gives one test several results, and one that failed is what is captured.
+    const seen = runs.map(({ results }) => {
+      const own = results.filter((r) => r.testId === testId)
+      return own.find(failed) ?? own[0]
+    })
     const at = seen.findLastIndex((result) => result !== undefined && failed(result))
     const result = seen[at]
     const run = runs[at]
@@ -343,14 +355,22 @@ export function main(argv: string[], deps: CaptureDeps = {}): number {
       ? ordered(list(options.history)).map((file) => join(options.history ?? '', file))
       : [options.report ?? '']
 
+  const inCheckout = filesUnder(root)
   const runs: TestRun[] = paths.map((path) => {
     const raw: unknown = JSON.parse(read(path))
-    return normalisePlaywrightReport(raw, {
-      ...META,
-      repositoryRoot: reportRoot(raw),
-      readAttachment: pagesIn(savedBeside(path, options)),
-      readTrace: tracesIn(savedBeside(path, options)),
-    })
+    const normalised = (from: { repositoryRoot: string; inCheckout?: InCheckout }): TestRun =>
+      normalisePlaywrightReport(raw, {
+        ...META,
+        ...from,
+        readAttachment: pagesIn(savedBeside(path, options)),
+        readTrace: tracesIn(savedBeside(path, options)),
+      })
+    // A suite with a `testDir` names its specs from there, and the checkout says where that
+    // is. The report of a repository that is not here is all there is to go by.
+    const placed = normalised({ repositoryRoot: root, inCheckout })
+    return placed.results.some(({ file }) => inCheckout(file))
+      ? placed
+      : normalised({ repositoryRoot: reportRoot(raw) })
   })
 
   if (runs.length === 0) {
@@ -371,8 +391,13 @@ export function main(argv: string[], deps: CaptureDeps = {}): number {
     return 1
   }
 
+  const taken = new Set<string>()
   for (const { result, run, history, firstSeenAt, lastPassedAt } of wanted) {
-    const name = suggestName(result)
+    // A name is cut short, so two long titles can come to the same one.
+    const suggested = suggestName(result)
+    let name = suggested
+    for (let n = 2; taken.has(name); n += 1) name = `${suggested}-${String(n)}`
+    taken.add(name)
     const file = join(dir, `${name}.run.json`)
 
     if (exists(file)) {

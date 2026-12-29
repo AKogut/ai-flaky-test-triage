@@ -237,10 +237,10 @@ describe('the port probe', () => {
   })
 
   /** Binding and releasing is cheaper and more truthful than parsing `lsof`. */
-  it('says a taken port is taken', async () => {
+  it.each(['127.0.0.1', '::1'])('says a port taken on %s is taken', async (host) => {
     const held = createServer()
     const port = await new Promise<number>((resolve) => {
-      held.listen(0, '127.0.0.1', () => resolve((held.address() as { port: number }).port))
+      held.listen(0, host, () => resolve((held.address() as { port: number }).port))
     })
 
     try {
