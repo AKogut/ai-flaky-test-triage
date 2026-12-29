@@ -93,7 +93,15 @@ type TestResult = {
   workerIndex?: number // Playwright only — ADR-0008
   startedAt?: string // Playwright only — ADR-0008
   outsideTests?: true // not a test: a file that did not load, a hook that threw, a server that did not start
-  error?: { message: string; stack?: string; snippet?: string; expected?: string; actual?: string }
+  error?: {
+    message: string
+    stack?: string
+    snippet?: string
+    expected?: string
+    actual?: string
+    page?: string // Playwright only: what the browser showed, as an accessibility tree
+    steps?: string // Playwright only: what the trace says the test did
+  }
   annotations: string[]
 }
 ```
@@ -228,7 +236,7 @@ the file wrongly.
 #### The command
 
 ```
-npm run flakemetry:analyze [-- --report <path>… --history <path> --out <path> --cap <runs> --half-life <runs> --write-history]
+npm run flakemetry:analyze [-- --report <path>… --root <path> --history <path> --out <path> --cap <runs> --half-life <runs> --write-history]
 ```
 
 Defaults to reading both `results.json` and `results-unit.json` when they exist — a default that is
@@ -347,7 +355,7 @@ Jaeger as well is optional and off by default; see
 [Optional: view spans in Jaeger](agent-design.md#optional-view-spans-in-jaeger).
 
 ```
-npm run agents:analyze [-- --analysis <path> --root <path> --out <path> --spans <path> --budget <tokens> --concurrency <calls>]
+npm run agents:analyze [-- --analysis <path> --root <path> --tests <glob>… --out <path> --html <path> --spans <path> --budget <tokens> --concurrency <calls>]
 ```
 
 `--budget` is the input tokens the run may spend, and `--concurrency` is how many model calls are in
@@ -445,8 +453,8 @@ the error, so nothing was sent to the API. The last column names the test that k
 | Spans cannot be written, or no collector | One line in the log. The report and the exit code do not change                                                                                                                                                                                          | `run.test.ts`, "cannot fail the run when they cannot be written" and "… when it is missing"                                         |
 
 Two of these differ from what a reader would expect, and are listed as
-[operational limitations](limitations-and-guardrails.md#operational-limitations) rather than defended: a
-broken key gives a worse report than no key, and a request that hangs is bounded by nobody here. What this
+[operational limitations](limitations-and-guardrails.md#operational-limitations) rather than defended: an
+API that fails part of the way leaves gaps, and one that never answers takes about 17 minutes to give up on. What this
 table said before it was checked is in
 [what we got wrong](limitations-and-guardrails.md#what-we-got-wrong).
 
@@ -491,7 +499,7 @@ Recorded here rather than left to be re-derived, so a regression is a diff rathe
 .
 ├── .github/
 │   ├── workflows/ci.yml         # the entire pipeline, one workflow
-│   ├── workflows/*.yml          # beside it: clean clone, wiki publish, Pages, CodeQL, Scorecard
+│   ├── workflows/*.yml          # beside it: clean clone, the action, run history, wiki, Pages, CodeQL, Scorecard
 │   ├── ISSUE_TEMPLATE/          # task / bug / experiment / dataset fixture / ADR forms
 │   └── CODEOWNERS
 ├── .devcontainer/               # the Codespace: Node 26, npm ci before the first terminal

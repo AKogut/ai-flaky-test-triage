@@ -445,7 +445,8 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
 
     if (result.unanswered !== undefined) {
       // From the API, so one line of it, without whatever it may have echoed.
-      const error = redactSecrets(result.unanswered).text.replace(/\s+/g, ' ').slice(0, 200)
+      const line = redactSecrets(result.unanswered).text.replace(/\s+/g, ' ')
+      const error = line.length > 200 ? `${line.slice(0, 199).trimEnd()}…` : line
       log(`  no call was answered: ${error}`)
       baselineReport(DEGRADATIONS.noAnswer(error), ledger.spend, pipelineDeps.budget.spent)
       return

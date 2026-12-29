@@ -119,4 +119,4 @@ been tested: the multi-step variant (#80) was not built, because the dataset has
 
 - [`docs/architecture.md`](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/architecture.md) — types, field tables, failure modes
 - [Agent Design](Agent-Design) — prompts, schemas, orchestration
-- [Decision Records](Decision-Records) — the eight ADRs
+- [Decision Records](Decision-Records) — the ADRs
