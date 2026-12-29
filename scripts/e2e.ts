@@ -103,14 +103,16 @@ export function validate(raw: unknown, meta: RunMetadata & { repositoryRoot?: st
  * that had nothing to do with the failures.
  *
  * Checked against the filesystem rather than against a regular expression,
- * because the question is not whether the string looks like a path.
+ * because the question is not whether the string looks like a path. What failed outside
+ * every test may have no file at all, and Playwright has printed why.
  */
 export function unresolvedPaths(
   run: TestRun,
   root: string,
   exists: (path: string) => boolean = (path) => existsSync(path),
 ): string[] {
-  const files = [...new Set(run.results.map((result) => result.file))]
+  const tests = run.results.filter(({ outsideTests }) => outsideTests !== true)
+  const files = [...new Set(tests.map((result) => result.file))]
   return files.filter((file) => !exists(join(root, file)))
 }
 

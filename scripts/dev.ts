@@ -53,13 +53,20 @@ export function plan(env: NodeJS.ProcessEnv): Plan {
 }
 
 /** Bind and release. Cheaper and more truthful than parsing `lsof`. */
-export const isFree = (port: number): Promise<boolean> =>
+const isFreeOn = (port: number, host: string): Promise<boolean> =>
   new Promise((resolve) => {
     const probe = createServer()
-    probe.once('error', () => resolve(false))
+    // A machine without IPv6 has no `::1`, and then nobody holds a port on it.
+    probe.once('error', ({ code }: NodeJS.ErrnoException) =>
+      resolve(code === 'EADDRNOTAVAIL' || code === 'EAFNOSUPPORT'),
+    )
     probe.once('listening', () => probe.close(() => resolve(true)))
-    probe.listen(port, '127.0.0.1')
+    probe.listen(port, host)
   })
+
+/** On both addresses that `localhost` can be: Vite takes the one the system names first. */
+export const isFree = async (port: number): Promise<boolean> =>
+  (await isFreeOn(port, '127.0.0.1')) && (await isFreeOn(port, '::1'))
 
 export function collisionMessage(port: number, flag: string): string {
   return [

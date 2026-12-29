@@ -387,6 +387,13 @@ describe('validating the report', () => {
     expect(unresolvedPaths(validate(stripped, META), process.cwd())).toEqual(['harness.spec.ts'])
   })
 
+  it('does not look for the file of a failure outside every test', () => {
+    const errors = [{ message: 'Error: Timed out waiting 60000ms from config.webServer.' }]
+    const run = validate({ ...(REPORT as object), errors }, META)
+    expect(run.results).toHaveLength(3)
+    expect(unresolvedPaths(run, process.cwd())).toEqual([])
+  })
+
   it('names every unresolved path once, however many tests share it', () => {
     const run = validate(REPORT, META)
     expect(unresolvedPaths(run, '/nowhere-at-all')).toEqual(['tests/e2e/harness.spec.ts'])

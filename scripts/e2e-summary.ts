@@ -206,7 +206,9 @@ function judge(input: JudgeInput): Verdict {
 
   let run: TestRun
   try {
-    run = validate(raw, input.meta)
+    const { results, ...rest } = validate(raw, input.meta)
+    // What failed outside every test is no spec, and `globalErrors` below says what it was.
+    run = { ...rest, results: results.filter(({ outsideTests }) => outsideTests !== true) }
   } catch (failure) {
     problems.push(`${REPORT} is not a report the pipeline can read. ${messageOf(failure)}`)
     return { failures: [], problems }
@@ -220,7 +222,8 @@ function judge(input: JudgeInput): Verdict {
     )
   }
 
-  problems.push(...globalErrors(raw))
+  const outside = globalErrors(raw)
+  problems.push(...outside)
 
   // A spec that never ran cannot fail. That is how the suite once reported zero
   // tests and passed (see `testMatch` in playwright.config.ts).
@@ -257,7 +260,7 @@ function judge(input: JudgeInput): Verdict {
     }
   }
 
-  if (exitCode !== '' && exitCode !== '0' && failures.length === 0) {
+  if (exitCode !== '' && exitCode !== '0' && failures.length === 0 && outside.length === 0) {
     problems.push(
       `npm run test:e2e exited ${exitCode}, but ${REPORT} records no failed test, so something ` +
         `other than a test failed. Read the "Run Playwright" step.`,
