@@ -113,6 +113,21 @@ describe('reading paths out of a stack trace', () => {
    * assertion message reads as a frame — and the frames are what decide whether
    * the diff touched the code under test.
    */
+  it.each([
+    'app/api/tasks/[id]/route.ts',
+    'app/docs/[[...slug]]/page.tsx',
+    'app/(shop)/page.tsx',
+    'app/feed/(..)(..)photo/page.tsx',
+    'src/routes/tasks/+server.ts',
+    'src/@core/board.ts',
+    'app/дошка/café.ts',
+  ])('reads %s whole, and what stands around it is not part of it', (path) => {
+    expect(stackPaths(`at load (${path}:3:7)`)).toEqual([path])
+    expect(stackPaths(`at async file:///repo/${path}:3:7`)).toEqual([`repo/${path}`])
+    expect(stackPaths(`load@/repo/${path}:3:7\n@/repo/${path}:3:7`)).toEqual([`repo/${path}`])
+    expect(stackPaths(`[${path}:3]`)).toEqual([path])
+  })
+
   it('needs a line number, so prose naming a file is not a frame', () => {
     expect(stackPaths('expected the value from board.ts to be 4')).toEqual([])
   })
@@ -136,6 +151,10 @@ describe('reading paths out of a stack trace', () => {
   })
 })
 
+/** The characters of a path as `stackPaths` has them, in the one expression it once was. */
+const FRAME =
+  /((?:[\p{L}\p{M}\p{N}_./+\]-]|(?<=[\p{L}\p{N}_./[-])\[|(?<![\p{L}\p{N}_])@(?=[\p{L}\p{N}_])|(?<=[/)])\([\p{L}\p{N}_.-]{1,60}\))+\.[cm]?[jt]sx?):\d+/gu
+
 /**
  * `stackPaths` as it was before it stopped being one expression, kept as the
  * reference the scan is checked against. Do not tidy it: it is the spec.
@@ -143,7 +162,7 @@ describe('reading paths out of a stack trace', () => {
 function stackPathsBefore(stack: string): string[] {
   const normalise = (path: string): string =>
     path.replaceAll('\\', '/').replace(/^\.\//, '').replace(/^\/+/, '')
-  return [...stack.matchAll(/([\w./-]+\.[cm]?[jt]sx?):\d+/g)]
+  return [...stack.matchAll(FRAME)]
     .map((match) => normalise(match[1] ?? ''))
     .filter((path, index, all) => path !== '' && all.indexOf(path) === index)
     .sort()
@@ -159,6 +178,7 @@ const stackText = fc.string({
     ...['-', '/', '.', '_', 'a', 'B', '0', '7', ':', ' ', '\n', '(', ')', '\\', 'é', '@'],
     ...['c', 'm', 'j', 't', 's', 'x', '.ts', '.tsx', '.mjs', '.cjs', '.jsx', '.d.ts'],
     ...[':1', ':12', ':3:4', 'at ', './', '../', 'a-b', '--', '//'],
+    ...['[', ']', '+', '/(a)', '/[id]/', '/@a'],
   ),
   maxLength: 60,
 })
@@ -229,6 +249,25 @@ describe('inferring the implementation a spec covers', () => {
 // ---------------------------------------------------------------------------
 
 describe('the derived diff signal', () => {
+  const failingIn = (stack: string): ClassificationInput['subject'] => {
+    const { subject } = input()
+    return { ...subject, result: { ...subject.result, error: { message: 'no', stack } } }
+  }
+
+  /** The path was read as `route.ts`, which is the name of half the files of such a repository. */
+  it('takes no file for another one of the same name', () => {
+    const subject = failingIn('at GET (app/api/tasks/[id]/route.ts:3:7)')
+    expect(diffSignal(subject, ['app/api/users/route.ts']).touchesFileUnderTest).toBe('no')
+    expect(diffSignal(subject, ['app/api/tasks/[id]/route.ts']).touchesFileUnderTest).toBe('yes')
+  })
+
+  it('reads a stack of many files in linear time', () => {
+    const subject = failingIn(
+      Array.from({ length: 16_000 }, (_, i) => `at f (app/module-${String(i)}.ts:1:1)`).join('\n'),
+    )
+    expect(elapsed(() => diffSignal(subject, ['app/board.ts']))).toBeLessThan(2_000)
+  })
+
   it('sees the diff touching a file the stack names', () => {
     const signal = diffSignal(input().subject, changedPaths(gitDiff('app/board.ts')))
     expect(signal.touchesFileUnderTest).toBe('yes')

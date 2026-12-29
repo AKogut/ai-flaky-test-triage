@@ -146,7 +146,9 @@ function changedProductPaths({
   changedPaths,
   testPaths,
 }: ClassificationInput): string[] {
-  const paths = changedPaths ?? diffHeaders(diff).map(({ from }) => from)
+  const paths = changedPaths ?? [
+    ...new Set(diffHeaders(diff).flatMap(({ from, to }) => [from, to])),
+  ]
   return paths.filter(
     (p) => p !== '' && SOURCE_EXTENSION.test(p) && !isTestPath(p, testPaths) && !isNotProduct(p),
   )
