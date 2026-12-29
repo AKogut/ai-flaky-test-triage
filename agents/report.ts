@@ -59,11 +59,17 @@ export const TRUNCATION_NOTICE =
  * - the ability to *reach out of the page*: a link, an image fetched from
  *   somebody's server, and a mention, which sends that person an email.
  *
+ * An entity and a backslash are escaped first. `&#64;name` is a mention once it is
+ * rendered, and a backslash before a bracket would break the entity put in its place.
+ * Only where they are one of the two, so that ordinary text stays what it was.
+ *
  * Not for text inside a code span, where an entity is printed as it is written:
  * see `codeSpan`.
  */
 export function escapeAgentText(text: string): string {
   return text
+    .replace(/&(?=#?[a-z0-9]+;)/gi, '&amp;')
+    .replace(/\\(?=[!-/:-@[-`{-~]|$)/gm, '&#92;')
     .replace(/[<>]/g, (c) => (c === '<' ? '&lt;' : '&gt;'))
     .replace(/`/g, '&#96;')
     .replace(/\|/g, '&#124;')
@@ -75,7 +81,7 @@ export function escapeAgentText(text: string): string {
     .split('\n')
     .map((line) =>
       line.replace(
-        /^(\s*)(#{1,6}\s|>\s|~{3}|-+\s*$|=+\s*$|([-*_])(?:[ \t]*\3){2,}[ \t]*$)/,
+        /^(\s*(?:(?:[-*+]|\d{1,9}[.)])\s+){0,9})(#{1,6}\s|>\s|~{3}|-+\s*$|=+\s*$|([-*_])(?:[ \t]*\3){2,}[ \t]*$)/,
         '$1\\$2',
       ),
     )
@@ -350,9 +356,9 @@ function assemble(
 
   const body = [...header, ...table, ...detailed, ...collapsed, ...debtSection(debt)].join('\n')
   const footer = renderFooter(input)
-  const text = fit(body, footer, limit)
 
-  return { text, truncated: text.includes(TRUNCATION_NOTICE) }
+  // Asked of the lengths and not of the text: a test can print the notice.
+  return { text: fit(body, footer, limit), truncated: body.length + footer.length > limit }
 }
 
 /** Why the table has fewer rows than the line above it has tests. */
