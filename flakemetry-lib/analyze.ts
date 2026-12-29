@@ -264,12 +264,15 @@ export interface AnalyseOptions {
  * the file, which is exactly what a pull-request job does.
  */
 export function analyse(run: TestRun, history: History, options: AnalyseOptions): Analysis {
+  // "Re-run all jobs" keeps the id of the run, and the first attempt is on record. It is
+  // this run, and not one before it.
   const halfLife = options.halfLife ?? DEFAULT_HALF_LIFE
   const merged = mergeRun(history, run, options.cap === undefined ? {} : { cap: options.cap })
 
   const tests: AnalysedTest[] = run.results.map((result) => {
     const { testId, status, flakyWithinRun } = result
-    const earlier = history.tests[testId]?.entries.filter((entry) => entry.runId !== run.runId)
+    const others = history.tests[testId]?.entries.filter((entry) => entry.runId !== run.runId)
+    const earlier = others?.length === 0 ? undefined : others
     // This result last, whatever else is on record. A run of `main` that started later can be
     // there already, and so can another test with this name, and the signal is about this one.
     const entries = [
@@ -287,7 +290,7 @@ export function analyse(run: TestRun, history: History, options: AnalyseOptions)
     }
   })
 
-  const depth = historyDepth(history)
+  const depth = historyDepth(history, run.runId)
 
   return {
     schemaVersion: ANALYSIS_SCHEMA_VERSION,
@@ -309,12 +312,13 @@ export function analyse(run: TestRun, history: History, options: AnalyseOptions)
  * Not the entry count and not the deepest single test: a suite where one test
  * has forty entries and the rest have one has still only been through forty
  * runs, and the report says how much evidence there was, not how it was
- * distributed.
+ * distributed. `besides` is a run that is not counted, because it is the one being scored.
  */
-export function historyDepth(history: History): number {
+export function historyDepth(history: History, besides?: string): number {
   const runs = new Set<string>()
   for (const record of Object.values(history.tests)) {
     for (const entry of record.entries) runs.add(entry.runId)
   }
+  if (besides !== undefined) runs.delete(besides)
   return runs.size
 }
