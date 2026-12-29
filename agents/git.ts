@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { simpleGit, type SimpleGit } from 'simple-git'
 
 /**
@@ -114,6 +115,12 @@ const MISSING_OBJECT = /bad object|unknown revision|not a valid object|does not 
 export interface OpenOptions {
   /** Exposed for tests; production reads the checkout it is running in. */
   cwd?: string
+  /**
+   * Read `cwd` although it belongs to another user, which git otherwise refuses. For the
+   * workspace of a job in a container: the runner made it, and the steps run as root.
+   * `actions/checkout` tells git the same, and takes it back when its own step ends.
+   */
+  ofAnotherUser?: boolean
 }
 
 /**
@@ -124,7 +131,14 @@ export interface OpenOptions {
  * checks by feeding the config a violation.
  */
 export function openRepository(options: OpenOptions = {}): GitReader {
-  const git: SimpleGit = simpleGit({ baseDir: options.cwd ?? process.cwd() })
+  const cwd = resolve(options.cwd ?? process.cwd())
+  const git: SimpleGit = simpleGit({
+    baseDir: cwd,
+    ...(options.ofAnotherUser === true && {
+      config: [`safe.directory=${cwd}`],
+      allowConfig: ['safe.directory'],
+    }),
+  })
 
   /** Every read goes through here, so the shallow diagnosis cannot be forgotten on one of them. */
   const read = async <T>(command: string, body: () => Promise<T>): Promise<T> => {

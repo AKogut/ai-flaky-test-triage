@@ -107,6 +107,13 @@ describe('reading a diff', () => {
     expect(diff).toContain('src/later.ts')
   })
 
+  /** That git refuses without it needs a second user: the job in a container in action.yml shows it. */
+  it('reads the same when the checkout may be of another user', async () => {
+    expect(await openRepository({ cwd: repo, ofAnotherUser: true }).diff()).toBe(
+      await reader.diff(),
+    )
+  })
+
   it('takes an explicit range', async () => {
     const diff = await reader.diff({ range: 'HEAD~2..HEAD~1' })
     expect(diff).toContain('src/board.ts')

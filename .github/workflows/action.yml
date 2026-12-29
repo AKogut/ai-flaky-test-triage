@@ -26,8 +26,18 @@ concurrency:
 
 jobs:
   use:
-    name: Use the action in another repository
+    name: Use the action in another repository${{ matrix.container && ', in a container' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # In a container the steps are root and the workspace is the runner's, and git
+        # refuses a repository of another user.
+        container: ['', 'node:26-bookworm']
     runs-on: ubuntu-latest
+    container: ${{ matrix.container }}
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,6 +53,8 @@ jobs:
           cp sentra/tests/fixtures/reporters/vitest-5.1.2.outside-tests.json reports/unit.json
           printf 'sentra/\nreports/\n' > .gitignore
 
+          # For this step alone, so that the action has to manage without.
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$PWD"
           git init --quiet --initial-branch=main .
           git config user.name shop
           git config user.email shop@example.invalid
@@ -88,5 +100,5 @@ jobs:
           grep -qF '<h1>4 failing or newly unstable tests</h1>' "$PAGE" ||
             { echo '::error::The interactive report does not have the four failures'; exit 1; }
 
-          changed=$(git status --porcelain)
+          changed=$(git -c safe.directory="$PWD" status --porcelain)
           [ -z "$changed" ] || { echo "::error::The action wrote into the checkout: $changed"; exit 1; }

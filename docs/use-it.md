@@ -33,7 +33,8 @@ on:
   pull_request:
 
 # A new push ends the run of the one before it, which would write into the same comment.
-# On the default branch every run finishes, because each one is remembered.
+# On the default branch every run finishes, because each one is remembered. Of two that
+# triage at the same moment, the history keeps the one that ends last.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
