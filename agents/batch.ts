@@ -110,7 +110,9 @@ export function fileStore(path: string): StateStore {
       let raw: string
       try {
         raw = readFileSync(path, 'utf8')
-      } catch {
+      } catch (error) {
+        // One that is there and cannot be opened records a batch all the same.
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
         return null
       }
       const parsed = StateSchema.safeParse(JSON.parse(raw))
@@ -186,7 +188,10 @@ export class BatchStillRunningError extends Error {
 export interface Unanswered {
   label: string
   customId: string
-  outcome: Extract<BatchOutcome, { type: 'errored' | 'canceled' | 'expired' }>
+  outcome:
+    | Extract<BatchOutcome, { type: 'errored' | 'canceled' | 'expired' }>
+    /** The batch ended, and its results do not mention the request. */
+    | { type: 'missing' }
   /** Whether submitting it again can produce an answer. */
   resubmittable: boolean
 }
@@ -199,6 +204,9 @@ export class BatchIncompleteError extends Error {
     readonly planned: number,
   ) {
     const fatal = unanswered.filter((u) => !u.resubmittable)
+    const billed = unanswered.some((u) => u.outcome.type === 'missing')
+      ? 'The Console says what a missing one was billed.'
+      : 'None was billed.'
     super(
       [
         `${String(unanswered.length)} of ${String(planned)} request(s) have no answer:`,
@@ -212,7 +220,7 @@ export class BatchIncompleteError extends Error {
               `batch(es) saved in ${path}.`,
             ]
           : [
-              'None was billed. The answered ones are kept: running the same command again',
+              `${billed} The answered ones are kept: running the same command again`,
               `collects them from the batch(es) saved in ${path} and resubmits only these.`,
             ]),
       ].join('\n'),
@@ -239,6 +247,8 @@ const detail = (outcome: Unanswered['outcome']): string => {
       return 'the batch was canceled before this request reached the model'
     case 'expired':
       return 'the batch reached its 24-hour limit before this request reached the model'
+    case 'missing':
+      return 'the batch ended and its results do not have this request'
   }
 }
 
@@ -344,8 +354,7 @@ export async function collectBatch(
     await collect(batch.id)
   }
 
-  const missing = (): Unanswered[] => unanswered(requests, outcomes, labels)
-  const before = missing()
+  const before = unanswered(requests, outcomes, labels)
   const fatal = before.filter((u) => !u.resubmittable)
   if (fatal.length > 0) throw new BatchIncompleteError(deps.store.path, before, requests.size)
 
@@ -379,7 +388,9 @@ export async function collectBatch(
     }
   }
 
-  const after = missing()
+  // Every request has been in a batch by now, so one without a result was lost there.
+  const all = new Map([...requests.keys()].map((id) => [id, outcomes.get(id) ?? MISSING] as const))
+  const after = unanswered(requests, all, labels)
   if (after.length > 0) throw new BatchIncompleteError(deps.store.path, after, requests.size)
 
   return { outcomes, batches: state.batches.map((b) => b.id) }
@@ -430,16 +441,17 @@ async function waitFor(
 const answered = (outcome: BatchOutcome | undefined): boolean =>
   outcome?.type === 'succeeded' || outcome?.type === 'unusable'
 
+const MISSING = { type: 'missing' } as const
+
 function unanswered(
   requests: ReadonlyMap<string, ModelRequest>,
-  outcomes: ReadonlyMap<string, BatchOutcome>,
+  outcomes: ReadonlyMap<string, BatchOutcome | { type: 'missing' }>,
   labels: ReadonlyMap<string, string[]>,
 ): Unanswered[] {
   const rows: Unanswered[] = []
   for (const customId of requests.keys()) {
     const outcome = outcomes.get(customId)
-    if (outcome === undefined || answered(outcome)) continue
-    if (outcome.type !== 'errored' && outcome.type !== 'canceled' && outcome.type !== 'expired')
+    if (outcome === undefined || outcome.type === 'succeeded' || outcome.type === 'unusable')
       continue
     for (const label of labels.get(customId) ?? [customId]) {
       rows.push({
