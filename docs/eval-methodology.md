@@ -632,7 +632,7 @@ by quadrant and by bucket, since a field may only matter for the hard cases. Cos
 beside accuracy, because a field is pruned on both. It is stated at the standard rate however the
 answers were paid for, so a replay prints the same figure as the run that bought them.
 
-**What is withheld is an input, not an assembler field.** Three of the assembler's fourteen fields —
+**What is withheld is an input, not an assembler field.** Three of the assembler's fifteen fields —
 the diff summary, its hunks and the derived diff signal — are views of one string, and no change to
 the raw input removes the hunks while keeping the paths. Withholding by input keeps the two
 classifiers' deprivation identical by construction.

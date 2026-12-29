@@ -53,7 +53,7 @@ point of maximum temptation to tune until the number looked good. The commitment
 and in writing: if the baseline won, the README would say so.
 
 The agent won. It missed the project's own accuracy floor by one fixture at 31, and has cleared it since
-the dataset grew to 39. There have been two prompts, and each was scored on the held-out slice after it was final. The second was scored there again when the slice grew to 15, next to the smaller model that triage runs on now.
+the dataset grew to 39. Two prompts have been in general use, and each was scored on the held-out slice after it was final. The second was scored there again when the slice grew to 15, next to the smaller model that triage runs on now. A third, `triage.v7`, is used only for a repository that says it holds no product, and has not been scored there.
 
 ## Deliberately out of scope for v1
 

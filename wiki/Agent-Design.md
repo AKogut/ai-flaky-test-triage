@@ -21,7 +21,7 @@ The other two run on `claude-opus-5-5`
 The confidence threshold is read off a calibration curve by the evaluation, and the pipeline takes it from the
 committed metrics. Today it is 0.40, the lowest confidence the model stated there, so in practice nearly every `app_code`
 verdict is explained. It belongs to the triage prompt it was derived for: under any other prompt the last two
-agents stay off. They also see something triage does not, the source of the files the stack trace names.
+agents stay off. They also see what triage does not: the source of the files the stack trace names and the steps the test took. Fix suggestion sees the page as well.
 
 Nothing scores a root cause or a suggested fix. The dataset labels verdicts, so the accuracy in a report's
 footer covers the verdicts alone, and the footer says so.

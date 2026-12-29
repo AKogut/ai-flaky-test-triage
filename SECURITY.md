@@ -50,8 +50,8 @@ rather than a public issue. Expect an initial response within 7 days.
   before rendering.
 - **Spans carry no text.** `otel-spans.json` holds identifiers, counts, enums and numbers only —
   no test title, error message, diff, prompt or model output. The three strings it takes from
-  outside the code — run id, commit and branch — must look like identifiers and also pass the
-  secret scrub, or they are recorded as `[withheld]`. A failure is recorded by class in
+  outside the code — run id, commit and branch — must look like identifiers, or they are recorded as
+  `[withheld]`, and then go through the secret scrub, which leaves `[redacted]`. A failure is recorded by class in
   `error.type`, never by message: `recordException` is not used, because it would copy the
   message, and a schema violation's message names the test.
 
@@ -61,9 +61,8 @@ One genuine egress path: source snippets and diff hunks from the checkout are se
 Anthropic API during the agent stage. A best-effort secret-pattern scrub runs over that content
 first, but it is not a guarantee. This repository's CI sends nothing unless a maintainer asks: the
 `Agent triage` step gets the API key only on a pull request labelled `triage: live`, or in a manual
-run with the `live_triage` input. What has been sent from a maintainer's machine is the golden
-dataset, the demo, three failures of #255 and seven of #344. CI has sent seven failures of #350 and six of
-#353. All of them are public. Anyone enabling the agent job on a private fork should understand this before adding an
+run with the `live_triage` input. Everything sent so far is public, and
+[the list](docs/limitations-and-guardrails.md#security-posture) is kept in one place. Anyone enabling the agent job on a private fork should understand this before adding an
 API key.
 
 In another repository the [action](docs/use-it.md) sends nothing to the API unless its `anthropic-api-key` input is set. It does
