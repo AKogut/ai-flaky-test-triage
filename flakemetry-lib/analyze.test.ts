@@ -542,6 +542,15 @@ describe('whether the test is new, and whether there was any history', () => {
     expect(historyDepth(history)).toBe(2)
   })
 
+  /** "Re-run all jobs" of the first run there ever was: its own first attempt is all there is. */
+  it('does not take an earlier attempt of the run for history', () => {
+    const first = run({ runId: 'run-1', results: [result({ status: 'failed' })] })
+    const again = analyse(first, mergeRun(emptyHistory(), first), { analysedAt: ANALYSED_AT })
+    expect(again).toEqual(analyse(first, emptyHistory(), { analysedAt: ANALYSED_AT }))
+    expect(again.historyAvailable).toBe(false)
+    expect(again.tests[0]?.signal.isNew).toBe(true)
+  })
+
   it('counts nothing when there is nothing', () => {
     expect(historyDepth(emptyHistory())).toBe(0)
   })

@@ -258,3 +258,89 @@ describe('a timeout whose last attempt does not say why', () => {
     expect(paying('chromium')?.message).toContain('<launched> pid=')
   })
 })
+
+/** Each of these shapes is what Playwright 1.66.0 wrote for the case in its name. */
+describe('a report that says less than usual, or says it elsewhere', () => {
+  const attempt = (over: object) => ({ status: 'failed', duration: 3, retry: 0, ...over })
+  const spec = (title: string, file: string, over: object) => ({
+    title,
+    file,
+    tests: [{ status: 'unexpected', annotations: [], results: [attempt(over)] }],
+  })
+  const read = (suites: object[], errors: object[] = []) =>
+    TestRunSchema.parse(
+      normalisePlaywrightReport(
+        { suites, errors, stats: { startTime: '2026-01-01T00:00:00.000Z', duration: 1 } },
+        meta,
+      ),
+    ).results
+  const errorOf = (error: object) =>
+    read([{ title: 'a.spec.ts', file: 'a.spec.ts', specs: [spec('t', 'a.spec.ts', { error })] }])[0]
+      ?.error
+
+  it('keeps the failures of a merged report in which a test never ended', () => {
+    const hung = {
+      title: 'hangs',
+      file: 'b.spec.ts',
+      tests: [{ status: 'skipped', annotations: [], results: [attempt({ duration: -1 })] }],
+    }
+    const failed = spec('fails', 'a.spec.ts', { error: { message: 'Error: boom' } })
+    const results = read([
+      { title: 'a.spec.ts', file: 'a.spec.ts', specs: [failed] },
+      { title: 'b.spec.ts', file: 'b.spec.ts', specs: [hung] },
+    ])
+    expect(results.map(({ status, durationMs }) => [status, durationMs])).toEqual([
+      ['failed', 3],
+      ['skipped', 0],
+    ])
+  })
+
+  it('says what was thrown when it was not an Error', () => {
+    expect(errorOf({ value: "{ status: 503, body: 'upstream down' }" })?.message).toBe(
+      "{ status: 503, body: 'upstream down' }",
+    )
+  })
+
+  it('says why, where the error itself does not', () => {
+    const error = errorOf({
+      message: 'TypeError: fetch failed',
+      stack: 'TypeError: fetch failed',
+      cause: {
+        message: 'Error: connect ECONNREFUSED 127.0.0.1:59999',
+        stack: 'Error: connect ECONNREFUSED 127.0.0.1:59999\n    at tests/a.spec.ts:4:35',
+        cause: { value: "'no route'" },
+      },
+    })
+    expect(error?.message).toBe(
+      "TypeError: fetch failed\n[cause]: Error: connect ECONNREFUSED 127.0.0.1:59999\n[cause]: 'no route'",
+    )
+    expect(error?.stack).toContain('at tests/a.spec.ts:4:35')
+  })
+
+  it('does not refuse a report for a cause it cannot read', () => {
+    expect(errorOf({ message: 'Error: boom', cause: 'a word' })?.message).toBe('Error: boom')
+  })
+
+  it('tells the tests of two specs apart that one helper declares', () => {
+    const suite = (file: string) => ({
+      title: file,
+      file,
+      specs: [spec('saves', 'helpers/shared.ts', { error: { message: file } })],
+      suites: [{ title: 'board', specs: [spec('moves', 'helpers/shared.ts', {})] }],
+    })
+    const results = read([suite('a.spec.ts'), suite('b.spec.ts')])
+    expect(results.map(({ title }) => title)).toEqual([
+      'a.spec.ts › saves',
+      'a.spec.ts › board › moves',
+      'b.spec.ts › saves',
+      'b.spec.ts › board › moves',
+    ])
+    expect(new Set(results.map(({ file }) => file))).toEqual(new Set(['helpers/shared.ts']))
+    expect(new Set(results.map(({ testId }) => testId)).size).toBe(4)
+  })
+
+  it('makes no failure of the end that `maxFailures` made, in colour either', () => {
+    const message = '\u001b[31mTesting stopped early after 1 maximum allowed failures.\u001b[39m'
+    expect(read([], [{ message }])).toEqual([])
+  })
+})

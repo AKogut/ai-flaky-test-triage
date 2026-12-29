@@ -328,6 +328,13 @@ describe('what counts as newly flaky', () => {
       newlyFlaky([test('PPPP', { status: 'passed', attempts: 2, flakyWithinRun: true })]),
     ).toHaveLength(1)
   })
+
+  /** Nor can it show that an earlier run did: only `unstableSince` remembers. */
+  it('does not name one that has passed on a retry before', () => {
+    const again = test('PPPP', { status: 'passed', attempts: 2, flakyWithinRun: true })
+    again.signal.unstableSince = '2026-08-01T00:00:00.000Z'
+    expect(newlyFlaky([again])).toEqual([])
+  })
 })
 
 describe('the command', () => {
