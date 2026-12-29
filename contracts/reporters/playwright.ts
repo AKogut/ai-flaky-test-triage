@@ -43,8 +43,32 @@ import { checkoutOf, homeOf, relativiser, under, type InCheckout } from './suite
 // this module reads — those are required below.
 // ---------------------------------------------------------------------------
 
+interface PlaywrightCause {
+  message?: string | undefined
+  value?: string | undefined
+  stack?: string | undefined
+  cause?: PlaywrightCause | undefined
+}
+
+/** Never a reason to refuse a report, whatever is in it: the error above it is still one. */
+const PlaywrightCauseSchema: z.ZodType<PlaywrightCause | undefined> = z
+  .lazy(() =>
+    z.looseObject({
+      message: z.string().optional(),
+      value: z.string().optional(),
+      stack: z.string().optional(),
+      cause: PlaywrightCauseSchema,
+    }),
+  )
+  .optional()
+  .catch(undefined)
+
 const PlaywrightErrorSchema = z.looseObject({
   message: z.string().optional(),
+  /** What was thrown, in place of a message, when it was not an `Error`. */
+  value: z.string().optional(),
+  /** `fetch failed` says nothing, and the cause under it says ECONNREFUSED. */
+  cause: PlaywrightCauseSchema,
   stack: z.string().optional(),
   snippet: z.string().optional(),
   /** Read only for an error outside any test, which has no spec to name its file. */
@@ -250,6 +274,18 @@ function lastFailure(attempts: readonly Attempt[]): Attempt | undefined {
   return told === undefined ? failing : { ...failing, errors: told.errors }
 }
 
+/** What an error says, whether it was an `Error` or not. */
+const saidBy = ({ message, value }: PlaywrightCause): string | undefined => message ?? value
+
+/** The causes of an error, the nearest first. */
+function causesOf({ cause }: PlaywrightCause): PlaywrightCause[] {
+  return cause === undefined ? [] : [cause, ...causesOf(cause)]
+}
+
+/** The frames of an error are lines of their own, and some errors have none. */
+const hasFrames = ({ stack }: { stack?: string | undefined }): boolean =>
+  /^ +at /m.test(stack ?? '')
+
 function toError(
   failing:
     Pick<z.infer<typeof PlaywrightResultSchema>, 'error' | 'errors' | 'attachments'> | undefined,
@@ -262,15 +298,20 @@ function toError(
   // A test that ran out of time says only that, and the next error says what it was waiting
   // for and where (#459). The other errors of `expect.soft` are found nowhere else either.
   const others = (failing?.errors ?? []).slice(1).map(({ message }) => printed(message ?? ''))
+  const causes = causesOf(raw)
   const messages = [
-    raw.message ?? 'Playwright reported a failure with no message',
+    // The causes as Playwright prints them.
+    [
+      saidBy(raw) ?? 'Playwright reported a failure with no message',
+      ...causes.flatMap((cause) => saidBy(cause) ?? []).map((said) => `[cause]: ${said}`),
+    ].join('\n'),
     ...others.map(({ message }) => message),
   ]
   const error: TestError = { message: relative(messages.filter((m) => m !== '').join('\n\n')) }
 
-  const placed = /^ +at /m.test(raw.stack ?? '')
+  const placed = hasFrames(raw)
     ? raw
-    : { ...raw, ...others.find(({ stack }) => stack !== undefined) }
+    : { ...raw, ...(others.find(({ stack }) => stack !== undefined) ?? causes.find(hasFrames)) }
   if (placed.stack !== undefined) error.stack = relative(placed.stack)
   if (placed.snippet !== undefined) error.snippet = relative(placed.snippet)
 
@@ -342,7 +383,8 @@ function toResult(
       : { workerIndex: last.workerIndex }),
     ...(last?.startTime === undefined ? {} : { startedAt: last.startTime }),
     flakyWithinRun: flaky,
-    durationMs: attempts.reduce((total, r) => total + r.duration, 0),
+    // -1 is an attempt that began and never ended, in a report merged from several.
+    durationMs: attempts.reduce((total, r) => total + Math.max(0, r.duration), 0),
     annotations: test.annotations.map((a) =>
       a.description === undefined ? a.type : `${a.type}: ${a.description}`,
     ),
@@ -364,15 +406,20 @@ function collect(
   out: TestResult[],
   depth: number,
   source: Source,
+  specFile?: string,
 ): void {
   // The outermost suite is the file itself; its title is the filename and would
   // duplicate `file` in every test title.
   const path = depth === 0 ? [] : [...suitePath, suite.title]
+  const from = depth === 0 ? suite.file : specFile
 
   for (const spec of suite.specs) {
-    for (const test of spec.tests) out.push(toResult(spec, test, path, source))
+    // `file` is where `test()` was called. In a helper that several specs share, their
+    // tests would be one test with one history, so the title says whose this is.
+    const called = from === undefined || from === spec.file ? path : [from, ...path]
+    for (const test of spec.tests) out.push(toResult(spec, test, called, source))
   }
-  for (const child of suite.suites ?? []) collect(child, path, out, depth + 1, source)
+  for (const child of suite.suites ?? []) collect(child, path, out, depth + 1, source, from)
 }
 
 /** Every spec, for its file and its projects, before any of them is read. */
@@ -400,8 +447,11 @@ function outsideTests(
   errors: readonly z.infer<typeof PlaywrightErrorSchema>[],
   source: Source,
 ): TestResult[] {
-  const wrong = errors.filter(({ message }) => !(message ?? '').startsWith(STOPPED_EARLY))
-  const reasons = wrong.filter(({ message }) => !(message ?? '').startsWith(NO_TESTS))
+  // Where the run has colours, these have them too.
+  const says = ({ message = '' }: (typeof errors)[number], opening: string): boolean =>
+    stripVTControlCharacters(message).startsWith(opening)
+  const wrong = errors.filter((error) => !says(error, STOPPED_EARLY))
+  const reasons = wrong.filter((error) => !says(error, NO_TESTS))
   return (reasons.length > 0 ? reasons : wrong).map((error, index) => {
     const named = normaliseFilePath(source.relative(error.location?.file ?? ''))
     return outsideTest(
@@ -479,7 +529,7 @@ export function normalisePlaywrightReport(
     commitSha: meta.commitSha,
     branch: meta.branch,
     startedAt: new Date(parsed.data.stats.startTime).toISOString(),
-    durationMs: parsed.data.stats.duration,
+    durationMs: Math.max(0, parsed.data.stats.duration),
     source: 'playwright',
     results,
   }

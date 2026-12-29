@@ -246,12 +246,15 @@ export function duplicateIds(runs: TestRun[]): { testId: string; count: number }
  * *changed*: a test whose recorded history had never alternated, and now has.
  *
  * A retry counts even when the sequence cannot show it — passing on attempt two
- * is the alternation, and it leaves the status history reading `…P`.
+ * is the alternation, and it leaves the status history reading `…P`. The same goes for
+ * an earlier run, which only `unstableSince` remembers.
  */
 export function newlyFlaky(tests: AnalysedTest[]): AnalysedTest[] {
   return tests.filter(({ result, signal }) => {
     const alternatingNow = signal.flakinessScore > 0 || result.flakyWithinRun
-    return alternatingNow && scoreStatusHistory(signal.statusHistory.slice(0, -1)) === 0
+    const before = signal.statusHistory.slice(0, -1)
+    const retriedBefore = signal.unstableSince !== undefined && !/[FT]/.test(before)
+    return alternatingNow && !retriedBefore && scoreStatusHistory(before) === 0
   })
 }
 
@@ -392,7 +395,7 @@ export function main(argv: string[], deps: AnalyzeDeps = {}): number {
   let historySource: 'read' | 'missing' | 'unreadable'
   try {
     history = loadHistory(options.history)
-    historySource = historyDepth(history) > 0 ? 'read' : 'missing'
+    historySource = historyDepth(history, runs[0]?.runId) > 0 ? 'read' : 'missing'
   } catch (error) {
     /**
      * A history that cannot be used is not a reason to stop.
