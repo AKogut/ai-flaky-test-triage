@@ -350,6 +350,12 @@ describe('a run that is interrupted, or outlives its wait', () => {
     writeFileSync(path, JSON.stringify({ version: 2, batches: 'msgbatch_1' }))
     expect(() => fileStore(path).read()).toThrow(/not a saved batch.*remove the file by hand/)
   })
+
+  /** A directory stands for any file that is there and does not open: root opens all the others. */
+  it('does not take a saved state that will not open for one that is not there', () => {
+    const path = mkdtempSync(join(tmpdir(), 'sentra-batch-'))
+    expect(() => fileStore(path).read()).toThrow(/EISDIR/)
+  })
 })
 
 describe('requests the API did not answer', () => {
@@ -401,6 +407,21 @@ describe('requests the API did not answer', () => {
     for (const p of plan)
       expect(promptOf(outcomes.get(customIdOf(p.request)))).toBe(p.request.prompt)
     expect(store.state?.batches.map((b) => b.id)).toEqual(['msgbatch_1', 'msgbatch_2'])
+  })
+
+  it('names one that the results do not mention, and never pays for it synchronously', async () => {
+    const api = fakeApi()
+    const batchResults = api.batchResults.bind(api)
+    api.batchResults = async function* (id) {
+      for await (const result of batchResults(id)) {
+        if (result.customId !== customIdOf(request(2))) yield result
+      }
+    }
+    const error = await run(api, memoryStore()).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(BatchIncompleteError)
+    expect(String(error)).toMatch(/1 of 4 request\(s\) have no answer/)
+    expect(String(error)).toMatch(/fixture-2 #0 +missing/)
+    expect(String(error)).not.toMatch(/None was billed/)
   })
 
   it('stops without resubmitting when the API rejected a request it would reject again', async () => {
