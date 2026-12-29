@@ -55,7 +55,7 @@ Two surfaces, one rule.
 The wiki links into `docs/` rather than copying specifications, because two copies of a
 specification means one of them is wrong. A summary still restates some facts — a guardrail's
 status, a milestone's — and where a wiki page disagrees with `docs/` or the code, the wiki page is
-the one to fix. Measured figures are never restated; they live in `eval/report.md`.
+the one to fix. The full measurements live in `eval/report.md`, and where a figure here differs, that file is right.
 
 ---
 

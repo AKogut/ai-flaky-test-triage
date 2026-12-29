@@ -22,7 +22,7 @@ breaking change.
 
 **Baseline** — the deliberately simple, model-free heuristic classifier that every agent number is
 reported against. It is the control, and it is the only classifier available where there are no
-credentials: on fork pull requests, and in this project's own CI until it has an API key.
+credentials: on fork pull requests, and in this project's own CI unless a maintainer asks for a live run.
 
 **Bucket** — a difficulty category in the golden dataset (hard quadrant, misleading history,
 straightforward, …). Metrics are reported per bucket so a high headline cannot come purely from easy
@@ -151,8 +151,8 @@ network. A cassette miss is a loud error, never a silent live call.
 
 **Root-cause agent** — the second agent. For an `app_code` classification above the confidence
 threshold, it states a hypothesis, the files and symbols it implicates, a mechanism, and an
-`alternativeHypothesis` when it is unsure. It also reads the source of the files the stack trace names,
-which triage does not see.
+`alternativeHypothesis` when it is unsure. It also reads the source of the files the stack trace names
+and the steps the test took, which triage does not see.
 
 **Rubric** — the classification rules the triage prompt carries and the golden dataset was
 labelled by. One file per version, now `prompts/rubric.v2.md`; `docs/taxonomy.md` carries a generated
@@ -194,7 +194,7 @@ synchronised.
 **`TestRun`** — the normalised representation of one test execution, produced from either
 Playwright's or Vitest's reporter output. Everything downstream is reporter-agnostic.
 
-**Triage agent** — the first agent, and the only one switched on: one model call per failing or
+**Triage agent** — the first agent: one model call per failing or
 newly flaky test, returning the two-axis classification with a confidence and the evidence it
 quotes. With no credentials the baseline runs in its place, and the report says which ran.
 

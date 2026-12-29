@@ -10,12 +10,13 @@ unusually clear about its own.
 ## What the agents are not allowed to do
 
 The distinction that matters: the enforced ones are not promises, they are **absent capabilities**.
-All six below are enforced today. A guarantee that was only planned would be labelled as planned,
+All seven below are enforced today. A guarantee that was only planned would be labelled as planned,
 because a guardrail nobody has built yet reads exactly like one that works — and three of these
 were, until #63, #65 and #66 closed.
 
 - The agents never modify the working tree.
 - The triage stages cannot fail your build.
+- The action keeps these rules in another repository.
 - The agents never approve or merge.
 - Cost cannot run away.
 - The agents never push, tag, or commit.
@@ -37,8 +38,8 @@ guarantee that is not yet enforced says so.
   the evidence is not in the report, the diff, or the source, it does not exist.
 - **Detect flakiness from a single run.** Flakiness is a property of a distribution. One run with one
   failure carries almost no intermittency signal.
-- **Work around an API that is down.** The baseline steps in when there is no key, not when the key is rejected
-  or the API fails. Then every test is listed as unclassified.
+- **Work around an API that is down.** When no call of a run is answered, the baseline classifies and the report
+  gives the first error. When only some are answered, the others are listed as unclassified.
 - **Work well without history.** A CI cache miss means every test looks new and the `determinism`
   axis falls back to within-run retries.
 - **Say how well it does on your repository.** It runs there as an action, but the prompts, the heuristic and the

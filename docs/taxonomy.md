@@ -125,7 +125,7 @@ A flat label buries it. This matrix puts it on the front page.
   people skip.
 
 That last point used to name the code diff and the test source. [The ablation](../eval/ablation.md) says
-otherwise: of the 11 development fixtures in this quadrant the agent gets 10 right with everything, 10 without
+otherwise: of the 11 development fixtures in this quadrant the agent gets all 11 right with everything, 10 without
 the diff, 10 without the test source, and 6 without the history.
 
 If the agent cannot beat the baseline heuristic here, it is not earning its cost — and the eval
