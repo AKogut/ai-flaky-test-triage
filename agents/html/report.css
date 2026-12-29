@@ -125,11 +125,11 @@ button {
   cursor: pointer;
 }
 
-button:hover:not(:disabled) {
+button:hover:not([aria-disabled='true']) {
   border-color: var(--ink);
 }
 
-button:disabled {
+button[aria-disabled='true'] {
   border-color: var(--line);
   color: var(--soft);
   cursor: default;
