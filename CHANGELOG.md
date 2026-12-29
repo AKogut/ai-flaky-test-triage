@@ -16,7 +16,25 @@ commitlint because a well-formed history needs them, but they are not release no
 
 ## Unreleased
 
-_No user-facing changes since v1.10.0._
+_No user-facing changes since v1.10.1._
+
+## v1.10.1 — 2026-12-29
+
+### Fixes
+
+- **agents:** a batch that was paid for is not lost or paid for again ([#515](https://github.com/AKogut/ai-flaky-test-triage/pull/515))
+- **agents:** paths with brackets, groups, + and @ in a stack ([#510](https://github.com/AKogut/ai-flaky-test-triage/pull/510))
+- **agents:** the buttons of the interactive report keep the focus ([#508](https://github.com/AKogut/ai-flaky-test-triage/pull/508))
+- **agents:** what got past the redaction and the escapes ([#514](https://github.com/AKogut/ai-flaky-test-triage/pull/514))
+- **ci:** capture, e2e and dev say what is there ([#513](https://github.com/AKogut/ai-flaky-test-triage/pull/513))
+- **ci:** the action reads the change in a job that runs in a container ([#511](https://github.com/AKogut/ai-flaky-test-triage/pull/511))
+- **ci:** the type check builds a project after those it imports ([#516](https://github.com/AKogut/ai-flaky-test-triage/pull/516))
+- **flakemetry:** what a Playwright report says that was not read ([#512](https://github.com/AKogut/ai-flaky-test-triage/pull/512))
+
+### Documentation
+
+- an interactive report to open on the project site ([#506](https://github.com/AKogut/ai-flaky-test-triage/pull/506))
+- what the pages say about a failing API, the prompts and what was sent ([#509](https://github.com/AKogut/ai-flaky-test-triage/pull/509))
 
 ## v1.10.0 — 2026-12-28
 
