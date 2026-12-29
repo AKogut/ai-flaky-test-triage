@@ -91,6 +91,9 @@ attractive at that point, and the guardrail trade-off would need explicit re-arg
 - "Eliminate the lost-update race entirely" is true of two jobs that write. A run on `main` that a newer push
   cancelled wrote nothing, and its results were lost: 24 of 134 runs between 2026-08-18 and 2026-12-16 were
   cancelled, and 21 of those never recorded a result. Since #375 a run in progress finishes.
+  It is true of this repository, where one run on `main` waits for the other. In a repository that uses the
+  action, two pushes in a row triage side by side, and the history of the one that ends last does not have the
+  other. That costs one run of up to 50.
 - `keep-history.yml` now reads the cache twice a week, so that a quiet week does not evict it (#359).
 - Option C's cost was a write-scoped `contents` token. `wiki.yml` has one now, on `main` only. The CI workflow
   still has none.
