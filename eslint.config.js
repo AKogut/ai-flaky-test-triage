@@ -81,6 +81,8 @@ export default tseslint.config(
       'tests/fixtures/reporters/source/**',
       'playwright-report/**',
       'test-results/**',
+      // Local state that git ignores: batch ids, release notes, scripts tried once.
+      '.sentra/**',
       '**/*.d.ts',
     ],
   },
