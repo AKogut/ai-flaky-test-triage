@@ -9,6 +9,12 @@
   "exclude": ["dist"],
   "references": [
     {
+      "path": "../flakemetry-lib"
+    },
+    {
+      "path": "../prompts"
+    },
+    {
       "path": "../contracts"
     },
     {
