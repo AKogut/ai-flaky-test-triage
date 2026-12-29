@@ -323,6 +323,8 @@ describe('a genuinely broken suite is loud', () => {
     })
     failsWith(result, /outside any test: Error: Timed out waiting 60000ms/)
     expect(result.errors.join('\n')).not.toContain('\u001b')
+    // It is said once, and not as a spec without a name or a wrong `testDir` as well.
+    expect(result.errors).toHaveLength(1)
   })
 
   it('when no test ran at all', () => {
