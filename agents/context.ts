@@ -292,8 +292,20 @@ export function changedPaths(diff: string): string[] {
   return [...new Set(diffHeaders(diff).flatMap(({ from, to }) => [from, to]))].sort()
 }
 
-/** A run of the characters a path is made of. */
-const PATH_CHARACTERS = /[\w./-]+/g
+/**
+ * A run of the characters a path is made of.
+ *
+ * Next.js and SvelteKit put more into a file name than letters: `tasks/[id]/route.ts`,
+ * `(shop)/page.tsx`, `+server.ts`, `@modal/page.tsx`. A path cut at one of those is a
+ * tail, `route.ts`, which then matches every other file of that name.
+ *
+ * The same characters stand around a path as well, so each counts only where a name can
+ * have it: a bracket after a character of a path, a whole group in parentheses after a
+ * slash, and `@` where no word ends, which leaves `fn@/app/board.ts` of Safari alone. A
+ * space ends a path, because nothing tells the one in a name from the one after it.
+ */
+const PATH_CHARACTERS =
+  /(?:[\p{L}\p{M}\p{N}_./+\]-]|(?<=[\p{L}\p{N}_./[-])\[|(?<![\p{L}\p{N}_])@(?=[\p{L}\p{N}_])|(?<=[/)])\([\p{L}\p{N}_.-]{1,60}\))+/gu
 
 /** A source extension with at least one character before it. */
 const SOURCE_PATH = /.\.[cm]?[jt]sx?$/
@@ -323,19 +335,23 @@ const LINE_NUMBER = /:\d+/y
  * went on from the end of its line number, so the next run starts there.
  * `a.ts:1b.ts:2` names `b.ts`, not `1b.ts`.
  */
-export function stackPaths(stack: string): string[] {
-  const paths: string[] = []
+export const stackPaths = (stack: string): string[] => pathsInOrder(stack).sort()
+
+/** The same, in the order the stack names them. */
+function pathsInOrder(stack: string): string[] {
+  const paths = new Set<string>()
   let resumeAt = 0
   for (const run of stack.matchAll(PATH_CHARACTERS)) {
     const end = run.index + run[0].length
     const path = stack.slice(Math.max(run.index, resumeAt), end)
     LINE_NUMBER.lastIndex = end
     if (SOURCE_PATH.test(path) && LINE_NUMBER.test(stack)) {
-      paths.push(normalise(path))
+      paths.add(normalise(path))
       resumeAt = LINE_NUMBER.lastIndex
     }
   }
-  return paths.filter((path, index, all) => path !== '' && all.indexOf(path) === index).sort()
+  paths.delete('')
+  return [...paths]
 }
 
 /** Forward slashes, no `./`, no leading slash — matching `normaliseFilePath` in contracts. */
@@ -400,9 +416,8 @@ export interface DiffSignal {
 
 /**
  * Drops frames inside dependencies: the runner's own say nothing about which
- * product code ran. By line rather than by path, because `stackPaths` reads
- * `node_modules/@vitest/runner/x.js` as `vitest/runner/x.js`: `@` is not a path
- * character there.
+ * product code ran. By line rather than by path, because a directory with a space in
+ * its name cuts the path, and `node_modules` may be in the part that is lost.
  */
 const withoutDependencies = (stack: string): string =>
   stack
@@ -413,9 +428,7 @@ const withoutDependencies = (stack: string): string =>
 /** Product files the failing stack names, nearest frame first. */
 function productFrames(subject: AnalysedTest, testPaths?: readonly string[]): string[] {
   const stack = withoutDependencies(subject.result.error?.stack ?? '')
-  return stackPaths(stack)
-    .filter((path) => !isTestPath(path, testPaths))
-    .sort((a, b) => stack.indexOf(a) - stack.indexOf(b))
+  return pathsInOrder(stack).filter((path) => !isTestPath(path, testPaths))
 }
 
 /**

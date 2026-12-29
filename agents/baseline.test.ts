@@ -134,6 +134,12 @@ describe('the path rules, as pairs of expressions', () => {
     expect(performance.now() - started).toBeLessThan(1_000)
   })
 
+  it('reads both names of a file that was moved', () => {
+    const moved = withDiff('app/helper.ts')
+    moved.diff = 'diff --git a/tests/helper.ts b/app/helper.ts\nrename to app/helper.ts\n'
+    expect(classifyWithBaseline(moved).evidence).toContain('diff touches app/helper.ts')
+  })
+
   it('do not blame the product for a change to declared test code', () => {
     const input = withDiff('src/selectors/cart.ts')
     const blamed = 'the commit changes product source'
