@@ -482,6 +482,12 @@ describe('a run that works', () => {
     expect(result.output).toContain('no call was answered: 401 invalid')
   })
 
+  it('shows that a long error was cut', async () => {
+    const long = new TransportError('client', `400 ${'word '.repeat(60)}`, 400)
+    const report = (await run([], { transport: stub(long) })).written['report.md'] ?? ''
+    expect(report).toMatch(/The first error was: 400 word .*word…$/m)
+  })
+
   it('carries the missing-history notice into the report', async () => {
     const result = await run([], {
       files: { 'analysis.json': analysis({ historyAvailable: false, historyDepth: 0 }) },

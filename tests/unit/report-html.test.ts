@@ -644,6 +644,23 @@ describe('with its script', () => {
     expect(text(document, '#said')).toBe('Copied')
   })
 
+  it('keeps the focus on a button that has nothing left to do', async () => {
+    const { document, copied } = open(html)
+    const next = document.querySelector<HTMLElement>('#next')
+    next?.focus()
+    for (let i = 0; i < 6; i++) next?.click()
+    expect(reading(document)).toBe('smoke')
+    expect(next?.getAttribute('aria-disabled')).toBe('true')
+    // A browser takes the focus from a button that is disabled. The test's document does not.
+    expect(document.querySelector('button:disabled')).toBeNull()
+
+    click(document, 'Copy: Error')
+    click(document, 'Copy: Error')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(copied).toHaveLength(1)
+    expect(document.querySelector('button:disabled')).toBeNull()
+  })
+
   it('copies no address that is signed, only where in it the finding is', async () => {
     const { document, copied } = open(html, '?sig=secret')
     expect(text(document, '.actions')).not.toContain('Copy link')

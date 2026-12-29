@@ -18,6 +18,9 @@ function report() {
   }
 
   const list = document.querySelector('.index ol')
+  // Not `disabled`: a button that switches itself off that way loses the focus, and whoever
+  // works by the keyboard starts again at the top of the page.
+  const allow = (made, may) => made.setAttribute('aria-disabled', String(!may))
   const findings = [...document.querySelectorAll('.finding')].map((article, order) => {
     const item = list?.children[order]
     const words = [item, ...article.querySelectorAll('h2, .suites, .file, [aria-label="Error"]')]
@@ -69,7 +72,9 @@ function report() {
   // Copying
 
   const copy = async (text, from) => {
+    if (from.getAttribute('aria-disabled') === 'true') return
     const label = from.textContent
+    allow(from, false)
     try {
       await navigator.clipboard.writeText(text)
       from.textContent = 'Copied'
@@ -77,10 +82,9 @@ function report() {
       from.textContent = 'Could not copy'
     }
     byId('said').textContent = from.textContent
-    from.disabled = true
     setTimeout(() => {
       from.textContent = label
-      from.disabled = false
+      allow(from, true)
       byId('said').textContent = ''
     }, 1200)
   }
@@ -137,8 +141,8 @@ function report() {
       else link.removeAttribute('aria-current')
     }
     const shown = visible()
-    byId('previous').disabled = shown.indexOf(finding) <= 0
-    byId('next').disabled = finding === undefined || finding === shown.at(-1)
+    allow(byId('previous'), shown.indexOf(finding) > 0)
+    allow(byId('next'), finding !== undefined && finding !== shown.at(-1))
     nameFold()
     if (finding === undefined || !scroll) return
     finding.link.scrollIntoView({ block: 'nearest' })
