@@ -107,6 +107,13 @@ describe('reading a diff', () => {
     expect(diff).toContain('src/later.ts')
   })
 
+  /** That git refuses without it needs a second user: the job in a container in action.yml shows it. */
+  it('reads the same when the checkout may be of another user', async () => {
+    expect(await openRepository({ cwd: repo, ofAnotherUser: true }).diff()).toBe(
+      await reader.diff(),
+    )
+  })
+
   it('has the same form whatever the settings of git are', async () => {
     const plain = await reader.diff()
     const dir = mkdtempSync(join(tmpdir(), 'sentra-git-config-'))

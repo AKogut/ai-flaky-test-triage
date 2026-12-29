@@ -292,7 +292,12 @@ export async function main(argv: string[], deps: RunDeps = {}): Promise<number> 
   const credentials = credentialState(env, countCassettes())
 
   // Read once, handed to every classifier. A failed read is reported, not fatal.
-  const change = await readDiff(deps.git ?? (() => openRepository({ cwd: root })), env)
+  const ofAnotherUser =
+    env.GITHUB_ACTIONS === 'true' && resolve(env.GITHUB_WORKSPACE ?? '') === root
+  const change = await readDiff(
+    deps.git ?? (() => openRepository({ cwd: root, ofAnotherUser })),
+    env,
+  )
   if (change.failure !== undefined) log(`  no diff for ${change.range}: ${change.failure}`)
   if (change.leftOut !== undefined)
     log(`  ${String(change.leftOut)} file(s) of recorded answers are left out of the diff`)
