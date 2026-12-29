@@ -166,6 +166,9 @@ describe('escaping what a model produced', () => {
     ['a link', '[a](https://x.test)', '&#91;a](https&#58;//x.test)'],
     ['an image', '![a](http://x.test/i.png)', '!&#91;a](http&#58;//x.test/i.png)'],
     ['a bare address', 'see www.x.test', 'see www&#46;x.test'],
+    ['a mention written as an entity', 'ask &#64;octocat', 'ask &amp;#64;octocat'],
+    ['a backslash that would break an escape', 'a\\[b\\]', 'a&#92;&#91;b&#92;]'],
+    ['a heading in a list', '- 1. ## Suggested fix', '- 1. \\## Suggested fix'],
     ['a mention', 'ask @octocat or @org/team', 'ask @&#8203;octocat or @&#8203;org/team'],
   ])('neutralises %s', (_name, text, escaped) => {
     expect(escapeAgentText(text)).toBe(escaped)
@@ -782,6 +785,16 @@ describe('the steps of the test', () => {
     expect(cut).not.toContain(STEPS_CAPTION)
     expect(cut).toContain('**Hypothesis**')
     expect(cut).not.toContain(TRUNCATION_NOTICE)
+  })
+
+  /** This suite prints the notice whenever one of its own tests fails. */
+  it('stay when the error only quotes the notice of a cut report', () => {
+    const error = { message: `real error${TRUNCATION_NOTICE}tail` }
+    const { test } = row()
+    const triaged = [row({ test: { ...test, result: { ...test.result, error } } })]
+    const report = renderReport(input({ triaged }))
+    expect(report).toContain('real error')
+    expect(report).not.toContain(DEGRADATIONS.errorsLeftOut)
   })
 
   it('leave one notice, not two, when findings have to go as well', () => {
