@@ -173,7 +173,7 @@ const OSC_OPEN = '\u001B]'
 const OSC_CLOSE = /\u0007|\u001B\\/g
 
 /**
- * Bidirectional overrides and zero-width characters.
+ * Bidirectional overrides, zero-width characters and whatever else draws nothing.
  *
  * These are the Trojan Source family: characters that make text render as
  * something other than what it says. In a prompt they are a way to hide an
@@ -181,8 +181,15 @@ const OSC_CLOSE = /\u0007|\u001B\\/g
  * evidence back, they are a way to make a rendered line lie. Removed rather than
  * escaped, because there is no legitimate reason for one to appear in a stack
  * frame.
+ *
+ * One that is missed here does more: a key with it in the middle matches no pattern
+ * and is printed, and a marker with it is not escaped. The tag characters spell ASCII
+ * that nobody sees, and a model reads it. The selector that makes an emoji of a sign
+ * stays behind the sign, where it can split nothing.
  */
-const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g
+const INVISIBLE =
+  // eslint-disable-next-line no-misleading-character-class -- each is meant alone here.
+  /[\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0E\uFEFF\uFFA0\u{E0000}-\u{E0FFF}]|(?<!\p{Extended_Pictographic})\uFE0F(?!\u20E3)/gu
 
 /** Everything in C0/C1 except tab and newline, which carry structure worth keeping. */
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g

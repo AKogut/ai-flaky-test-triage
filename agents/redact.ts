@@ -38,8 +38,9 @@ export const SECRET_PATTERNS: readonly RegExp[] = [
   /\bgithub_pat_[A-Za-z0-9_]{20,}/g,
   /\bA(?:K|S)IA[0-9A-Z]{16}\b/g,
   /\bnpm_[A-Za-z0-9]{30,}/g,
-  // A JWT: two JSON objects in base64url, then the signature.
-  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+  // A JWT: two JSON objects in base64url, then the signature. The first stops where another
+  // could start, or a run of openings would be read to its end from each of them.
+  /\beyJ(?:(?!-eyJ)[A-Za-z0-9_-]){8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
   /\bxox[baprs]-[A-Za-z0-9-]{10,}/g,
   // To the end of the text when nothing closes it: half a key is still a key. It
   // also means an opening never fails to match, so a text full of them is read once.

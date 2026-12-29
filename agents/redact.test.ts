@@ -19,6 +19,7 @@ describe('secret patterns', () => {
     ['an npm token', 'npm_abcdefghijklmnopqrstuvwxyz0123456789', /npm_abc/],
     ['a temporary AWS key', 'ASIAIOSFODNN7EXAMPLE', /ASIAIOSF/],
     ['a JWT', 'sent eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl on', /eyJhbGci/],
+    ['a JWT after a hyphen', 'x-eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl', /eyJhbGci/],
     ['a dotenv line', 'STRIPE_API_KEY=abcd1234efgh5678', /abcd1234/],
     ['a dotenv line with a suffix', 'DB_PASSWORD_PROD=hunter2hunter2', /hunter2/],
     ['a password in a connection URL', 'postgres://app:hunter2@db:5432/x', /hunter2/],
@@ -55,6 +56,8 @@ describe('secret patterns', () => {
     'TOKEN'.repeat(40_000),
     'a://b:'.repeat(30_000),
     'eyJ.'.repeat(50_000),
+    'eyJaaaaaaaa-'.repeat(20_000),
+    'eyJaaaaaaaa.eyJaaaaaaaa-'.repeat(10_000),
     '-----BEGIN PRIVATE KEY-----'.repeat(35_000),
   ])('reads a hostile line in linear time', (text) => {
     const start = performance.now()
