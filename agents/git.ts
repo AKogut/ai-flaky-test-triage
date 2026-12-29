@@ -156,6 +156,8 @@ export function openRepository(options: OpenOptions = {}): GitReader {
   return {
     async diff(diffOptions: DiffOptions = {}): Promise<string> {
       const args = [
+        // Whoever runs this may have settings that write a patch nothing here can read.
+        ...['--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'],
         ...(diffOptions.namesOnly === true ? ['--name-only', '--no-renames', '-z'] : []),
         diffOptions.range ?? 'HEAD~1..HEAD',
         // Git leaves them out, and not the caller: they would spend the ceiling below first.

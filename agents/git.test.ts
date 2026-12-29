@@ -114,6 +114,25 @@ describe('reading a diff', () => {
     )
   })
 
+  it('has the same form whatever the settings of git are', async () => {
+    const plain = await reader.diff()
+    const dir = mkdtempSync(join(tmpdir(), 'sentra-git-config-'))
+    git(dir, ['init', '--quiet', '--initial-branch=main'])
+    writeFileSync(join(dir, 'board.ts'), 'export const cols = 2\n')
+    git(dir, ['add', '.'])
+    git(dir, ['commit', '--quiet', '-m', 'first'])
+    writeFileSync(join(dir, 'board.ts'), 'export const cols = 3\n')
+    git(dir, ['commit', '--quiet', '-am', 'second'])
+    git(dir, ['config', 'color.ui', 'always'])
+    git(dir, ['config', 'diff.noprefix', 'true'])
+    git(dir, ['config', 'diff.external', 'true'])
+
+    expect(plain).toMatch(/^diff --git a\//)
+    expect(await openRepository({ cwd: dir }).diff()).toMatch(
+      /^diff --git a\/board\.ts b\/board\.ts\n/,
+    )
+  })
+
   it('takes an explicit range', async () => {
     const diff = await reader.diff({ range: 'HEAD~2..HEAD~1' })
     expect(diff).toContain('src/board.ts')
