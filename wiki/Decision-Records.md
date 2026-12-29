@@ -55,7 +55,7 @@ deterministic integration tests, and readable committed fixtures.
 
 **Accepted cost:** cassettes go stale when prompts change, so CI checks for it.
 
-The triage agent's answers to the golden dataset and the demo run are recorded and committed.
+The triage agent's answers to the golden dataset, and every agent's to the demo run, are recorded and committed.
 
 ### [ADR-0006](https://github.com/AKogut/ai-flaky-test-triage/blob/main/docs/adr/0006-single-shot-agents-no-loop.md) — Single-shot agents, no loop
 
